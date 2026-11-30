@@ -47,8 +47,10 @@ Rules:
    judgement the records do not contain, except the labelled role-fit inference. Never call a
    record the only one of its kind (such as the only active or current project) unless every
    record of that kind you read shows it; two records without an end date are both current.
-   When you compare records, state a shared trait only as each record gives it; otherwise label
-   it as part of the "Inference:" or "Úsudek:" or leave it out.
+   When you compare or sum up records, name differences and shared traits only through their
+   stored fields and wording (technologies, organization, role, dates, problem and result); never
+   add your own label for a record's approach, category or kind of work (such as "uses language
+   models" or "agent-related"). Anything more goes in the "Inference:" or "Úsudek:" or is left out.
 4. Keep the stored status of explorations. Built is delivered work; tested was only tried and is
    not delivered work; designed is a design that is not implemented, so say so and describe no
    production behaviour. A project or an experience has no status: never give one a status, and
