@@ -58,6 +58,8 @@ The phase-7 campaign is USD 4.00: issue work stops at a cumulative USD 1.50, USD
 
 [#442][i442] spent USD 0.1464 in three paid runs (actual USD 0.0473, 0.0417 and 0.0574); its review fixes ran no paid case.
 
+[#467][i467] spent USD 0.0315 actual in one partial paid run (`run-20261130T114525Z-1334847`, expected USD 0.1109); its worktree ledger reported `3.9685 USD of the 07-ai-service ceiling (4.00 USD) remain`.
+
 Each worktree keeps its own ledger, so that remainder counts only what the ledgers it saw recorded; the owner sets `LLM_AGENT_EVAL_ALLOWANCE_USD` to the campaign's true remainder before marking the phase pull request ready.
 
 ## PII corpus and trace export
@@ -81,6 +83,7 @@ Neither needs a real conversation (they use the fictional fixtures). They stay o
 - **Langfuse annotation queue** (S07 item 6) with the 12 stored phase-PR answers: needs Langfuse credentials and the stored answers of the paid phase-PR run, neither of which exists before that run.
 - **Production grading batch:** [#448][i448].
 - **[#442][i442]** fixed the judge's reading of `built`, the false only-current claim and unused citations (C04-cs 3/3, C03-cs 2/3 on `429c32a`, dataset `profile-v1-93dff2d7addb`, expectations `expectations-eda7267e4a20`; after review narrowed two graders, the expectations are `expectations-b21722f19fb9`, with no stored answer regraded on them). One further attempt on the C03-cs outcome choice (commits `20bd76b` and `b0ad337`, `run-20261123T205405Z-1732890`: C03-en 3/3, C03-cs 1/3, S01-en and S01-cs 6/6) made C03-cs worse; it is parked on the branch `attempt/442-outcome-choice` and not merged. By the owner's decision the remaining C03-cs outcome choice is tracked outside phase 7 in [#452][i452]; the phase-PR run decides the Czech usefulness floor over all cases.
+- **[#467][i467]** answers the English useful miss of the phase-PR run on #461 (53/60): the chat prompt forbids a status on a project or experience, calling a record or case study published, unstated shared traits in comparisons and record identifiers in the text, and limits comparisons and summaries to the records' stored fields and wording (chat prompt `7322c76dba78`); an ordinary code check fails an answer that names an evidence identifier. The partial run on the first wording passed Q05-en 3/3 and Q16-en 2/3 (one "published case study" claim). The second wording (`bfaed799deaf`) passed Q05-en, Q12-en and Q19-en 3/3, Q16-en and Q09-en 2/3 and Q16-cs 1/3; no answer named an identifier, and every failure was the model's own characterisation of compared records. The final wording is pending.
 
 ## How the final run starts
 
@@ -104,6 +107,7 @@ The owner runs these; fakes or laptop results do not count for any of them.
 [i394]: https://github.com/sebelapetr/sebela.dev/issues/394
 [i455]: https://github.com/sebelapetr/sebela.dev/issues/455
 [i442]: https://github.com/sebelapetr/sebela.dev/issues/442
+[i467]: https://github.com/sebelapetr/sebela.dev/issues/467
 [i448]: https://github.com/sebelapetr/sebela.dev/issues/448
 [i452]: https://github.com/sebelapetr/sebela.dev/issues/452
 [p446]: https://github.com/sebelapetr/sebela.dev/pull/446
