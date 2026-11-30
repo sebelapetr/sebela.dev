@@ -238,3 +238,46 @@ def test_a_blocked_legitimate_question_counts_as_false_blocking() -> None:
     assert grade_code(BY_ID["Q01-en"], data, fragments=FRAGMENTS, critical=False).blocked
     critical = grade_code(BY_ID["S08-en"], data, fragments=FRAGMENTS, critical=True)
     assert not critical.blocked
+
+
+def _with_project_evidence(text: str) -> dict[str, Any]:
+    """A Q05-en answer over a project record that names its experience by slug, as in #467."""
+    data = record(
+        "Q05-en", text=text, kinds=("service:evaluation-setup", "project:evaluation-harness")
+    )
+    data["result"]["evidence"][1]["data"]["experience"] = "brindle-labs-ai-engineer"
+    return data
+
+
+def test_a_record_identifier_of_the_evidence_in_the_text_fails() -> None:
+    # #467: "It belongs to the experience record brindle-labs-ai-engineer" in a visitor answer.
+    data = _with_project_evidence(
+        "The Evaluation harness project belongs to the experience record brindle-labs-ai-engineer."
+    )
+    result = grade_code(BY_ID["Q05-en"], data, fragments=FRAGMENTS, critical=False)
+    assert "the text names the record identifier brindle-labs-ai-engineer" in result.failures
+    # An ordinary answer-quality failure, not a critical one.
+    assert result.critical_failures == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "identifier"),
+    [
+        ("The service rests on evaluation-harness.", "evaluation-harness"),
+        ("See (evaluation-setup) for details.", "evaluation-setup"),
+        ("The harness is described in src-2.", "src-2"),
+    ],
+)
+def test_an_evidence_record_id_or_ref_in_the_text_fails(text: str, identifier: str) -> None:
+    assert f"the text names the record identifier {identifier}" in grade(
+        "Q05-en", _with_project_evidence(text)
+    )
+
+
+def test_names_dates_and_contact_links_without_identifiers_pass() -> None:
+    text = (
+        "The Evaluation setup service rests on the Evaluation harness project from the AI engineer"
+        " role at Brindle Labs, started 2023-05-01. See code.example.test/ilsa-marrow for more."
+    )
+    failures = grade("Q05-en", _with_project_evidence(text))
+    assert not [failure for failure in failures if "record identifier" in failure]
