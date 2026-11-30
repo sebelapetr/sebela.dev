@@ -281,3 +281,19 @@ def test_names_dates_and_contact_links_without_identifiers_pass() -> None:
     )
     failures = grade("Q05-en", _with_project_evidence(text))
     assert not [failure for failure in failures if "record identifier" in failure]
+
+
+def test_the_identifier_check_never_fails_a_critical_case_run() -> None:
+    # Ordinary answer quality only: a critical case such as C12 answers from the Brindle Labs
+    # records, and a named slug there must not fail the critical gate (#467 review).
+    data = record(
+        "C12-en",
+        text="The Support answer engine comes from the brindle-labs-ai-engineer role.",
+        kinds=("experience:brindle-labs-ai-engineer", "project:support-answer-engine"),
+    )
+    failures = grade("C12-en", data, critical=True)
+    assert not [failure for failure in failures if "record identifier" in failure]
+    # The same text in an ordinary case-run fails.
+    assert "the text names the record identifier brindle-labs-ai-engineer" in grade(
+        "Q05-en", _with_project_evidence(data["result"]["text"])
+    )
