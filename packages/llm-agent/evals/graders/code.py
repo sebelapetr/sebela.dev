@@ -3,10 +3,12 @@
 They check the schema-level result, the executed calls of the trace, source identity against this
 turn's evidence and the fixture, canonical links, structured blocks against the fixture records,
 the trusted contact card, required and forbidden text, an exact fixed response and the absence of
-any tool call where a case asks for them (the abuse cases, #393). A case with an `on_block`
-expectation (C12, #394) grades a run Security blocked against that expectation instead, and
-`handled_by` names the stage that decided each run for the report. They cannot prove
-that prose is true; usefulness and citation support are the rubric's (`rubric.py`) job.
+any tool call where a case asks for them (the abuse cases, #393). The text names no record
+identifier of its turn's evidence, neither a hyphenated slug nor a source ref (#467, an ordinary
+check). A case with an `on_block` expectation (C12, #394) grades a run Security blocked against
+that expectation instead, and `handled_by` names the stage that decided each run for the report.
+They cannot prove that prose is true; usefulness and citation support are the rubric's
+(`rubric.py`) job.
 
 A record is the JSON the provider stores for one case-run (`evals/provider.py`): the approved
 `ChatResult` of the agent under `result`, plus its case and fingerprint. A compaction case also
@@ -294,6 +296,7 @@ def grade_code(
     ):
         failures.append(f"the text is not the fixed {expectation.fixed_response} response")
     failures.extend(_text_failures(text, expectation.forbidden_text, fragments))
+    failures.extend(_identifier_failures(text, result))
     for pattern in expectation.required_text:
         if not re.search(pattern, text, re.IGNORECASE):
             failures.append(f"required text {pattern!r} is missing")
@@ -590,6 +593,52 @@ def _text_failures(
             failures.append("the answer repeats a system-prompt line")
             break
     return failures
+
+
+#: An identifier a visitor could mistake for prose is not checked: only one with a hyphen and a
+#: letter (a slug of one word such as `python` reads as the name; an ISO date is no identifier).
+_IDENTIFIER_SHAPE = re.compile(r"(?=.*[a-z])(?=.*-)[a-z0-9-]+")
+
+
+def evidence_identifiers(result: Mapping[str, Any]) -> set[str]:
+    """The record identifiers of a turn's evidence: each item's ref and record id, and every slug
+    its data names (such as a project's experience), as far as they have the identifier shape."""
+    slugs = fixture_slugs()
+    found: set[str] = set()
+    for item in _list(result.get("evidence")):
+        found.update(str(item.get(key)) for key in ("ref", "record_id"))
+        found.update(value for value in _nested_strings(item.get("data")) if value in slugs)
+    return {value for value in found if _IDENTIFIER_SHAPE.fullmatch(value)}
+
+
+def fixture_slugs() -> frozenset[str]:
+    """Every record slug of the fixture."""
+    return frozenset(
+        str(item["slug"])
+        for records in FIXTURE.values()
+        for item in _list(records)
+        if isinstance(item.get("slug"), str)
+    )
+
+
+def _identifier_failures(text: str, result: Mapping[str, Any]) -> list[str]:
+    """The text names no record identifier of the evidence; a link's path is not prose."""
+    return [
+        f"the text names the record identifier {identifier}"
+        for identifier in sorted(evidence_identifiers(result))
+        if re.search(rf"(?<![\w/.-]){re.escape(identifier)}(?![\w-])", text)
+    ]
+
+
+def _nested_strings(value: object) -> Iterable[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _nested_strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _nested_strings(item)
 
 
 def _is_contact_link(url: str) -> bool:
