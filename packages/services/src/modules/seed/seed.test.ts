@@ -1586,6 +1586,39 @@ describe("seed service", () => {
       await expectEmpty();
     });
 
+    it("refuses case-study figures, which name media by identifier, before any write", async () => {
+      const files = fixture();
+      const figure = {
+        key: "loop",
+        imageId: "00000000-0000-4000-8000-000000000000",
+        alt: "A fictional diagram.",
+        caption: "The fictional loop.",
+      };
+      const [planner, rateSheet] = files["projects.json"] as Record<string, unknown>[];
+      files["projects.json"] = [
+        { ...planner, caseStudy: { role: "Lead engineer", body: "Text.", figures: [] } },
+        rateSheet,
+      ];
+      const [agentLab, ragNotes] = files["explorations.json"] as Record<string, unknown>[];
+      files["explorations.json"] = [
+        {
+          ...agentLab,
+          caseStudy: { role: "Builder", body: "![](figure:loop)", figures: [figure] },
+        },
+        ragNotes,
+      ];
+
+      const folder = await writeSeed(await mkdtemp(join(seedFolder, "figures-")), files);
+      const error = await refusal(seed().loadSeed(folder));
+
+      expect(error.code).toBe("validation_failed");
+      expect(error.fields?.map(({ path }) => path).sort()).toEqual([
+        "explorations.json[0].caseStudy.figures",
+        "projects.json[0].caseStudy.figures",
+      ]);
+      await expectEmpty();
+    });
+
     it("rejects a malformed data file", async () => {
       const folder = await mkdtemp(join(seedFolder, "malformed-"));
       await writeFile(join(folder, "topics.json"), "[{ not json");
