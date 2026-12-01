@@ -1,5 +1,8 @@
 import type { Database } from "../../database.js";
-import { createCaseStudyPersistence } from "./case-studies.js";
+import {
+  createCaseStudyPersistence,
+  createExplorationCaseStudyPersistence,
+} from "./case-studies.js";
 import { createCatalogPersistence } from "./catalogs.js";
 import { createCurrentFocusPersistence } from "./current-focus.js";
 import { createEducationPersistence } from "./education.js";
@@ -18,6 +21,7 @@ import type {
   CurrentFocusPersistence,
   EducationPersistence,
   ExperiencePersistence,
+  ExplorationCaseStudyPersistence,
   ExplorationPersistence,
   MediaPersistence,
   OrganizationPersistence,
@@ -46,6 +50,7 @@ export type {
   CreateTechnologyResult,
   CreateTestimonialResult,
   CreateExperienceResult,
+  CreateExplorationCaseStudyResult,
   CreateExplorationResult,
   CreateTopicResult,
   DeleteCaseStudyResult,
@@ -70,6 +75,8 @@ export type {
   ExperienceRecord,
   ExperienceRelations,
   ExperienceWriteFailure,
+  ExplorationCaseStudyPersistence,
+  ExplorationCaseStudyRecord,
   ExplorationFields,
   ExplorationPersistence,
   ExplorationRecord,
@@ -115,6 +122,7 @@ export type {
   UpdateCurrentFocusResult,
   UpdateEducationResult,
   UpdateExperienceResult,
+  UpdateExplorationCaseStudyResult,
   UpdateExplorationResult,
   UpdateOrganizationResult,
   UpdateProjectResult,
@@ -160,6 +168,7 @@ export interface ProfilePersistence
     ExplorationPersistence,
     ProjectPersistence,
     CaseStudyPersistence,
+    ExplorationCaseStudyPersistence,
     ServicePersistence,
     EducationPersistence,
     TestimonialPersistence,
@@ -177,6 +186,7 @@ export function createProfilePersistence(db: Database): ProfilePersistence {
     ...createExplorationPersistence(db),
     ...createProjectPersistence(db),
     ...createCaseStudyPersistence(db),
+    ...createExplorationCaseStudyPersistence(db),
     ...createServicePersistence(db),
     ...createEducationPersistence(db),
     ...createTestimonialPersistence(db),
