@@ -20,6 +20,8 @@ function exploration(
     concepts: [],
     startedOn: "2025-02-01",
     endedOn: null,
+    selectedForHomepage: false,
+    homepagePosition: null,
     position: 0,
     technologies: [],
     caseStudy: null,
@@ -89,7 +91,7 @@ describe("toExplorationRows", () => {
     expect(row?.caseStudy).toBeNull();
   });
 
-  it("carries the case study's role and Markdown body under its own anchor", () => {
+  it("links an exploration with a case study to the case study's own page", () => {
     const [row] = toExplorationRows([
       exploration("local-agent", "built", {
         caseStudy: {
@@ -97,17 +99,14 @@ describe("toExplorationRows", () => {
           exploration: "local-agent",
           role: "Sole engineer",
           body: "## Approach\n\nA fictional account.",
+          figures: [],
           createdAt: STAMP,
           updatedAt: STAMP,
         },
       }),
     ]);
 
-    expect(row?.caseStudy).toEqual({
-      anchor: "exploration-local-agent--case-study",
-      role: "Sole engineer",
-      body: "## Approach\n\nA fictional account.",
-    });
+    expect(row?.caseStudy).toEqual({ href: "/case-studies/explorations/local-agent" });
   });
 
   it("keeps the stored status of a designed or tested exploration with a case study", () => {
@@ -116,6 +115,7 @@ describe("toExplorationRows", () => {
       exploration: "x",
       role: "Sole engineer",
       body: "Shipped to production for a client.",
+      figures: [],
       createdAt: STAMP,
       updatedAt: STAMP,
     };

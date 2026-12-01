@@ -73,6 +73,7 @@ describe("the current-focus API", () => {
       endedOn: null,
       links: [],
       selectedForHomepage: false,
+      homepagePosition: null,
       position: 0,
       technologies: [],
     };

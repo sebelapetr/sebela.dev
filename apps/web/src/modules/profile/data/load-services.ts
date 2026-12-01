@@ -1,5 +1,7 @@
 import type { ApiClient, Person, Service } from "@sebela/api-client";
 
+import type { CaseStudyTarget } from "../../_shared";
+
 /** The content of the services page, all of it from the API. */
 export interface ServicesContent {
   readonly name: string;
@@ -15,6 +17,8 @@ export interface ServicesContent {
    * the profile has none.
    */
   readonly note: string | null;
+  /** The projects, then the explorations, that have a case study; possibly none. */
+  readonly caseStudies: readonly CaseStudyTarget[];
 }
 
 /**
@@ -34,9 +38,10 @@ export interface LoadServicesOptions {
 const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
- * Reads the services page's content from the API's public routes: the person and the services,
- * uncached and limited in time. A person that does not exist makes the page missing; a failed
- * read of either makes the whole content unavailable, never a page without its services.
+ * Reads the services page's content from the API's public routes: the person, the services and
+ * the project and exploration lists (for the case studies the evidence links to), uncached and
+ * limited in time. A person that does not exist makes the page missing; a failed read of any makes
+ * the whole content unavailable, never a page without its services or their case studies.
  */
 export async function loadServices(
   client: ApiClient,
@@ -46,14 +51,22 @@ export async function loadServices(
   const init = () => ({ cache: "no-store" as const, signal: AbortSignal.timeout(timeoutMs) });
 
   try {
-    const [personRead, servicesRead] = await Promise.all([
+    const [personRead, servicesRead, projectsRead, explorationsRead] = await Promise.all([
       client.GET("/v1/person", init()),
       client.GET("/v1/services", init()),
+      client.GET("/v1/projects", init()),
+      client.GET("/v1/explorations", init()),
     ]);
     if (personRead.data === undefined) {
       return personRead.response.status === 404 ? { status: "missing" } : { status: "unavailable" };
     }
-    if (servicesRead.data === undefined) return { status: "unavailable" };
+    if (
+      servicesRead.data === undefined ||
+      projectsRead.data === undefined ||
+      explorationsRead.data === undefined
+    ) {
+      return { status: "unavailable" };
+    }
     const person = personRead.data;
     return {
       status: "ready",
@@ -64,6 +77,14 @@ export async function loadServices(
         services: servicesRead.data,
         collaborationSteps: person.collaborationSteps,
         note: person.servicesNote,
+        caseStudies: [
+          ...projectsRead.data
+            .filter((project) => project.caseStudy !== null)
+            .map((project) => ({ kind: "project" as const, slug: project.slug })),
+          ...explorationsRead.data
+            .filter((exploration) => exploration.caseStudy !== null)
+            .map((exploration) => ({ kind: "exploration" as const, slug: exploration.slug })),
+        ],
       },
     };
   } catch {

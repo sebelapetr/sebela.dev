@@ -30,6 +30,7 @@ const projectColumns = {
   endedOn: projects.endedOn,
   links: projects.links,
   selectedForHomepage: projects.selectedForHomepage,
+  homepagePosition: projects.homepagePosition,
   position: projects.position,
   coverId: projects.coverId,
   createdAt: projects.createdAt,

@@ -18,17 +18,18 @@ import { toExplorationRows } from "../data/explorations";
 import { toTechnologyGroups } from "../data/technologies";
 import { TECHNOLOGY_LOGO_KEYS } from "../data/technology-logos";
 import { toTimelineEntries } from "../data/timeline";
-import { deepLinkIndex } from "../stores/deep-link";
+import { deepLinkIndex, movedLinks } from "../stores/deep-link";
 import { DisclosuresProvider } from "../stores/disclosures";
 import { ExperienceStructuredData } from "../../seo";
 
 /**
  * The experience page: the person's headline and length of career, the CV's actions (the PDF's
  * download and its date when there is one, and the live CV), every published experience on one
- * timeline in the API's order with its projects and case studies, then the independent R&D, the
- * engineering focus topics, the technologies and the education, each left out when there is
- * nothing to show. A link to an experience, a project, a case study, an exploration or a
- * technology group opens what encloses it. Without experiences the page says so.
+ * timeline in the API's order with its projects and the links to their case studies' own pages,
+ * then the independent R&D, the engineering focus topics, the technologies and the education, each
+ * left out when there is nothing to show. A link to an experience, a project, an exploration or a
+ * technology group opens what encloses it; a case study's old anchor goes on to its own page.
+ * Without experiences the page says so.
  */
 export function ExperienceTemplate({ content }: { readonly content: ExperienceContent }) {
   const entries = toTimelineEntries(content.experiences, content.logos, content.authorPhotos);
@@ -61,6 +62,7 @@ export function ExperienceTemplate({ content }: { readonly content: ExperienceCo
         </header>
         <DisclosuresProvider
           index={deepLinkIndex({ timeline: entries, explorations, technologies })}
+          moved={movedLinks({ timeline: entries, explorations, technologies })}
           initiallyOpen={entries.filter((entry) => entry.current).map((entry) => entry.anchor)}
         >
           {entries.length === 0 ? (

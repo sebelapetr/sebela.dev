@@ -94,6 +94,7 @@ describe("the service API", () => {
         endedOn: null,
         links: [],
         selectedForHomepage: false,
+        homepagePosition: null,
         position,
         technologies: [],
       });
@@ -110,6 +111,8 @@ describe("the service API", () => {
         position,
         technologies: [],
         topics: [],
+        selectedForHomepage: false,
+        homepagePosition: null,
       });
     }
   });

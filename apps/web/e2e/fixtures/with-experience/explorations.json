@@ -7,6 +7,8 @@
     "concepts": ["Grounded answers", "Refusal on missing evidence"],
     "startedOn": "2024-10-01",
     "endedOn": "2025-01-31",
+    "selectedForHomepage": true,
+    "homepagePosition": 1,
     "position": 0,
     "technologies": ["python", "evals"]
   },
@@ -18,8 +20,14 @@
     "concepts": ["Chunk size", "Retrieval recall"],
     "startedOn": "2024-05-01",
     "endedOn": "2024-06-30",
+    "selectedForHomepage": true,
+    "homepagePosition": 4,
     "position": 1,
-    "technologies": ["retrieval"]
+    "technologies": ["retrieval"],
+    "caseStudy": {
+      "role": "Sole builder",
+      "body": "## Setup\n\nOne **fictional** question set, two ways to cut the same documents into chunks.\n\n## Results\n\n| Strategy | Chunk size | Recall |\n| --- | ---: | ---: |\n| Fixed windows | 512 tokens | 0.71 |\n| Section-aware | varies | 0.84 |\n\n## What it shows\n\nOn this question set, cutting along sections found the right passage more often."
+    }
   },
   {
     "slug": "tool-scopes",

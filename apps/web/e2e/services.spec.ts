@@ -6,7 +6,8 @@ import { startApi, startWebsite, type Started } from "./stack";
 // Fixture values (e2e/fixtures/with-experience/services.json and person.json): three fictional
 // offers in their stored order. The first links two projects, one inside an experience that is
 // closed on load, and a page the site does not have; the second has no evidence; the third links a
-// built and a designed exploration and the independent R&D block.
+// built and a designed exploration and the independent R&D block. Clinic scheduling and Tool scopes
+// have a case study (projects.json, explorations.json); Ledger importer and Answer checker do not.
 const services = [
   { number: "01", anchor: "service-process-automation", name: "Process automation" },
   { number: "02", anchor: "service-custom-software", name: "Custom software" },
@@ -117,14 +118,18 @@ test.describe("services page read from the API", () => {
 
     // Projects: career work, each to its own anchor.
     const projects = part(page, "service-process-automation", "Projects");
-    await expect(projects.getByRole("link", { name: "Clinic scheduling" })).toHaveAttribute(
-      "href",
-      "/experience#project-clinic-scheduling",
-    );
+    await expect(
+      projects.getByRole("link", { name: "Clinic scheduling", exact: true }),
+    ).toHaveAttribute("href", "/experience#project-clinic-scheduling");
     await expect(projects.getByRole("link", { name: "Ledger importer" })).toHaveAttribute(
       "href",
       "/experience#project-ledger-importer",
     );
+    // A project with a case study leads to its page with the teaser; one without has none.
+    await expect(
+      projects.getByRole("link", { name: "Read the case study: Clinic scheduling" }),
+    ).toHaveAttribute("href", "/case-studies/projects/clinic-scheduling");
+    await expect(projects.getByRole("link", { name: /^Read the case study/ })).toHaveCount(1);
     // A page the site does not have is never linked.
     await expect(page.locator('main a[href="/projects"]')).toHaveCount(0);
     await expect(item(page, "service-process-automation")).not.toContainText("See also");
@@ -151,19 +156,36 @@ test.describe("services page read from the API", () => {
     await expect(rd).toContainText("Built");
     await expect(rd).toContainText("Implemented and working");
     await expect(rd).not.toContainText("Tool scopes");
+    await expect(rd.getByRole("link", { name: /^Read the case study/ })).toHaveCount(0);
     // Designed work is planned only, never presented as evidence.
     const planned = part(page, "service-ai-integration", "Planned, not built");
-    await expect(planned.getByRole("link", { name: "Tool scopes" })).toHaveAttribute(
+    await expect(planned.getByRole("link", { name: "Tool scopes", exact: true })).toHaveAttribute(
       "href",
       "/experience#exploration-tool-scopes",
     );
     await expect(planned).toContainText("Designed");
     await expect(planned).toContainText("Unimplemented design, planned or architected only");
+    // Planned work with a case study leads to it too, still listed only as planned.
+    await expect(
+      planned.getByRole("link", { name: "Read the case study: Tool scopes" }),
+    ).toHaveAttribute("href", "/case-studies/explorations/tool-scopes");
     await expect(
       part(page, "service-ai-integration", "See also").getByRole("link", {
         name: "Independent R&D",
       }),
     ).toHaveAttribute("href", "/experience#independent-rd");
+  });
+
+  test("follows a case-study teaser in the evidence to the case study's page", async ({ page }) => {
+    await page.goto(`${website.url}/services`);
+    await hydrated(page);
+
+    await part(page, "service-process-automation", "Projects")
+      .getByRole("link", { name: "Read the case study: Clinic scheduling" })
+      .click();
+
+    await expect(page).toHaveURL(`${website.url}/case-studies/projects/clinic-scheduling`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Clinic scheduling");
   });
 
   test("shows how a collaboration runs and the honest note on practice and focus", async ({
@@ -199,7 +221,7 @@ test.describe("services page read from the API", () => {
     await page.goto(`${website.url}/services`);
     await hydrated(page);
     await part(page, "service-process-automation", "Projects")
-      .getByRole("link", { name: "Clinic scheduling" })
+      .getByRole("link", { name: "Clinic scheduling", exact: true })
       .click();
     await expect(page).toHaveURL(/\/experience#project-clinic-scheduling$/u);
     // Pinecrest's senior role is closed on load; the link opens it around the project.
@@ -218,7 +240,7 @@ test.describe("services page read from the API", () => {
     await page.goto(`${website.url}/services`);
     await hydrated(page);
     await part(page, "service-ai-integration", "Planned, not built")
-      .getByRole("link", { name: "Tool scopes" })
+      .getByRole("link", { name: "Tool scopes", exact: true })
       .click();
     await expect(page).toHaveURL(/\/experience#exploration-tool-scopes$/u);
     const target = item(page, "exploration-tool-scopes");
@@ -257,7 +279,7 @@ test.describe("services page read from the API", () => {
     await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
     await page.keyboard.press("Enter");
     const names: string[] = [];
-    for (let step = 0; step < 7; step += 1) {
+    for (let step = 0; step < 9; step += 1) {
       await page.keyboard.press("Tab");
       names.push(
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.innerText ?? ""),
@@ -265,10 +287,12 @@ test.describe("services page read from the API", () => {
     }
     expect(names.map((name) => name.trim())).toEqual([
       "Clinic scheduling",
+      "Read the case study",
       "Ledger importer",
       "Answer checker",
       "Independent R&D",
       "Tool scopes",
+      "Read the case study",
       "Get in touch",
       "Built in public with an agentic engineering workflow",
     ]);

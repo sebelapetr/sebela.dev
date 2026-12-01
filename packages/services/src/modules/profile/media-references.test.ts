@@ -63,6 +63,7 @@ const project: ProjectCreate = {
   endedOn: null,
   links: [],
   selectedForHomepage: false,
+  homepagePosition: null,
   position: 0,
   technologies: [],
   coverId: null,

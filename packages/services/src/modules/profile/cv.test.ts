@@ -56,6 +56,8 @@ const exploration: ExplorationCreate = {
   position: 0,
   technologies: ["typescript"],
   topics: ["agents"],
+  selectedForHomepage: false,
+  homepagePosition: null,
 };
 
 const technology = (

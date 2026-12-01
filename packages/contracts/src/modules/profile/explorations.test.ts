@@ -23,6 +23,8 @@ const agentLab = {
   startedOn: "2025-02-01",
   endedOn: "2025-06-30",
   position: 2,
+  selectedForHomepage: false,
+  homepagePosition: null,
   technologies: ["typescript", "postgres"],
   topics: ["agents", "rag"],
 };
@@ -75,6 +77,8 @@ describe("ExplorationCreateSchema", () => {
       ...minimal,
       endedOn: null,
       concepts: [],
+      selectedForHomepage: false,
+      homepagePosition: null,
       technologies: [],
       topics: [],
     });
@@ -154,6 +158,47 @@ describe("ExplorationCreateSchema", () => {
   });
 });
 
+describe("ExplorationCreateSchema homepage selection", () => {
+  it.each(["built", "tested"] as const)(
+    "accepts selecting a %s exploration with a homepage position",
+    (status) => {
+      const selected = { ...agentLab, status, selectedForHomepage: true, homepagePosition: 1 };
+      expect(ExplorationCreateSchema.parse(selected)).toMatchObject({
+        selectedForHomepage: true,
+        homepagePosition: 1,
+      });
+    },
+  );
+
+  it("refuses selecting a designed exploration and names the selection", () => {
+    const result = ExplorationCreateSchema.safeParse({
+      ...agentLab,
+      status: "designed",
+      selectedForHomepage: true,
+    });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["selectedForHomepage"]]);
+  });
+
+  it("accepts a designed exploration that is not selected", () => {
+    expect(
+      ExplorationCreateSchema.parse({
+        ...agentLab,
+        status: "designed",
+        selectedForHomepage: false,
+      }),
+    ).toMatchObject({ status: "designed", selectedForHomepage: false });
+  });
+
+  it.each([
+    ["a selection that is not a boolean", { ...agentLab, selectedForHomepage: "yes" }],
+    ["a negative homepage position", { ...agentLab, homepagePosition: -1 }],
+    ["a fractional homepage position", { ...agentLab, homepagePosition: 0.5 }],
+    ["a homepage position that is not a number", { ...agentLab, homepagePosition: "1" }],
+  ])("rejects %s", (_, input) => {
+    expect(ExplorationCreateSchema.safeParse(input).success).toBe(false);
+  });
+});
+
 describe("ExplorationUpdateSchema", () => {
   it("accepts a partial change without filling other fields", () => {
     expect(ExplorationUpdateSchema.parse({ status: "built" })).toEqual({ status: "built" });
@@ -176,9 +221,36 @@ describe("ExplorationUpdateSchema", () => {
     expect(ExplorationUpdateSchema.parse({ endedOn: null })).toEqual({ endedOn: null });
   });
 
+  it("accepts selecting, ordering and clearing the homepage position on their own", () => {
+    expect(ExplorationUpdateSchema.parse({ selectedForHomepage: true })).toEqual({
+      selectedForHomepage: true,
+    });
+    expect(ExplorationUpdateSchema.parse({ homepagePosition: 3 })).toEqual({
+      homepagePosition: 3,
+    });
+    expect(ExplorationUpdateSchema.parse({ homepagePosition: null })).toEqual({
+      homepagePosition: null,
+    });
+  });
+
+  it("accepts unselecting the exploration while it becomes designed", () => {
+    expect(
+      ExplorationUpdateSchema.parse({ status: "designed", selectedForHomepage: false }),
+    ).toEqual({ status: "designed", selectedForHomepage: false });
+  });
+
+  it("refuses selecting it as designed in one change and names the selection", () => {
+    const result = ExplorationUpdateSchema.safeParse({
+      status: "designed",
+      selectedForHomepage: true,
+    });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["selectedForHomepage"]]);
+  });
+
   it.each([
     ["an empty change", {}],
     ["a change of the slug", { slug: "renamed" }],
+    ["clearing the selection", { selectedForHomepage: null }],
     ["clearing the status", { status: null }],
     ["an unknown status", { status: "delivered" }],
     ["clearing the start", { startedOn: null }],

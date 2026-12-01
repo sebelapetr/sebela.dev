@@ -2,7 +2,13 @@ import type { Experience, Project } from "@sebela/api-client";
 
 import type { ImageMedia } from "../../profile";
 
-import { anchorId, experienceKindLabel, formatPeriod, plainText } from "../../_shared";
+import {
+  anchorId,
+  caseStudyHref,
+  experienceKindLabel,
+  formatPeriod,
+  plainText,
+} from "../../_shared";
 
 export type ExperienceKind = Experience["kind"];
 
@@ -16,14 +22,10 @@ export interface TimelineTestimonial {
   readonly authorPhoto: ImageMedia | null;
 }
 
-/** A project's case study: the person's own role and the long-form account. */
+/** A project's case study, read on its own page; the timeline shows only the teaser link. */
 export interface TimelineCaseStudy {
-  /** The stable anchor of the case study, `case-study-<project slug>`. */
-  readonly anchor: string;
-  /** Plain text: the person's own contribution, for example `Lead engineer`. */
-  readonly role: string;
-  /** Markdown: the long-form account. */
-  readonly body: string;
+  /** The case study's own page, `/case-studies/projects/<project slug>`. */
+  readonly href: string;
 }
 
 /** One project inside its experience. */
@@ -172,11 +174,7 @@ function toTimelineProject(project: Project): TimelineProject {
     caseStudy:
       project.caseStudy === null
         ? null
-        : {
-            anchor: anchorId({ kind: "case-study", project: project.slug }),
-            role: project.caseStudy.role,
-            body: project.caseStudy.body,
-          },
+        : { href: caseStudyHref({ kind: "project", slug: project.slug }) },
   };
 }
 

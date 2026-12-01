@@ -399,7 +399,7 @@ export interface paths {
         put?: never;
         /**
          * Create the case study of a project
-         * @description Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written.
+         * @description Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt text and a caption.
          */
         post: operations["createCaseStudy"];
         /**
@@ -411,7 +411,7 @@ export interface paths {
         head?: never;
         /**
          * Update the case study of a project
-         * @description Changes only the fields sent; the project it belongs to cannot change.
+         * @description Changes only the fields sent; the project it belongs to cannot change. A sent `figures` list replaces every figure; the figure references of the body are checked against the stored case study merged with the changes.
          */
         patch: operations["updateCaseStudy"];
         trace?: never;
@@ -431,7 +431,7 @@ export interface paths {
         put?: never;
         /**
          * Create an exploration
-         * @description Stores the exploration and its technology and topic links together or not at all. The technologies and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
+         * @description Stores the exploration and its technology and topic links together or not at all. The technologies and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict. A `built` or `tested` exploration may be selected for the homepage's Selected work at a `homepagePosition` shared with the projects; a selected `designed` one is refused on `selectedForHomepage`.
          */
         post: operations["createExploration"];
         delete?: never;
@@ -460,7 +460,7 @@ export interface paths {
         head?: never;
         /**
          * Update an exploration
-         * @description Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`, `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The period is checked against the stored start or end.
+         * @description Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`, `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The period is checked against the stored start or end, and the homepage selection against the stored status: a write that would leave a `designed` exploration selected is refused on `selectedForHomepage`, never unselected silently.
          */
         patch: operations["updateExploration"];
         trace?: never;
@@ -480,7 +480,7 @@ export interface paths {
         put?: never;
         /**
          * Create the case study of an exploration
-         * @description Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written.
+         * @description Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt text and a caption.
          */
         post: operations["createExplorationCaseStudy"];
         /**
@@ -492,7 +492,7 @@ export interface paths {
         head?: never;
         /**
          * Update the case study of an exploration
-         * @description Changes only the fields sent; the exploration it belongs to cannot change.
+         * @description Changes only the fields sent; the exploration it belongs to cannot change. A sent `figures` list replaces every figure; the figure references of the body are checked against the stored case study merged with the changes.
          */
         patch: operations["updateExplorationCaseStudy"];
         trace?: never;
@@ -1906,6 +1906,11 @@ export interface components {
              * @default false
              */
             selectedForHomepage?: boolean;
+            /**
+             * @description Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage.
+             * @default null
+             */
+            homepagePosition?: number | null;
             /** @description Ascending order within the owning experience; ties are ordered by slug. */
             position: number;
             /**
@@ -1948,6 +1953,8 @@ export interface components {
             links?: components["schemas"]["ProjectLink"][];
             /** @description Whether the project is selected for the homepage. */
             selectedForHomepage?: boolean;
+            /** @description Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage. */
+            homepagePosition?: number | null;
             /** @description Ascending order within the owning experience; ties are ordered by slug. */
             position?: number;
             /** @description The identifier of the project's cover, an uploaded image. */
@@ -1995,12 +2002,37 @@ export interface components {
             role: string;
             /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
             body: string;
+            /**
+             * @description The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown.
+             * @default []
+             */
+            figures?: components["schemas"]["CaseStudyFigure"][];
+        };
+        CaseStudyFigure: {
+            /** @description The figure's name within its case study, for example `route-map`; the body refers to it as `![](figure:route-map)` on a line of its own. */
+            key: string;
+            /**
+             * Format: uuid
+             * @description The identifier of the figure, an uploaded image.
+             */
+            imageId: string;
+            /**
+             * @description The identifier of an uploaded image shown instead in the dark theme, or `null` to show the same image in both themes.
+             * @default null
+             */
+            imageDarkId?: string | null;
+            /** @description What the image shows, for readers who cannot see it. */
+            alt: string;
+            /** @description The visible caption under the image. Plain text. */
+            caption: string;
         };
         CaseStudyUpdate: {
             /** @description The person's own role in the project or exploration, as plain text, for example `Lead engineer`. */
             role?: string;
             /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
             body?: string;
+            /** @description The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown. */
+            figures?: components["schemas"]["CaseStudyFigure"][];
         };
         ExplorationCreate: {
             /** @description The stable, unique address of the record, for example `northwind-freight`. */
@@ -2030,6 +2062,16 @@ export interface components {
             endedOn?: string | null;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position: number;
+            /**
+             * @description Whether the exploration is shown in the homepage's Selected work beside the selected projects. Only a `built` or `tested` exploration can be selected; a designed one is refused, so unselect it before or while its status becomes `designed`.
+             * @default false
+             */
+            selectedForHomepage?: boolean;
+            /**
+             * @description Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage.
+             * @default null
+             */
+            homepagePosition?: number | null;
             /**
              * @description Slugs of existing technologies, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged.
              * @default []
@@ -2061,6 +2103,10 @@ export interface components {
             endedOn?: string | null;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position?: number;
+            /** @description Whether the exploration is shown in the homepage's Selected work beside the selected projects. Only a `built` or `tested` exploration can be selected; a designed one is refused, so unselect it before or while its status becomes `designed`. */
+            selectedForHomepage?: boolean;
+            /** @description Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage. */
+            homepagePosition?: number | null;
             /** @description Slugs of existing technologies, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged. */
             technologies?: string[];
             /** @description Slugs of existing topics, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged. */
@@ -3011,6 +3057,8 @@ export interface components {
             links: components["schemas"]["ProjectLink"][];
             /** @description Whether the project is selected for the homepage. */
             selectedForHomepage: boolean;
+            /** @description Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage. */
+            homepagePosition: number | null;
             /** @description Ascending order within the owning experience; ties are ordered by slug. */
             position: number;
             /** @description The identifier of the project's cover, an uploaded image. */
@@ -3033,6 +3081,8 @@ export interface components {
             role: string;
             /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
             body: string;
+            /** @description The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown. */
+            figures: components["schemas"]["CaseStudyFigureOutput"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -3090,6 +3140,10 @@ export interface components {
             endedOn: string | null;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position: number;
+            /** @description Whether the exploration is shown in the homepage's Selected work beside the selected projects. Only a `built` or `tested` exploration can be selected; a designed one is refused, so unselect it before or while its status becomes `designed`. */
+            selectedForHomepage: boolean;
+            /** @description Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage. */
+            homepagePosition: number | null;
             /** @description The linked technologies, in their intended order. */
             technologies: components["schemas"]["Technology"][];
             /** @description The linked topics, in their intended order. */
@@ -3110,6 +3164,8 @@ export interface components {
             role: string;
             /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
             body: string;
+            /** @description The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown. */
+            figures: components["schemas"]["CaseStudyFigureOutput"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -4212,6 +4268,24 @@ export interface components {
             export: "allowed" | "refused";
             /** Format: date-time */
             expiresAt: string;
+        };
+        CaseStudyFigureOutput: {
+            /** @description The figure's name within its case study, for example `route-map`; the body refers to it as `![](figure:route-map)` on a line of its own. */
+            key: string;
+            /**
+             * Format: uuid
+             * @description The identifier of the figure, an uploaded image.
+             */
+            imageId: string;
+            /**
+             * @description The identifier of an uploaded image shown instead in the dark theme, or `null` to show the same image in both themes.
+             * @default null
+             */
+            imageDarkId: string | null;
+            /** @description What the image shows, for readers who cannot see it. */
+            alt: string;
+            /** @description The visible caption under the image. Plain text. */
+            caption: string;
         };
         ChatBlockOutput: {
             /** @constant */

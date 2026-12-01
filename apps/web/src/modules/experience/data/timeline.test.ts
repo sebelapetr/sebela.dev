@@ -81,6 +81,7 @@ function project(overrides: Partial<Project> = {}): Project {
     endedOn: "2023-01-31",
     links: [],
     selectedForHomepage: false,
+    homepagePosition: null,
     position: 0,
     coverId: null,
     technologies: [
@@ -109,6 +110,7 @@ function caseStudy(overrides: Partial<CaseStudy> = {}): CaseStudy {
     project: "fictional-route-planner",
     role: "Lead engineer",
     body: "## Approach\n\nA **fictional** account.",
+    figures: [],
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,
@@ -413,15 +415,13 @@ describe("toTimelineEntries", () => {
       expect(entry?.projects[0]?.period).toBe("May 2nd, 2022 – present");
     });
 
-    it("gives a project with a case study the case study's own anchor, role and account", () => {
+    it("links a project with a case study to the case study's own page", () => {
       const [entry] = toTimelineEntries([
         experience({ projects: [project({ caseStudy: caseStudy() })] }),
       ]);
 
       expect(entry?.projects[0]?.caseStudy).toEqual({
-        anchor: "case-study-fictional-route-planner",
-        role: "Lead engineer",
-        body: "## Approach\n\nA **fictional** account.",
+        href: "/case-studies/projects/fictional-route-planner",
       });
     });
 

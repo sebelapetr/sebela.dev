@@ -8,6 +8,8 @@
     "startedOn": "2024-10-01",
     "endedOn": "2025-01-31",
     "position": 0,
+    "selectedForHomepage": true,
+    "homepagePosition": 1,
     "technologies": ["python", "langgraph"],
     "topics": ["retrieval", "guardrails"],
     "caseStudy": {

@@ -276,6 +276,50 @@ describe("describe", () => {
   });
 });
 
+describe("selected work and case-study figures", () => {
+  interface Description {
+    create: { properties: Record<string, unknown> };
+    update: { properties: Record<string, unknown> };
+    relationships: { field: string; target: string; rule: string }[];
+    notes: string[];
+  }
+
+  const described = async (entity: string) => {
+    const { client } = await open();
+    return (await call(client, "describe", { entity })).json as Description;
+  };
+
+  it.each(["case-study", "exploration-case-study"])(
+    "describes the figures of a %s, their media and how the body shows them",
+    async (entity) => {
+      const description = await described(entity);
+
+      expect(description.create.properties).toHaveProperty("figures");
+      expect(description.update.properties).toHaveProperty("figures");
+      expect(description.relationships.map(({ field, target }) => ({ field, target }))).toEqual(
+        expect.arrayContaining([{ field: "figures", target: "media" }]),
+      );
+      expect(description.notes.join(" ")).toContain("![](figure:");
+    },
+  );
+
+  it("describes the homepage selection of an exploration and that designed work is refused", async () => {
+    const description = await described("exploration");
+
+    expect(description.create.properties).toHaveProperty("selectedForHomepage");
+    expect(description.create.properties).toHaveProperty("homepagePosition");
+    expect(description.notes.join(" ")).toMatch(/designed/);
+    expect(description.notes.join(" ")).toMatch(/homepagePosition/);
+  });
+
+  it("describes a project's homepage position as shared with the explorations", async () => {
+    const description = await described("project");
+
+    expect(description.create.properties).toHaveProperty("homepagePosition");
+    expect(description.notes.join(" ")).toMatch(/homepagePosition/);
+  });
+});
+
 describe("constrained arguments (D10)", () => {
   it("refuses private or unknown entities, paths and query operators before any content call", async () => {
     const { client, api } = await open();

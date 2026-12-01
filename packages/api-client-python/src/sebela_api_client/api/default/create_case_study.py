@@ -113,7 +113,8 @@ def sync_detailed(
 
      Stores the case study of the existing project named in the path. A project has at most one case
     study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as
-    written.
+    written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt
+    text and a caption.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -155,7 +156,8 @@ def sync(
 
      Stores the case study of the existing project named in the path. A project has at most one case
     study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as
-    written.
+    written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt
+    text and a caption.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -192,7 +194,8 @@ async def asyncio_detailed(
 
      Stores the case study of the existing project named in the path. A project has at most one case
     study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as
-    written.
+    written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt
+    text and a caption.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -232,7 +235,8 @@ async def asyncio(
 
      Stores the case study of the existing project named in the path. A project has at most one case
     study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as
-    written.
+    written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt
+    text and a caption.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.

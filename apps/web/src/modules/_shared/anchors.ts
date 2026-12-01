@@ -108,3 +108,18 @@ export function diaryHref(date?: string): string {
   const diary = roadmapRoutes.diary;
   return date === undefined ? diary : `${diary}/${encodeURIComponent(date)}`;
 }
+
+/** The record a case study explains: a project or an exploration, by its slug. */
+export interface CaseStudyTarget {
+  readonly kind: "project" | "exploration";
+  readonly slug: string;
+}
+
+/**
+ * The address of a case study's own page, `/case-studies/projects/<slug>` or
+ * `/case-studies/explorations/<slug>`. The slug stays inside its own path segment.
+ */
+export function caseStudyHref(target: CaseStudyTarget): string {
+  const kind = target.kind === "project" ? "projects" : "explorations";
+  return `${routes.caseStudies}/${kind}/${encodeURIComponent(target.slug)}`;
+}

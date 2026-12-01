@@ -17,7 +17,7 @@ import { ServicesStructuredData } from "../../seo";
  * without services the page says so.
  */
 export function ServicesTemplate({ content }: { readonly content: ServicesContent }) {
-  const rows = toServiceRows(content.services);
+  const rows = toServiceRows(content.services, content.caseStudies);
   const steps = toCollaborationSteps(content.collaborationSteps);
   return (
     <>

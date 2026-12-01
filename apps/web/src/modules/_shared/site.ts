@@ -17,6 +17,8 @@ export const routes = {
   ask: "/ask",
   /** What personal data the website processes; linked from the footer and the chat. */
   privacy: "/privacy",
+  /** The case studies' own pages live below it, by kind: `projects/<slug>`, `explorations/<slug>`. */
+  caseStudies: "/case-studies",
 } as const;
 
 /** The AI Engineering Roadmap's own pages below the overview, besides its areas, modules and books. */

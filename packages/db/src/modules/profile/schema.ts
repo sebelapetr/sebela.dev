@@ -243,6 +243,7 @@ export const projects = profileSchema.table(
     endedOn: date("ended_on", { mode: "string" }),
     links: jsonb("links").$type<ProjectLinkRecord[]>().notNull().default([]),
     selectedForHomepage: boolean("selected_for_homepage").notNull().default(false),
+    homepagePosition: integer("homepage_position"),
     position: integer("position").notNull(),
     coverId: uuid("cover_id").references(() => media.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -251,6 +252,7 @@ export const projects = profileSchema.table(
   (table) => [
     index("projects_experience_id_index").on(table.experienceId),
     check("projects_position_not_negative", sql`${table.position} >= 0`),
+    check("projects_homepage_position_not_negative", sql`${table.homepagePosition} >= 0`),
     check(
       "projects_period_is_ordered",
       sql`${table.endedOn} IS NULL OR ${table.endedOn} >= ${table.startedOn}`,
@@ -308,6 +310,35 @@ export const caseStudies = profileSchema.table(
   ],
 );
 
+/** The check that keeps a `designed` exploration out of the homepage's Selected work. */
+export const EXPLORATION_DESIGNED_NOT_SELECTED = "explorations_designed_not_selected";
+
+/**
+ * The figures of a case study in their order: images from the site's media, each with an
+ * optional dark-theme variant. They disappear with their case study; media a figure uses cannot
+ * be deleted. A key appears once per case study.
+ */
+export const caseStudyFigures = profileSchema.table(
+  "case_study_figures",
+  {
+    caseStudyId: uuid("case_study_id")
+      .notNull()
+      .references(() => caseStudies.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    position: integer("position").notNull(),
+    imageId: uuid("image_id")
+      .notNull()
+      .references(() => media.id),
+    imageDarkId: uuid("image_dark_id").references(() => media.id),
+    alt: text("alt").notNull(),
+    caption: text("caption").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.caseStudyId, table.key] }),
+    check("case_study_figures_position_not_negative", sql`${table.position} >= 0`),
+  ],
+);
+
 /** How far an exploration got; the database stores nothing else. */
 export const explorationStatus = profileSchema.enum("exploration_status", [
   "built",
@@ -318,7 +349,7 @@ export const explorationStatus = profileSchema.enum("exploration_status", [
 /**
  * Explorations: independent work outside the career timeline, with an honest status. They refer
  * to no experience and no project. A missing end marks an ongoing exploration, and the database
- * refuses an end before the start.
+ * refuses an end before the start. A `designed` exploration is never selected for the homepage.
  */
 export const explorations = profileSchema.table(
   "explorations",
@@ -332,11 +363,18 @@ export const explorations = profileSchema.table(
     startedOn: date("started_on", { mode: "string" }).notNull(),
     endedOn: date("ended_on", { mode: "string" }),
     position: integer("position").notNull(),
+    selectedForHomepage: boolean("selected_for_homepage").notNull().default(false),
+    homepagePosition: integer("homepage_position"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     check("explorations_position_not_negative", sql`${table.position} >= 0`),
+    check("explorations_homepage_position_not_negative", sql`${table.homepagePosition} >= 0`),
+    check(
+      EXPLORATION_DESIGNED_NOT_SELECTED,
+      sql`NOT (${table.selectedForHomepage} AND ${table.status} = 'designed')`,
+    ),
     check(
       "explorations_period_is_ordered",
       sql`${table.endedOn} IS NULL OR ${table.endedOn} >= ${table.startedOn}`,

@@ -7,12 +7,15 @@ import { createTemporaryDatabase, type TemporaryDatabase } from "../../testing.j
 import {
   createProfilePersistence,
   type ExplorationFields,
+  type ExplorationHomepage,
   type ExplorationRelations,
   type ExplorationStatus,
   type ProfilePersistence,
 } from "./index.js";
 
-type ExplorationInput = ExplorationFields & ExplorationRelations & { slug: string };
+type ExplorationInput = ExplorationFields &
+  Partial<ExplorationHomepage> &
+  ExplorationRelations & { slug: string };
 
 const agentLab: ExplorationInput = {
   slug: "agent-lab",
@@ -238,6 +241,97 @@ describe("exploration persistence", () => {
         connection.db.execute(
           sql`INSERT INTO profile.explorations (slug, name, summary, status, started_on, position)
               VALUES ('rogue', 'Rogue', 'x', 'shipped', '2025-01-01', 0)`,
+        ),
+      ).rejects.toThrow();
+      expect(await count("explorations")).toBe(0);
+    });
+  });
+
+  describe("homepage selection", () => {
+    it("stores an unselected exploration without a homepage position by default", async () => {
+      await profile.createExploration(agentLab);
+
+      await expect(profile.findExploration("agent-lab")).resolves.toMatchObject({
+        selectedForHomepage: false,
+        homepagePosition: null,
+      });
+    });
+
+    it.each(["built", "tested"] as const)(
+      "selects a %s exploration with its homepage position",
+      async (status) => {
+        await expect(
+          profile.createExploration(
+            exploration("agent-lab", 0, { status, selectedForHomepage: true, homepagePosition: 2 }),
+          ),
+        ).resolves.toMatchObject({
+          ok: true,
+          exploration: { status, selectedForHomepage: true, homepagePosition: 2 },
+        });
+      },
+    );
+
+    it("refuses to create a selected designed exploration and writes nothing", async () => {
+      await expect(
+        profile.createExploration(
+          exploration("agent-lab", 0, { status: "designed", selectedForHomepage: true }),
+        ),
+      ).resolves.toEqual({ ok: false, reason: "designed_selected" });
+      expect(await count("explorations")).toBe(0);
+    });
+
+    it("refuses to select a stored designed exploration and changes nothing", async () => {
+      await profile.createExploration(exploration("agent-lab", 0, { status: "designed" }));
+
+      await expect(
+        profile.updateExploration("agent-lab", { selectedForHomepage: true, name: "Renamed" }),
+      ).resolves.toEqual({ ok: false, reason: "designed_selected" });
+      await expect(profile.findExploration("agent-lab")).resolves.toMatchObject({
+        name: "Agent lab",
+        selectedForHomepage: false,
+      });
+    });
+
+    it("refuses to make a selected exploration designed, and allows it once unselected", async () => {
+      await profile.createExploration(
+        exploration("agent-lab", 0, { status: "built", selectedForHomepage: true }),
+      );
+
+      await expect(profile.updateExploration("agent-lab", { status: "designed" })).resolves.toEqual(
+        { ok: false, reason: "designed_selected" },
+      );
+      await expect(
+        profile.updateExploration("agent-lab", { status: "designed", selectedForHomepage: false }),
+      ).resolves.toMatchObject({
+        ok: true,
+        exploration: { status: "designed", selectedForHomepage: false },
+      });
+    });
+
+    it("changes and clears the homepage position", async () => {
+      await profile.createExploration(exploration("agent-lab", 0, { selectedForHomepage: true }));
+
+      await expect(
+        profile.updateExploration("agent-lab", { homepagePosition: 4 }),
+      ).resolves.toMatchObject({ ok: true, exploration: { homepagePosition: 4 } });
+      await expect(
+        profile.updateExploration("agent-lab", { homepagePosition: null }),
+      ).resolves.toMatchObject({ ok: true, exploration: { homepagePosition: null } });
+    });
+
+    it("refuses a selected designed exploration and a negative homepage position in the database itself", async () => {
+      await expect(
+        connection.db.execute(
+          sql`INSERT INTO profile.explorations
+                (slug, name, summary, status, started_on, position, selected_for_homepage)
+              VALUES ('rogue', 'Rogue', 'x', 'designed', '2025-01-01', 0, true)`,
+        ),
+      ).rejects.toThrow();
+      await expect(
+        connection.db.execute(
+          sql`INSERT INTO profile.explorations
+                (slug, name, summary, status, started_on, position, homepage_position)
+              VALUES ('rogue', 'Rogue', 'x', 'built', '2025-01-01', 0, -1)`,
         ),
       ).rejects.toThrow();
       expect(await count("explorations")).toBe(0);

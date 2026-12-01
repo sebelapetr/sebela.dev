@@ -3957,7 +3957,7 @@
       "post": {
         "operationId": "createCaseStudy",
         "summary": "Create the case study of a project",
-        "description": "Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written.",
+        "description": "Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt text and a caption.",
         "security": [
           {
             "bearerAuth": []
@@ -4119,7 +4119,7 @@
       "patch": {
         "operationId": "updateCaseStudy",
         "summary": "Update the case study of a project",
-        "description": "Changes only the fields sent; the project it belongs to cannot change.",
+        "description": "Changes only the fields sent; the project it belongs to cannot change. A sent `figures` list replaces every figure; the figure references of the body are checked against the stored case study merged with the changes.",
         "security": [
           {
             "bearerAuth": []
@@ -4428,7 +4428,7 @@
       "post": {
         "operationId": "createExploration",
         "summary": "Create an exploration",
-        "description": "Stores the exploration and its technology and topic links together or not at all. The technologies and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.",
+        "description": "Stores the exploration and its technology and topic links together or not at all. The technologies and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict. A `built` or `tested` exploration may be selected for the homepage's Selected work at a `homepagePosition` shared with the projects; a selected `designed` one is refused on `selectedForHomepage`.",
         "security": [
           {
             "bearerAuth": []
@@ -4649,7 +4649,7 @@
       "patch": {
         "operationId": "updateExploration",
         "summary": "Update an exploration",
-        "description": "Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`, `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The period is checked against the stored start or end.",
+        "description": "Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`, `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The period is checked against the stored start or end, and the homepage selection against the stored status: a write that would leave a `designed` exploration selected is refused on `selectedForHomepage`, never unselected silently.",
         "security": [
           {
             "bearerAuth": []
@@ -4993,7 +4993,7 @@
       "post": {
         "operationId": "createExplorationCaseStudy",
         "summary": "Create the case study of an exploration",
-        "description": "Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written.",
+        "description": "Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt text and a caption.",
         "security": [
           {
             "bearerAuth": []
@@ -5155,7 +5155,7 @@
       "patch": {
         "operationId": "updateExplorationCaseStudy",
         "summary": "Update the case study of an exploration",
-        "description": "Changes only the fields sent; the exploration it belongs to cannot change.",
+        "description": "Changes only the fields sent; the exploration it belongs to cannot change. A sent `figures` list replaces every figure; the figure references of the body are checked against the stored case study merged with the changes.",
         "security": [
           {
             "bearerAuth": []
@@ -16019,6 +16019,20 @@
             "type": "boolean",
             "description": "Whether the project is selected for the homepage."
           },
+          "homepagePosition": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage."
+          },
           "position": {
             "type": "integer",
             "minimum": 0,
@@ -16156,6 +16170,19 @@
           "selectedForHomepage": {
             "type": "boolean",
             "description": "Whether the project is selected for the homepage."
+          },
+          "homepagePosition": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage."
           },
           "position": {
             "type": "integer",
@@ -16328,11 +16355,71 @@
             "minLength": 1,
             "maxLength": 50000,
             "description": "The long-form account of the project or exploration. Markdown, stored as written; never HTML."
+          },
+          "figures": {
+            "default": [],
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseStudyFigure"
+            },
+            "description": "The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown."
           }
         },
         "required": [
           "role",
           "body"
+        ],
+        "additionalProperties": false
+      },
+      "CaseStudyFigure": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The figure's name within its case study, for example `route-map`; the body refers to it as `![](figure:route-map)` on a line of its own."
+          },
+          "imageId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The identifier of the figure, an uploaded image."
+          },
+          "imageDarkId": {
+            "default": null,
+            "description": "The identifier of an uploaded image shown instead in the dark theme, or `null` to show the same image in both themes.",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "What the image shows, for readers who cannot see it."
+          },
+          "caption": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "The visible caption under the image. Plain text."
+          }
+        },
+        "required": [
+          "key",
+          "imageId",
+          "alt",
+          "caption"
         ],
         "additionalProperties": false
       },
@@ -16350,6 +16437,14 @@
             "minLength": 1,
             "maxLength": 50000,
             "description": "The long-form account of the project or exploration. Markdown, stored as written; never HTML."
+          },
+          "figures": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseStudyFigure"
+            },
+            "description": "The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown."
           }
         },
         "additionalProperties": false
@@ -16420,6 +16515,25 @@
             "minimum": 0,
             "maximum": 1000000,
             "description": "Ascending order in the list; ties are ordered by slug."
+          },
+          "selectedForHomepage": {
+            "default": false,
+            "type": "boolean",
+            "description": "Whether the exploration is shown in the homepage's Selected work beside the selected projects. Only a `built` or `tested` exploration can be selected; a designed one is refused, so unselect it before or while its status becomes `designed`."
+          },
+          "homepagePosition": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage."
           },
           "technologies": {
             "default": [],
@@ -16515,6 +16629,23 @@
             "minimum": 0,
             "maximum": 1000000,
             "description": "Ascending order in the list; ties are ordered by slug."
+          },
+          "selectedForHomepage": {
+            "type": "boolean",
+            "description": "Whether the exploration is shown in the homepage's Selected work beside the selected projects. Only a `built` or `tested` exploration can be selected; a designed one is refused, so unselect it before or while its status becomes `designed`."
+          },
+          "homepagePosition": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage."
           },
           "technologies": {
             "maxItems": 50,
@@ -20174,6 +20305,19 @@
             "type": "boolean",
             "description": "Whether the project is selected for the homepage."
           },
+          "homepagePosition": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage."
+          },
           "position": {
             "type": "integer",
             "minimum": 0,
@@ -20235,6 +20379,7 @@
           "endedOn",
           "links",
           "selectedForHomepage",
+          "homepagePosition",
           "position",
           "coverId",
           "technologies",
@@ -20271,6 +20416,14 @@
             "maxLength": 50000,
             "description": "The long-form account of the project or exploration. Markdown, stored as written; never HTML."
           },
+          "figures": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseStudyFigureOutput"
+            },
+            "description": "The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -20287,6 +20440,7 @@
           "project",
           "role",
           "body",
+          "figures",
           "createdAt",
           "updatedAt"
         ],
@@ -20467,6 +20621,23 @@
             "maximum": 1000000,
             "description": "Ascending order in the list; ties are ordered by slug."
           },
+          "selectedForHomepage": {
+            "type": "boolean",
+            "description": "Whether the exploration is shown in the homepage's Selected work beside the selected projects. Only a `built` or `tested` exploration can be selected; a designed one is refused, so unselect it before or while its status becomes `designed`."
+          },
+          "homepagePosition": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage."
+          },
           "technologies": {
             "type": "array",
             "items": {
@@ -20513,6 +20684,8 @@
           "startedOn",
           "endedOn",
           "position",
+          "selectedForHomepage",
+          "homepagePosition",
           "technologies",
           "topics",
           "caseStudy",
@@ -20548,6 +20721,14 @@
             "maxLength": 50000,
             "description": "The long-form account of the project or exploration. Markdown, stored as written; never HTML."
           },
+          "figures": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseStudyFigureOutput"
+            },
+            "description": "The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -20564,6 +20745,7 @@
           "exploration",
           "role",
           "body",
+          "figures",
           "createdAt",
           "updatedAt"
         ],
@@ -25018,6 +25200,58 @@
           "traceId",
           "export",
           "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "CaseStudyFigureOutput": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The figure's name within its case study, for example `route-map`; the body refers to it as `![](figure:route-map)` on a line of its own."
+          },
+          "imageId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The identifier of the figure, an uploaded image."
+          },
+          "imageDarkId": {
+            "default": null,
+            "description": "The identifier of an uploaded image shown instead in the dark theme, or `null` to show the same image in both themes.",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "What the image shows, for readers who cannot see it."
+          },
+          "caption": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "The visible caption under the image. Plain text."
+          }
+        },
+        "required": [
+          "key",
+          "imageId",
+          "imageDarkId",
+          "alt",
+          "caption"
         ],
         "additionalProperties": false
       },

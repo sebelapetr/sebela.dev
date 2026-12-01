@@ -74,6 +74,8 @@ export type {
 export type { MaintenancePersistence } from "./modules/maintenance/index.js";
 export type {
   CaseStudyFields,
+  CaseStudyFigureRecord,
+  CaseStudyFigures,
   CaseStudyPersistence,
   CaseStudyRecord,
   CatalogPersistence,
@@ -123,6 +125,7 @@ export type {
   ExplorationCaseStudyPersistence,
   ExplorationCaseStudyRecord,
   ExplorationFields,
+  ExplorationHomepage,
   ExplorationPersistence,
   ExplorationRecord,
   ExplorationRelations,
@@ -147,6 +150,7 @@ export type {
   ProjectFields,
   ProjectLinkRecord,
   ProjectMedia,
+  HomepageOrder,
   ProjectPersistence,
   ProjectRecord,
   ProjectRelations,
