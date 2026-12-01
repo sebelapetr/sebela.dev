@@ -18,6 +18,7 @@ function topic(slug: string, name: string): Topic {
     slug,
     name,
     position: 0,
+    group: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };

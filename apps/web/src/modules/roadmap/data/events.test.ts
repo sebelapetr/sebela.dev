@@ -28,7 +28,14 @@ function event(slug: string, fields: Partial<RoadmapEvent> = {}): RoadmapEvent {
 }
 
 function topic(slug: string, name: string) {
-  return { id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a", slug, name, position: 0, ...stamps };
+  return {
+    id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a",
+    slug,
+    name,
+    position: 0,
+    group: null,
+    ...stamps,
+  };
 }
 
 const stamps = { createdAt: STAMP, updatedAt: STAMP };
