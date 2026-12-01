@@ -136,9 +136,6 @@ async function expectAccessible(page: Page) {
   ).toEqual([]);
 }
 
-// Open Ledger Kit also has a variant of its logo for the dark theme, of another aspect ratio.
-const ledgerDarkLogo = "The Open Ledger Kit logo for dark backgrounds: a light ring around a dot.";
-
 /** The theme the visitor chose with the switcher, stored before the page's first paint. */
 async function storeTheme(page: Page, theme: "light" | "dark") {
   await page.addInitScript((value) => {
@@ -293,7 +290,7 @@ test.describe("experience page read from the API", () => {
   }) => {
     const ledger = "experience-open-ledger-kit-maintainer";
     const light = { name: career[2].logo, slot: "organization-logo" };
-    const dark = { name: ledgerDarkLogo, slot: "organization-logo-dark" };
+    const dark = { name: career[2].logo, slot: "organization-logo-dark" };
     const cases = [
       { system: "light", stored: null, expected: light },
       { system: "dark", stored: null, expected: dark },

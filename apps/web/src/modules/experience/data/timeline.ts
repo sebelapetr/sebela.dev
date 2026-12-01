@@ -128,17 +128,21 @@ export function toTimelineEntries(
 
 /**
  * An organization's logo and its dark-theme variant. The variant belongs to the logo: without a
- * logo that can be shown there is no variant either, and nothing is shown in either theme.
+ * logo that can be shown there is no variant either, and nothing is shown in either theme. The
+ * variant is announced with the logo's own alt text, so the organization is named the same in
+ * both themes.
  */
 function organizationLogos(
   organization: Experience["organization"],
   logos: ReadonlyMap<string, ImageMedia>,
 ): Pick<TimelineEntry["organization"], "logo" | "logoDark"> {
   const logo = organization.logoId === null ? null : (logos.get(organization.logoId) ?? null);
-  const logoDark =
+  const variant =
     logo === null || organization.logoDarkId === null
-      ? null
-      : (logos.get(organization.logoDarkId) ?? null);
+      ? undefined
+      : logos.get(organization.logoDarkId);
+  const logoDark =
+    logo === null || variant === undefined ? null : { ...variant, altText: logo.altText };
   return { logo, logoDark };
 }
 
