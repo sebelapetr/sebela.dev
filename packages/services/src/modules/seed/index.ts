@@ -26,6 +26,7 @@ export type SeedKind =
   | "projects"
   | "caseStudies"
   | "explorations"
+  | "explorationCaseStudies"
   | "services"
   | "education"
   | "testimonials"
@@ -131,6 +132,7 @@ const emptyCounts = (): Counts => ({
   projects: { created: 0, updated: 0 },
   caseStudies: { created: 0, updated: 0 },
   explorations: { created: 0, updated: 0 },
+  explorationCaseStudies: { created: 0, updated: 0 },
   services: { created: 0, updated: 0 },
   education: { created: 0, updated: 0 },
   testimonials: { created: 0, updated: 0 },

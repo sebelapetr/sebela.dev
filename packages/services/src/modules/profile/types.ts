@@ -5,6 +5,7 @@ import type {
   CaseStudy,
   CaseStudyCreate,
   CaseStudyUpdate,
+  ExplorationCaseStudy,
   CurrentFocus,
   CurrentFocusCreate,
   CurrentFocusUpdate,
@@ -149,7 +150,8 @@ export interface ProjectService {
 }
 
 /**
- * Operations on the case studies, at most one per project and addressed by the project's slug.
+ * Operations on the case studies, at most one per project or exploration and addressed by its
+ * slug.
  * Results are in the contract shape; expected failures are `DomainError`s:
  *
  * - `getCaseStudy`: the case study of the project, or `not_found` for an unknown project or a
@@ -161,14 +163,28 @@ export interface ProjectService {
  * - `deleteCaseStudy`: removes the case study and leaves its project; `not_found` for an unknown
  *   project or a project without one.
  *
- * A project that has a case study cannot be deleted (`ProjectService.deleteProject` answers
- * `conflict`); the case study goes first.
+ * The `...ExplorationCaseStudy` operations do the same for the case study of an exploration,
+ * addressed by the exploration's slug, with `not_found` for an unknown exploration.
+ *
+ * A project or an exploration that has a case study cannot be deleted
+ * (`ProjectService.deleteProject` and `ExplorationService.deleteExploration` answer `conflict`);
+ * the case study goes first.
  */
 export interface CaseStudyService {
   getCaseStudy(project: string): Promise<CaseStudy>;
   createCaseStudy(project: string, input: CaseStudyCreate): Promise<CaseStudy>;
   updateCaseStudy(project: string, changes: CaseStudyUpdate): Promise<CaseStudy>;
   deleteCaseStudy(project: string): Promise<void>;
+  getExplorationCaseStudy(exploration: string): Promise<ExplorationCaseStudy>;
+  createExplorationCaseStudy(
+    exploration: string,
+    input: CaseStudyCreate,
+  ): Promise<ExplorationCaseStudy>;
+  updateExplorationCaseStudy(
+    exploration: string,
+    changes: CaseStudyUpdate,
+  ): Promise<ExplorationCaseStudy>;
+  deleteExplorationCaseStudy(exploration: string): Promise<void>;
 }
 
 /**
@@ -187,7 +203,8 @@ export interface CaseStudyService {
  * - Create and update refuse, as `validation_failed` naming the field and writing nothing, unknown
  *   or repeated `technologies` or `topics` and an `endedOn` before the (stored or given) start.
  * - `deleteExploration`: removes the exploration and its links, never the technologies or topics;
- *   `not_found` for an unknown slug, `conflict` while a service names it as evidence.
+ *   `not_found` for an unknown slug, `conflict` while it has a case study or a service names it as
+ *   evidence.
  */
 export interface ExplorationService {
   listExplorations(): Promise<Exploration[]>;
