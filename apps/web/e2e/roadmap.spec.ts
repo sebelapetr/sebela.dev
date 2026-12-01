@@ -5,7 +5,7 @@
 // modules by pointer and keyboard, the area and module pages with their breadcrumbs, last change,
 // adjacent areas, way back to the full roadmap, titles, structured data and preview images, a
 // module only under its own area, a resource's anchor, the chat's roadmap card
-// and source, the homepage's Exploring, safe rendering, the sub-navigation that only roadmap pages
+// and source, the homepage's Currently Exploring, safe rendering, the sub-navigation that only roadmap pages
 // show, unknown pages, the empty and the unavailable state, and roadmap writes reaching
 // the warmed overview, old and new detail pages and the homepage through the signed invalidation.
 // Widths, themes, axe and touch targets are checked on the overview with its first area open and
@@ -590,26 +590,43 @@ test.describe("the roadmap overview", () => {
     await expect(resource).toBeInViewport();
   });
 
-  test("the homepage's Exploring shows the learning in progress and leads to its pages", async ({
+  test("the homepage's Currently Exploring shows the areas in progress without numbers and leads to their pages", async ({
     page,
   }) => {
     await page.goto(website.url);
     const now = page.getByRole("region", { name: "Now", exact: true });
-    await expect(now.getByRole("heading", { level: 3, name: "Exploring" })).toBeVisible();
-    await expect(now.getByRole("link", { name: "Orbit foundations" })).toHaveAttribute(
+    await expect(
+      now.getByRole("heading", { level: 3, name: "Currently Exploring", exact: true }),
+    ).toBeVisible();
+    await expect(now).toContainText(
+      "My ongoing research and practical experiments in AI engineering.",
+    );
+    const areas = now.getByRole("list", { name: "Roadmap areas in progress" });
+    // Only the areas in progress, by name with their own page; never their modules.
+    await expect(areas.getByRole("link")).toHaveText(["Orbit foundations"]);
+    await expect(areas.getByRole("link", { name: "Orbit foundations" })).toHaveAttribute(
       "href",
       "/ai-roadmap/orbit-foundations",
     );
-    await expect(now).toContainText("1/4 resources completed");
-    // Only what is in progress: the planned area and the untouched module are not listed.
     await expect(now).not.toContainText("Quiet systems");
-    await expect(now).not.toContainText("Empty drawer");
-    const modules = now.getByRole("list", { name: "Orbit foundations modules in progress" });
-    await expect(modules.getByRole("link")).toHaveText(["Signal basics"]);
+    await expect(now).not.toContainText("Signal basics");
+    // The description's first paragraph as one plain line, cut at a word.
+    await expect(areas.getByRole("paragraph")).toHaveText(
+      /^How the fictional orbit models behave, what they can and cannot be trusted with, and how to talk to them before building anything larger on .*…$/u,
+    );
+    // No progress numbers on the homepage: a count reads as missing knowledge to a skimming visitor.
+    await expect(now).not.toContainText("resources completed");
+    await expect(now).not.toContainText("In progress");
+    expect(await now.innerText()).not.toMatch(/\d+\s*\/\s*\d+/u);
+    // The column ends with the roadmap; the overview's numbers stay there.
+    const roadmap = now.getByRole("link", { name: "Explore my AI Engineering Roadmap" });
+    await expect(roadmap).toHaveAttribute("href", "/ai-roadmap");
+    await expect(now.getByRole("link", { name: "AI Roadmap", exact: true })).toHaveCount(0);
 
     await hydrated(page);
-    await modules.getByRole("link", { name: "Signal basics" }).click();
-    await expect(page).toHaveURL(/\/ai-roadmap\/orbit-foundations\/signal-basics$/u);
+    await areas.getByRole("link", { name: "Orbit foundations" }).click();
+    await expect(page).toHaveURL(/\/ai-roadmap\/orbit-foundations$/u);
+    await expect(page.getByRole("main")).toContainText("1 of 4 resources completed");
   });
 
   test("the area and module pages fit every width and mode, accessible and with large targets", async ({
@@ -637,12 +654,15 @@ test.describe("the roadmap overview", () => {
           if (width === 360 || width === 1280) await expectAccessible(page);
         }
       }
-      // The homepage's Now with Exploring filled, at every width.
+      // The homepage's Now with Currently Exploring filled, at every width.
       await page.goto(website.url);
       for (const width of widths) {
         await page.setViewportSize({ width, height: 900 });
         const now = page.getByRole("region", { name: "Now", exact: true });
         await now.scrollIntoViewIfNeeded();
+        await expectNoHorizontalScroll(page);
+        await expectTouchTargets(page);
+        if (width === 360 || width === 1280) await expectAccessible(page);
         await now.screenshot({
           path: test.info().outputPath(`homepage-now-${String(width)}-${scheme}.png`),
         });
@@ -662,7 +682,7 @@ test.describe("the roadmap overview", () => {
     expect(await text("/")).not.toContain("Quiet systems");
     expect(await text("/ai-roadmap/quiet-systems/calm-queues")).not.toContain(">Current<");
 
-    // A status change derives new current learning: the homepage's Exploring follows.
+    // A status change derives new current learning: the homepage's Currently Exploring follows.
     await write("PATCH", "/v1/roadmap/resources/queue-guide", { status: "in-progress" });
     await expect.poll(() => text("/"), within).toContain("Quiet systems");
     await expect
@@ -687,7 +707,7 @@ test.describe("the roadmap overview", () => {
     await expect
       .poll(() => text("/ai-roadmap/quiet-systems/calm-queues"), within)
       .toContain("No resources yet.");
-    // Nothing in the area is in progress any more: it leaves the homepage's Exploring.
+    // Nothing in the area is in progress any more: it leaves the homepage's Currently Exploring.
     await expect.poll(() => text("/"), within).not.toContain("Quieter systems");
   });
 

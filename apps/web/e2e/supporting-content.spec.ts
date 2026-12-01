@@ -7,7 +7,7 @@
 // static FAQ and the reading guide beside the bookshelf; the visitor journeys from the overview to
 // a module, the diary to a day and the statistics, the bookshelf to a book and the reading guide,
 // and the events to their day; the sub-navigation on every roadmap page and its absence elsewhere;
-// the homepage's Exploring and its exact links; every roadmap page's title, canonical address on
+// the homepage's Currently Exploring and its exact links; every roadmap page's title, canonical address on
 // the configured origin, indexing, structured data and preview image; the sitemap and llms.txt;
 // widths, themes, axe and touch targets; supporting-content writes reaching the warmed overview
 // through the signed invalidation while the sitemap and llms.txt keep answering; the main stack's
@@ -419,20 +419,22 @@ test.describe("the assembled AI Roadmap", () => {
     }
   });
 
-  test("the homepage's Exploring leads to the learning in progress at its exact pages", async ({
+  test("the homepage's Currently Exploring leads to the areas in progress at their exact pages", async ({
     page,
   }) => {
     await page.goto(website.url);
     const now = page.getByRole("region", { name: "Now", exact: true });
-    await expect(now.getByRole("heading", { level: 3, name: "Exploring" })).toBeVisible();
-    // Each area and module in progress links to its own nested page, never to the overview.
-    const links = now.locator('h3:text-is("Exploring") + ul a');
+    await expect(
+      now.getByRole("heading", { level: 3, name: "Currently Exploring", exact: true }),
+    ).toBeVisible();
+    // Each area in progress links to its own page, never to the overview.
+    const links = now.getByRole("list", { name: "Roadmap areas in progress" }).getByRole("link");
     const hrefs = await links.evaluateAll((elements) =>
       elements.map((element) => element.getAttribute("href") ?? ""),
     );
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
-      expect(href).toMatch(/^\/ai-roadmap\/[a-z0-9-]+(?:\/[a-z0-9-]+)?$/u);
+      expect(href).toMatch(/^\/ai-roadmap\/[a-z0-9-]+$/u);
       expect(await status(href), href).toBe(200);
     }
     await hydrated(page);

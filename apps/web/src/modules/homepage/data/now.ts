@@ -1,6 +1,6 @@
 import type { CurrentFocus, Exploration, RoadmapCurrentArea } from "@sebela/api-client";
 
-import { anchorHref, roadmapHref, routes } from "../../_shared";
+import { anchorHref, plainText, roadmapHref, routes } from "../../_shared";
 
 /** Where an item of Working on leads: its project on the experience page, or its own web link. */
 export interface WorkingOnLink {
@@ -23,25 +23,14 @@ export interface WorkingOnItem {
   readonly link: WorkingOnLink | null;
 }
 
-/** A roadmap module being learned now, under its area. */
-export interface ExploringModule {
-  readonly slug: string;
-  readonly name: string;
-  /** The module's own page. */
-  readonly href: string;
-  /** The API's completed of all resources, for example `1/3`. */
-  readonly progress: string;
-}
-
-/** A roadmap area being learned now, with its modules in progress. */
+/** A roadmap area being learned now, shown without its progress. */
 export interface ExploringItem {
   readonly slug: string;
   readonly name: string;
   /** The area's own page. */
   readonly href: string;
-  /** The API's completed of all resources, for example `2/7`. */
-  readonly progress: string;
-  readonly modules: readonly ExploringModule[];
+  /** The first paragraph of the area's description as one plain line; null without words. */
+  readonly summary: string | null;
 }
 
 /** The homepage's Now: what is being built and, apart from it, what is being learned. */
@@ -55,11 +44,12 @@ export interface NowContent {
 }
 
 /**
- * The homepage's Now: Working on is every current focus in the API's order; Exploring is every AI
- * Roadmap area whose derived status is in progress, with its modules in progress, in the API's
- * order, each linking to its own page and showing the API's completed of all resources. Nothing is
- * recounted here. Explorations stay on the experience page, reached by the independent R&D link.
- * Null when nothing is being built and nothing on the roadmap is in progress.
+ * The homepage's Now: Working on is every current focus in the API's order; Currently Exploring is
+ * every AI Roadmap area whose derived status is in progress, in the API's order, each linking to its
+ * own page with its description as one short plain line. No progress numbers reach the homepage:
+ * a count like `0/34` reads as missing knowledge to a visitor skimming it, so the counts stay on the
+ * roadmap's own pages. Explorations stay on the experience page, reached by the independent R&D
+ * link. Null when nothing is being built and nothing on the roadmap is in progress.
  */
 export function toNow(
   currentFocus: readonly CurrentFocus[],
@@ -77,23 +67,17 @@ export function toNow(
   };
 }
 
+/** At most this many characters of an area's description, so it stays one short line. */
+const SUMMARY_MAX = 160;
+
 function toExploring(area: RoadmapCurrentArea): ExploringItem {
+  const summary = area.description === null ? "" : plainText(area.description, SUMMARY_MAX);
   return {
     slug: area.slug,
     name: area.name,
     href: roadmapHref({ area: area.slug }),
-    progress: progressText(area.progress),
-    modules: area.modules.map((module) => ({
-      slug: module.slug,
-      name: module.name,
-      href: roadmapHref({ area: area.slug, module: module.slug }),
-      progress: progressText(module.progress),
-    })),
+    summary: summary === "" ? null : summary,
   };
-}
-
-function progressText(progress: { readonly completed: number; readonly total: number }): string {
-  return `${String(progress.completed)}/${String(progress.total)}`;
 }
 
 function toWorkingOn(focus: CurrentFocus): WorkingOnItem {
