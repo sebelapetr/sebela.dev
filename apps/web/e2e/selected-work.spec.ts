@@ -3,35 +3,57 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { startApi, startWebsite, type Started } from "./stack";
 
-// Fixture values (e2e/fixtures/with-experience/projects.json): fictional projects that exist only
-// for these tests. Selected, in the API's order (experience order, then position): the route
-// planner (current experience, with a case study), the ledger importer (side project, no case
-// study) and clinic scheduling (an older, closed experience, with a case study). The records export
-// is not selected and has no case study.
+// Fixture values (e2e/fixtures/with-experience/): fictional work that exists only for these tests.
+// Selected, in their shared homepage order: the route planner (a project with a case study), the
+// answer checker (a built exploration without one), the ledger importer (a project without one),
+// clinic scheduling (an older, closed experience's project with a case study) and the chunk
+// comparison (a tested exploration with a case study). The records export is not selected, and
+// tool scopes is only designed, so it never reaches the homepage.
 const selected = [
   {
     number: "01",
     name: "Route planner",
     period: "February 1st, 2024 – present",
+    kind: "project",
     role: "Lead engineer",
-    href: "/experience#case-study-route-planner",
+    href: "/case-studies/projects/route-planner",
     link: "Read the case study: Route planner",
   },
   {
     number: "02",
+    name: "Answer checker",
+    period: "October 1st, 2024 – January 31st, 2025",
+    kind: "exploration",
+    status: "Built",
+    href: "/experience#exploration-answer-checker",
+    link: "View the exploration: Answer checker",
+  },
+  {
+    number: "03",
     name: "Ledger importer",
     period: "January 10th, 2022 – November 22nd, 2022",
+    kind: "project",
     role: null,
     href: "/experience#project-ledger-importer",
     link: "View the project: Ledger importer",
   },
   {
-    number: "03",
+    number: "04",
     name: "Clinic scheduling",
     period: "March 1st, 2021 – June 30th, 2022",
+    kind: "project",
     role: "Senior developer responsible for the booking flow",
-    href: "/experience#case-study-clinic-scheduling",
+    href: "/case-studies/projects/clinic-scheduling",
     link: "Read the case study: Clinic scheduling",
+  },
+  {
+    number: "05",
+    name: "Chunk comparison",
+    period: "May 1st, 2024 – June 30th, 2024",
+    kind: "exploration",
+    status: "Tested",
+    href: "/case-studies/explorations/chunk-comparison",
+    link: "Read the case study: Chunk comparison",
   },
 ] as const;
 
@@ -148,7 +170,7 @@ test.describe("selected work and deep links into the experience page", () => {
     await api.stop();
   });
 
-  test("shows the selected projects as numbered rows that link to their exact items", async ({
+  test("shows the selected projects and explorations as numbered rows that link to their work", async ({
     page,
   }) => {
     await page.goto(website.url);
@@ -156,27 +178,35 @@ test.describe("selected work and deep links into the experience page", () => {
     await expect(section.getByRole("heading", { level: 2 })).toHaveText("Selected work");
 
     const rows = section.getByRole("listitem").filter({ has: page.getByRole("heading") });
-    await expect(rows).toHaveCount(selected.length);
-    for (const [index, project] of selected.entries()) {
+    await expect(rows.getByRole("heading", { level: 3 })).toHaveText(
+      selected.map((work) => work.name),
+    );
+    for (const [index, work] of selected.entries()) {
       const row = rows.nth(index);
-      await expect(row.getByRole("heading", { level: 3 })).toHaveText(project.name);
-      await expect(row).toContainText(project.number);
-      await expect(row).toContainText(project.period);
-      await expect(row).toContainText("Problem");
-      await expect(row).toContainText("Result");
-      if (project.role === null) {
-        // No role is invented for a project without a case study.
-        await expect(row).not.toContainText("My role");
+      await expect(row).toContainText(work.number);
+      await expect(row).toContainText(work.period);
+      if (work.kind === "project") {
+        await expect(row).toContainText("Problem");
+        await expect(row).toContainText("Result");
+        await expect(row).not.toContainText("Independent R&D");
+        if (work.role === null) {
+          // No role is invented for a project without a case study.
+          await expect(row).not.toContainText("My role");
+        } else {
+          await expect(row).toContainText(work.role);
+        }
       } else {
-        await expect(row).toContainText(project.role);
+        // An exploration carries its stored status as text and never reads as delivered work.
+        await expect(row.locator(".type-tag")).toHaveText(work.status);
+        await expect(row).toContainText("Independent R&D");
+        await expect(row).not.toContainText("Problem");
+        await expect(row).not.toContainText("My role");
       }
-      await expect(row.getByRole("link", { name: project.link })).toHaveAttribute(
-        "href",
-        project.href,
-      );
+      await expect(row.getByRole("link", { name: work.link })).toHaveAttribute("href", work.href);
     }
-    // Not selected: not on the homepage.
+    // Not selected, or only designed: not on the homepage.
     await expect(section).not.toContainText("Records export");
+    await expect(section).not.toContainText("Tool scopes");
     await expect(section.getByRole("link", { name: "View full experience" })).toHaveAttribute(
       "href",
       "/experience",
@@ -196,7 +226,7 @@ test.describe("selected work and deep links into the experience page", () => {
     ]);
   });
 
-  test("shows the projects inside their own experience, with the case study behind a disclosure", async ({
+  test("shows the projects inside their own experience, each case study as a link to its page", async ({
     page,
   }) => {
     await page.goto(`${website.url}/experience`);
@@ -207,47 +237,25 @@ test.describe("selected work and deep links into the experience page", () => {
     await expect(planner.getByRole("list", { name: "Route planner technologies" })).toContainText(
       "TypeScript",
     );
+    await expect(planner.locator("dt")).toHaveText(["Problem", "Solution", "Result"]);
 
-    // The case study is closed at first, and its content stays findable by page search.
-    const button = page.getByRole("button", { name: "View technical case study: Route planner" });
-    await expect(button).toHaveAttribute("aria-expanded", "false");
+    // The teaser links to the case study's own page; nothing of the case study is inline any more.
     await expect(
-      item(page, "case-study-route-planner").locator('[data-slot="collapsible-content"]'),
-    ).toHaveAttribute("hidden", "until-found");
+      planner.getByRole("link", { name: "Read the case study: Route planner" }),
+    ).toHaveAttribute("href", "/case-studies/projects/route-planner");
+    await expect(planner).toContainText("Read the case study");
+    await expect(planner).not.toContainText("Lead engineer");
+    await expect(page.getByRole("button", { name: /case study/u })).toHaveCount(0);
+    await expect(page.locator('[data-slot="case-study-account"]')).toHaveCount(0);
+    await expect(page.locator('[id^="case-study-"]')).toHaveCount(0);
 
-    // By keyboard: context, problem, role, solution with the account, result.
-    await button.focus();
-    await page.keyboard.press("Enter");
-    await expect(button).toHaveAttribute("aria-expanded", "true");
-    const caseStudy = item(page, "case-study-route-planner");
-    await expect(caseStudy).toContainText("Lead engineer");
-    await expect(caseStudy.getByRole("heading", { level: 5, name: "Approach" })).toBeVisible();
-    const labels = await caseStudy.locator("dt").allTextContents();
-    expect(labels).toEqual(["Problem", "My role", "Solution", "Result"]);
-    // The case study's own account, with its sections, is part of the solution, set one level in.
-    const solution = caseStudy.locator("dt", { hasText: "Solution" }).locator("xpath=..");
-    const account = solution.locator('[data-slot="case-study-account"]');
-    await expect(account.getByRole("heading", { level: 5 })).toHaveText([
-      "Context",
-      "Approach",
-      "Outcome",
-    ]);
-    // Its headings start further in than the solution's own label.
-    const [labelBox, headingBox] = await Promise.all([
-      solution.locator("dt").boundingBox(),
-      account.getByRole("heading", { name: "Context" }).boundingBox(),
-    ]);
-    expect(headingBox?.x).toBeGreaterThan(labelBox?.x ?? Number.POSITIVE_INFINITY);
-    await page.keyboard.press("Space");
-    await expect(button).toHaveAttribute("aria-expanded", "false");
-
-    // Without a case study: the evidence shows, with no role and no empty disclosure.
+    // Without a case study: the evidence shows, with no link to a page that does not exist.
     await experienceTrigger(page, "experience-pinecrest-senior-developer").click();
     const exportRow = item(page, "project-records-export");
     await expect(exportRow).toContainText("Exports were assembled by hand");
     await expect(exportRow.locator("dt")).toHaveText(["Problem", "Solution", "Result"]);
+    await expect(exportRow.getByRole("link")).toHaveCount(0);
     await expect(exportRow.getByRole("button")).toHaveCount(0);
-    await expect(item(page, "case-study-records-export")).toHaveCount(0);
 
     // An experience without projects shows no projects list.
     await expect(
@@ -255,46 +263,50 @@ test.describe("selected work and deep links into the experience page", () => {
     ).toHaveCount(0);
   });
 
-  test("opens a case study inside a closed experience on a direct load", async ({ page }) => {
-    await page.setViewportSize({ width: 768, height: 900 });
+  test("sends an old link to a case study on the experience page to the case study's page", async ({
+    page,
+  }) => {
+    await page.goto(website.url);
     await page.goto(`${website.url}/experience#case-study-clinic-scheduling`);
+    await expect(page).toHaveURL(`${website.url}/case-studies/projects/clinic-scheduling`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Clinic scheduling");
+    // The old address was replaced, not added: back leads to where the reader came from.
+    await page.goBack();
+    await expect(page).toHaveURL(`${website.url}/`);
+
+    await page.goto(`${website.url}/experience#exploration-tool-scopes--case-study`);
+    await expect(page).toHaveURL(`${website.url}/case-studies/explorations/tool-scopes`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tool scopes");
+  });
+
+  test("opens a project inside a closed experience on a direct load", async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto(`${website.url}/experience#project-clinic-scheduling`);
     await expect(experienceTrigger(page, "experience-pinecrest-senior-developer")).toHaveAttribute(
       "aria-expanded",
       "true",
     );
-    await expect(
-      page.getByRole("button", { name: "View technical case study: Clinic scheduling" }),
-    ).toHaveAttribute("aria-expanded", "true");
-    await expectOpenedAt(page, "case-study-clinic-scheduling");
+    await expectOpenedAt(page, "project-clinic-scheduling");
     // Nothing unrelated opened.
     await expect(experienceTrigger(page, "experience-pinecrest-developer")).toHaveAttribute(
       "aria-expanded",
       "false",
     );
-    await expect(
-      page.getByRole("button", { name: "View technical case study: Route planner" }),
-    ).toHaveAttribute("aria-expanded", "false");
     // Hydration kept it open and in place.
     await hydrated(page);
-    await expectOpenedAt(page, "case-study-clinic-scheduling");
+    await expectOpenedAt(page, "project-clinic-scheduling");
 
-    // The target is in the tab order's flow: the next Tab reaches its own disclosure button.
+    // The target is in the tab order's flow: the next Tab reaches its own case study link.
     await page.keyboard.press("Tab");
     await expect(
-      page.getByRole("button", { name: "View technical case study: Clinic scheduling" }),
+      page.getByRole("link", { name: "Read the case study: Clinic scheduling" }),
     ).toBeFocused();
-  });
 
-  test("opens a project inside a closed experience on a direct load", async ({ page }) => {
     await page.goto(`${website.url}/experience#project-records-export`);
-    await expect(experienceTrigger(page, "experience-pinecrest-senior-developer")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
     await expectOpenedAt(page, "project-records-export");
   });
 
-  test("follows a homepage teaser to the exact case study by client navigation", async ({
+  test("follows a homepage teaser to the case study's page by client navigation", async ({
     page,
   }) => {
     await page.goto(website.url);
@@ -303,19 +315,26 @@ test.describe("selected work and deep links into the experience page", () => {
     await page.evaluate(() => {
       (window as unknown as { marker: boolean }).marker = true;
     });
-    await page.getByRole("link", { name: "Read the case study: Clinic scheduling" }).click();
-    await expect(page).toHaveURL(/\/experience#case-study-clinic-scheduling$/u);
-    await expectOpenedAt(page, "case-study-clinic-scheduling");
+    await page.getByRole("link", { name: "Read the case study: Chunk comparison" }).click();
+    await expect(page).toHaveURL(`${website.url}/case-studies/explorations/chunk-comparison`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chunk comparison");
     expect(await page.evaluate(() => (window as unknown as { marker?: boolean }).marker)).toBe(
       true,
     );
 
-    // Back to the homepage, then forward again: the case study opens again at its place.
+    // Back to the homepage, then forward again.
     await page.goBack();
     await expect(page.getByRole("region", { name: "Selected work" })).toBeVisible();
     await page.goForward();
-    await expect(page).toHaveURL(/#case-study-clinic-scheduling$/u);
-    await expectOpenedAt(page, "case-study-clinic-scheduling");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chunk comparison");
+  });
+
+  test("follows a homepage teaser without a case study to the exact item", async ({ page }) => {
+    await page.goto(website.url);
+    await hydrated(page);
+    await page.getByRole("link", { name: "View the exploration: Answer checker" }).click();
+    await expect(page).toHaveURL(/\/experience#exploration-answer-checker$/u);
+    await expectOpenedAt(page, "exploration-answer-checker");
   });
 
   test("opens what a hash change names, and again on back and forward", async ({ page }) => {
@@ -331,9 +350,9 @@ test.describe("selected work and deep links into the experience page", () => {
     await expectOpenedAt(page, "project-ledger-importer");
 
     await page.evaluate(() => {
-      window.location.hash = "case-study-clinic-scheduling";
+      window.location.hash = "project-clinic-scheduling";
     });
-    await expectOpenedAt(page, "case-study-clinic-scheduling");
+    await expectOpenedAt(page, "project-clinic-scheduling");
 
     // Close what the hash opened, then go back and forward: the history entry opens it again.
     await experienceTrigger(page, "experience-open-ledger-kit-maintainer").click();
@@ -341,8 +360,8 @@ test.describe("selected work and deep links into the experience page", () => {
     await expect(page).toHaveURL(/#project-ledger-importer$/u);
     await expectOpenedAt(page, "project-ledger-importer");
     await page.goForward();
-    await expect(page).toHaveURL(/#case-study-clinic-scheduling$/u);
-    await expectOpenedAt(page, "case-study-clinic-scheduling");
+    await expect(page).toHaveURL(/#project-clinic-scheduling$/u);
+    await expectOpenedAt(page, "project-clinic-scheduling");
   });
 
   test("leaves the page usable and opens nothing for an unknown anchor", async ({ page }) => {
@@ -358,11 +377,8 @@ test.describe("selected work and deep links into the experience page", () => {
     ]) {
       await expect(experienceTrigger(page, anchor)).toHaveAttribute("aria-expanded", "false");
     }
-    await expect(
-      page
-        .locator('[data-slot="timeline"]')
-        .getByRole("button", { name: /^View technical case study/u }),
-    ).toHaveCount(1);
+    // Records export has no case study, so the old anchor has nowhere to send the reader.
+    await expect(page).toHaveURL(`${website.url}/experience#case-study-records-export`);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
     // Still usable: an experience opens on click.
@@ -382,9 +398,9 @@ test.describe("selected work and deep links into the experience page", () => {
     await page.goto(`${website.url}/experience`);
     await hydrated(page);
     const before = await page.evaluate(() => window.history.length);
-    const positions = await followInPageLink(page, "case-study-clinic-scheduling");
-    await expect(page).toHaveURL(/\/experience#case-study-clinic-scheduling$/u);
-    await expectOpenedAt(page, "case-study-clinic-scheduling");
+    const positions = await followInPageLink(page, "project-clinic-scheduling");
+    await expect(page).toHaveURL(/\/experience#project-clinic-scheduling$/u);
+    await expectOpenedAt(page, "project-clinic-scheduling");
     // On its way: the frames show positions between the start and the target.
     const final = Math.max(...positions);
     expect(positions.filter((top) => top > 0 && top < final).length).toBeGreaterThan(1);
@@ -393,7 +409,7 @@ test.describe("selected work and deep links into the experience page", () => {
     await page.goBack();
     await expect(page).toHaveURL(`${website.url}/experience`);
     await page.goForward();
-    await expectOpenedAt(page, "case-study-clinic-scheduling");
+    await expectOpenedAt(page, "project-clinic-scheduling");
   });
 
   test("jumps at once to an item a link on the page names when reduced motion is requested", async ({
@@ -425,10 +441,10 @@ test.describe("selected work and deep links into the experience page", () => {
     await page.goto(`${website.url}/experience`);
     await hydrated(page);
     await page.evaluate(() => {
-      window.location.hash = "case-study-clinic-scheduling";
+      window.location.hash = "project-clinic-scheduling";
     });
     // No smooth scrolling: the very next frames already show the target at its place.
-    await expectOpenedAt(page, "case-study-clinic-scheduling");
+    await expectOpenedAt(page, "project-clinic-scheduling");
     expect(
       await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
     ).toBe("auto");
@@ -453,8 +469,8 @@ test.describe("selected work and deep links into the experience page", () => {
           fullPage: true,
         });
 
-        await page.goto(`${website.url}/experience#case-study-clinic-scheduling`);
-        await expectOpenedAt(page, "case-study-clinic-scheduling");
+        await page.goto(`${website.url}/experience#project-clinic-scheduling`);
+        await expectOpenedAt(page, "project-clinic-scheduling");
         // Out of the focus state, so the picture shows the page at rest.
         await page.evaluate(() => {
           (document.activeElement as HTMLElement | null)?.blur();
@@ -464,10 +480,10 @@ test.describe("selected work and deep links into the experience page", () => {
         await expectAccessible(page);
         await expectTouchTargets(page);
         await page.screenshot({
-          path: testInfo.outputPath(`case-study-${String(width)}-${scheme}.png`),
+          path: testInfo.outputPath(`experience-project-${String(width)}-${scheme}.png`),
         });
         await page.screenshot({
-          path: testInfo.outputPath(`case-study-full-${String(width)}-${scheme}.png`),
+          path: testInfo.outputPath(`experience-project-full-${String(width)}-${scheme}.png`),
           fullPage: true,
         });
       });
