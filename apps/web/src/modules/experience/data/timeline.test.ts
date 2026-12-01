@@ -185,7 +185,24 @@ describe("toTimelineEntries", () => {
       it("gives the entry both variants when the organization has both", () => {
         const [entry] = toTimelineEntries([withLogos(LOGO_ID, DARK_ID)], both);
         expect(entry?.organization.logo).toEqual(logo);
-        expect(entry?.organization.logoDark).toEqual(darkLogo);
+        expect(entry?.organization.logoDark).toMatchObject({
+          url: darkLogo.url,
+          width: darkLogo.width,
+          height: darkLogo.height,
+        });
+      });
+
+      it("announces the variant with the logo's own alt text, whatever the variant's media says", () => {
+        for (const altText of ["The fictional Press logo on dark.", ""]) {
+          const [entry] = toTimelineEntries(
+            [withLogos(LOGO_ID, DARK_ID)],
+            new Map([
+              [LOGO_ID, logo],
+              [DARK_ID, { ...darkLogo, altText }],
+            ]),
+          );
+          expect(entry?.organization.logoDark).toEqual({ ...darkLogo, altText: logo.altText });
+        }
       });
 
       it("has no dark variant when the organization has only the one logo", () => {
