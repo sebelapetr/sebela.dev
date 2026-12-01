@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { ExplorationRow } from "../data/explorations";
 import type { TechnologyGroup } from "../data/technologies";
 import type { TimelineEntry, TimelineProject } from "../data/timeline";
-import { deepLinkIndex, deepLinkScrollBehavior, inPageHash, resolveDeepLink } from "./deep-link";
+import {
+  deepLinkIndex,
+  deepLinkScrollBehavior,
+  inPageHash,
+  movedLinks,
+  resolveDeepLink,
+  resolveMovedLink,
+} from "./deep-link";
 
 function project(slug: string, withCaseStudy: boolean): TimelineProject {
   return {
@@ -16,9 +23,7 @@ function project(slug: string, withCaseStudy: boolean): TimelineProject {
     workDone: "Work.",
     result: "Result.",
     technologies: [],
-    caseStudy: withCaseStudy
-      ? { anchor: `case-study-${slug}`, role: "Lead engineer", body: "Body." }
-      : null,
+    caseStudy: withCaseStudy ? { href: `/case-studies/projects/${slug}` } : null,
   };
 }
 
@@ -61,9 +66,7 @@ function explorationRow(slug: string, withCaseStudy = false): ExplorationRow {
     statusMeaning: "Tried hands-on",
     summary: "Summary.",
     concepts: [],
-    caseStudy: withCaseStudy
-      ? { anchor: `exploration-${slug}--case-study`, role: "Role.", body: "Body." }
-      : null,
+    caseStudy: withCaseStudy ? { href: `/case-studies/explorations/${slug}` } : null,
   };
 }
 
@@ -83,16 +86,14 @@ describe("deepLinkIndex", () => {
     expect(deepLinkIndex(page)).toEqual({
       "experience-current-role": ["experience-current-role"],
       "project-planner": ["experience-current-role"],
-      "case-study-planner": ["experience-current-role", "case-study-planner"],
       "experience-older-role": ["experience-older-role"],
       "project-scheduling": ["experience-older-role"],
-      "case-study-scheduling": ["experience-older-role", "case-study-scheduling"],
       "project-export": ["experience-older-role"],
     });
   });
 
-  it("has no case-study anchor for a project without a case study", () => {
-    expect(deepLinkIndex(page)).not.toHaveProperty("case-study-export");
+  it("has no in-page anchor for a case study, which has its own page", () => {
+    expect(deepLinkIndex(page)).not.toHaveProperty("case-study-planner");
   });
 
   it("addresses the R&D block and each exploration without opening anything", () => {
@@ -105,21 +106,6 @@ describe("deepLinkIndex", () => {
     expect(index).toEqual({
       "independent-rd": [],
       "exploration-local-agent": [],
-      "exploration-memory-graph": [],
-    });
-  });
-
-  it("opens an exploration's case study, and has none for an exploration without one", () => {
-    const index = deepLinkIndex({
-      timeline: [],
-      explorations: [explorationRow("local-agent", true), explorationRow("memory-graph")],
-      technologies: [],
-    });
-
-    expect(index).toEqual({
-      "independent-rd": [],
-      "exploration-local-agent": [],
-      "exploration-local-agent--case-study": ["exploration-local-agent--case-study"],
       "exploration-memory-graph": [],
     });
   });
@@ -148,26 +134,6 @@ describe("resolveDeepLink", () => {
     timeline: entries,
     explorations: [explorationRow("local-agent")],
     technologies: [group("secondary")],
-  });
-
-  it("opens an exploration's case study a hash names", () => {
-    const withCaseStudy = deepLinkIndex({
-      timeline: [],
-      explorations: [explorationRow("local-agent", true)],
-      technologies: [],
-    });
-
-    expect(resolveDeepLink("#exploration-local-agent--case-study", withCaseStudy)).toEqual({
-      anchor: "exploration-local-agent--case-study",
-      open: ["exploration-local-agent--case-study"],
-    });
-  });
-
-  it("opens the experience and the case study a hash names inside a closed experience", () => {
-    expect(resolveDeepLink("#case-study-scheduling", index)).toEqual({
-      anchor: "case-study-scheduling",
-      open: ["experience-older-role", "case-study-scheduling"],
-    });
   });
 
   it("opens the experience that holds a project", () => {
@@ -208,13 +174,70 @@ describe("resolveDeepLink", () => {
     ["an unknown anchor", "#project-removed"],
     ["a removed exploration", "#exploration-removed"],
     ["a technology group the page does not show", "#technology-group-core"],
-    ["a case study of a project without one", "#case-study-export"],
+    ["a case study, which has moved to its own page", "#case-study-scheduling"],
     ["a malformed encoding", "#project-%E0%A4%A"],
     ["a name every object inherits", "#constructor"],
     ["the prototype", "#__proto__"],
     ["an anchor in another case", "#PROJECT-EXPORT"],
   ])("opens nothing for %s", (_label, hash) => {
     expect(resolveDeepLink(hash, index)).toBeNull();
+  });
+});
+
+describe("movedLinks", () => {
+  it("sends the old anchor of each case study to the case study's own page", () => {
+    expect(
+      movedLinks({
+        timeline: entries,
+        explorations: [explorationRow("local-agent", true), explorationRow("memory-graph")],
+        technologies: [],
+      }),
+    ).toEqual({
+      "case-study-planner": "/case-studies/projects/planner",
+      "case-study-scheduling": "/case-studies/projects/scheduling",
+      "exploration-local-agent--case-study": "/case-studies/explorations/local-agent",
+    });
+  });
+
+  it("is empty on a page without case studies", () => {
+    expect(
+      movedLinks({
+        timeline: [entry("older-role", [project("export", false)])],
+        explorations: [explorationRow("memory-graph")],
+        technologies: [],
+      }),
+    ).toEqual({});
+  });
+});
+
+describe("resolveMovedLink", () => {
+  const moved = movedLinks({
+    timeline: entries,
+    explorations: [explorationRow("local-agent", true)],
+    technologies: [],
+  });
+
+  it("names the page an old case-study anchor moved to", () => {
+    expect(resolveMovedLink("#case-study-scheduling", moved)).toBe(
+      "/case-studies/projects/scheduling",
+    );
+    expect(resolveMovedLink("exploration-local-agent--case-study", moved)).toBe(
+      "/case-studies/explorations/local-agent",
+    );
+  });
+
+  it("decodes a percent-encoded hash", () => {
+    expect(resolveMovedLink("#case%2Dstudy-planner", moved)).toBe("/case-studies/projects/planner");
+  });
+
+  it.each([
+    ["an empty hash", ""],
+    ["an anchor still on the page", "#project-planner"],
+    ["a case study of a project without one", "#case-study-export"],
+    ["a malformed encoding", "#case-study-%E0%A4%A"],
+    ["a name every object inherits", "#constructor"],
+  ])("moves nothing for %s", (_label, hash) => {
+    expect(resolveMovedLink(hash, moved)).toBeNull();
   });
 });
 

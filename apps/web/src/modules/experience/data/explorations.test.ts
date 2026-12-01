@@ -91,7 +91,7 @@ describe("toExplorationRows", () => {
     expect(row?.caseStudy).toBeNull();
   });
 
-  it("carries the case study's role and Markdown body under its own anchor", () => {
+  it("links an exploration with a case study to the case study's own page", () => {
     const [row] = toExplorationRows([
       exploration("local-agent", "built", {
         caseStudy: {
@@ -106,11 +106,7 @@ describe("toExplorationRows", () => {
       }),
     ]);
 
-    expect(row?.caseStudy).toEqual({
-      anchor: "exploration-local-agent--case-study",
-      role: "Sole engineer",
-      body: "## Approach\n\nA fictional account.",
-    });
+    expect(row?.caseStudy).toEqual({ href: "/case-studies/explorations/local-agent" });
   });
 
   it("keeps the stored status of a designed or tested exploration with a case study", () => {
