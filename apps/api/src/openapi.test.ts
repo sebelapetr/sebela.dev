@@ -324,6 +324,33 @@ describe("the OpenAPI document and the reference", () => {
     expect(document.components.schemas["Project"]?.properties).toHaveProperty("caseStudy");
   });
 
+  it("documents every content block as a strict component the case study composes", () => {
+    const blocks = [
+      "MarkdownBlock",
+      "FigureBlock",
+      "DiagramBlock",
+      "MetricsBlock",
+      "PipelineBlock",
+      "ArchitectureBlock",
+      "ChartBlock",
+      "ComparisonBlock",
+      "CalloutBlock",
+      "CodeBlock",
+    ];
+    for (const name of blocks) {
+      const schema = document.components.schemas[name];
+      expect(schema?.required, name).toEqual(["type", "props"]);
+      expect(schema?.additionalProperties, name).toBe(false);
+    }
+    expect(document.components.schemas).toHaveProperty("ContentBlock");
+    for (const name of ["CaseStudy", "CaseStudyCreate", "CaseStudyUpdate"]) {
+      const properties = document.components.schemas[name]?.properties ?? {};
+      expect(properties, name).toHaveProperty("blocks");
+      expect(properties, name).not.toHaveProperty("body");
+      expect(properties, name).not.toHaveProperty("figures");
+    }
+  });
+
   it("documents the case study of an exploration from its contract schemas", () => {
     const address = "/v1/explorations/:slug/case-study";
     expect(operation("GET", address).responses["200"]?.content).toEqual({

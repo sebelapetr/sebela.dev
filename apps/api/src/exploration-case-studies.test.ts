@@ -3,7 +3,11 @@ import { parseEnv } from "node:util";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { ExplorationCaseStudySchema, ExplorationSchema } from "@sebela/contracts";
+import {
+  contentBlocksMaxLength,
+  ExplorationCaseStudySchema,
+  ExplorationSchema,
+} from "@sebela/contracts";
 
 import type { WriteEvent } from "./app.js";
 import {
@@ -19,8 +23,22 @@ import {
 /** The fictional narrative of a fictional exploration. */
 const narrative = {
   role: "Sole builder of a weekend prototype.",
-  body: "## Question\n\nCan a **fictional** agent plan its own evaluation loop?\n\n<b>kept as written</b>",
+  blocks: [
+    {
+      type: "markdown",
+      props: {
+        text: "## Question\n\nCan a **fictional** agent plan its own evaluation loop?\n\n<b>kept as written</b>",
+      },
+    },
+  ],
 };
+
+/** Markdown blocks whose JSON is `length` characters, written in three-byte "€" characters. */
+function longestBlocks(length: number) {
+  const first = { type: "markdown", props: { text: "€".repeat(30_000) } };
+  const rest = JSON.stringify([first, { type: "markdown", props: { text: "" } }]).length;
+  return [first, { type: "markdown", props: { text: "€".repeat(length - rest) } }];
+}
 
 /**
  * The documented request-body limit (`.env.example`), so the longest allowed narrative is proven
@@ -84,12 +102,21 @@ describe("the exploration case-study API", () => {
     // The markdown is stored and returned as written; nothing is rendered.
     expect(body).toMatchObject({ exploration: "agent-lab", ...narrative });
     expect(Object.keys(body).sort()).toEqual(
-      ["id", "exploration", "role", "body", "figures", "createdAt", "updatedAt"].sort(),
+      ["id", "exploration", "role", "blocks", "createdAt", "updatedAt"].sort(),
     );
 
     const read = await request(ADDRESS);
     expect(read.status).toBe(200);
     expect(await read.json()).toEqual(body);
+  });
+
+  it("accepts the longest narrative written in multi-byte characters", async () => {
+    const response = await create({
+      role: "€".repeat(500),
+      blocks: longestBlocks(contentBlocksMaxLength),
+    });
+
+    expect(response.status).toBe(201);
   });
 
   it("delivers the case study with its exploration and in the exploration list", async () => {
@@ -143,9 +170,19 @@ describe("the exploration case-study API", () => {
   });
 
   it.each([
-    ["a missing role", { body: narrative.body }, "role"],
-    ["an empty body", { ...narrative, body: "" }, "body"],
-    ["an overlong body", { ...narrative, body: "x".repeat(50_001) }, "body"],
+    ["a missing role", { blocks: narrative.blocks }, "role"],
+    ["no blocks", { ...narrative, blocks: [] }, "blocks"],
+    [
+      "an overlong Markdown block",
+      { ...narrative, blocks: [{ type: "markdown", props: { text: "x".repeat(50_001) } }] },
+      "blocks.0.props.text",
+    ],
+    [
+      "blocks longer in total than allowed",
+      { ...narrative, blocks: longestBlocks(contentBlocksMaxLength + 1) },
+      "blocks",
+    ],
+    ["a body instead of blocks", { role: narrative.role, body: "## Question" }, "body"],
     ["an overlong role", { ...narrative, role: "x".repeat(501) }, "role"],
     ["an unknown field", { ...narrative, html: "<p>x</p>" }, "html"],
     ["an exploration in the body", { ...narrative, exploration: "vector-notes" }, "exploration"],
@@ -195,13 +232,14 @@ describe("the exploration case-study API", () => {
   it("updates only the given fields with PATCH and advances updatedAt", async () => {
     const created = ExplorationCaseStudySchema.parse(await (await create(narrative)).json());
 
-    const response = await request(ADDRESS, "PATCH", json({ body: "Shorter." }, auth));
+    const shorter = [{ type: "markdown", props: { text: "Shorter." } }];
+    const response = await request(ADDRESS, "PATCH", json({ blocks: shorter }, auth));
 
     expect(response.status).toBe(200);
     const updated = ExplorationCaseStudySchema.parse(await response.json());
     expect(updated).toEqual({
       ...created,
-      body: "Shorter.",
+      blocks: shorter,
       updatedAt: expect.any(String) as unknown,
     });
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));
