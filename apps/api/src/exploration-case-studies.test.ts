@@ -65,6 +65,8 @@ describe("the exploration case-study API", () => {
         position,
         technologies: [],
         topics: [],
+        selectedForHomepage: false,
+        homepagePosition: null,
       });
     }
   });

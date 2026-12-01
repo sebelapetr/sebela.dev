@@ -839,6 +839,7 @@ describe("the generated API client", () => {
       endedOn: null,
       links: [],
       selectedForHomepage: false,
+      homepagePosition: null,
       position: 30,
       technologies: [],
     });
@@ -853,6 +854,8 @@ describe("the generated API client", () => {
       position: 30,
       technologies: [],
       topics: [],
+      selectedForHomepage: false,
+      homepagePosition: null,
     });
     const offer = {
       slug: "fictional-offer",
@@ -1130,6 +1133,7 @@ describe("the generated API client", () => {
       endedOn: null,
       links: [],
       selectedForHomepage: false,
+      homepagePosition: null,
       position: 0,
       technologies: [],
     });
