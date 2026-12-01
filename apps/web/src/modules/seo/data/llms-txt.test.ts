@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Experience, Exploration, Service } from "@sebela/api-client";
+import type { Experience, Exploration, Project, Service } from "@sebela/api-client";
 
 import type { HomepageProfile } from "../../profile";
 import { llmsTxt } from "./llms-txt";
@@ -56,6 +56,31 @@ function exploration(overrides: Partial<Exploration> = {}): Exploration {
     technologies: [],
     caseStudy: null,
     topics: [],
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    ...overrides,
+  };
+}
+
+function project(overrides: Partial<Project> = {}): Project {
+  return {
+    id: "2e4f6a8c-0b1d-4e3f-8a5c-7e9b1d3f5a70",
+    slug: "fictional-route-planner",
+    experience: "fictional-staff-engineer",
+    name: "Route planner",
+    summary: "Plans **fictional** delivery routes.",
+    problem: "Drivers planned routes by hand.",
+    workDone: "Built a planner.",
+    result: "The team plans a day in minutes.",
+    startedOn: "2022-05-02",
+    endedOn: null,
+    links: [],
+    selectedForHomepage: false,
+    homepagePosition: null,
+    position: 0,
+    coverId: null,
+    technologies: [],
+    caseStudy: null,
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,
@@ -267,6 +292,44 @@ describe("llmsTxt", () => {
     expect(text).toContain(": January 3rd, 2022 – present. Text not a list item\n");
     expect(text).toContain("[A \\\\ B \\[C\\]](");
     expect(text).not.toMatch(/[^\\]\]\(https:\/\/evil/);
+  });
+
+  it("lists every case study's own page after the independent R&D, never stronger than its status", () => {
+    const caseStudy = {
+      id: "4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f80",
+      role: "Lead engineer",
+      body: "A fictional story.",
+      figures: [],
+      createdAt: STAMP,
+      updatedAt: STAMP,
+    };
+    const text = llms(
+      ORIGIN,
+      profile({
+        projects: [
+          project({ caseStudy: { ...caseStudy, project: "fictional-route-planner" } }),
+          project({ slug: "no-story", name: "No story" }),
+        ],
+        explorations: [
+          exploration({ caseStudy: { ...caseStudy, exploration: "fictional-exploration" } }),
+        ],
+      }),
+    );
+    expect(text).toContain(
+      [
+        "## Case studies",
+        "",
+        "- [Route planner](https://site.example.test/case-studies/projects/fictional-route-planner): Project. Plans fictional delivery routes.",
+        "- [Fictional exploration](https://site.example.test/case-studies/explorations/fictional-exploration): Exploration, designed (unimplemented design, planned or architected only). A made-up experiment.",
+        "",
+      ].join("\n"),
+    );
+    expect(text.indexOf("## Independent R&D")).toBeLessThan(text.indexOf("## Case studies"));
+    expect(text).not.toContain("no-story");
+  });
+
+  it("leaves out the case studies section without case studies", () => {
+    expect(llms(ORIGIN, profile())).not.toContain("## Case studies");
   });
 
   it("keeps a contact link's address from closing the link", () => {
