@@ -239,6 +239,13 @@
       "when": 1796139744856,
       "tag": "0033_exploration_case_studies",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796141620955,
+      "tag": "0034_selected_work_and_case_study_figures",
+      "breakpoints": true
     }
   ]
 }
