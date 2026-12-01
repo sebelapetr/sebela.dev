@@ -171,10 +171,10 @@ The local demo runs the website and content API against PostgreSQL with fictiona
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Git                                 | Any current version with `git worktree`                                                                                                 |
 | [Node.js](https://nodejs.org/)      | 26, the current LTS line (`.nvmrc`). Installation fails on another version.                                                             |
-| [pnpm](https://pnpm.io/)            | 12.21.0 (`packageManager` in `package.json`). Install it directly, for example `npm install --global pnpm@12.21.0`; see the note below. |
+| [pnpm](https://pnpm.io/)            | 12.24.0 (`packageManager` in `package.json`). Install it directly, for example `npm install --global pnpm@12.24.0`; see the note below. |
 | Docker with the Compose plugin (v2) | A version that supports `docker compose up --wait`                                                                                      |
 
-An older global pnpm, such as pnpm 10, cannot switch itself to the native pnpm 12 executable and fails instead, so install pnpm 12.21.0 itself. Corepack is not needed.
+An older global pnpm, such as pnpm 10, cannot switch itself to the native pnpm 12 executable and fails instead, so install pnpm 12.24.0 itself. Corepack is not needed.
 
 ### 1. Install
 
