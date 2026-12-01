@@ -107,3 +107,16 @@ export function inPageHash(href: string, current: string): string | null {
     target.search === page.search;
   return samePage && target.hash.length > 1 ? target.hash : null;
 }
+
+/** The old anchors of the case studies, now on their own pages, and the page each moved to. */
+export type MovedLinks = Readonly<Record<string, string>>;
+
+/** Not implemented yet: nothing has moved. */
+export function movedLinks(items: ExperiencePageItems): MovedLinks {
+  return items.timeline.length < 0 ? {} : {};
+}
+
+/** Not implemented yet: no hash names a moved case study. */
+export function resolveMovedLink(hash: string, moved: MovedLinks): string | null {
+  return Object.hasOwn(moved, hash) ? null : null;
+}
