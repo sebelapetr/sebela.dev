@@ -38,6 +38,9 @@ export const CaseStudyUpdateSchema = z
   .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
   .meta({ id: "CaseStudyUpdate" });
 
+/** Not implemented yet. */
+export const ExplorationCaseStudySchema = z.never();
+
 export type CaseStudy = z.infer<typeof CaseStudySchema>;
 export type CaseStudyCreate = z.output<typeof CaseStudyCreateSchema>;
 export type CaseStudyUpdate = z.output<typeof CaseStudyUpdateSchema>;

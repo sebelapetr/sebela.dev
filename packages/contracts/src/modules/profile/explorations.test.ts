@@ -195,14 +195,27 @@ describe("ExplorationUpdateSchema", () => {
 
 describe("ExplorationSchema and ExplorationListSchema", () => {
   it("describe stored explorations with their technologies and topics resolved", () => {
-    const exploration = { ...stored, ...agentLab, technologies: [technology], topics: [topic] };
+    const exploration = {
+      ...stored,
+      ...agentLab,
+      technologies: [technology],
+      topics: [topic],
+      caseStudy: null,
+    };
     expect(ExplorationSchema.parse(exploration)).toEqual(exploration);
     expect(ExplorationListSchema.parse([exploration])).toEqual([exploration]);
     expect(ExplorationListSchema.parse([])).toEqual([]);
   });
 
   it.each(explorationStatuses)("return the status %s exactly as stored", (status) => {
-    const exploration = { ...stored, ...agentLab, status, technologies: [], topics: [] };
+    const exploration = {
+      ...stored,
+      ...agentLab,
+      status,
+      technologies: [],
+      topics: [],
+      caseStudy: null,
+    };
     expect(ExplorationSchema.parse(exploration)).toMatchObject({ status });
   });
 
@@ -211,7 +224,14 @@ describe("ExplorationSchema and ExplorationListSchema", () => {
   });
 
   it("rejects a stored status outside the defined ones", () => {
-    const exploration = { ...stored, ...agentLab, status: "shipped", technologies: [], topics: [] };
+    const exploration = {
+      ...stored,
+      ...agentLab,
+      status: "shipped",
+      technologies: [],
+      topics: [],
+      caseStudy: null,
+    };
     expect(ExplorationSchema.safeParse(exploration).success).toBe(false);
   });
 });
