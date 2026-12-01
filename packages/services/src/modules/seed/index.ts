@@ -462,6 +462,8 @@ export function createSeedService(
           (slug) => profile.getTopic(slug),
           (value) => profile.createTopic(value),
           (slug, changes) => profile.updateTopic(slug, changes),
+          // An omitted group is none, also over a topic edited by hand.
+          ({ value }) => ({ ...value, group: value.group ?? null }),
         );
         await upsert(
           "organizations",
