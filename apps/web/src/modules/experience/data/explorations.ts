@@ -34,7 +34,8 @@ export interface ExplorationRow {
 
 /**
  * The explorations as the independent R&D block shows them, in the API's order (by position, then
- * slug), each with its stored status as visible text. Kept apart from the career timeline.
+ * slug), each with its stored status as visible text and its case study or null. A case study
+ * never changes the status shown. Kept apart from the career timeline.
  */
 export function toExplorationRows(explorations: readonly Exploration[]): ExplorationRow[] {
   return explorations.map((exploration) => {
@@ -48,7 +49,14 @@ export function toExplorationRows(explorations: readonly Exploration[]): Explora
       statusMeaning: status.meaning,
       summary: exploration.summary,
       concepts: exploration.concepts,
-      caseStudy: null,
+      caseStudy:
+        exploration.caseStudy === null
+          ? null
+          : {
+              anchor: anchorId({ kind: "exploration-case-study", exploration: exploration.slug }),
+              role: exploration.caseStudy.role,
+              body: exploration.caseStudy.body,
+            },
     };
   });
 }

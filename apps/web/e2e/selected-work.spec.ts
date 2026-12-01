@@ -358,7 +358,11 @@ test.describe("selected work and deep links into the experience page", () => {
     ]) {
       await expect(experienceTrigger(page, anchor)).toHaveAttribute("aria-expanded", "false");
     }
-    await expect(page.getByRole("button", { name: /^View technical case study/u })).toHaveCount(1);
+    await expect(
+      page
+        .locator('[data-slot="timeline"]')
+        .getByRole("button", { name: /^View technical case study/u }),
+    ).toHaveCount(1);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
     // Still usable: an experience opens on click.

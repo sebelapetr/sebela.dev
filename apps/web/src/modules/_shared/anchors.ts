@@ -3,8 +3,8 @@
 import { roadmapRoutes, routes } from "./site";
 
 /**
- * An item a link can point at. A case study is addressed by the slug of the project it explains,
- * because a project has at most one; a technology group by its group, of which there are three;
+ * An item a link can point at. A case study is addressed by the slug of the project or the
+ * exploration it explains, because each has at most one; a technology group by its group, of which there are three;
  * the independent R&D block is one section of the page. A service is on the services page; every
  * other item is on the experience page. A roadmap resource is on its module's own page, addressed by
  * the area and the module it belongs to.
@@ -30,7 +30,7 @@ export type AnchorTarget =
 
 /**
  * The item's id on its page: `experience-<slug>`, `project-<slug>`, `case-study-<project>`,
- * `exploration-<slug>`, `technology-group-<group>`, `independent-rd`, `service-<slug>` or
+ * `exploration-<slug>`, `exploration-<slug>--case-study`, `technology-group-<group>`, `independent-rd`, `service-<slug>` or
  * `resource-<slug>`.
  */
 export function anchorId(target: AnchorTarget): string {
@@ -44,7 +44,8 @@ export function anchorId(target: AnchorTarget): string {
     case "exploration":
       return `exploration-${target.slug}`;
     case "exploration-case-study":
-      throw new Error("not implemented", { cause: target });
+      // Slugs never hold "--", so this never matches an exploration's or another item's anchor.
+      return `exploration-${target.exploration}--case-study`;
     case "technology-group":
       return `technology-group-${target.group}`;
     case "independent-rd":

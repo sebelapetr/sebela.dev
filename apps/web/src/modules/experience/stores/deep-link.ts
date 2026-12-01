@@ -8,8 +8,9 @@ import type { TimelineEntry } from "../data/timeline";
 /**
  * Every anchor on the page and the disclosures (by their anchors) that must be open for it to
  * show, outermost first: an experience opens itself, a project its experience, a case study its
- * experience and itself, the secondary technologies their own collapsed list; the independent R&D
- * block, an exploration and the other technology groups are always shown and open nothing. A plain
+ * experience and itself, an exploration's case study itself, the secondary technologies their own
+ * collapsed list; the independent R&D block, an exploration and the other technology groups are
+ * always shown and open nothing. A plain
  * object, so it can pass from the server to the client.
  */
 export type DeepLinkIndex = Readonly<Record<string, readonly string[]>>;
@@ -43,7 +44,12 @@ export function deepLinkIndex({
     }
   }
   if (explorations.length > 0) index[anchorId({ kind: "independent-rd" })] = [];
-  for (const exploration of explorations) index[exploration.anchor] = [];
+  for (const exploration of explorations) {
+    index[exploration.anchor] = [];
+    if (exploration.caseStudy !== null) {
+      index[exploration.caseStudy.anchor] = [exploration.caseStudy.anchor];
+    }
+  }
   for (const group of technologies) {
     index[group.anchor] = group.key === "secondary" ? [group.anchor] : [];
   }
