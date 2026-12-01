@@ -5,6 +5,7 @@ import {
   ContentBlocksSchema,
   contentBlockTypes,
   contentBlocksMaxCount,
+  contentBlocksMaxLength,
   contentBlocksText,
 } from "./index.js";
 
@@ -393,6 +394,28 @@ describe("ContentBlocksSchema", () => {
     expect(ContentBlocksSchema.safeParse(Array(contentBlocksMaxCount).fill(markdown)).success).toBe(
       true,
     );
+  });
+
+  it("caps the blocks' total size, measured as their JSON, so the longest page fits a request", () => {
+    const of = (length: number) => {
+      // One Markdown block whose JSON is exactly `length` characters long.
+      const empty = JSON.stringify([{ type: "markdown", props: { text: "" } }]).length;
+      return [{ type: "markdown", props: { text: "€".repeat(length - empty) } }];
+    };
+    const longest = of(contentBlocksMaxLength);
+    expect(JSON.stringify(longest)).toHaveLength(contentBlocksMaxLength);
+
+    expect(ContentBlocksSchema.safeParse(longest).success).toBe(true);
+    const result = ContentBlocksSchema.safeParse(of(contentBlocksMaxLength + 1));
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([]);
+    expect(result.error?.issues[0]?.message).toContain(String(contentBlocksMaxLength));
+  });
+
+  it("counts every block and the escaping of its text toward the total size", () => {
+    const quoted = { type: "markdown", props: { text: '"'.repeat(20_000) } };
+    expect(ContentBlocksSchema.safeParse([quoted]).success).toBe(true);
+    expect(ContentBlocksSchema.safeParse([quoted, quoted]).success).toBe(false);
   });
 
   it("names the offending block", () => {

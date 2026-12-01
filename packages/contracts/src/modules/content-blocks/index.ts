@@ -359,6 +359,9 @@ export const contentBlockTypes = ContentBlockSchema.options.map(
 /** The most blocks one page holds. */
 export const contentBlocksMaxCount = 100;
 
+/** The largest total size of a page's blocks, as JSON characters. Not enforced yet. */
+export const contentBlocksMaxLength = 64_000;
+
 /** The ordered blocks of a page: one to `contentBlocksMaxCount`. */
 export const ContentBlocksSchema = z
   .array(ContentBlockSchema)
