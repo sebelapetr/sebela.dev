@@ -58,6 +58,11 @@ export interface TimelineEntry {
     readonly website: string | null;
     /** The organization's logo; null without one or when it cannot be shown. */
     readonly logo: ImageMedia | null;
+    /**
+     * The logo's variant for the dark theme; null when there is no logo, no variant, or the
+     * variant cannot be shown, so the one logo shows in both themes.
+     */
+    readonly logoDark: ImageMedia | null;
   };
   readonly kind: ExperienceKind;
   /** The small label that tells concurrent experiences apart, for example `Side project`. */
@@ -98,6 +103,7 @@ export function toTimelineEntries(
         experience.organization.logoId === null
           ? null
           : (logos.get(experience.organization.logoId) ?? null),
+      logoDark: null,
     },
     kind: experience.kind,
     kindLabel: experienceKindLabel(experience.kind),

@@ -500,6 +500,67 @@ describe("loadExperience", () => {
       },
     );
 
+    it("reads an organization's dark-theme variant once beside its logo, by its media id", async () => {
+      const darkVariant = (slug: string, endedOn: string | null): Experience => {
+        const base = experience(slug, endedOn, LOGO_ID);
+        return { ...base, organization: { ...base.organization, logoDarkId: OTHER_LOGO_ID } };
+      };
+      const { client, requests } = clientWith({
+        "/v1/person": () => json(person()),
+        "/v1/experiences": () =>
+          json([darkVariant("current", null), darkVariant("older", "2019-12-31")]),
+        [logoUrl(LOGO_ID)]: () => json(media()),
+        [logoUrl(OTHER_LOGO_ID)]: () =>
+          json(
+            media({
+              id: OTHER_LOGO_ID,
+              altText: "The fictional logo of Fictional Org on dark.",
+              url: "https://media.example.test/files/test/logo-dark.png",
+            }),
+          ),
+      });
+
+      const result = await loadExperience(client, OPTIONS);
+
+      expect(result.status === "ready" && result.content.logos).toEqual(
+        new Map([
+          [
+            LOGO_ID,
+            {
+              url: "/media/logo.png",
+              altText: "The fictional logo of Fictional Org.",
+              width: 96,
+              height: 48,
+            },
+          ],
+          [
+            OTHER_LOGO_ID,
+            {
+              url: "/media/logo-dark.png",
+              altText: "The fictional logo of Fictional Org on dark.",
+              width: 96,
+              height: 48,
+            },
+          ],
+        ]),
+      );
+      expect(requests.filter(isMediaRead)).toHaveLength(2);
+    });
+
+    it("reads no dark-theme variant of an organization without a logo", async () => {
+      const base = experience("current", null);
+      const { client, requests } = clientWith({
+        "/v1/person": () => json(person()),
+        "/v1/experiences": () =>
+          json([{ ...base, organization: { ...base.organization, logoDarkId: OTHER_LOGO_ID } }]),
+      });
+
+      const result = await loadExperience(client, OPTIONS);
+
+      expect(result.status === "ready" && result.content.logos).toEqual(new Map());
+      expect(requests.filter(isMediaRead)).toEqual([]);
+    });
+
     it("leaves out a logo that does not exist", async () => {
       const { client } = clientWith({
         "/v1/person": () => json(person()),

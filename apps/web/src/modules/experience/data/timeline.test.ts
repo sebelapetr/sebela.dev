@@ -126,6 +126,7 @@ describe("toTimelineEntries", () => {
           name: "Fictional Press",
           website: "https://press.example.test/",
           logo: null,
+          logoDark: null,
         },
         kind: "main_job",
         kindLabel: "Full-time job",
@@ -164,6 +165,55 @@ describe("toTimelineEntries", () => {
     it("has no logo when the organization's logo could not be read or shown", () => {
       const [entry] = toTimelineEntries([withLogo(LOGO_ID)], new Map());
       expect(entry?.organization.logo).toBeNull();
+    });
+
+    describe("the dark-theme variant", () => {
+      const DARK_ID = "2b4d6f8a-1c3e-4a5b-9d7f-0e1a2b3c4d5e";
+      const darkLogo = {
+        url: "https://media.example.test/press-dark.png",
+        altText: "The fictional Press logo on dark.",
+        width: 96,
+        height: 48,
+      };
+      const withLogos = (logoId: string | null, logoDarkId: string | null) =>
+        experience({ organization: { ...experience().organization, logoId, logoDarkId } });
+      const both = new Map([
+        [LOGO_ID, logo],
+        [DARK_ID, darkLogo],
+      ]);
+
+      it("gives the entry both variants when the organization has both", () => {
+        const [entry] = toTimelineEntries([withLogos(LOGO_ID, DARK_ID)], both);
+        expect(entry?.organization.logo).toEqual(logo);
+        expect(entry?.organization.logoDark).toEqual(darkLogo);
+      });
+
+      it("has no dark variant when the organization has only the one logo", () => {
+        const [entry] = toTimelineEntries([withLogos(LOGO_ID, null)], both);
+        expect(entry?.organization.logo).toEqual(logo);
+        expect(entry?.organization.logoDark).toBeNull();
+      });
+
+      it("has no dark variant when it could not be read or shown, so the logo shows in both themes", () => {
+        const [entry] = toTimelineEntries(
+          [withLogos(LOGO_ID, DARK_ID)],
+          new Map([[LOGO_ID, logo]]),
+        );
+        expect(entry?.organization.logo).toEqual(logo);
+        expect(entry?.organization.logoDark).toBeNull();
+      });
+
+      it("shows no variant without a logo to vary", () => {
+        for (const logos of [both, new Map([[DARK_ID, darkLogo]])]) {
+          const [withoutLogo] = toTimelineEntries([withLogos(null, DARK_ID)], logos);
+          expect(withoutLogo?.organization).toMatchObject({ logo: null, logoDark: null });
+        }
+        const [unreadable] = toTimelineEntries(
+          [withLogos(LOGO_ID, DARK_ID)],
+          new Map([[DARK_ID, darkLogo]]),
+        );
+        expect(unreadable?.organization).toMatchObject({ logo: null, logoDark: null });
+      });
     });
   });
 
