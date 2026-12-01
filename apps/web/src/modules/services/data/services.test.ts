@@ -59,6 +59,7 @@ describe("toServiceRows", () => {
         key: "project:route-planner",
         name: "Project route-planner",
         href: "/experience#project-route-planner",
+        caseStudyHref: null,
       },
     ]);
   });
@@ -76,6 +77,7 @@ describe("toServiceRows", () => {
         href: "/experience#exploration-answer-checker",
         statusLabel: "Built",
         statusMeaning: "Implemented and working",
+        caseStudyHref: null,
       },
       {
         kind: "exploration",
@@ -84,6 +86,7 @@ describe("toServiceRows", () => {
         href: "/experience#exploration-chunks",
         statusLabel: "Tested",
         statusMeaning: "Tried hands-on",
+        caseStudyHref: null,
       },
     ]);
   });
@@ -102,6 +105,7 @@ describe("toServiceRows", () => {
         href: "/experience#exploration-tool-scopes",
         statusLabel: "Designed",
         statusMeaning: "Unimplemented design, planned or architected only",
+        caseStudyHref: null,
       },
     ]);
   });
@@ -150,6 +154,55 @@ describe("toServiceRows", () => {
     ]);
 
     expect(row?.evidence.map((item) => item.key)).toEqual(["link:/cv"]);
+  });
+
+  it("links a project, an exploration and planned work that have a case study to its page", () => {
+    const [row] = toServiceRows(
+      [
+        service("a", [
+          project("route-planner"),
+          project("records-export"),
+          exploration("chunk-comparison", "tested"),
+          exploration("answer-checker", "built"),
+          exploration("tool-scopes", "designed"),
+        ]),
+      ],
+      [
+        { kind: "project", slug: "route-planner" },
+        { kind: "exploration", slug: "chunk-comparison" },
+        { kind: "exploration", slug: "tool-scopes" },
+      ],
+    );
+
+    expect(
+      row?.evidence.map((item) => [item.key, item.kind === "link" ? null : item.caseStudyHref]),
+    ).toEqual([
+      ["project:route-planner", "/case-studies/projects/route-planner"],
+      ["project:records-export", null],
+      ["exploration:chunk-comparison", "/case-studies/explorations/chunk-comparison"],
+      ["exploration:answer-checker", null],
+    ]);
+    expect(row?.planned.map((item) => [item.key, item.caseStudyHref])).toEqual([
+      ["exploration:tool-scopes", "/case-studies/explorations/tool-scopes"],
+    ]);
+  });
+
+  it("never takes a case study of the other kind with the same slug", () => {
+    const [row] = toServiceRows(
+      [service("a", [project("shared"), exploration("shared", "built")])],
+      [
+        { kind: "exploration", slug: "other" },
+        { kind: "project", slug: "nope" },
+        { kind: "exploration", slug: "shared" },
+      ],
+    );
+
+    expect(
+      row?.evidence.map((item) => [item.key, item.kind === "link" ? null : item.caseStudyHref]),
+    ).toEqual([
+      ["project:shared", null],
+      ["exploration:shared", "/case-studies/explorations/shared"],
+    ]);
   });
 
   it("has no evidence and nothing planned for a service without evidence", () => {

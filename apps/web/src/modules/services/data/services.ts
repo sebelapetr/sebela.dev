@@ -1,6 +1,12 @@
 import type { Person, Service, ServiceEvidence } from "@sebela/api-client";
 
-import { anchorHref, anchorId, explorationStatusText, routes } from "../../_shared";
+import {
+  anchorHref,
+  anchorId,
+  type CaseStudyTarget,
+  explorationStatusText,
+  routes,
+} from "../../_shared";
 
 /** A project the service was delivered in: paid work, linked to its exact anchor. */
 export interface ProjectEvidenceItem {
@@ -10,6 +16,8 @@ export interface ProjectEvidenceItem {
   readonly name: string;
   /** `/experience#project-<slug>`; the experience page opens the enclosing experience. */
   readonly href: string;
+  /** `/case-studies/projects/<slug>` when the project has a case study; otherwise null. */
+  readonly caseStudyHref: string | null;
 }
 
 /** An exploration: independent R&D, never paid work, with its stored status as visible text. */
@@ -24,6 +32,8 @@ export interface ExplorationEvidenceItem {
   readonly statusLabel: string;
   /** For example `Implemented and working`. */
   readonly statusMeaning: string;
+  /** `/case-studies/explorations/<slug>` when the exploration has a case study; otherwise null. */
+  readonly caseStudyHref: string | null;
 }
 
 /** A link to one of the site's own pages, exactly as stored. */
@@ -89,6 +99,7 @@ function toItem(evidence: ServiceEvidence): ServiceEvidenceItem | null {
         key: `project:${evidence.project.slug}`,
         name: evidence.project.name,
         href: anchorHref({ kind: "project", slug: evidence.project.slug }),
+        caseStudyHref: null,
       };
     case "exploration": {
       const status = explorationStatusText(evidence.exploration.status);
@@ -99,6 +110,7 @@ function toItem(evidence: ServiceEvidence): ServiceEvidenceItem | null {
         href: anchorHref({ kind: "exploration", slug: evidence.exploration.slug }),
         statusLabel: status.label,
         statusMeaning: status.meaning,
+        caseStudyHref: null,
       };
     }
     case "link":
@@ -118,7 +130,11 @@ function toItem(evidence: ServiceEvidence): ServiceEvidenceItem | null {
  * stable anchor. Projects and built or tested explorations are evidence; a designed exploration is
  * only planned work, never evidence. A site link to a page the site does not have is left out.
  */
-export function toServiceRows(services: readonly Service[]): ServiceRow[] {
+export function toServiceRows(
+  services: readonly Service[],
+  caseStudies: readonly CaseStudyTarget[] = [],
+): ServiceRow[] {
+  if (caseStudies.length > 0) throw new Error("not implemented", { cause: caseStudies });
   return services.map((service, index) => {
     const evidence: ServiceEvidenceItem[] = [];
     const planned: ExplorationEvidenceItem[] = [];
