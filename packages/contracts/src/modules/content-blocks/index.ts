@@ -359,18 +359,26 @@ export const contentBlockTypes = ContentBlockSchema.options.map(
 /** The most blocks one page holds. */
 export const contentBlocksMaxCount = 100;
 
-/** The largest total size of a page's blocks, as JSON characters. Not enforced yet. */
+/**
+ * The largest total size of a page's blocks, counted as the characters of their JSON. It keeps the
+ * longest valid page, written in three-byte UTF-8 characters, within the API's documented request
+ * body limit (`API_BODY_LIMIT_BYTES`), whatever mix of blocks it holds.
+ */
 export const contentBlocksMaxLength = 64_000;
 
-/** The ordered blocks of a page: one to `contentBlocksMaxCount`. */
+/** The ordered blocks of a page: one to `contentBlocksMaxCount`, at most `contentBlocksMaxLength` long. */
 export const ContentBlocksSchema = z
   .array(ContentBlockSchema)
   .min(1)
   .max(contentBlocksMaxCount)
+  .refine((blocks) => JSON.stringify(blocks).length <= contentBlocksMaxLength, {
+    message: `The blocks are too long: at most ${String(contentBlocksMaxLength)} characters as JSON.`,
+  })
   .meta({
     description:
       "The page's content: one to 100 typed blocks in reading order. Each is `{ type, props }`; " +
-      "unknown types and props are refused.",
+      "unknown types and props are refused. Together the blocks are at most 64000 characters " +
+      "long, counted as their JSON.",
   });
 
 /**

@@ -398,9 +398,10 @@ describe("ContentBlocksSchema", () => {
 
   it("caps the blocks' total size, measured as their JSON, so the longest page fits a request", () => {
     const of = (length: number) => {
-      // One Markdown block whose JSON is exactly `length` characters long.
-      const empty = JSON.stringify([{ type: "markdown", props: { text: "" } }]).length;
-      return [{ type: "markdown", props: { text: "€".repeat(length - empty) } }];
+      // Two Markdown blocks whose JSON is exactly `length` characters long.
+      const first = { type: "markdown", props: { text: "€".repeat(30_000) } };
+      const rest = JSON.stringify([first, { type: "markdown", props: { text: "" } }]).length;
+      return [first, { type: "markdown", props: { text: "€".repeat(length - rest) } }];
     };
     const longest = of(contentBlocksMaxLength);
     expect(JSON.stringify(longest)).toHaveLength(contentBlocksMaxLength);
