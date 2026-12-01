@@ -410,6 +410,9 @@ export function fakeApi(): FakeApi {
   app.get("/v1/projects/:slug/case-study", (c) =>
     c.json(refusal("not_found", "No case study."), 404),
   );
+  app.get("/v1/explorations/:slug/case-study", (c) =>
+    c.json(refusal("not_found", "No case study."), 404),
+  );
   app.post("/v1/projects", async (c) => {
     const body = await c.req.json<Record<string, unknown>>();
     const unknown = unknownFields(body, ["slug", ...PROJECT_FIELDS]);
