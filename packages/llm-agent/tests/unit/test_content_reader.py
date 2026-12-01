@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -136,8 +137,11 @@ PROJECT_JSON: dict[str, Any] = {
             {
                 "type": "metrics",
                 "props": {
-                    "title": None,
-                    "items": [{"label": "Answer time", "value": "4 min", "note": None}],
+                    "heading": "Results",
+                    "items": [
+                        {"value": "4 min", "label": "Answer time"},
+                        {"value": "-30 %", "label": "Escalations", "detail": "after a month"},
+                    ],
                 },
             },
             {"type": "markdown", "props": {"text": "## Outcome\n\nFewer escalations."}},
@@ -288,9 +292,12 @@ async def test_the_career_reads_map_the_public_records_and_send_no_credentials()
     assert project.experience == "brindle-labs-ai-engineer"
     assert project.case_study is not None
     assert project.case_study.role == "Lead engineer"
-    # The model reads the prose of the Markdown blocks as one body, as it read the Markdown body.
+    # The model reads the text of every block as one body, as search reads it (`text-cases.json`).
     assert project.case_study.body == (
-        "## Context\n\nA fictional case study.\n\n## Outcome\n\nFewer escalations."
+        "## Context\n\nA fictional case study.\n\n"
+        "A fictional diagram.\nThe fictional flow.\n\n"
+        "Results\n4 min Answer time\n-30 % Escalations (after a month)\n\n"
+        "## Outcome\n\nFewer escalations."
     )
     assert explorations[0].status == "tested"
     assert explorations[0].topics == ["Retrieval"]
@@ -818,3 +825,23 @@ async def test_a_failed_learning_read_is_unavailable() -> None:
         with pytest.raises(ContentUnavailableError) as raised:
             await reader.read_roadmap_area("agent-systems")
         assert not isinstance(raised.value, ContentNotFoundError)
+
+
+# The cases `contentBlocksText` in `@sebela/contracts` is held to, so search and the chat read a
+# case study as the same text.
+TEXT_CASES: list[dict[str, Any]] = json.loads(
+    (
+        Path(__file__).resolve().parents[4]
+        / "packages/contracts/src/modules/content-blocks/text-cases.json"
+    ).read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("case", TEXT_CASES, ids=[case["name"] for case in TEXT_CASES])
+async def test_a_case_study_reads_as_the_text_search_reads(case: dict[str, Any]) -> None:
+    project = {**PROJECT_JSON, "caseStudy": {**PROJECT_JSON["caseStudy"], "blocks": case["blocks"]}}
+    path = "/v1/projects/support-answer-engine"
+    async with ApiContentReader(BASE_URL, transport=routes([], **{path: (200, project)})) as reader:
+        read = await reader.read_project("support-answer-engine")
+    assert read.case_study is not None
+    assert read.case_study.body == case["text"]
