@@ -25,6 +25,29 @@ async function statementsOf(tag: string): Promise<string[]> {
   return text.split("--> statement-breakpoint").filter((statement) => statement.trim() !== "");
 }
 
+// Bodies whose figures and images the page showed in ways a blank-line rule misses: a figure
+// paragraph ends where a heading, list, table, quote, fence or break starts, and image syntax in
+// code is text. Each `[slug, body]` is stored with figure `a`.
+const BODIES: [string, string][] = [
+  ["heading-then-figure", "## Setup\n![](figure:a)\n\nAfter."],
+  ["figure-then-list", "![](figure:a)\n- Item"],
+  ["figure-then-ordered-list", "![](figure:a)\n1. First"],
+  ["figure-then-table", "![](figure:a)\n| a | b |\n| - | - |\n| 1 | 2 |"],
+  ["figure-then-quote", "![](figure:a)\n> Quoted."],
+  ["figure-then-fence", "![](figure:a)\n```\ncode\n```"],
+  ["figure-then-break", "![](figure:a)\n***"],
+  ["figure-then-heading", "![](figure:a)\n## Next"],
+  ["fence-then-figure", "```js\nx();\n```\n![](figure:a)\n\nAfter."],
+  ["figure-in-fence", "Before.\n\n```\n\n![](figure:a)\n\n```\n\nAfter."],
+  ["images-in-code", "Use `![x](figure:a)` here.\n\n~~~md\n![z](https://example.com/z.png)\n~~~"],
+  ["text-then-figure", "Text\n![](figure:a)"],
+  ["figure-then-text", "![](figure:a)\nText"],
+  ["nested-brackets", "Before ![a [b] c](https://example.com/a.png) after."],
+  ["shortcut-reference", "See ![ref] and ![lost].\n\n[ref]: https://example.com/a.png"],
+  ["unclosed-image", "Wow![not an image"],
+  ["bang-before-image", "Hey!![x](https://example.com/a.png)[y]"],
+];
+
 describe("the case-study blocks migration", () => {
   let database: TemporaryDatabase;
   let client: pg.Client;
@@ -130,6 +153,11 @@ describe("the case-study blocks migration", () => {
       ],
     );
     await storeCaseStudy("only-images", "![Outside](https://images.example.test/a.png)");
+    for (const [slug, body] of BODIES) {
+      await storeCaseStudy(slug, body, [
+        { key: "a", imageId: light, imageDarkId: null, caption: "Figure a." },
+      ]);
+    }
 
     await apply(tags.slice(index, index + 1));
     connection = openConnection(database.config);
@@ -179,6 +207,41 @@ describe("the case-study blocks migration", () => {
     expect((await profile.findExplorationCaseStudy("only-images"))?.blocks).toEqual([]);
   });
 
+  it.each<[string, string[]]>([
+    ["heading-then-figure", ["## Setup", "figure", "After."]],
+    ["figure-then-list", ["figure", "- Item"]],
+    ["figure-then-ordered-list", ["figure", "1. First"]],
+    ["figure-then-table", ["figure", "| a | b |\n| - | - |\n| 1 | 2 |"]],
+    ["figure-then-quote", ["figure", "> Quoted."]],
+    ["figure-then-fence", ["figure", "```\ncode\n```"]],
+    ["figure-then-break", ["figure", "***"]],
+    ["figure-then-heading", ["figure", "## Next"]],
+    ["fence-then-figure", ["```js\nx();\n```", "figure", "After."]],
+    ["figure-in-fence", ["Before.\n\n```\n\n![](figure:a)\n\n```\n\nAfter."]],
+    [
+      "images-in-code",
+      ["Use `![x](figure:a)` here.\n\n~~~md\n![z](https://example.com/z.png)\n~~~"],
+    ],
+    ["text-then-figure", ["Text"]],
+    ["figure-then-text", ["Text"]],
+    ["nested-brackets", ["Before  after."]],
+    ["shortcut-reference", ["See  and \\![lost].\n\n[ref]: https://example.com/a.png"]],
+    ["unclosed-image", ["Wow\\![not an image"]],
+    ["bang-before-image", ["Hey\\![y]"]],
+  ])("converts the body %s as the page showed it", async (slug, expected) => {
+    const profile = createProfilePersistence(connection.db);
+    const figure = {
+      type: "figure",
+      props: { imageId: light, imageDarkId: null, alt: "The a diagram.", caption: "Figure a." },
+    };
+
+    expect((await profile.findExplorationCaseStudy(slug))?.blocks).toEqual(
+      expected.map((part) =>
+        part === "figure" ? figure : { type: "markdown", props: { text: part } },
+      ),
+    );
+  });
+
   it("keeps the earlier body and figures for the previous release", async () => {
     const figures = await client.query<{ count: string }>(
       "SELECT count(*) AS count FROM profile.case_study_figures",
@@ -187,7 +250,7 @@ describe("the case-study blocks migration", () => {
       "SELECT body FROM profile.case_studies ORDER BY body",
     );
 
-    expect(Number(figures.rows[0]?.count)).toBe(3);
-    expect(bodies.rows).toHaveLength(3);
+    expect(Number(figures.rows[0]?.count)).toBe(3 + BODIES.length);
+    expect(bodies.rows).toHaveLength(3 + BODIES.length);
   });
 });
