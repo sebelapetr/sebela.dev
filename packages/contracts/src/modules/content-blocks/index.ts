@@ -346,7 +346,9 @@ const ArchitecturePathSchema = z
     label: plain(100, "The chip's text after `Follow:`, for example `A page view`."),
     nodes: z.array(key("The `id` of a node.")).min(1).max(30),
     edges: z
-      .array(z.tuple([key("The `from` node."), key("The `to` node.")]))
+      // Two-item lists, not tuples: a tuple publishes `items: false`, which the Python client
+      // generator refuses.
+      .array(z.array(key("A node `id`.")).length(2).meta({ description: "`[from, to]`." }))
       .max(60)
       .meta({ description: "The connections it follows as `[from, to]`, either direction." }),
     caption: plain(1000, "What the path shows; shown while it is selected."),
@@ -403,8 +405,8 @@ const ArchitecturePropsSchema = props("ArchitectureBlockProps", {
         });
       }
     });
-    path.edges.forEach(([from, to], at) => {
-      if (!declared.has(`${from} ${to}`)) {
+    path.edges.forEach((edge, at) => {
+      if (!declared.has(edge.join(" "))) {
         context.addIssue({
           code: "custom",
           path: ["paths", index, "edges", at],
