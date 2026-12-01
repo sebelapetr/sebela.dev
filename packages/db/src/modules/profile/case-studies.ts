@@ -1,9 +1,9 @@
-import { eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 
 import type { Database } from "../../database.js";
-import { checkMediaReferences, refusingMedia } from "./media.js";
+import { checkMediaReferences, type MediaReference, refusingMedia } from "./media.js";
 import { type Executor, now } from "./relations.js";
-import { caseStudies, explorations, projects } from "./schema.js";
+import { caseStudies, caseStudyBlocks, explorations, projects } from "./schema.js";
 import type {
   CaseStudyBlockRecord,
   CaseStudyFields,
@@ -27,21 +27,102 @@ type CaseStudyRow = Omit<CaseStudyRecord, "project">;
 /** A stored case study without its blocks, as one row of the table returns it. */
 type CaseStudyColumns = Omit<CaseStudyRow, "blocks">;
 
-/** The case study rows with their blocks. Not implemented yet. */
-function withBlocks<T extends CaseStudyColumns>(
-  _db: Executor,
-  rows: T[],
-): Promise<(T & { blocks: CaseStudyBlockRecord[] })[]> {
-  return Promise.resolve(rows.map((row) => ({ ...row, blocks: [] })));
+/** A block as one row of `case_study_blocks` stores it, without its case study and position. */
+interface StoredBlock {
+  type: string;
+  props: Record<string, unknown>;
+  imageId: string | null;
+  imageDarkId: string | null;
 }
 
-/** Replaces the blocks of a case study. Not implemented yet. */
+/**
+ * Splits the images a block shows out of its props: a string `imageId` or `imageDarkId` is kept
+ * in its own column, so the foreign key protects the media. A shown image takes `imageDarkId`
+ * along, also when it is `null`, so the props read back as written.
+ */
+function toStored({ type, props }: CaseStudyBlockRecord): StoredBlock {
+  const { imageId, imageDarkId, ...rest } = props;
+  const stored: StoredBlock = { type, props: rest, imageId: null, imageDarkId: null };
+  if (typeof imageId === "string") stored.imageId = imageId;
+  else if (imageId !== undefined) rest["imageId"] = imageId;
+  if (typeof imageDarkId === "string") stored.imageDarkId = imageDarkId;
+  else if (imageDarkId !== undefined && stored.imageId === null) rest["imageDarkId"] = imageDarkId;
+  return stored;
+}
+
+/** The block a stored row holds, its images back in the props. */
+function fromStored({ type, props, imageId, imageDarkId }: StoredBlock): CaseStudyBlockRecord {
+  if (imageId !== null) return { type, props: { ...props, imageId, imageDarkId } };
+  if (imageDarkId !== null) return { type, props: { ...props, imageDarkId } };
+  return { type, props };
+}
+
+/** The blocks of the given case studies by case-study id, each list in its stored order. */
+async function loadBlocks(
+  db: Executor,
+  caseStudyIds: string[],
+): Promise<Map<string, CaseStudyBlockRecord[]>> {
+  const blocks = new Map<string, CaseStudyBlockRecord[]>();
+  if (caseStudyIds.length === 0) return blocks;
+  const rows = await db
+    .select({
+      caseStudyId: caseStudyBlocks.caseStudyId,
+      type: caseStudyBlocks.type,
+      props: caseStudyBlocks.props,
+      imageId: caseStudyBlocks.imageId,
+      imageDarkId: caseStudyBlocks.imageDarkId,
+    })
+    .from(caseStudyBlocks)
+    .where(inArray(caseStudyBlocks.caseStudyId, caseStudyIds))
+    .orderBy(asc(caseStudyBlocks.caseStudyId), asc(caseStudyBlocks.position));
+  for (const { caseStudyId, ...block } of rows) {
+    const list = blocks.get(caseStudyId) ?? [];
+    list.push(fromStored(block));
+    blocks.set(caseStudyId, list);
+  }
+  return blocks;
+}
+
+/** The case study rows with their blocks. */
+async function withBlocks<T extends CaseStudyColumns>(
+  db: Executor,
+  rows: T[],
+): Promise<(T & Pick<CaseStudyFields, "blocks">)[]> {
+  const blocks = await loadBlocks(
+    db,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => ({ ...row, blocks: blocks.get(row.id) ?? [] }));
+}
+
+/** The images the stored blocks show, each named by its field in the written blocks. */
+function blockMedia(blocks: StoredBlock[]): MediaReference[] {
+  return blocks.flatMap((block, index) => [
+    { field: `blocks.${String(index)}.props.imageId`, id: block.imageId, kind: "image" as const },
+    {
+      field: `blocks.${String(index)}.props.imageDarkId`,
+      id: block.imageDarkId,
+      kind: "image" as const,
+    },
+  ]);
+}
+
+/**
+ * Replaces the blocks of a case study with the given list, in its order, after checking and
+ * locking the media they show. Runs inside the caller's transaction.
+ */
 async function replaceBlocks(
   tx: Executor,
-  _caseStudyId: string,
+  caseStudyId: string,
   blocks: CaseStudyBlockRecord[],
 ): Promise<void> {
-  await checkMediaReferences(tx, blocks.length > 0 ? [] : []);
+  const stored = blocks.map(toStored);
+  await checkMediaReferences(tx, blockMedia(stored));
+  await tx.delete(caseStudyBlocks).where(eq(caseStudyBlocks.caseStudyId, caseStudyId));
+  if (stored.length === 0) return;
+  await tx
+    .insert(caseStudyBlocks)
+    .values(stored.map((block, position) => ({ ...block, caseStudyId, position })));
 }
 
 /**
@@ -132,7 +213,7 @@ function ownedCaseStudies(db: Database, kind: OwnerKind) {
           if (!owner) return { ok: false, reason: "unknown" } as const;
           const [row] = await tx
             .insert(caseStudies)
-            .values({ ...fields, body: "", [key]: owner.id })
+            .values({ ...fields, [key]: owner.id })
             .onConflictDoNothing({ target: column })
             .returning(columns);
           if (!row) return { ok: false, reason: "conflict" } as const;
