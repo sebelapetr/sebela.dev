@@ -84,7 +84,7 @@ describe("the exploration case-study API", () => {
     // The markdown is stored and returned as written; nothing is rendered.
     expect(body).toMatchObject({ exploration: "agent-lab", ...narrative });
     expect(Object.keys(body).sort()).toEqual(
-      ["id", "exploration", "role", "body", "createdAt", "updatedAt"].sort(),
+      ["id", "exploration", "role", "body", "figures", "createdAt", "updatedAt"].sort(),
     );
 
     const read = await request(ADDRESS);

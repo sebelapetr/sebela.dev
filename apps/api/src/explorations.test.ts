@@ -102,7 +102,15 @@ describe("the exploration API", () => {
     // A new exploration has no case study; it is written through its own route.
     expect(body.caseStudy).toBeNull();
     expect(Object.keys(body).sort()).toEqual(
-      [...Object.keys(agentLab), "id", "caseStudy", "createdAt", "updatedAt"].sort(),
+      [
+        ...Object.keys(agentLab),
+        "id",
+        "selectedForHomepage",
+        "homepagePosition",
+        "caseStudy",
+        "createdAt",
+        "updatedAt",
+      ].sort(),
     );
 
     const read = await request("/v1/explorations/agent-lab");
@@ -113,7 +121,85 @@ describe("the exploration API", () => {
   it("fills an omitted end, concepts, technologies and topics", async () => {
     const created = ExplorationSchema.parse(await (await create(vectorNotes)).json());
 
-    expect(created).toMatchObject({ endedOn: null, concepts: [], technologies: [], topics: [] });
+    expect(created).toMatchObject({
+      endedOn: null,
+      concepts: [],
+      technologies: [],
+      topics: [],
+      selectedForHomepage: false,
+      homepagePosition: null,
+    });
+  });
+
+  it.each(["built", "tested"])(
+    "selects a %s exploration for the homepage at a position",
+    async (status) => {
+      const created = await create({
+        ...agentLab,
+        status,
+        selectedForHomepage: true,
+        homepagePosition: 2,
+      });
+
+      expect(created.status).toBe(201);
+      const read = ExplorationSchema.parse(
+        await (await request("/v1/explorations/agent-lab")).json(),
+      );
+      expect(read).toMatchObject({ selectedForHomepage: true, homepagePosition: 2 });
+    },
+  );
+
+  it("refuses a designed exploration on the homepage, naming the selection, and writes nothing", async () => {
+    const refusedPaths = async (response: Response) => {
+      expect(response.status).toBe(400);
+      const { error } = (await response.json()) as {
+        error: { code: string; fields?: FieldError[] };
+      };
+      expect(error.code).toBe("validation_failed");
+      return error.fields?.map(({ path }) => path);
+    };
+
+    expect(await refusedPaths(await create({ ...vectorNotes, selectedForHomepage: true }))).toEqual(
+      ["selectedForHomepage"],
+    );
+    await expect(backend.services.profile.listExplorations()).resolves.toEqual([]);
+
+    await create({ ...agentLab, selectedForHomepage: true });
+    // A status change alone is judged against the stored selection; nothing is unselected silently.
+    expect(
+      await refusedPaths(
+        await request("/v1/explorations/agent-lab", "PATCH", json({ status: "designed" }, auth)),
+      ),
+    ).toContain("selectedForHomepage");
+    await create(vectorNotes);
+    expect(
+      await refusedPaths(
+        await request(
+          "/v1/explorations/vector-notes",
+          "PATCH",
+          json({ selectedForHomepage: true }, auth),
+        ),
+      ),
+    ).toContain("selectedForHomepage");
+    await expect(backend.services.profile.getExploration("agent-lab")).resolves.toMatchObject({
+      status: "tested",
+      selectedForHomepage: true,
+    });
+
+    const both = await request(
+      "/v1/explorations/agent-lab",
+      "PATCH",
+      json({ status: "designed", selectedForHomepage: false }, auth),
+    );
+    expect(both.status).toBe(200);
+  });
+
+  it("refuses a negative homepage position with the field", async () => {
+    const response = await create({ ...agentLab, homepagePosition: -1 });
+
+    expect(response.status).toBe(400);
+    const { error } = (await response.json()) as { error: { fields?: FieldError[] } };
+    expect(error.fields?.map(({ path }) => path)).toEqual(["homepagePosition"]);
   });
 
   it.each(explorationStatuses)(

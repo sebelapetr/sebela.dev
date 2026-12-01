@@ -112,7 +112,7 @@ describe("the case-study API", () => {
     // The markdown is stored and returned as written; nothing is rendered.
     expect(body).toMatchObject({ project: "routing-engine", ...narrative });
     expect(Object.keys(body).sort()).toEqual(
-      ["id", "project", "role", "body", "createdAt", "updatedAt"].sort(),
+      ["id", "project", "role", "body", "figures", "createdAt", "updatedAt"].sort(),
     );
 
     const read = await request(ADDRESS);
