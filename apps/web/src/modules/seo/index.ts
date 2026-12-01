@@ -2,8 +2,9 @@
 // page's metadata (titles within 60 characters) and Open Graph preview image, the structured data
 // of the homepage, the experience page, the services page and the CV, the llms.txt link in every
 // page's head, every AI Roadmap
-// page's metadata, breadcrumbs, structured data and preview image, the sitemap, robots.txt and
-// llms.txt with the roadmap's pages — on the
+// page's metadata, breadcrumbs, structured data and preview image, every case study page's
+// metadata, breadcrumbs, structured data and preview image, the sitemap, robots.txt and
+// llms.txt with the roadmap's and the case studies' pages — on the
 // canonical origin `WEB_SITE_ORIGIN`, from the public profile the API supplies. A profile that is
 // not published answers 404 and one that cannot be read answers 503, never an empty document.
 // Server-only.
@@ -30,6 +31,11 @@ import {
 } from "./data/roadmap-page";
 import { discoveryResult, roadmapPaths, type DiscoveryResult } from "./data/roadmap-discovery";
 import { siteOrigin } from "./data/site-origin";
+import {
+  caseStudyOpenGraphCard,
+  caseStudyPageMetadata as buildCaseStudyPageMetadata,
+  type CaseStudyPageFacts,
+} from "./data/case-study-page";
 
 export { LlmsTxtLink } from "./components/llms-txt-link";
 
@@ -42,6 +48,8 @@ export {
 export { ProfileStructuredData } from "./components/profile-structured-data";
 
 export { RoadmapStructuredData } from "./components/roadmap-structured-data";
+export { CaseStudyStructuredData } from "./components/case-study-structured-data";
+export type { CaseStudyPageFacts } from "./data/case-study-page";
 
 export type { RoadmapPageCrumb, RoadmapPageFacts } from "./data/roadmap-page";
 
@@ -66,6 +74,14 @@ export function pageMetadata(page: IndexedPage, facts: PageFacts): Metadata {
  */
 export function roadmapPageMetadata(facts: RoadmapPageFacts): Metadata {
   return buildRoadmapPageMetadata(siteOrigin(), facts);
+}
+
+/**
+ * A case study page's metadata on the canonical origin: title, description, canonical address,
+ * Open Graph basics of an article with the page's own preview image and a large Twitter card.
+ */
+export function caseStudyPageMetadata(facts: CaseStudyPageFacts): Metadata {
+  return buildCaseStudyPageMetadata(siteOrigin(), facts);
 }
 
 /**
@@ -132,5 +148,16 @@ export async function openGraphImageResponse(page: IndexedPage): Promise<Respons
  */
 export function roadmapOpenGraphImageResponse(facts: RoadmapPageFacts | null): Response {
   const card = roadmapOpenGraphCard(siteOrigin(), facts);
+  return openGraphImage(card, facts === null ? NOT_STORED : PUBLIC_CACHE_CONTROL);
+}
+
+/**
+ * A case study page's Open Graph preview image, a 1200 × 630 PNG: "Case study", the work's name
+ * and whose it is, or the site's own case-study card while the page cannot be read (`facts` is
+ * null), so a shared link always has a preview. The page's card follows the public cache rule; the
+ * fallback is never stored. A case study that does not exist has no image: its route answers 404.
+ */
+export function caseStudyOpenGraphImageResponse(facts: CaseStudyPageFacts | null): Response {
+  const card = caseStudyOpenGraphCard(siteOrigin(), facts);
   return openGraphImage(card, facts === null ? NOT_STORED : PUBLIC_CACHE_CONTROL);
 }
