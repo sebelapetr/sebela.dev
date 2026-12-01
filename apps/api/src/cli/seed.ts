@@ -34,6 +34,7 @@ const kindLabels: Record<SeedKind, string> = {
   projects: "projects",
   caseStudies: "case studies",
   explorations: "explorations",
+  explorationCaseStudies: "exploration case studies",
   services: "services",
   education: "education",
   testimonials: "testimonials",

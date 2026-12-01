@@ -8,6 +8,7 @@ import type {
 } from "@sebela/db";
 
 import { DomainError } from "../../errors.js";
+import { toCaseStudy } from "./case-studies.js";
 import { toTechnology, toTopic } from "./catalogs.js";
 import { definedChanges } from "./changes.js";
 import type { ExplorationService } from "./types.js";
@@ -20,7 +21,7 @@ function toExploration(record: ExplorationRecord): Exploration {
     ...record,
     technologies: record.technologies.map(toTechnology),
     topics: record.topics.map(toTopic),
-    caseStudy: null,
+    caseStudy: record.caseStudy ? toCaseStudy(record.caseStudy) : null,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   };
@@ -85,7 +86,7 @@ export function createExplorationService(persistence: ProfilePersistence): Explo
       if (result.reason === "not_found") throw missing(slug);
       throw new DomainError(
         "conflict",
-        `The exploration "${slug}" is still named as evidence by a service; remove it from that service first.`,
+        `The exploration "${slug}" still has a case study or is named as evidence by a service; remove those first.`,
       );
     },
   };
