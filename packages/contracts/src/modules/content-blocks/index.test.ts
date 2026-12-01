@@ -298,8 +298,23 @@ describe("ContentBlockSchema", () => {
       ["an outside image", "See ![map](https://example.com/map.png)."],
       ["a figure reference", "![](figure:route-map)"],
       ["a reference-style image", "![map][1]\n\n[1]: https://example.com/map.png"],
+      ["an image with brackets in its alt text", "![a [b] c](https://example.com/map.png)"],
+      ["a shortcut reference image", "![map]\n\n[map]: https://example.com/map.png"],
+      ["an image after inline code", "`code` ![map](https://example.com/map.png)"],
+      ["an image after a closed fence", "```\nx\n```\n\n![map](https://example.com/map.png)"],
     ])("rejects %s", (_, text) => {
       expect(valid({ type: "markdown", props: { text } })).toBe(false);
+    });
+
+    it.each([
+      ["inline code", "Write `![alt](figure:key)` to show a figure."],
+      ["a longer code span", "Write ``![alt](`key`)`` here."],
+      ["a fenced code block", "```markdown\n![alt](https://example.com/a.png)\n```"],
+      ["a tilde fence", "~~~\n![alt][ref]\n~~~"],
+      ["an unclosed fence", "Before.\n\n```\n![alt](https://example.com/a.png)"],
+      ["an escaped exclamation mark", "Say \\![this] literally."],
+    ])("accepts image syntax inside %s", (_, text) => {
+      expect(valid({ type: "markdown", props: { text } })).toBe(true);
     });
 
     it("explains that images belong in a figure block", () => {
