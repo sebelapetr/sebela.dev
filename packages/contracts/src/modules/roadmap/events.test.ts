@@ -36,6 +36,7 @@ const topic = {
   slug: "agents",
   name: "Agents",
   position: 0,
+  group: null,
 };
 
 const event = { ...stored, ...summit, topics: [topic], attendanceSeconds: 5400 };

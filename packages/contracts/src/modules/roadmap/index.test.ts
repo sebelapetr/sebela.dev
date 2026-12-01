@@ -293,7 +293,7 @@ describe("RoadmapSchema", () => {
                 {
                   ...stored,
                   ...resource,
-                  topics: [{ ...stored, slug: "agents", name: "Agents", position: 0 }],
+                  topics: [{ ...stored, slug: "agents", name: "Agents", position: 0, group: null }],
                 },
               ],
             },
@@ -341,7 +341,7 @@ const treeResource = {
   link: notes.link,
   position: notes.position,
   book: null,
-  topics: [{ ...stored, slug: "agents", name: "Agents", position: 0 }],
+  topics: [{ ...stored, slug: "agents", name: "Agents", position: 0, group: null }],
 };
 const moduleNode = {
   ...stored,
