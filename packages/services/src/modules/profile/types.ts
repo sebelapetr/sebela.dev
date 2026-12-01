@@ -76,8 +76,8 @@ export interface CatalogService {
  * - `createOrganization`: `conflict` when the slug is taken, also when creates race.
  * - `updateOrganization`: changes only the given fields, keeps `id`, `slug` and `createdAt` and
  *   advances `updatedAt`; `not_found` for an unknown slug.
- * - Create and update refuse, as `validation_failed` on `logoId` and writing nothing, a logo that
- *   names no media or a PDF; `null` clears the logo.
+ * - Create and update refuse, as `validation_failed` on `logoId` or `logoDarkId` and writing
+ *   nothing, a logo or dark logo variant that names no media or a PDF; `null` clears it.
  * - `deleteOrganization`: removes the organization; `not_found` for an unknown slug; `conflict`
  *   (and nothing deleted) while another record, such as an experience, still refers to it.
  */

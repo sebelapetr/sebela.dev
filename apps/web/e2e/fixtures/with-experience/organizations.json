@@ -20,6 +20,10 @@
     "logo": {
       "file": "files/open-ledger-kit.png",
       "altText": "The Open Ledger Kit logo: a grey ring around a dot."
+    },
+    "logoDark": {
+      "file": "files/open-ledger-kit-dark.png",
+      "altText": "The Open Ledger Kit logo for dark backgrounds: a light ring around a dot."
     }
   },
   {

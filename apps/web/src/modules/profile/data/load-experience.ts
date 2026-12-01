@@ -25,8 +25,9 @@ export interface ExperienceContent {
   /** The education records in the API's order: by position, then slug. */
   readonly education: readonly Education[];
   /**
-   * The organizations' logos that can be shown, by media id (`organization.logoId`). A logo that
-   * is absent, unusable or could not be read is simply not here.
+   * The organizations' logos and their dark-theme variants that can be shown, by media id
+   * (`organization.logoId`, `organization.logoDarkId`; a variant is read only beside a logo). A
+   * logo or variant that is absent, unusable or could not be read is simply not here.
    */
   readonly logos: ReadonlyMap<string, ImageMedia>;
   /**
@@ -80,7 +81,8 @@ async function readImages(
 
 /**
  * Reads the experience page's content from the API's public routes: the person, the experiences,
- * the explorations, the technologies and the education, then each organization's logo, each
+ * the explorations, the technologies and the education, then each organization's logo (and its
+ * dark-theme variant), each
  * testimonial author's photo and the CV PDF once, uncached and limited in time. A person that does not exist
  * makes the page missing; a failed read of any of the five lists or of the person makes the whole
  * content unavailable (never a page with a section silently left out), while a logo, photo or PDF
@@ -127,8 +129,9 @@ export async function loadExperience(
     return { status: "unavailable" };
   }
 
-  const logoIds = experiences.flatMap(({ organization }) =>
-    organization.logoId === null ? [] : [organization.logoId],
+  // A dark-theme variant is read only beside a logo: without one it is never shown.
+  const logoIds = experiences.flatMap(({ organization: { logoId, logoDarkId } }) =>
+    logoId === null ? [] : logoDarkId === null ? [logoId] : [logoId, logoDarkId],
   );
   const authorPhotoIds = experiences.flatMap(({ testimonials }) =>
     testimonials.flatMap(({ authorPhotoId }) => (authorPhotoId === null ? [] : [authorPhotoId])),

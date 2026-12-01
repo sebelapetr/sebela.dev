@@ -362,6 +362,7 @@ test.describe("images whose originals are gone", () => {
   const website = serve("with-experience", [
     "fernway-logistics.png",
     "open-ledger-kit.png",
+    "open-ledger-kit-dark.png",
     "pinecrest-health.png",
     "avatar-riley.png",
   ]);
@@ -374,7 +375,12 @@ test.describe("images whose originals are gone", () => {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto(`${website.url}/experience`);
       await hydrated(page);
-      await expect(page.locator('[data-slot="organization-logo"]')).toHaveCount(0);
+      // The variant for the other theme is hidden and never fetched, so only what shows counts.
+      await expect(
+        page
+          .locator('[data-slot="organization-logo"], [data-slot="organization-logo-dark"]')
+          .filter({ visible: true }),
+      ).toHaveCount(0);
       await expect(page.locator('[data-slot="author-photo"]')).toHaveCount(0);
       await expect(page.getByRole("img", { name: fernwayAlt })).toHaveCount(0);
       await expect(page.getByRole("img", { name: rileyAlt })).toHaveCount(0);

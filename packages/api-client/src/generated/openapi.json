@@ -1782,7 +1782,7 @@
       "post": {
         "operationId": "createOrganization",
         "summary": "Create an organization",
-        "description": "The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media; a PDF or unknown media is refused.",
+        "description": "The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.",
         "security": [
           {
             "bearerAuth": []
@@ -15162,6 +15162,20 @@
               }
             ],
             "description": "The identifier of the organization's logo, an uploaded image."
+          },
+          "logoDarkId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes."
           }
         },
         "required": [
@@ -15216,6 +15230,19 @@
               }
             ],
             "description": "The identifier of the organization's logo, an uploaded image."
+          },
+          "logoDarkId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes."
           }
         },
         "additionalProperties": false
@@ -19360,6 +19387,19 @@
             ],
             "description": "The identifier of the organization's logo, an uploaded image."
           },
+          "logoDarkId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -19378,6 +19418,7 @@
           "website",
           "description",
           "logoId",
+          "logoDarkId",
           "createdAt",
           "updatedAt"
         ],

@@ -439,9 +439,14 @@ export function createSeedService(
           (value) => profile.createOrganization(value),
           (slug, changes, existing) => {
             supersede(existing.logoId, changes.logoId);
+            supersede(existing.logoDarkId, changes.logoDarkId);
             return profile.updateOrganization(slug, changes);
           },
-          ({ value, files }) => ({ ...value, logoId: mediaId(files.logoId) }),
+          ({ value, files }) => ({
+            ...value,
+            logoId: mediaId(files.logoId),
+            logoDarkId: mediaId(files.logoDarkId),
+          }),
         );
 
         if (data.person !== null) {

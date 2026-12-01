@@ -22,7 +22,11 @@ const northwind = {
 
 describe("OrganizationCreateSchema", () => {
   it("accepts an organization with a website and a description", () => {
-    expect(OrganizationCreateSchema.parse(northwind)).toEqual({ ...northwind, logoId: null });
+    expect(OrganizationCreateSchema.parse(northwind)).toEqual({
+      ...northwind,
+      logoId: null,
+      logoDarkId: null,
+    });
   });
 
   it("fills an unset website and description with null", () => {
@@ -32,6 +36,7 @@ describe("OrganizationCreateSchema", () => {
       website: null,
       description: null,
       logoId: null,
+      logoDarkId: null,
     });
   });
 
@@ -39,7 +44,15 @@ describe("OrganizationCreateSchema", () => {
     expect(OrganizationCreateSchema.parse({ ...northwind, logoId: stored.id })).toEqual({
       ...northwind,
       logoId: stored.id,
+      logoDarkId: null,
     });
+  });
+
+  it("accepts a dark-theme logo variant by media identifier beside the logo", () => {
+    const dark = "4c1d7e2a-9b3f-4a6e-8d2c-5f0e1a2b3c4d";
+    expect(
+      OrganizationCreateSchema.parse({ ...northwind, logoId: stored.id, logoDarkId: dark }),
+    ).toEqual({ ...northwind, logoId: stored.id, logoDarkId: dark });
   });
 
   it("trims the name and the description", () => {
@@ -66,6 +79,10 @@ describe("OrganizationCreateSchema", () => {
     ],
     ["a logo file name in place of the media identifier", { ...northwind, logoId: "logo.png" }],
     ["an embedded logo", { ...northwind, logo: "northwind.png" }],
+    [
+      "a dark logo file name in place of the media identifier",
+      { ...northwind, logoDarkId: "x.png" },
+    ],
     ["an unexpected field", { ...northwind, position: 1 }],
   ])("rejects %s", (_, input) => {
     expect(OrganizationCreateSchema.safeParse(input).success).toBe(false);
@@ -82,13 +99,25 @@ describe("OrganizationUpdateSchema", () => {
     expect(OrganizationUpdateSchema.parse({ name: "Northwind" })).toEqual({ name: "Northwind" });
   });
 
-  it("accepts clearing the website, the description and the logo", () => {
+  it("accepts clearing the website, the description and both logo variants", () => {
     expect(
-      OrganizationUpdateSchema.parse({ website: null, description: null, logoId: null }),
+      OrganizationUpdateSchema.parse({
+        website: null,
+        description: null,
+        logoId: null,
+        logoDarkId: null,
+      }),
     ).toEqual({
       website: null,
       description: null,
       logoId: null,
+      logoDarkId: null,
+    });
+  });
+
+  it("accepts setting only the dark-theme logo variant", () => {
+    expect(OrganizationUpdateSchema.parse({ logoDarkId: stored.id })).toEqual({
+      logoDarkId: stored.id,
     });
   });
 
@@ -98,6 +127,7 @@ describe("OrganizationUpdateSchema", () => {
     ["clearing the name", { name: null }],
     ["an invalid website", { website: "mailto:office@northwind.example.com" }],
     ["a logo file name", { logoId: "northwind.png" }],
+    ["a dark logo file name", { logoDarkId: "northwind-dark.png" }],
     ["an embedded logo", { logo: "northwind.png" }],
   ])("rejects %s", (_, input) => {
     expect(OrganizationUpdateSchema.safeParse(input).success).toBe(false);
@@ -106,9 +136,14 @@ describe("OrganizationUpdateSchema", () => {
 
 describe("OrganizationSchema and OrganizationListSchema", () => {
   it("describe stored organizations with identifiers and timestamps", () => {
-    const organization = { ...stored, ...northwind, logoId: null };
+    const organization = { ...stored, ...northwind, logoId: null, logoDarkId: stored.id };
     expect(OrganizationSchema.parse(organization)).toEqual(organization);
     expect(OrganizationListSchema.parse([organization])).toEqual([organization]);
     expect(OrganizationListSchema.parse([])).toEqual([]);
+  });
+
+  it("require the dark-theme logo variant, null when there is none", () => {
+    const withoutDark = { ...stored, ...northwind, logoId: null };
+    expect(OrganizationSchema.safeParse(withoutDark).success).toBe(false);
   });
 });

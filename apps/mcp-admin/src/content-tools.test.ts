@@ -196,6 +196,30 @@ describe("describe", () => {
     expect(work(api, before)).toEqual([]);
   });
 
+  it("describes both organization logo variants as media, the dark one only for dark backgrounds", async () => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+
+    const outcome = await call(client, "describe", { entity: "organization" });
+    await client.close();
+
+    const description = outcome.json as {
+      create: { properties: Record<string, unknown> };
+      update: { properties: Record<string, unknown> };
+      relationships: { field: string; target: string; rule: string }[];
+    };
+    expect(Object.keys(description.create.properties)).toContain("logoDarkId");
+    expect(Object.keys(description.update.properties)).toContain("logoDarkId");
+    expect(description.relationships.map(({ field, target }) => ({ field, target }))).toEqual([
+      { field: "logoId", target: "media" },
+      { field: "logoDarkId", target: "media" },
+    ]);
+    const dark = description.relationships.find(({ field }) => field === "logoDarkId");
+    expect(dark?.rule).toMatch(/media upload/);
+    expect(dark?.rule).toMatch(/dark/i);
+    expect(work(api, before)).toEqual([]);
+  });
+
   it("states what each entity supports", async () => {
     const { client } = await open();
 

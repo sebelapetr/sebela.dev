@@ -341,7 +341,8 @@ test.describe("optimized images in every width and mode", () => {
         for (const width of widths) {
           await page.setViewportSize({ width, height: 900 });
           await page.goto(`${base}${path}`);
-          const images = page.locator("main img");
+          // A logo's variant for the other theme is hidden; each one is checked in its own theme.
+          const images = page.locator("main img").filter({ visible: true });
           const count = await images.count();
           expect(count).toBeGreaterThan(0);
           for (let index = 0; index < count; index += 1) {

@@ -74,6 +74,7 @@ const experience = {
     website: null,
     description: null,
     logoId: null,
+    logoDarkId: null,
   },
   technologies: [typescript],
   projects: [],

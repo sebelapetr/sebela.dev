@@ -51,6 +51,7 @@ describe("service service", () => {
       website: null,
       description: null,
       logoId: null,
+      logoDarkId: null,
     });
     await profile.createExperience({
       slug: "northwind-lead",

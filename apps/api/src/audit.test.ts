@@ -212,6 +212,7 @@ describe("the content audit", () => {
     const { profile } = backend.services;
     await profile.createOrganization({
       logoId: null,
+      logoDarkId: null,
       slug: "northwind",
       name: "Northwind",
       website: null,

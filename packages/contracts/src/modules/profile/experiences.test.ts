@@ -181,6 +181,7 @@ describe("ExperienceSchema and ExperienceListSchema", () => {
         website: null,
         description: null,
         logoId: null,
+        logoDarkId: null,
       },
       technologies: [
         {

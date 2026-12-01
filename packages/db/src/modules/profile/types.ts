@@ -95,6 +95,8 @@ export interface OrganizationFields {
 export interface OrganizationMedia {
   /** An image. */
   logoId: string | null;
+  /** An image: the logo's variant for the dark theme; `null` uses the logo in both themes. */
+  logoDarkId: string | null;
 }
 
 export interface OrganizationRecord extends OrganizationFields, OrganizationMedia {
@@ -125,7 +127,7 @@ export interface OrganizationPersistence {
   findOrganization(slug: string): Promise<OrganizationRecord | null>;
   /**
    * `conflict` when the slug is taken, also for a racing create; see `MediaReferenceFailure`. An
-   * omitted logo is `null`.
+   * omitted logo or dark logo variant is `null`.
    */
   createOrganization(
     fields: OrganizationFields & Partial<OrganizationMedia> & { slug: string },

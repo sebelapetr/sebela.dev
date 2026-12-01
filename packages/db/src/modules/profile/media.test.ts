@@ -357,6 +357,57 @@ describe("media persistence", () => {
         field: "coverId",
       });
     });
+
+    it("keeps an organization without a dark-theme logo variant", async () => {
+      await expect(profile.createOrganization(organization)).resolves.toMatchObject({
+        ok: true,
+        organization: { logoId: null, logoDarkId: null },
+      });
+    });
+
+    it("attaches a dark-theme logo variant, refuses its referenced delete and clears it", async () => {
+      const logo = await created(png());
+      const dark = await created(png());
+
+      await expect(
+        profile.createOrganization({ ...organization, logoId: logo.id, logoDarkId: dark.id }),
+      ).resolves.toMatchObject({
+        ok: true,
+        organization: { logoId: logo.id, logoDarkId: dark.id },
+      });
+      await expect(profile.findOrganization("northwind")).resolves.toMatchObject({
+        logoId: logo.id,
+        logoDarkId: dark.id,
+      });
+      await expect(profile.deleteMedia(dark.id)).resolves.toEqual({
+        ok: false,
+        reason: "referenced",
+      });
+
+      await expect(
+        profile.updateOrganization("northwind", { logoDarkId: null }),
+      ).resolves.toMatchObject({ ok: true, organization: { logoId: logo.id, logoDarkId: null } });
+      await expect(profile.deleteMedia(dark.id)).resolves.toMatchObject({ ok: true });
+    });
+
+    it("refuses a PDF or unknown media as a dark-theme logo variant, changing nothing", async () => {
+      const document = await created(pdf());
+      const unknown = "00000000-0000-4000-8000-000000000000";
+
+      await expect(
+        profile.createOrganization({ ...organization, logoDarkId: document.id }),
+      ).resolves.toEqual({ ok: false, reason: "unsuitable_media", field: "logoDarkId" });
+      await expect(profile.listOrganizations()).resolves.toEqual([]);
+
+      await profile.createOrganization(organization);
+      await expect(
+        profile.updateOrganization("northwind", { name: "Changed", logoDarkId: unknown }),
+      ).resolves.toEqual({ ok: false, reason: "unknown_media", field: "logoDarkId" });
+      await expect(profile.findOrganization("northwind")).resolves.toMatchObject({
+        name: organization.name,
+        logoDarkId: null,
+      });
+    });
   });
 
   describe("attached to a testimonial", () => {

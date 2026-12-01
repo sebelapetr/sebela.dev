@@ -136,13 +136,46 @@ async function expectAccessible(page: Page) {
   ).toEqual([]);
 }
 
+/** The theme the visitor chose with the switcher, stored before the page's first paint. */
+async function storeTheme(page: Page, theme: "light" | "dark") {
+  await page.addInitScript((value) => {
+    localStorage.setItem("sebela-theme", value);
+  }, theme);
+}
+
+/**
+ * The organization logo a row shows: its one visible image, which must have loaded, its alt text
+ * as the accessibility tree announces it, its slot and its box.
+ */
+async function shownLogo(page: Page, anchor: string) {
+  const row = item(page, anchor);
+  const visible = row
+    .locator('[data-slot="organization-logo"], [data-slot="organization-logo-dark"]')
+    .filter({ visible: true });
+  await expect(visible).toHaveCount(1);
+  await expect(row.getByRole("img")).toHaveCount(1);
+  await expect
+    .poll(() =>
+      visible.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  const box = await visible.boundingBox();
+  return {
+    name: await row.getByRole("img").getAttribute("alt"),
+    slot: await visible.getAttribute("data-slot"),
+    size: box === null ? null : { width: box.width, height: box.height },
+  };
+}
+
 /**
  * Brings every visible organization logo and author photo into view, so lazy ones load, and checks
  * that none is broken.
  */
 async function expectImagesLoaded(page: Page) {
   const images = page
-    .locator('[data-slot="organization-logo"], [data-slot="author-photo"]')
+    .locator(
+      '[data-slot="organization-logo"], [data-slot="organization-logo-dark"], [data-slot="author-photo"]',
+    )
     .filter({ visible: true });
   for (const image of await images.all()) {
     await image.scrollIntoViewIfNeeded();
@@ -234,6 +267,68 @@ test.describe("experience page read from the API", () => {
     expect(await left("experience-morrow-studio-consultant")).toBe(
       await left("experience-fernway-lead-engineer"),
     );
+  });
+
+  test("shows an organization's only logo in both themes", async ({ page }) => {
+    const pinecrest = "experience-pinecrest-developer";
+    const shown = [];
+    for (const scheme of schemes) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(`${website.url}/experience`);
+      shown.push(await shownLogo(page, pinecrest));
+      await expect(
+        item(page, pinecrest).locator('[data-slot="organization-logo-dark"]'),
+      ).toHaveCount(0);
+    }
+    expect(shown[0]).toMatchObject({ name: "The Pinecrest Health logo: two grey peaks." });
+    expect(shown[0]?.slot).toBe("organization-logo");
+    expect(shown[1]).toEqual(shown[0]);
+  });
+
+  test("shows the logo's dark-theme variant in the dark theme only, in the same box", async ({
+    browser,
+  }) => {
+    const ledger = "experience-open-ledger-kit-maintainer";
+    const light = { name: career[2].logo, slot: "organization-logo" };
+    const dark = { name: career[2].logo, slot: "organization-logo-dark" };
+    const cases = [
+      { system: "light", stored: null, expected: light },
+      { system: "dark", stored: null, expected: dark },
+      // The visitor's explicit choice wins over the system preference, from the first paint.
+      { system: "light", stored: "dark", expected: dark },
+      { system: "dark", stored: "light", expected: light },
+    ] as const;
+    const sizes = [];
+    for (const { system, stored, expected } of cases) {
+      const context = await browser.newContext({ colorScheme: system });
+      try {
+        const tab = await context.newPage();
+        if (stored !== null) await storeTheme(tab, stored);
+        await tab.goto(`${website.url}/experience`);
+        const shown = await shownLogo(tab, ledger);
+        expect(shown, `${system} system, ${stored ?? "no"} stored choice`).toMatchObject(expected);
+        sizes.push(shown.size);
+      } finally {
+        await context.close();
+      }
+    }
+    // Switching the theme moves nothing: the variant fills the logo's box.
+    for (const size of sizes) expect(size).toEqual(sizes[0]);
+  });
+
+  test("prints the logo itself even with the dark theme chosen", async ({ page }) => {
+    const ledger = "experience-open-ledger-kit-maintainer";
+    await storeTheme(page, "dark");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto(`${website.url}/experience`);
+    await expect(shownLogo(page, ledger)).resolves.toMatchObject({
+      slot: "organization-logo-dark",
+    });
+    await page.emulateMedia({ media: "print" });
+    await expect(shownLogo(page, ledger)).resolves.toMatchObject({
+      name: career[2].logo,
+      slot: "organization-logo",
+    });
   });
 
   test("opens only the current experiences at first; older ones are compact rows", async ({

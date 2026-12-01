@@ -1,0 +1,2 @@
+ALTER TABLE "profile"."organizations" ADD COLUMN "logo_dark_id" uuid;--> statement-breakpoint
+ALTER TABLE "profile"."organizations" ADD CONSTRAINT "organizations_logo_dark_id_media_id_fk" FOREIGN KEY ("logo_dark_id") REFERENCES "profile"."media"("id") ON DELETE no action ON UPDATE no action;
