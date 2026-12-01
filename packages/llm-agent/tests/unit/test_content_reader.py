@@ -171,6 +171,7 @@ EXPLORATION_JSON: dict[str, Any] = {
             "slug": "retrieval",
             "name": "Retrieval",
             "position": 0,
+            "group": None,
             **STAMPS,
         }
     ],
@@ -398,7 +399,14 @@ UUID = "00000000-0000-4000-8000-000000000201"
 
 
 def topic(name: str) -> dict[str, Any]:
-    return {"id": UUID, "slug": name.lower(), "name": name, "position": 0, **STAMPS}
+    return {
+        "id": UUID,
+        "slug": name.lower(),
+        "name": name,
+        "position": 0,
+        "group": None,
+        **STAMPS,
+    }
 
 
 def progress(completed: int, total: int, status: str, minutes: int) -> dict[str, Any]:

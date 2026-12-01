@@ -90,6 +90,7 @@ function profile(overrides: Partial<HomepageProfile> = {}): HomepageProfile {
     experiences: [experience()],
     projects: [],
     technologies: [],
+    engineeringFocus: [],
     currentFocus: [],
     explorations: [exploration()],
     currentLearning: [],

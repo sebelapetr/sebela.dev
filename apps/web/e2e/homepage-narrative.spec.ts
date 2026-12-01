@@ -112,7 +112,7 @@ test.describe("the homepage's narrative read from the API", () => {
     await expect(section.getByRole("listitem")).toHaveCount(3);
   });
 
-  test("sums up the experience with the current roles, two technology lines and the CV", async ({
+  test("sums up the experience with the current roles, the technology and engineering focus lines and the CV", async ({
     page,
   }) => {
     await page.goto(website.url);
@@ -125,6 +125,12 @@ test.describe("the homepage's narrative read from the API", () => {
     await expect(section.getByRole("definition")).toHaveText([
       "TypeScript · PostgreSQL · React · Domain modelling",
       "Retrieval-augmented generation · Evaluations",
+      "Evaluation · System integration",
+    ]);
+    await expect(section.getByRole("term")).toHaveText([
+      "Core",
+      "AI engineering focus",
+      "Engineering focus",
     ]);
     // Secondary technologies are not in the snapshot.
     await expect(section).not.toContainText("PHP");

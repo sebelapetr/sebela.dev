@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 from uuid import UUID
 
 from attrs import define as _attrs_define
+
+from ..models.topic_group_type_0 import TopicGroupType0
 
 T = TypeVar("T", bound="Topic")
 
@@ -18,6 +20,8 @@ class Topic:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
         name (str):
         position (int): Ascending order in the list; ties are ordered by slug.
+        group (None | TopicGroupType0): `engineering_focus` lists the topic in the profile's Engineering focus, in
+            position order; `null` leaves it out.
         created_at (datetime.datetime):
         updated_at (datetime.datetime):
     """
@@ -26,6 +30,7 @@ class Topic:
     slug: str
     name: str
     position: int
+    group: None | TopicGroupType0
     created_at: datetime.datetime
     updated_at: datetime.datetime
 
@@ -37,6 +42,12 @@ class Topic:
         name = self.name
 
         position = self.position
+
+        group: None | str
+        if isinstance(self.group, TopicGroupType0):
+            group = self.group.value
+        else:
+            group = self.group
 
         created_at = self.created_at.isoformat()
 
@@ -50,6 +61,7 @@ class Topic:
                 "slug": slug,
                 "name": name,
                 "position": position,
+                "group": group,
                 "createdAt": created_at,
                 "updatedAt": updated_at,
             }
@@ -68,6 +80,21 @@ class Topic:
 
         position = d.pop("position")
 
+        def _parse_group(data: object) -> None | TopicGroupType0:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                group_type_0 = TopicGroupType0(data)
+
+                return group_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | TopicGroupType0, data)
+
+        group = _parse_group(d.pop("group"))
+
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
         updated_at = datetime.datetime.fromisoformat(d.pop("updatedAt"))
@@ -77,6 +104,7 @@ class Topic:
             slug=slug,
             name=name,
             position=position,
+            group=group,
             created_at=created_at,
             updated_at=updated_at,
         )

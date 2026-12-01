@@ -24,6 +24,7 @@ export {
   TopicUpdateSchema,
   technologyGroups,
   technologyTiers,
+  topicGroups,
 } from "./catalogs.js";
 export type {
   SlugParams,
@@ -34,6 +35,7 @@ export type {
   TechnologyUpdate,
   Topic,
   TopicCreate,
+  TopicGroup,
   TopicUpdate,
 } from "./catalogs.js";
 export {

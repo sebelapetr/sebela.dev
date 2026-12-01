@@ -117,6 +117,7 @@ function projectIdeas(): RoadmapProjectIdeaList {
           slug: "fictional-topic",
           name: "Fictional topic",
           position: 0,
+          group: null,
           createdAt: STAMP,
           updatedAt: STAMP,
         },

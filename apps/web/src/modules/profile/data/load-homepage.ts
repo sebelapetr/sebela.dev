@@ -7,10 +7,12 @@ import type {
   RoadmapCurrentArea,
   Service,
   Technology,
+  Topic,
 } from "@sebela/api-client";
 
 import { toContact, type Contact } from "./contact";
 import { readCvPdf, type CvPdf } from "./cv-pdf";
+import { engineeringFocusOf } from "./engineering-focus";
 import { readImage, type ImageMedia } from "./image";
 
 /** The person's photo, ready for an image element. */
@@ -35,6 +37,8 @@ export interface HomepageProfile {
   readonly projects: readonly Project[];
   /** The technologies in the API's order: by tier, group, position, then slug. */
   readonly technologies: readonly Technology[];
+  /** The topics in the engineering focus, in the API's order: by position, then slug. */
+  readonly engineeringFocus: readonly Topic[];
   /** What is being worked on now, in the API's order: by position, then slug. */
   readonly currentFocus: readonly CurrentFocus[];
   /** The explorations (independent R&D) in the API's order: by position, then slug. */
@@ -70,7 +74,7 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
  * Reads the homepage's content from the API's public routes: the person, the experiences (with
- * their projects), the technologies, the current focus, the explorations, the services, the AI Roadmap's current learning and, if the
+ * their projects), the technologies, the topics (kept are those in the engineering focus), the current focus, the explorations, the services, the AI Roadmap's current learning and, if the
  * person has them, its photo and its CV PDF. Every request is uncached and limited in time. A photo
  * or PDF that cannot be shown or offered leaves the profile without one; a person or a list that
  * cannot be read makes the whole content unavailable, so a failed read never looks like a section
@@ -92,6 +96,7 @@ export async function loadHomepage(
       explorations,
       services,
       currentLearning,
+      topics,
     ] = await Promise.all([
       client.GET("/v1/person", init()),
       client.GET("/v1/experiences", init()),
@@ -100,6 +105,7 @@ export async function loadHomepage(
       client.GET("/v1/explorations", init()),
       client.GET("/v1/services", init()),
       client.GET("/v1/roadmap/current", init()),
+      client.GET("/v1/topics", init()),
     ]);
     const person = personRead.data;
     if (person === undefined) {
@@ -111,7 +117,8 @@ export async function loadHomepage(
       currentFocus.data === undefined ||
       explorations.data === undefined ||
       services.data === undefined ||
-      currentLearning.data === undefined
+      currentLearning.data === undefined ||
+      topics.data === undefined
     ) {
       return { status: "unavailable" };
     }
@@ -134,6 +141,7 @@ export async function loadHomepage(
         experiences: experiences.data,
         projects: experiences.data.flatMap((experience) => experience.projects),
         technologies: technologies.data,
+        engineeringFocus: engineeringFocusOf(topics.data),
         currentFocus: currentFocus.data,
         explorations: explorations.data,
         services: services.data,

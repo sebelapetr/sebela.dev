@@ -8,6 +8,7 @@ import {
   type ProfilePersistence,
   type TechnologyFields,
   type TopicFields,
+  type TopicGroup,
 } from "./index.js";
 
 const typescript: TechnologyFields & { slug: string } = {
@@ -32,7 +33,7 @@ const technology = (
   ...fields,
 });
 
-const topic = (slug: string, position: number): TopicFields & { slug: string } => ({
+const topic = (slug: string, position: number): Omit<TopicFields, "group"> & { slug: string } => ({
   slug,
   name: slug.toUpperCase(),
   position,
@@ -194,6 +195,27 @@ describe("catalog persistence", () => {
       expect(found?.createdAt).toBeInstanceOf(Date);
     });
 
+    it("creates a topic without a group unless one is given", async () => {
+      await expect(profile.createTopic(topic("mcp", 2))).resolves.toMatchObject({
+        topic: { group: null },
+      });
+      const focus = { ...topic("api-design", 0), group: "engineering_focus" as const };
+
+      await expect(profile.createTopic(focus)).resolves.toMatchObject({
+        topic: { slug: "api-design", group: "engineering_focus" },
+      });
+      await expect(profile.findTopic("api-design")).resolves.toMatchObject({
+        group: "engineering_focus",
+      });
+    });
+
+    it("refuses an unknown group", async () => {
+      // The type refuses it too; the database is checked on its own.
+      const unknown = { ...topic("rag", 0), group: "core" as unknown as TopicGroup };
+
+      await expect(profile.createTopic(unknown)).rejects.toThrow();
+    });
+
     it("finds nothing for an unknown slug", async () => {
       await expect(profile.findTopic("missing")).resolves.toBeNull();
     });
@@ -232,6 +254,18 @@ describe("catalog persistence", () => {
       expect(updated).toMatchObject({ slug: "rag", name: "Retrieval", position: 1 });
       expect(updated?.id).toBe(created.topic.id);
       expect(updated?.updatedAt.getTime()).toBeGreaterThan(created.topic.updatedAt.getTime());
+    });
+
+    it("sets and clears the group", async () => {
+      await profile.createTopic(topic("rag", 1));
+      const focus = { name: "Retrieval", group: "engineering_focus" as const };
+      const none = { position: 1, group: null };
+
+      await expect(profile.updateTopic("rag", focus)).resolves.toMatchObject({
+        name: "Retrieval",
+        group: "engineering_focus",
+      });
+      await expect(profile.updateTopic("rag", none)).resolves.toMatchObject({ group: null });
     });
 
     it("updates nothing for an unknown slug", async () => {

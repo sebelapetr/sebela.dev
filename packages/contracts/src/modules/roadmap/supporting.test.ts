@@ -27,6 +27,7 @@ const topic = {
   slug: "agents",
   name: "Agents",
   position: 0,
+  group: null,
 };
 
 /** A fictional project idea with every writable field. */

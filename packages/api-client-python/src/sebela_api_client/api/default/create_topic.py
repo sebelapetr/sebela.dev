@@ -101,7 +101,7 @@ def sync_detailed(
 ) -> Response[ErrorResponse | Topic]:
     """Create a topic
 
-     The slug is unique and stable; a taken slug is a conflict.
+     The slug is unique and stable; a taken slug is a conflict. An omitted group is none.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -138,7 +138,7 @@ def sync(
 ) -> ErrorResponse | Topic | None:
     """Create a topic
 
-     The slug is unique and stable; a taken slug is a conflict.
+     The slug is unique and stable; a taken slug is a conflict. An omitted group is none.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -170,7 +170,7 @@ async def asyncio_detailed(
 ) -> Response[ErrorResponse | Topic]:
     """Create a topic
 
-     The slug is unique and stable; a taken slug is a conflict.
+     The slug is unique and stable; a taken slug is a conflict. An omitted group is none.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -205,7 +205,7 @@ async def asyncio(
 ) -> ErrorResponse | Topic | None:
     """Create a topic
 
-     The slug is unique and stable; a taken slug is a conflict.
+     The slug is unique and stable; a taken slug is a conflict. An omitted group is none.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,

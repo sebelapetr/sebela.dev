@@ -73,7 +73,8 @@ def sync_detailed(
 ) -> Response[ErrorResponse | list[Topic]]:
     """List the topics
 
-     Ordered by position and slug.
+     Ordered by position and slug. Topics in the `engineering_focus` group form the profile's Engineering
+    focus.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -98,7 +99,8 @@ def sync(
 ) -> ErrorResponse | list[Topic] | None:
     """List the topics
 
-     Ordered by position and slug.
+     Ordered by position and slug. Topics in the `engineering_focus` group form the profile's Engineering
+    focus.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -119,7 +121,8 @@ async def asyncio_detailed(
 ) -> Response[ErrorResponse | list[Topic]]:
     """List the topics
 
-     Ordered by position and slug.
+     Ordered by position and slug. Topics in the `engineering_focus` group form the profile's Engineering
+    focus.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -142,7 +145,8 @@ async def asyncio(
 ) -> ErrorResponse | list[Topic] | None:
     """List the topics
 
-     Ordered by position and slug.
+     Ordered by position and slug. Topics in the `engineering_focus` group form the profile's Engineering
+    focus.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

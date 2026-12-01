@@ -127,6 +127,9 @@ export const technologies = profileSchema.table(
   ],
 );
 
+/** The profile's group of a topic; a topic without one is not listed in the profile. */
+export const topicGroup = profileSchema.enum("topic_group", ["engineering_focus"]);
+
 /** The topic catalog: subjects that later profile records refer to. */
 export const topics = profileSchema.table(
   "topics",
@@ -135,6 +138,7 @@ export const topics = profileSchema.table(
     slug: text("slug").notNull().unique(),
     name: text("name").notNull(),
     position: integer("position").notNull(),
+    group: topicGroup("group"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

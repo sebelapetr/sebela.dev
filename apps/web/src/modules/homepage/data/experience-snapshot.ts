@@ -1,4 +1,4 @@
-import type { Experience, Technology } from "@sebela/api-client";
+import type { Experience, Technology, Topic } from "@sebela/api-client";
 
 import { careerYears, experienceKindLabel } from "../../_shared";
 
@@ -21,18 +21,22 @@ export interface ExperienceSnapshot {
   readonly core: readonly string[];
   /** The AI engineering focus technologies' names, in the API's order. */
   readonly aiFocus: readonly string[];
+  /** The engineering focus topics' names, in the given order. */
+  readonly engineeringFocus: readonly string[];
 }
 
 export interface ExperienceSnapshotSource {
   readonly careerStartedOn: string | null;
   readonly experiences: readonly Experience[];
   readonly technologies: readonly Technology[];
+  /** The topics in the engineering focus, in the API's order. */
+  readonly engineeringFocus: readonly Topic[];
 }
 
 /**
  * The homepage's compact Experience block: the career's whole years (software development overall),
- * the roles held now, and the primary technologies as two lines — core and AI engineering focus.
- * Secondary technologies stay on the experience page.
+ * the roles held now, the primary technologies as two lines — core and AI engineering focus — and
+ * the engineering focus topics as a third. Secondary technologies stay on the experience page.
  */
 export function toExperienceSnapshot(
   source: ExperienceSnapshotSource,
@@ -55,5 +59,6 @@ export function toExperienceSnapshot(
     aiFocus: primary
       .filter((technology) => technology.group === "ai_engineering_focus")
       .map((technology) => technology.name),
+    engineeringFocus: source.engineeringFocus.map((topic) => topic.name),
   };
 }

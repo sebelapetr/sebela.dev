@@ -5,8 +5,9 @@ import { TextLink } from "./text-link";
 
 /**
  * The compact Experience block: the career's length and the roles held now in one short
- * paragraph, the primary technologies as two plain lines (core, AI engineering focus), then the
- * links to the full experience and the CV's actions. A part without content is left out.
+ * paragraph, the primary technologies as two plain lines (core, AI engineering focus) and the
+ * engineering focus topics as a third, then the links to the full experience and the CV's
+ * actions. A part without content is left out.
  */
 export function ExperienceSnapshot({
   snapshot,
@@ -18,6 +19,7 @@ export function ExperienceSnapshot({
   const lines = [
     { label: "Core", names: snapshot.core },
     { label: "AI engineering focus", names: snapshot.aiFocus },
+    { label: "Engineering focus", names: snapshot.engineeringFocus },
   ].filter((line) => line.names.length > 0);
   return (
     <section

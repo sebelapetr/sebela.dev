@@ -168,6 +168,7 @@ export type {
   TestimonialRelations,
   TestimonialWriteFailure,
   TopicFields,
+  TopicGroup,
   TopicRecord,
   UpdateCaseStudyResult,
   UpdateCurrentFocusResult,

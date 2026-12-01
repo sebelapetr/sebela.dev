@@ -148,13 +148,13 @@ export interface paths {
         };
         /**
          * List the topics
-         * @description Ordered by position and slug.
+         * @description Ordered by position and slug. Topics in the `engineering_focus` group form the profile's Engineering focus.
          */
         get: operations["listTopics"];
         put?: never;
         /**
          * Create a topic
-         * @description The slug is unique and stable; a taken slug is a conflict.
+         * @description The slug is unique and stable; a taken slug is a conflict. An omitted group is none.
          */
         post: operations["createTopic"];
         delete?: never;
@@ -1767,11 +1767,15 @@ export interface components {
             name: string;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position: number;
+            /** @description `engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out. */
+            group?: "engineering_focus" | null;
         };
         TopicUpdate: {
             name?: string;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position?: number;
+            /** @description `engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out. */
+            group?: "engineering_focus" | null;
         };
         OrganizationCreate: {
             /** @description The stable, unique address of the record, for example `northwind-freight`. */
@@ -2914,6 +2918,8 @@ export interface components {
             name: string;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position: number;
+            /** @description `engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out. */
+            group: "engineering_focus" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

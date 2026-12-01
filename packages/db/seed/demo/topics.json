@@ -1,7 +1,7 @@
 [
-  { "slug": "agents", "name": "Agents", "position": 0 },
-  { "slug": "retrieval", "name": "Retrieval", "position": 1 },
-  { "slug": "evaluation", "name": "Evaluation", "position": 2 },
+  { "slug": "agents", "name": "Agents", "position": 0, "group": "engineering_focus" },
+  { "slug": "retrieval", "name": "Retrieval", "position": 1, "group": "engineering_focus" },
+  { "slug": "evaluation", "name": "Evaluation", "position": 2, "group": "engineering_focus" },
   { "slug": "guardrails", "name": "Guardrails", "position": 3 },
   { "slug": "tool-use", "name": "Tool use", "position": 4 }
 ]

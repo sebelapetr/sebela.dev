@@ -77,6 +77,7 @@ export {
   serviceEvidenceKinds,
   technologyGroups,
   technologyTiers,
+  topicGroups,
 } from "./modules/profile/index.js";
 export type {
   CaseStudy,
@@ -129,6 +130,7 @@ export type {
   TestimonialUpdate,
   Topic,
   TopicCreate,
+  TopicGroup,
   TopicUpdate,
 } from "./modules/profile/index.js";
 export {
