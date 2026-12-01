@@ -27,7 +27,7 @@ function entry(slug: string, projects: readonly TimelineProject[]): TimelineEntr
     slug,
     anchor: `experience-${slug}`,
     title: "A fictional role",
-    organization: { name: "Fictional Org", website: null, logo: null },
+    organization: { name: "Fictional Org", website: null, logo: null, logoDark: null },
     kind: "main_job",
     kindLabel: "Full-time job",
     period: "May 2nd, 2022 – present",

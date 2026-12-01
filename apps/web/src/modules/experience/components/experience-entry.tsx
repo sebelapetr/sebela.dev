@@ -22,7 +22,10 @@ export function ExperienceEntry({ entry }: { readonly entry: TimelineEntry }) {
         <TimelineTrigger>
           {entry.organization.logo === null ? null : (
             <span className="mb-1 flex">
-              <OrganizationLogo logo={entry.organization.logo} />
+              <OrganizationLogo
+                logo={entry.organization.logo}
+                logoDark={entry.organization.logoDark}
+              />
             </span>
           )}
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">

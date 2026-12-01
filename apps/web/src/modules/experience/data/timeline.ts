@@ -83,8 +83,9 @@ export interface TimelineEntry {
 /**
  * The timeline's entries from the API's experiences, in the API's order (current first, then the
  * latest start). Every experience stays its own entry with its own kind: nothing is grouped under
- * an employer and nothing is inferred from names. `logos` holds the logos that can be shown, by
- * media id; an organization whose logo is not there has none. `authorPhotos` holds the testimonial
+ * an employer and nothing is inferred from names. `logos` holds the logos and their dark-theme
+ * variants that can be shown, by media id; an organization whose logo is not there has none, and
+ * one whose variant is not there shows its logo in both themes. `authorPhotos` holds the testimonial
  * authors' photos the same way; a testimonial whose photo is not there has none.
  */
 export function toTimelineEntries(
@@ -99,11 +100,7 @@ export function toTimelineEntries(
     organization: {
       name: experience.organization.name,
       website: experience.organization.website,
-      logo:
-        experience.organization.logoId === null
-          ? null
-          : (logos.get(experience.organization.logoId) ?? null),
-      logoDark: null,
+      ...organizationLogos(experience.organization, logos),
     },
     kind: experience.kind,
     kindLabel: experienceKindLabel(experience.kind),
@@ -127,6 +124,22 @@ export function toTimelineEntries(
         authorPhoto: authorPhotoId === null ? null : (authorPhotos.get(authorPhotoId) ?? null),
       })),
   }));
+}
+
+/**
+ * An organization's logo and its dark-theme variant. The variant belongs to the logo: without a
+ * logo that can be shown there is no variant either, and nothing is shown in either theme.
+ */
+function organizationLogos(
+  organization: Experience["organization"],
+  logos: ReadonlyMap<string, ImageMedia>,
+): Pick<TimelineEntry["organization"], "logo" | "logoDark"> {
+  const logo = organization.logoId === null ? null : (logos.get(organization.logoId) ?? null);
+  const logoDark =
+    logo === null || organization.logoDarkId === null
+      ? null
+      : (logos.get(organization.logoDarkId) ?? null);
+  return { logo, logoDark };
 }
 
 function toTimelineProject(project: Project): TimelineProject {

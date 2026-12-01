@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 /** An image from the API's media, as the profile module reads it. */
 export interface MediaImageSource {
@@ -22,6 +22,7 @@ export function MediaImage({
   image,
   sizes,
   className,
+  style,
   preload = false,
   slot,
   fallback = null,
@@ -29,6 +30,8 @@ export function MediaImage({
   readonly image: MediaImageSource;
   readonly sizes: string;
   readonly className: string;
+  /** Inline style, for example an aspect ratio that keeps another image's box. */
+  readonly style?: CSSProperties;
   readonly preload?: boolean;
   readonly slot?: string;
   readonly fallback?: ReactNode;
@@ -45,6 +48,7 @@ export function MediaImage({
       preload={preload}
       data-slot={slot}
       className={className}
+      {...(style === undefined ? {} : { style })}
       onError={() => {
         setFailed(true);
       }}
