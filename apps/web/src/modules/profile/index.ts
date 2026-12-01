@@ -2,7 +2,7 @@
 // and AI Roadmap routes, the learning diary, its statistics, the bookshelf and the events included (and the
 // records the Ask page's answers rest on), of the current CV PDF's file and of the stored images
 // the site serves on its own media path, with the process-local content cache those reads share
-// and its invalidation. Server-only.
+// and its invalidation, and of the case studies with their figures. Server-only.
 import "server-only";
 
 import { cache } from "react";
@@ -12,6 +12,7 @@ import { createApiClient, type ApiClient } from "@sebela/api-client";
 import { readWebConfig } from "../../config";
 import { createContentCache, type ContentCache } from "./data/content-cache";
 import { loadAsk, type AskResult } from "./data/load-ask";
+import { loadCaseStudy, type CaseStudyAddress, type CaseStudyResult } from "./data/load-case-study";
 import { loadCv, type CvResult } from "./data/load-cv";
 import { loadExperience, type ExperienceResult } from "./data/load-experience";
 import { loadHomepage, type HomepageResult } from "./data/load-homepage";
@@ -49,6 +50,14 @@ import { readCvPdfFile, type CvPdfFile } from "./data/read-cv-pdf-file";
 import { readMediaFile } from "./data/read-media-file";
 
 export type { AskContent, AskResult } from "./data/load-ask";
+
+export type {
+  CaseStudyAddress,
+  CaseStudyContent,
+  CaseStudyFigure,
+  CaseStudyRecord,
+  CaseStudyResult,
+} from "./data/load-case-study";
 
 export type { CvPdf } from "./data/cv-pdf";
 
@@ -279,6 +288,17 @@ export const getRoadmapBookshelf = cache((): Promise<RoadmapBookshelfResult> =>
  */
 export const getRoadmapBook = cache((slug: string): Promise<RoadmapBookResult> =>
   loadRoadmapBook(apiClient(), slug, { mediaBaseUrl: mediaBaseUrl() }),
+);
+
+/**
+ * A case study's page for the current request: the person's header facts, the project or
+ * exploration it explains as the API answered it, and the figures whose image can be shown, read
+ * once per request and address (React `cache`), from the content cache. A record without a case
+ * study, a missing record or an address that is not a slug is missing.
+ */
+export const getCaseStudy = cache(
+  (kind: CaseStudyAddress["kind"], slug: string): Promise<CaseStudyResult> =>
+    loadCaseStudy(apiClient(), { kind, slug }, { mediaBaseUrl: mediaBaseUrl() }),
 );
 
 /**

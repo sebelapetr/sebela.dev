@@ -2,7 +2,7 @@ import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { MediaImage, proseComponents } from "../../_shared";
-import type { ImageMedia } from "../../profile";
+import type { CaseStudyFigure, ImageMedia } from "../../profile";
 
 // The body of a case study is Markdown with its own sections (for example `## Context`,
 // `## Approach`, `## Outcome`) on a page whose h1 is the record's name, so `#` and `##` become h2
@@ -37,18 +37,6 @@ const allowedElements = [
   "figcaption",
   "img",
 ];
-
-/** A figure of the case study, its images already read as the site's own media. */
-export interface CaseStudyFigure {
-  /** What the body names it by: `![](figure:<key>)`. */
-  readonly key: string;
-  readonly image: ImageMedia;
-  /** The variant shown in the dark theme, or null when the image works in both. */
-  readonly imageDark: ImageMedia | null;
-  /** The figure's own alternative text; the media's alt text is not used. */
-  readonly alt: string;
-  readonly caption: string;
-}
 
 const FIGURE_PREFIX = "figure:";
 

@@ -1,6 +1,6 @@
-import type { ApiClient, Exploration, Project } from "@sebela/api-client";
+import type { ApiClient, CaseStudy, Exploration, Project } from "@sebela/api-client";
 
-import type { ImageMedia } from "./image";
+import { readImage, type ImageMedia, type ReadInit } from "./image";
 
 /** The record a case study explains, addressed by its kind and slug. */
 export interface CaseStudyAddress {
@@ -48,10 +48,78 @@ export interface LoadCaseStudyOptions {
   readonly timeoutMs?: number;
 }
 
-export function loadCaseStudy(
+const DEFAULT_TIMEOUT_MS = 5_000;
+
+/**
+ * Reads a case study's page from the API's public routes: the person, the project or exploration
+ * it explains and the images of its figures, uncached and limited in time. A record that does not
+ * exist or has no case study, an address that is not a slug or a person that does not exist makes
+ * the page missing; any other failed read of the person or the record makes it unavailable. A
+ * figure whose image cannot be shown is left out, and a dark variant that cannot be shown leaves
+ * the image alone in both themes, so a missing image never takes the page down.
+ */
+export async function loadCaseStudy(
   client: ApiClient,
   address: CaseStudyAddress,
   options: LoadCaseStudyOptions,
 ): Promise<CaseStudyResult> {
-  throw new Error("not implemented", { cause: [client, address, options] });
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const init = () => ({ cache: "no-store" as const, signal: AbortSignal.timeout(timeoutMs) });
+  try {
+    const params = { params: { path: { slug: address.slug } } };
+    const [personRead, recordRead] = await Promise.all([
+      client.GET("/v1/person", init()),
+      address.kind === "project"
+        ? client.GET("/v1/projects/{slug}", { ...params, ...init() })
+        : client.GET("/v1/explorations/{slug}", { ...params, ...init() }),
+    ]);
+    if (personRead.data === undefined) {
+      return personRead.response.status === 404 ? { status: "missing" } : { status: "unavailable" };
+    }
+    if (recordRead.data === undefined) {
+      const { status } = recordRead.response;
+      return status === 404 || status === 400 ? { status: "missing" } : { status: "unavailable" };
+    }
+    const record: CaseStudyRecord =
+      address.kind === "project"
+        ? { kind: "project", ...(recordRead.data as Project) }
+        : { kind: "exploration", ...(recordRead.data as Exploration) };
+    const { caseStudy } = record;
+    if (caseStudy === null) return { status: "missing" };
+    const figures = await readFigures(client, caseStudy.figures, init, options.mediaBaseUrl);
+    return {
+      status: "ready",
+      content: {
+        name: personRead.data.name,
+        headline: personRead.data.headline,
+        record,
+        caseStudy: { role: caseStudy.role, body: caseStudy.body },
+        figures,
+      },
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+async function readFigures(
+  client: ApiClient,
+  figures: CaseStudy["figures"],
+  init: () => ReadInit,
+  mediaBaseUrl: string,
+): Promise<CaseStudyFigure[]> {
+  const read = await Promise.all(
+    figures.map(async (figure) => {
+      const [image, imageDark] = await Promise.all([
+        readImage(client, figure.imageId, init(), mediaBaseUrl),
+        figure.imageDarkId === null
+          ? Promise.resolve(null)
+          : readImage(client, figure.imageDarkId, init(), mediaBaseUrl),
+      ]);
+      return image === null
+        ? null
+        : { key: figure.key, image, imageDark, alt: figure.alt, caption: figure.caption };
+    }),
+  );
+  return read.filter((figure) => figure !== null);
 }

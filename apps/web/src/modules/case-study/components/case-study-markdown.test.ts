@@ -2,7 +2,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { CaseStudyMarkdown, type CaseStudyFigure } from "./case-study-markdown";
+import type { CaseStudyFigure } from "../../profile";
+
+import { CaseStudyMarkdown } from "./case-study-markdown";
 
 const IMAGE = { url: "/media/a1.png", altText: "The media's own text", width: 1200, height: 800 };
 const IMAGE_DARK = { url: "/media/b2.png", altText: "", width: 1200, height: 800 };
