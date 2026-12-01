@@ -483,6 +483,22 @@ describe("the lifecycle of supplemental sources", () => {
     expect((await statuses(knowledge))[late.version.contentHash]).toBe("approved");
   });
 
+  it("indexes a case study as the prose of its Markdown blocks, without the other blocks' data", async () => {
+    await loadDemoSeed();
+    const knowledge = open();
+    await knowledge.reindexPortfolio();
+
+    const found = await knowledge.search({
+      query: "Lumen Press readers find old articles by asking",
+      kinds: ["case_study"],
+    });
+
+    const texts = found.passages.map((passage) => passage.text).join("\n");
+    expect(texts).toContain("find old articles by asking, not by guessing keywords");
+    expect(texts).toContain("the evaluation suite now guards every change");
+    expect(texts).not.toMatch(/"type"|Chunking strategies on the evaluation set|flowchart/);
+  });
+
   it("records a conflict with the API facts, shows it and leaves its chunk out of search", async () => {
     await loadDemoSeed();
     const knowledge = open();

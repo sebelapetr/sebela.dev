@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { ContentBlocksSchema } from "../content-blocks/index.js";
+import { ContentBlocksSchema, StoredContentBlocksSchema } from "../content-blocks/index.js";
 import { SlugSchema, text, timestamps } from "./fields.js";
 
-/** The narrative of a case study, the same when written and when read. */
+/** The narrative of a case study as it is written. */
 const narrativeFields = {
   role: text(500).meta({
     description:
@@ -13,6 +13,9 @@ const narrativeFields = {
   blocks: ContentBlocksSchema,
 };
 
+/** The narrative of a case study as it is read: the stored blocks may be empty. */
+const storedNarrativeFields = { ...narrativeFields, blocks: StoredContentBlocksSchema };
+
 /**
  * The long-form case study of a project. A project has at most one; it is addressed through its
  * project at `/v1/projects/{slug}/case-study`.
@@ -21,7 +24,7 @@ export const CaseStudySchema = z
   .object({
     id: z.uuid(),
     project: SlugSchema.meta({ description: "The slug of the project the case study explains." }),
-    ...narrativeFields,
+    ...storedNarrativeFields,
     ...timestamps,
   })
   .meta({ id: "CaseStudy" });
@@ -55,7 +58,7 @@ export const ExplorationCaseStudySchema = z
     exploration: SlugSchema.meta({
       description: "The slug of the exploration the case study explains.",
     }),
-    ...narrativeFields,
+    ...storedNarrativeFields,
     ...timestamps,
   })
   .meta({ id: "ExplorationCaseStudy" });

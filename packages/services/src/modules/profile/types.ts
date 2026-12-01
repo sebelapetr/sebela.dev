@@ -166,14 +166,14 @@ export interface ProjectService {
  * The `...ExplorationCaseStudy` operations do the same for the case study of an exploration,
  * addressed by the exploration's slug, with `not_found` for an unknown exploration.
  *
- * Figures: a create stores the given figures in order (none when omitted); an update with
- * `figures` replaces them all and an omitted list keeps them. A body that shows a figure key the
- * case study does not have (`![](figure:<key>)`, also with angle brackets or a title, or a
- * reference definition `[label]: figure:<key>`) is `validation_failed` on `body`, or on
- * `figures` when only the list was sent; an update is judged against the stored case study merged
- * with its changes. A figure naming missing media or media that is not an image is
- * `validation_failed` on `figures.<n>.imageId` or `figures.<n>.imageDarkId`. Nothing is written
- * on a refusal. A figure the body does not show is kept.
+ * Blocks: a create stores the given blocks in order; an update with `blocks` replaces them all and
+ * an omitted list keeps them. Blocks the contract does not accept (an unknown type, a missing,
+ * invalid or unknown prop, an empty list or more than 100 blocks) are `validation_failed` on
+ * `blocks.<n>.props.<prop>`, `blocks.<n>.type` or `blocks`. A figure block naming missing media or
+ * media that is not an image is `validation_failed` on `blocks.<n>.props.imageId` or
+ * `blocks.<n>.props.imageDarkId`. Nothing is written on a refusal. A read leaves out a stored
+ * block the contract no longer accepts, and may return no blocks for a case study migrated from a
+ * Markdown body without visible text.
  *
  * A project or an exploration that has a case study cannot be deleted
  * (`ProjectService.deleteProject` and `ExplorationService.deleteExploration` answer `conflict`);

@@ -371,6 +371,20 @@ export const ContentBlocksSchema = z
   });
 
 /**
+ * The stored blocks of a page as they are read: up to `contentBlocksMaxCount`, and possibly none,
+ * which only a page migrated from a Markdown body without visible text can hold. Writes always
+ * send at least one block (`ContentBlocksSchema`).
+ */
+export const StoredContentBlocksSchema = z
+  .array(ContentBlockSchema)
+  .max(contentBlocksMaxCount)
+  .meta({
+    description:
+      "The page's content: up to 100 typed blocks in reading order, each `{ type, props }`. " +
+      "Empty only for a page migrated from a Markdown body without visible text.",
+  });
+
+/**
  * The prose of the blocks as one Markdown text: the Markdown blocks' text in their order, a blank
  * line apart; other block types contribute nothing. A page of one Markdown block yields its text
  * exactly. Search and the chat's knowledge read this text.

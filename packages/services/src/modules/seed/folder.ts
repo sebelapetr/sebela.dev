@@ -414,12 +414,18 @@ export async function readSeedFolder(folder: string | URL, limits: MediaLimits):
     const parsed: WithCaseStudy<T>[] = [];
     for (const { located: record, extras } of records) {
       const raw = extras["caseStudy"];
-      // Figures name media by identifier, which a seed never does; they are attached over the API.
-      if (isRecord(raw) && "figures" in raw) {
-        issues.push({
-          path: `${record.location}.caseStudy.figures`,
-          message: "A seed case study declares no figures; attach them over the API.",
-        });
+      // Figure blocks name media by identifier, which a seed never does; they are attached over
+      // the API.
+      const figures = (isRecord(raw) && Array.isArray(raw["blocks"]) ? raw["blocks"] : [])
+        .map((block: unknown, index) => ({ block, index }))
+        .filter(({ block }) => isRecord(block) && block["type"] === "figure");
+      if (figures.length > 0) {
+        for (const { index } of figures) {
+          issues.push({
+            path: `${record.location}.caseStudy.blocks[${String(index)}]`,
+            message: "A seed case study declares no figure blocks; attach them over the API.",
+          });
+        }
         continue;
       }
       const caseStudy = OptionalCaseStudySchema.safeParse(raw);

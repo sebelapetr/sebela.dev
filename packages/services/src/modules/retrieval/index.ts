@@ -3,6 +3,7 @@
 import { isAbsolute } from "node:path";
 
 import {
+  contentBlocksText,
   retrievalContentKinds,
   type ContentChange,
   type RetrievalContentKind,
@@ -791,7 +792,18 @@ async function snapshot({ profile, roadmap }: KnowledgeSources): Promise<Portfol
     person,
     experiences,
     projects,
-    caseStudies: projects.flatMap((project) => (project.caseStudy ? [project.caseStudy] : [])),
+    // The knowledge reads a case study as the prose of its Markdown blocks, the text its body held.
+    caseStudies: projects.flatMap(({ caseStudy }) =>
+      caseStudy
+        ? [
+            {
+              project: caseStudy.project,
+              role: caseStudy.role,
+              body: contentBlocksText(caseStudy.blocks),
+            },
+          ]
+        : [],
+    ),
     explorations,
     services,
     education,

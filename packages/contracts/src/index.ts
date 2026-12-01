@@ -18,6 +18,7 @@ export type {
 export {
   ContentBlockSchema,
   ContentBlocksSchema,
+  StoredContentBlocksSchema,
   contentBlockTypes,
   contentBlocksMaxCount,
   contentBlocksText,

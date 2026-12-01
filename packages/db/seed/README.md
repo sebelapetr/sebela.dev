@@ -58,10 +58,11 @@ Each record has exactly the fields of the API's create request for its kind (the
   `logoId` and `logoDarkId` (organization), `coverId` (project and book) and `authorPhotoId` (testimonial), a record declares
   `photo`, `cvPdf`, `logo`, `logoDark`, `cover` or `authorPhoto` as `{ "file": "files/portrait.jpg", "altText": "…" }` or `null`. `altText` is optional. An absent key behaves exactly like `null`: the record has no such attachment, so loading it clears one that is set (see superseded media below).
   A media identifier in a seed record is refused.
-- **A project or an exploration may carry its case study** as `caseStudy: { "role": "…", "body": "…" }` only.
-  A seed case study declares no `figures`: they name uploaded media by identifier, so they are attached
-  over the API (`.claude/skills/update-profile/SKILL.md`), and loading a seed again leaves the case study
-  without figures, like any other attachment the seed does not declare.
+- **A project or an exploration may carry its case study** as `caseStudy: { "role": "…", "blocks": […] }` only,
+  with the blocks of the API's case-study create request (`{ "type": "markdown", "props": { "text": "…" } }`,
+  metrics, pipeline, diagram and the other types). A seed case study declares no `figure` blocks: they name
+  uploaded media by identifier, so they are attached over the API (`.claude/skills/update-profile/SKILL.md`),
+  and loading a seed again replaces the blocks with the seed's, without figures.
 - **References are slugs**, as in the API: an experience names its `organization` and
   `technologies`, a project its `experience`, a service its evidence projects and explorations, a roadmap
   module its `area`, a roadmap resource its `module`, `topics` and optional `book`, an event its `topics`, and so on. A reference may name a record of the same folder or one already in the database.

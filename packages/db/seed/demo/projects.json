@@ -18,7 +18,194 @@
     },
     "caseStudy": {
       "role": "Technical lead",
-      "body": "## Context\n\nThe **fictional** Lumen Press wanted readers to find old articles by asking, not by guessing keywords.\n\n## Approach\n\nWe wrote the evaluation questions first, then tried three chunking strategies against them. The agent may only answer with a cited article and says so when it cannot.\n\n## Outcome\n\nThe assistant shipped to a test group; the evaluation suite now guards every change to prompts, chunking and models."
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Context\n\nThe **fictional** Lumen Press wanted readers to find old articles by asking, not by guessing keywords."
+          }
+        },
+        {
+          "type": "metrics",
+          "props": {
+            "title": "After eight weeks with the test group",
+            "items": [
+              {
+                "label": "Answers with a supporting citation",
+                "value": "94 %",
+                "note": "Fictional evaluation set of 120 questions"
+              },
+              {
+                "label": "Median answer time",
+                "value": "2.1 s",
+                "note": null
+              },
+              {
+                "label": "Questions refused for lack of a source",
+                "value": "7 %",
+                "note": "Instead of a guessed answer"
+              }
+            ]
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Approach\n\nWe wrote the evaluation questions first, then tried three chunking strategies against them. The agent may only answer with a cited article and says so when it cannot."
+          }
+        },
+        {
+          "type": "pipeline",
+          "props": {
+            "title": "How a question is answered",
+            "steps": [
+              {
+                "label": "Question",
+                "description": "The reader asks in their own words."
+              },
+              {
+                "label": "Retrieve",
+                "description": "Hybrid search finds candidate passages in the archive."
+              },
+              {
+                "label": "Rerank",
+                "description": "A reranker keeps the passages that answer the question."
+              },
+              {
+                "label": "Answer",
+                "description": "The model answers only from the kept passages and cites them."
+              }
+            ]
+          }
+        },
+        {
+          "type": "chart",
+          "props": {
+            "title": "Chunking strategies on the evaluation set",
+            "kind": "bar",
+            "xAxis": {
+              "label": "Chunking strategy",
+              "categories": ["Fixed 512 tokens", "By paragraph", "By heading"]
+            },
+            "yAxis": {
+              "label": "Correctly cited answers",
+              "unit": "%"
+            },
+            "series": [
+              {
+                "name": "First run",
+                "values": [71, 82, 88]
+              },
+              {
+                "name": "After reranking",
+                "values": [78, 89, 94]
+              }
+            ],
+            "caption": "Fictional figures from the evaluation suite."
+          }
+        },
+        {
+          "type": "comparison",
+          "props": {
+            "title": "What we weighed",
+            "columns": ["Keyword search", "Assistant with citations"],
+            "rows": [
+              {
+                "label": "Finds an article without its exact words",
+                "cells": ["Rarely", "Usually"]
+              },
+              {
+                "label": "Shows where an answer comes from",
+                "cells": ["The article list", "A citation per claim"]
+              },
+              {
+                "label": "Running cost",
+                "cells": ["Low", "Moderate"]
+              }
+            ],
+            "caption": null
+          }
+        },
+        {
+          "type": "diagram",
+          "props": {
+            "source": "flowchart LR\n  reader[Reader] --> assistant[Assistant]\n  assistant --> search[(Article index)]\n  search --> assistant\n  assistant --> reader",
+            "description": "The reader asks the assistant, which searches the article index and answers with citations.",
+            "caption": "The request loop."
+          }
+        },
+        {
+          "type": "architecture",
+          "props": {
+            "title": "Components",
+            "nodes": [
+              {
+                "id": "web",
+                "label": "Reader app",
+                "layer": 0,
+                "description": "Asks questions and shows cited answers."
+              },
+              {
+                "id": "api",
+                "label": "Assistant API",
+                "layer": 1,
+                "description": "Runs retrieval and the model call."
+              },
+              {
+                "id": "index",
+                "label": "Article index",
+                "layer": 2,
+                "description": "Passages with embeddings and keywords."
+              },
+              {
+                "id": "evals",
+                "label": "Evaluation suite",
+                "layer": 2,
+                "description": "Guards every change."
+              }
+            ],
+            "edges": [
+              {
+                "from": "web",
+                "to": "api",
+                "label": "HTTP"
+              },
+              {
+                "from": "api",
+                "to": "index",
+                "label": "Search"
+              },
+              {
+                "from": "evals",
+                "to": "api",
+                "label": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "props": {
+            "language": "typescript",
+            "code": "if (passages.length === 0) {\n  return { answer: null, reason: \"no_source\" };\n}",
+            "caption": "The assistant refuses rather than guesses."
+          }
+        },
+        {
+          "type": "callout",
+          "props": {
+            "tone": "insight",
+            "title": "Evaluation first",
+            "text": "Writing the questions before the first prompt made every later change measurable."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Outcome\n\nThe assistant shipped to a test group; the evaluation suite now guards every change to prompts, chunking and models."
+          }
+        }
+      ]
     }
   },
   {
@@ -44,7 +231,14 @@
     },
     "caseStudy": {
       "role": "Lead engineer",
-      "body": "## Context\n\nA **fictional** newsroom with three tools and one spreadsheet.\n\n## Approach\n\nInterviews with six editors, a shared data model first and a workbench released one desk at a time.\n\n## Outcome\n\nThe old tools were switched off after four months."
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Context\n\nA **fictional** newsroom with three tools and one spreadsheet.\n\n## Approach\n\nInterviews with six editors, a shared data model first and a workbench released one desk at a time.\n\n## Outcome\n\nThe old tools were switched off after four months."
+          }
+        }
+      ]
     }
   },
   {
