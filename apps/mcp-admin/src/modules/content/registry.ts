@@ -73,6 +73,7 @@ export const ENTITIES = [
   "case-study",
   "testimonial",
   "exploration",
+  "exploration-case-study",
   "service",
   "education",
   "current-focus",
@@ -160,6 +161,12 @@ const diaryDate: RecordId = {
 const projectOfCaseStudy: RecordId = {
   param: "slug",
   description: "The slug of the project the case study belongs to.",
+  schema: SlugParamsSchema.shape.slug,
+};
+
+const explorationOfCaseStudy: RecordId = {
+  param: "slug",
+  description: "The slug of the exploration the case study belongs to.",
   schema: SlugParamsSchema.shape.slug,
 };
 
@@ -321,7 +328,7 @@ const DEFINITIONS: readonly EntityDefinition[] = [
   ),
   collection(
     "exploration",
-    "Something the owner explores outside client work.",
+    "Something the owner explores outside client work. Its case study is the separate entity exploration-case-study.",
     {
       list: "/v1/explorations",
       get: "/v1/explorations/{slug}",
@@ -332,6 +339,21 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     { create: ExplorationCreateSchema, update: ExplorationUpdateSchema },
     [slugsOf("technologies", "technology"), slugsOf("topics", "topic")],
   ),
+  {
+    entity: "exploration-case-study",
+    summary: "The case study of one exploration, named by the exploration's slug.",
+    id: explorationOfCaseStudy,
+    get: "/v1/explorations/{slug}/case-study",
+    create: {
+      route: "/v1/explorations/{slug}/case-study",
+      schema: CaseStudyCreateSchema,
+      idFrom: "id",
+    },
+    update: { route: "/v1/explorations/{slug}/case-study", schema: CaseStudyUpdateSchema },
+    delete: "/v1/explorations/{slug}/case-study",
+    relationships: [],
+    notes: ["Give the exploration's slug as `id`, also when creating."],
+  },
   collection(
     "service",
     "A service the owner offers, with its evidence.",
