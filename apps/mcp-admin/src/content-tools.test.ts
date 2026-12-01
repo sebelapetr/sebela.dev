@@ -221,6 +221,20 @@ describe("describe", () => {
     expect(work(api, before)).toEqual([]);
   });
 
+  it("describes a topic's optional engineering focus group", async () => {
+    const { client } = await open();
+
+    const outcome = await call(client, "describe", { entity: "topic" });
+
+    const description = outcome.json as {
+      create: { properties: Record<string, unknown>; required?: string[] };
+      update: { properties: Record<string, unknown> };
+    };
+    expect(JSON.stringify(description.create.properties["group"])).toContain("engineering_focus");
+    expect(JSON.stringify(description.update.properties["group"])).toContain("engineering_focus");
+    expect(description.create.required ?? []).not.toContain("group");
+  });
+
   it("states what each entity supports", async () => {
     const { client } = await open();
 
@@ -660,6 +674,31 @@ describe("creates", () => {
     expect(new URL(post?.url ?? API_BASE).pathname).toBe("/v1/projects");
     expect(JSON.parse(post?.body ?? "null")).toEqual(fields);
     expect(post?.provenance).toMatch(PROVENANCE);
+  });
+
+  it("creates a topic in the engineering focus and refuses an unknown group", async () => {
+    const { client, api } = await open();
+    const fields = {
+      slug: "api-design",
+      name: "API Design",
+      position: 0,
+      group: "engineering_focus",
+    };
+
+    const created = await call(client, "save", { entity: "topic", action: "create", fields });
+    const unknown = await call(client, "save", {
+      entity: "topic",
+      action: "create",
+      fields: { ...fields, slug: "rag", group: "core" },
+    });
+
+    expect(created.isError).toBe(false);
+    const posts = api.calls.filter((entry) => entry.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(new URL(posts[0]?.url ?? API_BASE).pathname).toBe("/v1/topics");
+    expect(JSON.parse(posts[0]?.body ?? "null")).toEqual(fields);
+    expect(errorOf(unknown)?.code).toBe("field");
+    expect(errorOf(unknown)?.fields).toContainEqual(expect.objectContaining({ path: "group" }));
   });
 
   it("refuses a create that misses required fields before calling the API", async () => {

@@ -703,6 +703,14 @@ export function fakeApi(): FakeApi {
     });
   };
   collection({
+    path: "/v1/topics",
+    store: new Map<string, FakeRecord>(),
+    fields: ["name", "position", "group"],
+    entity: "topic",
+    name: "Topic",
+    read: (record) => ({ group: null, ...record }),
+  });
+  collection({
     path: "/v1/roadmap/resources",
     store: roadmap.resources,
     fields: ["module", "name", "type", "topics", ...Object.keys(RESOURCE_DEFAULTS)],
