@@ -106,7 +106,9 @@ def sync_detailed(
 ) -> Response[ErrorResponse | ExplorationCaseStudy]:
     """Update the case study of an exploration
 
-     Changes only the fields sent; the exploration it belongs to cannot change.
+     Changes only the fields sent; the exploration it belongs to cannot change. A sent `figures` list
+    replaces every figure; the figure references of the body are checked against the stored case study
+    merged with the changes.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -146,7 +148,9 @@ def sync(
 ) -> ErrorResponse | ExplorationCaseStudy | None:
     """Update the case study of an exploration
 
-     Changes only the fields sent; the exploration it belongs to cannot change.
+     Changes only the fields sent; the exploration it belongs to cannot change. A sent `figures` list
+    replaces every figure; the figure references of the body are checked against the stored case study
+    merged with the changes.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -181,7 +185,9 @@ async def asyncio_detailed(
 ) -> Response[ErrorResponse | ExplorationCaseStudy]:
     """Update the case study of an exploration
 
-     Changes only the fields sent; the exploration it belongs to cannot change.
+     Changes only the fields sent; the exploration it belongs to cannot change. A sent `figures` list
+    replaces every figure; the figure references of the body are checked against the stored case study
+    merged with the changes.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -219,7 +225,9 @@ async def asyncio(
 ) -> ErrorResponse | ExplorationCaseStudy | None:
     """Update the case study of an exploration
 
-     Changes only the fields sent; the exploration it belongs to cannot change.
+     Changes only the fields sent; the exploration it belongs to cannot change. A sent `figures` list
+    replaces every figure; the figure references of the body are checked against the stored case study
+    merged with the changes.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.

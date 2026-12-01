@@ -26,6 +26,12 @@ class ExplorationCreate:
         concepts (list[str] | Unset): Plain-text concepts the exploration covers, in their intended order.
         ended_on (datetime.date | None | Unset): The last day of the exploration, an ISO date; `null` marks an ongoing
             one.
+        selected_for_homepage (bool | Unset): Whether the exploration is shown in the homepage's Selected work beside
+            the selected projects. Only a `built` or `tested` exploration can be selected; a designed one is refused, so
+            unselect it before or while its status becomes `designed`. Default: False.
+        homepage_position (int | None | Unset): Ascending place in the homepage's Selected work, shared by projects and
+            explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in
+            theirs. Ignored while the record is not selected for the homepage.
         technologies (list[str] | Unset): Slugs of existing technologies, each once, in their intended order. On an
             update the list replaces every link; an omitted list leaves the links unchanged.
         topics (list[str] | Unset): Slugs of existing topics, each once, in their intended order. On an update the list
@@ -40,6 +46,8 @@ class ExplorationCreate:
     position: int
     concepts: list[str] | Unset = UNSET
     ended_on: datetime.date | None | Unset = UNSET
+    selected_for_homepage: bool | Unset = False
+    homepage_position: int | None | Unset = UNSET
     technologies: list[str] | Unset = UNSET
     topics: list[str] | Unset = UNSET
 
@@ -68,6 +76,14 @@ class ExplorationCreate:
         else:
             ended_on = self.ended_on
 
+        selected_for_homepage = self.selected_for_homepage
+
+        homepage_position: int | None | Unset
+        if isinstance(self.homepage_position, Unset):
+            homepage_position = UNSET
+        else:
+            homepage_position = self.homepage_position
+
         technologies: list[str] | Unset = UNSET
         if not isinstance(self.technologies, Unset):
             technologies = self.technologies
@@ -92,6 +108,10 @@ class ExplorationCreate:
             field_dict["concepts"] = concepts
         if ended_on is not UNSET:
             field_dict["endedOn"] = ended_on
+        if selected_for_homepage is not UNSET:
+            field_dict["selectedForHomepage"] = selected_for_homepage
+        if homepage_position is not UNSET:
+            field_dict["homepagePosition"] = homepage_position
         if technologies is not UNSET:
             field_dict["technologies"] = technologies
         if topics is not UNSET:
@@ -133,6 +153,17 @@ class ExplorationCreate:
 
         ended_on = _parse_ended_on(d.pop("endedOn", UNSET))
 
+        selected_for_homepage = d.pop("selectedForHomepage", UNSET)
+
+        def _parse_homepage_position(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        homepage_position = _parse_homepage_position(d.pop("homepagePosition", UNSET))
+
         technologies = cast(list[str], d.pop("technologies", UNSET))
 
         topics = cast(list[str], d.pop("topics", UNSET))
@@ -146,6 +177,8 @@ class ExplorationCreate:
             position=position,
             concepts=concepts,
             ended_on=ended_on,
+            selected_for_homepage=selected_for_homepage,
+            homepage_position=homepage_position,
             technologies=technologies,
             topics=topics,
         )

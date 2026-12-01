@@ -42,7 +42,7 @@ export function caseStudyRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Create the case study of a project",
       description:
-        "Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written.",
+        "Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt text and a caption.",
       params: SlugParamsSchema,
       body: CaseStudyCreateSchema,
       response: {
@@ -61,7 +61,8 @@ export function caseStudyRoutes(profile: ProfileService): RouteDefinition[] {
       path: ITEM,
       access: "private",
       summary: "Update the case study of a project",
-      description: "Changes only the fields sent; the project it belongs to cannot change.",
+      description:
+        "Changes only the fields sent; the project it belongs to cannot change. A sent `figures` list replaces every figure; the figure references of the body are checked against the stored case study merged with the changes.",
       params: SlugParamsSchema,
       body: CaseStudyUpdateSchema,
       response: { status: 200, description: "The updated case study.", schema: CaseStudySchema },
@@ -125,7 +126,7 @@ export function explorationCaseStudyRoutes(profile: ProfileService): RouteDefini
       access: "private",
       summary: "Create the case study of an exploration",
       description:
-        "Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written.",
+        "Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt text and a caption.",
       params: SlugParamsSchema,
       body: CaseStudyCreateSchema,
       response: {
@@ -144,7 +145,8 @@ export function explorationCaseStudyRoutes(profile: ProfileService): RouteDefini
       path: EXPLORATION_ITEM,
       access: "private",
       summary: "Update the case study of an exploration",
-      description: "Changes only the fields sent; the exploration it belongs to cannot change.",
+      description:
+        "Changes only the fields sent; the exploration it belongs to cannot change. A sent `figures` list replaces every figure; the figure references of the body are checked against the stored case study merged with the changes.",
       params: SlugParamsSchema,
       body: CaseStudyUpdateSchema,
       response: {

@@ -108,7 +108,9 @@ def sync_detailed(
 
      Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`,
     `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The
-    period is checked against the stored start or end.
+    period is checked against the stored start or end, and the homepage selection against the stored
+    status: a write that would leave a `designed` exploration selected is refused on
+    `selectedForHomepage`, never unselected silently.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -150,7 +152,9 @@ def sync(
 
      Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`,
     `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The
-    period is checked against the stored start or end.
+    period is checked against the stored start or end, and the homepage selection against the stored
+    status: a write that would leave a `designed` exploration selected is refused on
+    `selectedForHomepage`, never unselected silently.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -187,7 +191,9 @@ async def asyncio_detailed(
 
      Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`,
     `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The
-    period is checked against the stored start or end.
+    period is checked against the stored start or end, and the homepage selection against the stored
+    status: a write that would leave a `designed` exploration selected is refused on
+    `selectedForHomepage`, never unselected silently.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -227,7 +233,9 @@ async def asyncio(
 
      Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`,
     `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The
-    period is checked against the stored start or end.
+    period is checked against the stored start or end, and the homepage selection against the stored
+    status: a write that would leave a `designed` exploration selected is refused on
+    `selectedForHomepage`, never unselected silently.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
