@@ -31,6 +31,7 @@ function topic(slug: string, name: string, position: number) {
     slug,
     name,
     position,
+    group: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };
