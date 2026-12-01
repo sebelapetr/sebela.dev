@@ -399,7 +399,7 @@ export interface paths {
         put?: never;
         /**
          * Create the case study of a project
-         * @description Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in Markdown or an outside address is refused, and a figure block names uploaded images with alt text and a caption.
+         * @description Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, HTML in a plain-text prop, a Markdown image or an unsafe diagram source is refused; nothing is loaded from outside the site, although Markdown links may point anywhere, and a figure block names uploaded images with alt text and a caption.
          */
         post: operations["createCaseStudy"];
         /**
@@ -480,7 +480,7 @@ export interface paths {
         put?: never;
         /**
          * Create the case study of an exploration
-         * @description Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in Markdown or an outside address is refused, and a figure block names uploaded images with alt text and a caption.
+         * @description Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, HTML in a plain-text prop, a Markdown image or an unsafe diagram source is refused; nothing is loaded from outside the site, although Markdown links may point anywhere, and a figure block names uploaded images with alt text and a caption.
          */
         post: operations["createExplorationCaseStudy"];
         /**
@@ -2020,7 +2020,7 @@ export interface components {
             heading?: string;
             /** @description A sentence or two under the heading. */
             intro?: string;
-            /** @description Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is shown as text, never rendered, and images are not allowed: use a figure block. */
+            /** @description Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is dropped, never rendered; links may point anywhere; images are not allowed: use a figure block. */
             text: string;
         };
         /** @description An uploaded image with alt text and a caption. */
@@ -2096,7 +2096,7 @@ export interface components {
              * @enum {string}
              */
             tone: "note" | "warning" | "result";
-            /** @description Markdown without images; HTML is shown as text. */
+            /** @description Markdown without images; HTML is dropped, never rendered. */
             text: string;
         };
         /** @description A code listing, shown and never run. */

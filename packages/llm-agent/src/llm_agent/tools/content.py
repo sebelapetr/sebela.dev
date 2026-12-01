@@ -154,7 +154,7 @@ class PublicExperience(_Read):
 
 
 class PublicCaseStudy(_Read):
-    """A case study; `body` is the prose of its Markdown blocks, in order."""
+    """A case study; `body` is the readable text of all its blocks, in order."""
 
     role: str
     body: str

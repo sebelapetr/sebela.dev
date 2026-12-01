@@ -1,10 +1,12 @@
 // The content-block contract: an ordered list of typed blocks a long-form page is composed of.
 //
 // A block is `{ type, props }`; each type has its own strict props, and every type may carry an
-// optional eyebrow, heading and intro. Plain-text props refuse HTML; Markdown is rendered without
-// HTML; code is shown, never run. No prop is an address, so a block never loads anything from
-// outside the site. Images are uploaded media named by identifier. Content is data; the website
-// owns how a block looks and behaves. Case studies use it today; content pages reuse it later.
+// optional eyebrow, heading and intro. Plain-text props refuse HTML; Markdown may contain HTML,
+// which the website drops and never renders, and links, which may point anywhere; code is shown,
+// never run. No prop is the address of an image or another resource, and Markdown refuses images,
+// so a block never loads anything from outside the site. Images are uploaded media named by
+// identifier. Content is data; the website owns how a block looks and behaves. Case studies use it
+// today; content pages reuse it later.
 import { z } from "zod";
 
 /** Trimmed, non-empty text of at most `max` characters. */
@@ -91,8 +93,8 @@ function uniqueIds(
 const MarkdownPropsSchema = props("MarkdownBlockProps", {
   text: markdownText(
     50000,
-    "Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is shown " +
-      "as text, never rendered, and images are not allowed: use a figure block.",
+    "Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is dropped, " +
+      "never rendered; links may point anywhere; images are not allowed: use a figure block.",
   ),
 });
 
@@ -185,7 +187,7 @@ const CalloutPropsSchema = props("CalloutBlockProps", {
   tone: z.enum(["note", "warning", "result"]).meta({
     description: "`note` for context, `warning` for a pitfall, `result` for an outcome or lesson.",
   }),
-  text: markdownText(2000, "Markdown without images; HTML is shown as text."),
+  text: markdownText(2000, "Markdown without images; HTML is dropped, never rendered."),
 });
 
 const CodePropsSchema = props("CodeBlockProps", {

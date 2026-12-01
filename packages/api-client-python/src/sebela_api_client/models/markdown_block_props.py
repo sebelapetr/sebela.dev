@@ -14,8 +14,8 @@ T = TypeVar("T", bound="MarkdownBlockProps")
 class MarkdownBlockProps:
     """
     Attributes:
-        text (str): Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is shown as text,
-            never rendered, and images are not allowed: use a figure block.
+        text (str): Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is dropped, never
+            rendered; links may point anywhere; images are not allowed: use a figure block.
         eyebrow (str | Unset): A short label above the heading, for example `Step two`.
         heading (str | Unset): The block's heading.
         intro (str | Unset): A sentence or two under the heading.

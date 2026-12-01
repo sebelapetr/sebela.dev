@@ -792,7 +792,7 @@ async function snapshot({ profile, roadmap }: KnowledgeSources): Promise<Portfol
     person,
     experiences,
     projects,
-    // The knowledge reads a case study as the prose of its Markdown blocks, the text its body held.
+    // The knowledge reads a case study as the readable text of all its blocks, in order.
     caseStudies: projects.flatMap(({ caseStudy }) =>
       caseStudy
         ? [

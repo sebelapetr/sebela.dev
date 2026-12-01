@@ -3957,7 +3957,7 @@
       "post": {
         "operationId": "createCaseStudy",
         "summary": "Create the case study of a project",
-        "description": "Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in Markdown or an outside address is refused, and a figure block names uploaded images with alt text and a caption.",
+        "description": "Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, HTML in a plain-text prop, a Markdown image or an unsafe diagram source is refused; nothing is loaded from outside the site, although Markdown links may point anywhere, and a figure block names uploaded images with alt text and a caption.",
         "security": [
           {
             "bearerAuth": []
@@ -4993,7 +4993,7 @@
       "post": {
         "operationId": "createExplorationCaseStudy",
         "summary": "Create the case study of an exploration",
-        "description": "Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in Markdown or an outside address is refused, and a figure block names uploaded images with alt text and a caption.",
+        "description": "Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, HTML in a plain-text prop, a Markdown image or an unsafe diagram source is refused; nothing is loaded from outside the site, although Markdown links may point anywhere, and a figure block names uploaded images with alt text and a caption.",
         "security": [
           {
             "bearerAuth": []
@@ -16459,7 +16459,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 50000,
-            "description": "Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is shown as text, never rendered, and images are not allowed: use a figure block."
+            "description": "Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is dropped, never rendered; links may point anywhere; images are not allowed: use a figure block."
           }
         },
         "required": [
@@ -16655,7 +16655,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000,
-            "description": "Markdown without images; HTML is shown as text."
+            "description": "Markdown without images; HTML is dropped, never rendered."
           }
         },
         "required": [

@@ -42,7 +42,7 @@ export function caseStudyRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Create the case study of a project",
       description:
-        "Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in Markdown or an outside address is refused, and a figure block names uploaded images with alt text and a caption.",
+        "Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, HTML in a plain-text prop, a Markdown image or an unsafe diagram source is refused; nothing is loaded from outside the site, although Markdown links may point anywhere, and a figure block names uploaded images with alt text and a caption.",
       params: SlugParamsSchema,
       body: CaseStudyCreateSchema,
       response: {
@@ -126,7 +126,7 @@ export function explorationCaseStudyRoutes(profile: ProfileService): RouteDefini
       access: "private",
       summary: "Create the case study of an exploration",
       description:
-        "Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in Markdown or an outside address is refused, and a figure block names uploaded images with alt text and a caption.",
+        "Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, HTML in a plain-text prop, a Markdown image or an unsafe diagram source is refused; nothing is loaded from outside the site, although Markdown links may point anywhere, and a figure block names uploaded images with alt text and a caption.",
       params: SlugParamsSchema,
       body: CaseStudyCreateSchema,
       response: {

@@ -16,7 +16,7 @@ class CalloutBlockProps:
     """
     Attributes:
         tone (CalloutBlockPropsTone): `note` for context, `warning` for a pitfall, `result` for an outcome or lesson.
-        text (str): Markdown without images; HTML is shown as text.
+        text (str): Markdown without images; HTML is dropped, never rendered.
         eyebrow (str | Unset): A short label above the heading, for example `Step two`.
         heading (str | Unset): The block's heading.
         intro (str | Unset): A sentence or two under the heading.
