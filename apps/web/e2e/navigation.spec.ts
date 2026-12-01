@@ -214,6 +214,10 @@ test.describe("navigation and theme", () => {
           }),
         ).toHaveAttribute("href", "https://github.com/sebelapetr/sebela.dev");
         await expect(footer.getByRole("link", { name: "CV" })).toHaveAttribute("href", "/cv");
+        await expect(footer.getByRole("link", { name: "Privacy" })).toHaveAttribute(
+          "href",
+          "/privacy",
+        );
         // The not-found page answers 404, which the browser logs as a failed resource.
         expect(
           errors.filter(
@@ -586,25 +590,34 @@ test.describe("navigation and theme", () => {
         name: "Built in public with an agentic engineering workflow",
       });
       const cv = footer.getByRole("link", { name: "CV" });
+      const privacy = footer.getByRole("link", { name: "Privacy" });
       const copyright = footer.getByText(`© ${String(new Date().getFullYear())} ${name}`);
       // The GitHub mark is drawn, and hidden from assistive technology.
       await expect(repository.locator("svg").first()).toHaveAttribute("aria-hidden", "true");
       await expect(cv.locator("svg")).toHaveAttribute("aria-hidden", "true");
-      const [repositoryBox, cvBox, copyrightBox] = await Promise.all([
+      await expect(privacy.locator("svg")).toHaveAttribute("aria-hidden", "true");
+      const [repositoryBox, cvBox, privacyBox, copyrightBox] = await Promise.all([
         repository.boundingBox(),
         cv.boundingBox(),
+        privacy.boundingBox(),
         copyright.boundingBox(),
       ]);
-      if (repositoryBox === null || cvBox === null || copyrightBox === null) {
+      if (
+        repositoryBox === null ||
+        cvBox === null ||
+        privacyBox === null ||
+        copyrightBox === null
+      ) {
         throw new Error("footer not laid out");
       }
-      // Both links span the content width, as the copyright line does, and are 44 px tall at least.
-      for (const box of [repositoryBox, cvBox]) {
+      // Every link spans the content width, as the copyright line does, and is 44 px tall at least.
+      for (const box of [repositoryBox, cvBox, privacyBox]) {
         expect(box.width).toBeGreaterThanOrEqual(copyrightBox.width - 1);
         expect(box.height).toBeGreaterThanOrEqual(44);
       }
       expect(cvBox.y).toBeGreaterThanOrEqual(repositoryBox.y + repositoryBox.height);
-      expect(copyrightBox.y).toBeGreaterThan(cvBox.y + cvBox.height);
+      expect(privacyBox.y).toBeGreaterThanOrEqual(cvBox.y + cvBox.height);
+      expect(copyrightBox.y).toBeGreaterThan(privacyBox.y + privacyBox.height);
       expect(copyrightBox.x).toBeLessThanOrEqual(repositoryBox.x + 1);
       await expectNoHorizontalScroll(page);
     });

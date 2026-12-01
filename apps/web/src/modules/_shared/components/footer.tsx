@@ -11,7 +11,7 @@ const linkClass =
   "flex min-h-11 w-full items-center justify-between gap-3 py-2.5 underline-offset-4 hover:text-foreground hover:underline focus-visible:underline md:inline-flex md:w-auto md:justify-start md:gap-1.5 md:py-0";
 
 /**
- * The site footer: its links (the public repository with the GitHub mark, the CV) and the copyright
+ * The site footer: its links (the public repository with the GitHub mark, the CV, the privacy page) and the copyright
  * line with the current year. Phones show the links as rows first, then a divider and the
  * copyright line; from md up everything sits in one row. Not printed.
  */
@@ -32,6 +32,12 @@ export function Footer({ name }: { readonly name: string | null }) {
           <li>
             <Link href={routes.cv} prefetch={false} className={linkClass}>
               CV
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+            </Link>
+          </li>
+          <li>
+            <Link href={routes.privacy} prefetch={false} className={linkClass}>
+              Privacy
               <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
             </Link>
           </li>

@@ -1,11 +1,7 @@
 import { connection } from "next/server";
 
-import { createAnalyticsSettings } from "../data/settings";
+import { analyticsSettings } from "../data/server-settings";
 import { PageViews } from "./page-views";
-
-const settings = createAnalyticsSettings((line) => {
-  process.stderr.write(`${line}\n`);
-});
 
 /**
  * The optional analytics integration, read from the server environment on every request: nothing
@@ -13,7 +9,7 @@ const settings = createAnalyticsSettings((line) => {
  */
 export async function Analytics() {
   await connection();
-  const config = settings(process.env);
+  const config = analyticsSettings(process.env);
   if (config === null) return null;
   return <PageViews scriptUrl={config.scriptUrl} websiteId={config.websiteId} />;
 }
