@@ -245,6 +245,10 @@ describe("ContentBlockSchema", () => {
     ],
     ["a figure caption", withProps(figure, { caption: "See </p>" })],
     ["a scenario's text", withProps(pipeline, { note: "<!-- hidden -->" })],
+    [
+      "a tag behind a doubled angle bracket",
+      withProps(markdown, { heading: "<<img src=x onerror=alert(1)>" }),
+    ],
   ])("refuses HTML in %s", (_, block) => {
     expect(valid(block)).toBe(false);
   });
@@ -359,6 +363,14 @@ describe("ContentBlockSchema", () => {
       ["node metadata", 'flowchart TD\n  A@{ img: "x.png" } --> B'],
       ["an HTML label", 'flowchart TD\n  A["<img src=x onerror=alert(1)>"] --> B'],
       ["a closing HTML tag", 'flowchart TD\n  A["x</b>"] --> B'],
+      [
+        "a tag behind a doubled angle bracket",
+        'flowchart TD\n  A["<<img src=x onerror=alert(1)>"] --> B',
+      ],
+      [
+        "a tag inside a stereotype",
+        "classDiagram\n  class A {\n    <<img src=x onerror=alert(1)>>\n  }",
+      ],
       ["a style with an address", "flowchart TD\n  A --> B\n  style A fill:url(#x)"],
       ["a stylesheet import", "flowchart TD\n  A --> B\n  classDef x @import 'y'"],
     ])("rejects %s", (_, mermaid) => {
