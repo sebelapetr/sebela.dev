@@ -35,7 +35,7 @@ file in the folder is refused, so a misspelt name does not silently load nothing
 | `organizations.json`            | an array of organizations                                            | `slug`                                            |
 | `experiences.json`              | an array of experiences                                              | `slug`                                            |
 | `projects.json`                 | an array of projects, each with an optional `caseStudy`              | `slug`; the case study by its project             |
-| `explorations.json`             | an array of explorations                                             | `slug`                                            |
+| `explorations.json`             | an array of explorations, each with an optional `caseStudy`          | `slug`; the case study by its exploration         |
 | `services.json`                 | an array of services with their evidence                             | `slug`                                            |
 | `education.json`                | an array of education records                                        | `slug`                                            |
 | `testimonials.json`             | an array of testimonials                                             | `slug`                                            |
@@ -58,7 +58,7 @@ Each record has exactly the fields of the API's create request for its kind (the
   `logoId` (organization), `coverId` (project and book) and `authorPhotoId` (testimonial), a record declares
   `photo`, `cvPdf`, `logo`, `cover` or `authorPhoto` as `{ "file": "files/portrait.jpg", "altText": "…" }` or `null`. `altText` is optional. An absent key behaves exactly like `null`: the record has no such attachment, so loading it clears one that is set (see superseded media below).
   A media identifier in a seed record is refused.
-- **A project may carry its case study** as `caseStudy: { "role": "…", "body": "…" }`.
+- **A project or an exploration may carry its case study** as `caseStudy: { "role": "…", "body": "…" }`.
 - **References are slugs**, as in the API: an experience names its `organization` and
   `technologies`, a project its `experience`, a service its evidence projects and explorations, a roadmap
   module its `area`, a roadmap resource its `module`, `topics` and optional `book`, an event its `topics`, and so on. A reference may name a record of the same folder or one already in the database.
@@ -130,7 +130,7 @@ A slug is unique within its file.
 ## Loading and reruns
 
 - **Matching records are overwritten.** A record whose slug (or the person, or the case study of a
-  project) already exists is updated to the seed's values, links included; its link lists are
+  project or an exploration) already exists is updated to the seed's values, links included; its link lists are
   replaced, never appended. Edits made through the admin to such a record are therefore undone by a
   rerun. Records the seed does not name are kept, never deleted.
 - **Roadmap modules and resources are matched by their own slug**, not by their parent. A rerun
