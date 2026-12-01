@@ -276,7 +276,7 @@ describe("describe", () => {
   });
 });
 
-describe("selected work and case-study figures", () => {
+describe("selected work and case-study blocks", () => {
   interface Description {
     create: { properties: Record<string, unknown> };
     update: { properties: Record<string, unknown> };
@@ -289,19 +289,63 @@ describe("selected work and case-study figures", () => {
     return (await call(client, "describe", { entity })).json as Description;
   };
 
+  const BLOCK_TYPES = [
+    "markdown",
+    "figure",
+    "diagram",
+    "metrics",
+    "pipeline",
+    "architecture",
+    "chart",
+    "comparison",
+    "callout",
+    "code",
+  ];
+
   it.each(["case-study", "exploration-case-study"])(
-    "describes the figures of a %s, their media and how the body shows them",
+    "describes a %s as composed of typed blocks, each type, the figure media and the size cap",
     async (entity) => {
       const description = await described(entity);
 
-      expect(description.create.properties).toHaveProperty("figures");
-      expect(description.update.properties).toHaveProperty("figures");
-      expect(description.relationships.map(({ field, target }) => ({ field, target }))).toEqual(
-        expect.arrayContaining([{ field: "figures", target: "media" }]),
-      );
-      expect(description.notes.join(" ")).toContain("![](figure:");
+      expect(description.create.properties).toHaveProperty("blocks");
+      expect(description.update.properties).toHaveProperty("blocks");
+      expect(description.create.properties).not.toHaveProperty("body");
+      expect(description.create.properties).not.toHaveProperty("figures");
+      const media = description.relationships.find(({ field }) => field === "blocks");
+      expect(media?.target).toBe("media");
+      expect(media?.rule).toContain("blocks.<n>.props.imageId");
+      expect(media?.rule).toContain("imageDarkId");
+      const notes = description.notes.join(" ");
+      for (const type of BLOCK_TYPES) expect(notes).toContain(`\`${type}\``);
+      expect(notes).toContain("64000");
+      expect(notes).not.toContain("![](figure:");
     },
   );
+
+  it("refuses an unknown block type and a raw HTML diagram before any write", async () => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+
+    for (const blocks of [
+      [{ type: "html", props: { html: "<script>alert(1)</script>" } }],
+      [
+        {
+          type: "diagram",
+          props: { source: "flowchart LR\n  a[<img src=x>] --> b", description: "Two steps." },
+        },
+      ],
+    ]) {
+      const outcome = await call(client, "save", {
+        entity: "case-study",
+        action: "create",
+        id: "fictional-project",
+        fields: { role: "Fictional builder.", blocks },
+      });
+      expect(errorOf(outcome)?.code).toBe("field");
+      expect(JSON.stringify(errorOf(outcome)?.fields)).toContain("blocks");
+    }
+    expect(work(api, before)).toEqual([]);
+  });
 
   it("describes the homepage selection of an exploration and that designed work is refused", async () => {
     const description = await described("exploration");
