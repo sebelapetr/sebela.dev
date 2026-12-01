@@ -45,7 +45,7 @@ const entries = [
   entry("older-role", [project("scheduling", true), project("export", false)]),
 ];
 
-function explorationRow(slug: string): ExplorationRow {
+function explorationRow(slug: string, withCaseStudy = false): ExplorationRow {
   return {
     slug,
     anchor: `exploration-${slug}`,
@@ -55,6 +55,9 @@ function explorationRow(slug: string): ExplorationRow {
     statusMeaning: "Tried hands-on",
     summary: "Summary.",
     concepts: [],
+    caseStudy: withCaseStudy
+      ? { anchor: `exploration-${slug}--case-study`, role: "Role.", body: "Body." }
+      : null,
   };
 }
 
@@ -100,6 +103,21 @@ describe("deepLinkIndex", () => {
     });
   });
 
+  it("opens an exploration's case study, and has none for an exploration without one", () => {
+    const index = deepLinkIndex({
+      timeline: [],
+      explorations: [explorationRow("local-agent", true), explorationRow("memory-graph")],
+      technologies: [],
+    });
+
+    expect(index).toEqual({
+      "independent-rd": [],
+      "exploration-local-agent": [],
+      "exploration-local-agent--case-study": ["exploration-local-agent--case-study"],
+      "exploration-memory-graph": [],
+    });
+  });
+
   it("opens the collapsed list of secondary technologies, and nothing for the other groups", () => {
     const index = deepLinkIndex({
       timeline: [],
@@ -124,6 +142,19 @@ describe("resolveDeepLink", () => {
     timeline: entries,
     explorations: [explorationRow("local-agent")],
     technologies: [group("secondary")],
+  });
+
+  it("opens an exploration's case study a hash names", () => {
+    const withCaseStudy = deepLinkIndex({
+      timeline: [],
+      explorations: [explorationRow("local-agent", true)],
+      technologies: [],
+    });
+
+    expect(resolveDeepLink("#exploration-local-agent--case-study", withCaseStudy)).toEqual({
+      anchor: "exploration-local-agent--case-study",
+      open: ["exploration-local-agent--case-study"],
+    });
   });
 
   it("opens the experience and the case study a hash names inside a closed experience", () => {

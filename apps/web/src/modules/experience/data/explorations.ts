@@ -2,6 +2,16 @@ import type { Exploration, ExplorationStatus } from "@sebela/api-client";
 
 import { anchorId, explorationStatusText } from "../../_shared";
 
+/** An exploration's case study: the person's own role and the long-form account. */
+export interface ExplorationCaseStudyRow {
+  /** The stable anchor of the case study, `exploration-<slug>--case-study`. */
+  readonly anchor: string;
+  /** Plain text: the person's own contribution, for example `Sole engineer`. */
+  readonly role: string;
+  /** Markdown: the long-form account. */
+  readonly body: string;
+}
+
 /** One exploration as the independent R&D block shows it. */
 export interface ExplorationRow {
   readonly slug: string;
@@ -18,6 +28,8 @@ export interface ExplorationRow {
   readonly summary: string;
   /** The concepts involved, in their stored order. */
   readonly concepts: readonly string[];
+  /** Null when the exploration has none: nothing is shown in its place. */
+  readonly caseStudy: ExplorationCaseStudyRow | null;
 }
 
 /**
@@ -36,6 +48,7 @@ export function toExplorationRows(explorations: readonly Exploration[]): Explora
       statusMeaning: status.meaning,
       summary: exploration.summary,
       concepts: exploration.concepts,
+      caseStudy: null,
     };
   });
 }

@@ -14,6 +14,7 @@ export type AnchorTarget =
   | { readonly kind: "project"; readonly slug: string }
   | { readonly kind: "case-study"; readonly project: string }
   | { readonly kind: "exploration"; readonly slug: string }
+  | { readonly kind: "exploration-case-study"; readonly exploration: string }
   | {
       readonly kind: "technology-group";
       readonly group: "core" | "ai-engineering-focus" | "secondary";
@@ -42,6 +43,8 @@ export function anchorId(target: AnchorTarget): string {
       return `case-study-${target.project}`;
     case "exploration":
       return `exploration-${target.slug}`;
+    case "exploration-case-study":
+      throw new Error("not implemented", { cause: target });
     case "technology-group":
       return `technology-group-${target.group}`;
     case "independent-rd":
