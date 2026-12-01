@@ -324,6 +324,47 @@ describe("the technology and topic catalog API", () => {
       });
     });
 
+    it("creates, lists and changes a topic's engineering focus group", async () => {
+      const body = { slug: "api-design", name: "API Design", position: 0 };
+      const focus = await request(
+        "/v1/topics",
+        "POST",
+        json({ ...body, group: "engineering_focus" }, auth),
+      );
+      await request("/v1/topics", "POST", json({ slug: "rag", name: "RAG", position: 1 }, auth));
+
+      expect(focus.status).toBe(201);
+      const listed = TopicListSchema.parse(await (await request("/v1/topics")).json());
+      expect(listed).toMatchObject([
+        { slug: "api-design", group: "engineering_focus" },
+        { slug: "rag", group: null },
+      ]);
+      const cleared = await request("/v1/topics/api-design", "PATCH", json({ group: null }, auth));
+      expect(await cleared.json()).toMatchObject({ slug: "api-design", group: null });
+    });
+
+    it("refuses an unknown group with the field", async () => {
+      const body = { slug: "rag", name: "RAG", position: 0, group: "core" };
+
+      const response = await request("/v1/topics", "POST", json(body, auth));
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: "validation_failed",
+          fields: expect.arrayContaining([expect.objectContaining({ path: "group" })]) as unknown,
+        },
+      });
+    });
+
+    it("refuses a group change without the API key", async () => {
+      await request("/v1/topics", "POST", json({ slug: "rag", name: "RAG", position: 0 }, auth));
+
+      const response = await request("/v1/topics/rag", "PATCH", json({ group: null }));
+
+      expect(response.status).toBe(401);
+    });
+
     it("updates and deletes a topic, and answers a missing one with not found", async () => {
       const created = (await (
         await request("/v1/topics", "POST", json({ slug: "rag", name: "RAG", position: 0 }, auth))

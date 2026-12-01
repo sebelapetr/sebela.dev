@@ -24,7 +24,9 @@ export function topicRoutes(profile: ProfileService): RouteDefinition[] {
       path: LIST,
       access: "public",
       summary: "List the topics",
-      description: "Ordered by position and slug.",
+      description:
+        "Ordered by position and slug. Topics in the `engineering_focus` group form the " +
+        "profile's Engineering focus.",
       response: {
         status: 200,
         description: "Every topic, in catalog order.",
@@ -51,7 +53,8 @@ export function topicRoutes(profile: ProfileService): RouteDefinition[] {
       path: LIST,
       access: "private",
       summary: "Create a topic",
-      description: "The slug is unique and stable; a taken slug is a conflict.",
+      description:
+        "The slug is unique and stable; a taken slug is a conflict. An omitted group is none.",
       body: TopicCreateSchema,
       response: {
         status: 201,
