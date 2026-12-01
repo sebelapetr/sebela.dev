@@ -139,7 +139,7 @@ describe("profile records referring to media", () => {
     for (const { slug } of await persistence.profile.listProjects()) {
       await persistence.profile.deleteProject(slug);
     }
-    await persistence.profile.updateOrganization("northwind", { logoId: null });
+    await persistence.profile.updateOrganization("northwind", { logoId: null, logoDarkId: null });
   });
 
   it("attaches and clears the photo and the current CV PDF", async () => {
@@ -199,6 +199,33 @@ describe("profile records referring to media", () => {
       field(profile.updateOrganization("missing", { name: "x" })),
     ).resolves.toMatchObject({ code: "not_found" });
     await expect(profile.getOrganization("northwind")).resolves.toMatchObject({ logoId: photoId });
+  });
+
+  it("attaches, refuses and clears a dark-theme organization logo variant", async () => {
+    await expect(
+      profile.updateOrganization("northwind", { logoDarkId: photoId }),
+    ).resolves.toMatchObject({ logoId: null, logoDarkId: photoId });
+    await expect(
+      field(profile.updateOrganization("northwind", { logoDarkId: pdfId })),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["logoDarkId"] });
+    await expect(
+      field(
+        profile.createOrganization({
+          slug: "acme",
+          name: "Acme",
+          website: null,
+          description: null,
+          logoId: null,
+          logoDarkId: unknown,
+        }),
+      ),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["logoDarkId"] });
+    await expect(profile.getOrganization("northwind")).resolves.toMatchObject({
+      logoDarkId: photoId,
+    });
+    await expect(
+      profile.updateOrganization("northwind", { logoDarkId: null }),
+    ).resolves.toMatchObject({ logoDarkId: null });
   });
 
   it("attaches, refuses and clears a project cover", async () => {

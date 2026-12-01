@@ -517,6 +517,51 @@ describe("the media API", () => {
       expect(await cleared.json()).toMatchObject({ logoId: null });
     });
 
+    it("attaches and clears a dark-theme organization logo variant, refusing a PDF", async () => {
+      const logo = await uploaded();
+      const dark = await uploaded({
+        bytes: sampleWebp({ width: 8, height: 8 }),
+        name: "logo-dark.webp",
+        type: "image/webp",
+      });
+      const document = await uploaded(pdf);
+      const organization = { slug: "contoso", name: "Contoso Example" };
+
+      const refused = await request(
+        "/v1/organizations",
+        "POST",
+        json({ ...organization, logoId: logo.id, logoDarkId: document.id }, auth),
+      );
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({
+        error: { code: "validation_failed", fields: [{ path: "logoDarkId" }] },
+      });
+      expect((await request("/v1/organizations/contoso")).status).toBe(404);
+
+      const created = await request(
+        "/v1/organizations",
+        "POST",
+        json({ ...organization, logoId: logo.id, logoDarkId: dark.id }, auth),
+      );
+      expect(created.status).toBe(201);
+      expect(await created.json()).toMatchObject({ logoId: logo.id, logoDarkId: dark.id });
+      expect(await (await request("/v1/organizations/contoso")).json()).toMatchObject({
+        logoId: logo.id,
+        logoDarkId: dark.id,
+      });
+
+      const inUse = await request(`/v1/media/${dark.id}`, "DELETE", { headers: auth });
+      expect(inUse.status).toBe(409);
+
+      const cleared = await request(
+        "/v1/organizations/contoso",
+        "PATCH",
+        json({ logoDarkId: null }, auth),
+      );
+      expect(await cleared.json()).toMatchObject({ logoId: logo.id, logoDarkId: null });
+      expect((await request(`/v1/media/${dark.id}`, "DELETE", { headers: auth })).status).toBe(204);
+    });
+
     it("attaches and clears a project cover", async () => {
       const cover = await uploaded();
       const document = await uploaded(pdf);

@@ -232,12 +232,40 @@ describe("content management against the real API", () => {
       id: "early-pixel-agency",
       fields: { logoId: "not-a-media-id" },
     });
+    const uploadedDark = await call(client, "upload", {
+      fileName: "logo-dark.png",
+      contentBase64: PNG,
+      altText: "A fictional agency logo for dark backgrounds.",
+    });
+    const logoDarkId = (uploadedDark.json as { id: string }).id;
+    const savedDark = await call(client, "save", {
+      entity: "organization",
+      action: "update",
+      id: "early-pixel-agency",
+      fields: { logoDarkId },
+    });
+    const refusedDark = await call(client, "save", {
+      entity: "organization",
+      action: "update",
+      id: "early-pixel-agency",
+      fields: { logoDarkId: "00000000-0000-4000-8000-000000000000" },
+    });
+    const withDark = await call(client, "get", {
+      entity: "organization",
+      id: "early-pixel-agency",
+    });
     const recent = await call(client, "recent_changes", {});
     await client.close();
 
     expect(uploaded.isError).toBe(false);
     expect(saved.isError).toBe(false);
     expect(organization.json).toMatchObject({ slug: "early-pixel-agency", logoId });
+    expect(savedDark.isError).toBe(false);
+    expect(refusedDark.isError).toBe(true);
+    expect(refusedDark.json).toMatchObject({
+      error: { code: "field", fields: [{ path: "logoDarkId" }] },
+    });
+    expect(withDark.json).toMatchObject({ logoId, logoDarkId });
     expect(refusedUnknown.isError).toBe(true);
     const { changes } = recent.json as { changes: AuditChange[] };
     const updated = changes.find(
@@ -246,7 +274,7 @@ describe("content management against the real API", () => {
     expect(updated).toMatchObject({
       actor: { keyName: "owner" },
       action: "updated",
-      after: { logoId },
+      after: { logoId, logoDarkId },
     });
     expect(updated?.provenance).toMatch(/^mcp-admin\/save\/[0-9a-f]{12}$/);
   });
