@@ -26,7 +26,14 @@
     "technologies": ["retrieval"],
     "caseStudy": {
       "role": "Sole builder",
-      "body": "## Setup\n\nOne **fictional** question set, two ways to cut the same documents into chunks.\n\n## Results\n\n| Strategy | Chunk size | Recall |\n| --- | ---: | ---: |\n| Fixed windows | 512 tokens | 0.71 |\n| Section-aware | varies | 0.84 |\n\n## What it shows\n\nOn this question set, cutting along sections found the right passage more often."
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Setup\n\nOne **fictional** question set, two ways to cut the same documents into chunks.\n\n## Results\n\n| Strategy | Chunk size | Recall |\n| --- | ---: | ---: |\n| Fixed windows | 512 tokens | 0.71 |\n| Section-aware | varies | 0.84 |\n\n## What it shows\n\nOn this question set, cutting along sections found the right passage more often."
+          }
+        }
+      ]
     }
   },
   {
@@ -39,7 +46,14 @@
     "position": 2,
     "caseStudy": {
       "role": "Sole designer",
-      "body": "## Threat model\n\nEach fictional tool gets a scope, and a scope never grants more than one kind of action.\n\n## Approval\n\nA scoped call that writes waits for a person's approval, recorded in an append-only trail."
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Threat model\n\nEach fictional tool gets a scope, and a scope never grants more than one kind of action.\n\n## Approval\n\nA scoped call that writes waits for a person's approval, recorded in an append-only trail."
+          }
+        }
+      ]
     }
   }
 ]
