@@ -1,6 +1,7 @@
 import Markdown, { type Components } from "react-markdown";
 
 import { proseComponents } from "../../_shared";
+import type { ImageMedia } from "../../profile";
 
 // The body of a case study is Markdown with its own sections (for example `## Context`,
 // `## Approach`, `## Outcome`). It renders inside a project whose name is an `h3` and whose case
@@ -38,7 +39,26 @@ const components = {
   h6: SectionHeading,
 } satisfies Components;
 
-export function CaseStudyMarkdown({ children }: { readonly children: string }) {
+/** A figure of the case study, its images already read as the site's own media. */
+export interface CaseStudyFigure {
+  /** What the body names it by: `![](figure:<key>)`. */
+  readonly key: string;
+  readonly image: ImageMedia;
+  /** The variant shown in the dark theme, or null when the image works in both. */
+  readonly imageDark: ImageMedia | null;
+  /** The figure's own alternative text; the media's alt text is not used. */
+  readonly alt: string;
+  readonly caption: string;
+}
+
+export function CaseStudyMarkdown({
+  figures,
+  children,
+}: {
+  readonly figures: readonly CaseStudyFigure[];
+  readonly children: string;
+}) {
+  if (figures.length < 0) return null;
   return (
     <Markdown allowedElements={allowedElements} unwrapDisallowed skipHtml components={components}>
       {children}

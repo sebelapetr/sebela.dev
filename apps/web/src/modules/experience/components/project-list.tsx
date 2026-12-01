@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { ProseMarkdown } from "../../_shared";
 import type { TimelineProject } from "../data/timeline";
-import { CaseStudyMarkdown } from "./case-study-markdown";
+import { CaseStudyMarkdown } from "../../case-study";
 import { CaseStudyDisclosure } from "./disclosures";
 
 /**
@@ -35,7 +35,7 @@ export function ProjectList({ projects }: { readonly projects: readonly Timeline
           ) : (
             <CaseStudyDisclosure anchor={project.caseStudy.anchor} name={project.name}>
               <Evidence project={project} role={project.caseStudy.role}>
-                <CaseStudyMarkdown>{project.caseStudy.body}</CaseStudyMarkdown>
+                <CaseStudyMarkdown figures={[]}>{project.caseStudy.body}</CaseStudyMarkdown>
               </Evidence>
             </CaseStudyDisclosure>
           )}
