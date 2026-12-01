@@ -41,6 +41,7 @@ export interface ExploringItem {
   readonly href: string;
   /** The API's completed of all resources, for example `2/7`. */
   readonly progress: string;
+  readonly summary: string | null;
   readonly modules: readonly ExploringModule[];
 }
 
@@ -83,6 +84,7 @@ function toExploring(area: RoadmapCurrentArea): ExploringItem {
     name: area.name,
     href: roadmapHref({ area: area.slug }),
     progress: progressText(area.progress),
+    summary: null,
     modules: area.modules.map((module) => ({
       slug: module.slug,
       name: module.name,

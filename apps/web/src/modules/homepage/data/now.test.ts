@@ -93,6 +93,7 @@ function currentArea(
   name: string,
   progress: Progress,
   modules: RoadmapCurrentModule[],
+  overrides: Partial<RoadmapCurrentArea> = {},
 ): RoadmapCurrentArea {
   return {
     id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a81",
@@ -105,6 +106,7 @@ function currentArea(
     updatedAt: STAMP,
     progress: currentProgress(progress),
     modules,
+    ...overrides,
   };
 }
 
@@ -178,15 +180,14 @@ describe("toNow", () => {
     });
   });
 
-  describe("Exploring", () => {
-    it("shows the roadmap's areas in progress, each linking to its page with its modules in progress", () => {
+  describe("Currently Exploring", () => {
+    it("shows the roadmap's areas in progress in the API's order, each linking to its page, without progress numbers", () => {
       const now = toNow(
         [],
         [],
         [
           currentArea("signal-area", "Signal area", { completed: 1, total: 4 }, [
             currentModule("signal-basics", "Signal basics", { completed: 1, total: 2 }),
-            currentModule("signal-depth", "Signal depth", { completed: 0, total: 1 }),
           ]),
           currentArea("queue-area", "Queue area", { completed: 0, total: 3 }, [
             currentModule("calm-queues", "Calm queues", { completed: 0, total: 3 }),
@@ -194,42 +195,69 @@ describe("toNow", () => {
         ],
       );
 
+      // Neither the areas' nor their modules' completed counts reach the homepage; the roadmap's
+      // own pages keep them.
       expect(now?.exploring).toEqual([
         {
           slug: "signal-area",
           name: "Signal area",
           href: "/ai-roadmap/signal-area",
-          progress: "1/4",
-          modules: [
-            {
-              slug: "signal-basics",
-              name: "Signal basics",
-              href: "/ai-roadmap/signal-area/signal-basics",
-              progress: "1/2",
-            },
-            {
-              slug: "signal-depth",
-              name: "Signal depth",
-              href: "/ai-roadmap/signal-area/signal-depth",
-              progress: "0/1",
-            },
-          ],
+          summary: null,
         },
         {
           slug: "queue-area",
           name: "Queue area",
           href: "/ai-roadmap/queue-area",
-          progress: "0/3",
-          modules: [
-            {
-              slug: "calm-queues",
-              name: "Calm queues",
-              href: "/ai-roadmap/queue-area/calm-queues",
-              progress: "0/3",
-            },
-          ],
+          summary: null,
         },
       ]);
+    });
+
+    it("describes an area in one plain line from the first paragraph of its stored description", () => {
+      const now = toNow(
+        [],
+        [],
+        [
+          currentArea("signal-area", "Signal area", { completed: 0, total: 1 }, [], {
+            description:
+              "How **fictional** signals behave, [in depth](https://example.test).\n\n- A list\n- That stays on the area page",
+          }),
+        ],
+      );
+
+      expect(now?.exploring[0]?.summary).toBe("How fictional signals behave, in depth.");
+    });
+
+    it("cuts a long description at a word, so it stays one short line", () => {
+      const long = `${"Fictional words repeat here ".repeat(12)}end.`;
+      const now = toNow(
+        [],
+        [],
+        [
+          currentArea("signal-area", "Signal area", { completed: 0, total: 1 }, [], {
+            description: long,
+          }),
+        ],
+      );
+
+      const summary = now?.exploring[0]?.summary ?? "";
+      expect(summary.length).toBeLessThanOrEqual(160);
+      expect(summary).toMatch(/^Fictional words repeat here .*\S…$/u);
+    });
+
+    it("leaves the description out when the area has none or it holds no words", () => {
+      const now = toNow(
+        [],
+        [],
+        [
+          currentArea("a", "No description", { completed: 0, total: 1 }, []),
+          currentArea("b", "Blank description", { completed: 0, total: 1 }, [], {
+            description: "  **  ** ",
+          }),
+        ],
+      );
+
+      expect(now?.exploring.map((item) => item.summary)).toEqual([null, null]);
     });
 
     it("no longer shows ongoing explorations, which stay on the experience page", () => {
@@ -239,18 +267,9 @@ describe("toNow", () => {
     });
 
     it("keeps each slug inside its own address segment", () => {
-      const now = toNow(
-        [],
-        [],
-        [
-          currentArea("a/b", "Odd area", { completed: 0, total: 1 }, [
-            currentModule("c?d", "Odd module", { completed: 0, total: 1 }),
-          ]),
-        ],
-      );
+      const now = toNow([], [], [currentArea("a/b", "Odd area", { completed: 0, total: 1 }, [])]);
 
       expect(now?.exploring[0]?.href).toBe("/ai-roadmap/a%2Fb");
-      expect(now?.exploring[0]?.modules[0]?.href).toBe("/ai-roadmap/a%2Fb/c%3Fd");
     });
   });
 
