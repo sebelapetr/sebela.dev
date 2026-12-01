@@ -194,6 +194,26 @@ describe("catalog persistence", () => {
       expect(found?.createdAt).toBeInstanceOf(Date);
     });
 
+    it("creates a topic without a group unless one is given", async () => {
+      await expect(profile.createTopic(topic("mcp", 2))).resolves.toMatchObject({
+        topic: { group: null },
+      });
+      const focus = { ...topic("api-design", 0), group: "engineering_focus" };
+
+      await expect(profile.createTopic(focus)).resolves.toMatchObject({
+        topic: { slug: "api-design", group: "engineering_focus" },
+      });
+      await expect(profile.findTopic("api-design")).resolves.toMatchObject({
+        group: "engineering_focus",
+      });
+    });
+
+    it("refuses an unknown group", async () => {
+      const unknown = { ...topic("rag", 0), group: "core" };
+
+      await expect(profile.createTopic(unknown)).rejects.toThrow();
+    });
+
     it("finds nothing for an unknown slug", async () => {
       await expect(profile.findTopic("missing")).resolves.toBeNull();
     });
@@ -232,6 +252,18 @@ describe("catalog persistence", () => {
       expect(updated).toMatchObject({ slug: "rag", name: "Retrieval", position: 1 });
       expect(updated?.id).toBe(created.topic.id);
       expect(updated?.updatedAt.getTime()).toBeGreaterThan(created.topic.updatedAt.getTime());
+    });
+
+    it("sets and clears the group", async () => {
+      await profile.createTopic(topic("rag", 1));
+      const focus = { name: "Retrieval", group: "engineering_focus" };
+      const none = { position: 1, group: null };
+
+      await expect(profile.updateTopic("rag", focus)).resolves.toMatchObject({
+        name: "Retrieval",
+        group: "engineering_focus",
+      });
+      await expect(profile.updateTopic("rag", none)).resolves.toMatchObject({ group: null });
     });
 
     it("updates nothing for an unknown slug", async () => {
