@@ -21,6 +21,7 @@ export {
   StoredContentBlocksSchema,
   contentBlockTypes,
   contentBlocksMaxCount,
+  contentBlocksMaxLength,
   contentBlocksText,
 } from "./modules/content-blocks/index.js";
 export type { ContentBlock, ContentBlockType } from "./modules/content-blocks/index.js";
