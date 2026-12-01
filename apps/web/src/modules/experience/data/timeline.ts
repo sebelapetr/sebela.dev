@@ -56,6 +56,11 @@ export interface TimelineEntry {
   readonly organization: {
     readonly name: string;
     readonly website: string | null;
+    /**
+     * Plain text: the first paragraph of the organization's description, without marks or links;
+     * null when it has none or it has no words.
+     */
+    readonly description: string | null;
     /** The organization's logo; null without one or when it cannot be shown. */
     readonly logo: ImageMedia | null;
     /**
@@ -100,6 +105,7 @@ export function toTimelineEntries(
     organization: {
       name: experience.organization.name,
       website: experience.organization.website,
+      description: null,
       ...organizationLogos(experience.organization, logos),
     },
     kind: experience.kind,
