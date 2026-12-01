@@ -131,8 +131,9 @@ function BlockCard({ block }: { readonly block: ChatBlock }) {
           {block.links.length === 0 ? null : (
             <CardContent>
               <ul aria-label="Links" className="flex flex-wrap gap-x-6">
-                {block.links.map((link) => (
-                  <li key={link.url}>
+                {block.links.map((link, index) => (
+                  // Two links may share an address, so their order is their identity.
+                  <li key={index}>
                     <a href={link.url} rel="me noopener" className={contactLinkClass}>
                       {link.label}
                     </a>
@@ -165,8 +166,10 @@ export function AnswerSources({ sources }: { readonly sources: readonly ChatSour
         Sources
       </p>
       <ol aria-label="Sources" className="list-decimal pl-6 text-sm marker:text-muted-foreground">
-        {valid.map((source) => (
-          <li key={source.href} className="pl-1">
+        {valid.map((source, index) => (
+          // Several records can lead to one place (each current focus to the home page's Now
+          // section), so a source's link is not unique; the list's order is its identity.
+          <li key={index} className="pl-1">
             <Link
               href={source.href}
               prefetch={false}

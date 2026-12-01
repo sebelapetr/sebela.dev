@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -145,6 +145,39 @@ describe("AnswerSources", () => {
 
   it("renders nothing without sources, never an empty Sources block", () => {
     expect(renderSources([])).toBe("");
+  });
+
+  /** The keys of every list of sibling elements in a rendered tree, list by list; null when unkeyed. */
+  function siblingKeyLists(node: ReactNode): (string | null)[][] {
+    if (Array.isArray(node)) {
+      const own = node.filter(isValidElement).map((child) => child.key);
+      return [own, ...node.flatMap((child: ReactNode) => siblingKeyLists(child))];
+    }
+    if (!isValidElement<{ children?: ReactNode }>(node)) return [];
+    return siblingKeyLists(node.props.children);
+  }
+
+  it("shows every source that shares one link, each with its own React key", () => {
+    // Several current-focus records lead to the same section of the home page.
+    const focusSources: ChatSource[] = ["agent-guardrails", "retrieval-evals", "mcp-scopes"].map(
+      (id) => ({
+        record: { kind: "roadmap_item", id },
+        title: `Focus: ${id}`,
+        href: "/#now-heading",
+      }),
+    );
+    const html = renderSources(focusSources);
+    for (const source of focusSources) expect(html).toContain(source.title);
+    expect(html.match(/href="\/#now-heading"/g)).toHaveLength(3);
+
+    // React reports "two children with the same key" when siblings share a key.
+    const lists = siblingKeyLists(AnswerSources({ sources: focusSources }));
+    const items = lists.find((keys) => keys.length === focusSources.length);
+    expect(items).not.toContain(null);
+    for (const keys of lists) {
+      const given = keys.filter((key) => key !== null);
+      expect(new Set(given).size).toBe(given.length);
+    }
   });
 
   it("leaves out a source that does not validate", () => {
