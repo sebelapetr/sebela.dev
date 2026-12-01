@@ -397,6 +397,7 @@ export function fakeApi(): FakeApi {
     "endedOn",
     "links",
     "selectedForHomepage",
+    "homepagePosition",
     "position",
     "coverId",
     "experience",
