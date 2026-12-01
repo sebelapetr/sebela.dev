@@ -31,7 +31,7 @@ const required = {
   position: 2,
 };
 
-const topic = { ...stored, slug: "agents", name: "Agents", position: 0 };
+const topic = { ...stored, slug: "agents", name: "Agents", position: 0, group: null };
 
 const project = { slug: "route-planner", name: "Route planner", experience: "northwind-lead" };
 

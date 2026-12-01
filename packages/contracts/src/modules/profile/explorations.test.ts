@@ -37,7 +37,7 @@ const technology = {
   position: 1,
 };
 
-const topic = { ...stored, slug: "agents", name: "Agents", position: 0 };
+const topic = { ...stored, slug: "agents", name: "Agents", position: 0, group: null };
 
 describe("explorationStatuses", () => {
   it("lists built, tested and designed, from the strongest claim to the weakest", () => {

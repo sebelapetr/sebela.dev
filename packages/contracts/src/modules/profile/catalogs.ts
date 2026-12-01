@@ -88,11 +88,28 @@ export const TechnologyUpdateSchema = z
   .superRefine(groupMatchesTier)
   .meta({ id: "TechnologyUpdate" });
 
+export const topicGroups = ["engineering_focus"] as const;
+
+const TopicGroupSchema = z
+  .enum(topicGroups)
+  .nullable()
+  .meta({
+    description:
+      "`engineering_focus` lists the topic in the profile's Engineering focus, in position " +
+      "order; `null` leaves it out.",
+  });
+
 const topicFields = { name: NameSchema, position: PositionSchema };
 
 /** A topic: a subject such as RAG, MCP or agents that later profile records refer to. */
 export const TopicSchema = z
-  .object({ id: z.uuid(), slug: SlugSchema, ...topicFields, ...timestamps })
+  .object({
+    id: z.uuid(),
+    slug: SlugSchema,
+    ...topicFields,
+    group: TopicGroupSchema,
+    ...timestamps,
+  })
   .meta({ id: "Topic" });
 
 /** Every topic, ordered by position and slug. */
@@ -100,14 +117,14 @@ export const TopicListSchema = z
   .array(TopicSchema)
   .meta({ id: "TopicList", description: "Ordered by position, then slug." });
 
-/** Body of creating a topic. */
+/** Body of creating a topic. An omitted group is `null`. */
 export const TopicCreateSchema = z
-  .strictObject({ slug: SlugSchema, ...topicFields })
+  .strictObject({ slug: SlugSchema, ...topicFields, group: TopicGroupSchema.optional() })
   .meta({ id: "TopicCreate" });
 
 /** Body of updating a topic: at least one field; the slug cannot be changed. */
 export const TopicUpdateSchema = z
-  .strictObject(topicFields)
+  .strictObject({ ...topicFields, group: TopicGroupSchema })
   .partial()
   .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
   .meta({ id: "TopicUpdate" });
@@ -118,6 +135,7 @@ export type TechnologyGroup = (typeof technologyGroups)[number];
 export type Technology = z.infer<typeof TechnologySchema>;
 export type TechnologyCreate = z.output<typeof TechnologyCreateSchema>;
 export type TechnologyUpdate = z.output<typeof TechnologyUpdateSchema>;
+export type TopicGroup = (typeof topicGroups)[number];
 export type Topic = z.infer<typeof TopicSchema>;
 export type TopicCreate = z.output<typeof TopicCreateSchema>;
 export type TopicUpdate = z.output<typeof TopicUpdateSchema>;
