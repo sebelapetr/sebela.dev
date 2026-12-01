@@ -177,6 +177,54 @@ describe("the audit service", () => {
     });
   });
 
+  it("records an exploration's case study under the exploration's slug", async () => {
+    await services.profile.createExploration({
+      slug: "agent-lab",
+      name: "Agent lab",
+      summary: "A fictional exploration.",
+      status: "tested",
+      concepts: [],
+      startedOn: "2025-01-01",
+      endedOn: null,
+      position: 0,
+      technologies: [],
+      topics: [],
+    });
+    const narrative = { role: "Sole builder", body: "A **fictional** case study." };
+
+    const created = await services.audit.write(
+      write({
+        entity: "exploration-case-study",
+        records: ["agent-lab"],
+        run: ({ profile }) => profile.createExplorationCaseStudy("agent-lab", narrative),
+      }),
+    );
+    await services.audit.write(
+      write({
+        entity: "exploration-case-study",
+        records: ["agent-lab"],
+        run: ({ profile }) => profile.deleteExplorationCaseStudy("agent-lab"),
+      }),
+    );
+    await services.profile.deleteExploration("agent-lab");
+
+    const [deleted, added] = await services.audit.recentChanges();
+    expect(added).toMatchObject({
+      entity: "exploration-case-study",
+      record: "agent-lab",
+      action: "created",
+      before: null,
+      after: created,
+    });
+    expect(deleted).toMatchObject({
+      entity: "exploration-case-study",
+      record: "agent-lab",
+      action: "deleted",
+      before: created,
+      after: null,
+    });
+  });
+
   it("rolls the content back when the audit cannot be stored", async () => {
     const audited = services.audit.write(
       write({

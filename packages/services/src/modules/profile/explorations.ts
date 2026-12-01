@@ -20,6 +20,7 @@ function toExploration(record: ExplorationRecord): Exploration {
     ...record,
     technologies: record.technologies.map(toTechnology),
     topics: record.topics.map(toTopic),
+    caseStudy: null,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   };

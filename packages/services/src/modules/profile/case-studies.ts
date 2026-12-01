@@ -5,6 +5,8 @@ import { DomainError } from "../../errors.js";
 import { definedChanges } from "./changes.js";
 import type { CaseStudyService } from "./types.js";
 
+const notImplemented = () => Promise.reject(new Error("Not implemented"));
+
 const missing = (project: string) =>
   new DomainError("not_found", `The project "${project}" has no case study.`);
 
@@ -48,5 +50,9 @@ export function createCaseStudyService(persistence: ProfilePersistence): CaseStu
       const result = await persistence.deleteCaseStudy(project);
       if (!result.ok) throw missing(project);
     },
+    getExplorationCaseStudy: notImplemented,
+    createExplorationCaseStudy: notImplemented,
+    updateExplorationCaseStudy: notImplemented,
+    deleteExplorationCaseStudy: notImplemented,
   };
 }

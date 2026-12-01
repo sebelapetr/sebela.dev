@@ -131,6 +131,7 @@ const fixture = (): SeedFiles => ({
       position: 0,
       technologies: ["langgraph"],
       topics: ["agents"],
+      caseStudy: { role: "Sole builder", body: "A **fictional** exploration case study." },
     },
     {
       slug: "rag-notes",
@@ -270,6 +271,7 @@ const kinds: SeedKind[] = [
   "projects",
   "caseStudies",
   "explorations",
+  "explorationCaseStudies",
   "services",
   "education",
   "testimonials",
@@ -295,6 +297,7 @@ const fixtureCounts: Record<SeedKind, number> = {
   projects: 2,
   caseStudies: 1,
   explorations: 2,
+  explorationCaseStudies: 1,
   services: 1,
   education: 1,
   testimonials: 1,
@@ -508,6 +511,10 @@ describe("seed service", () => {
       expect(state.explorations.map(({ slug, status }) => [slug, status])).toEqual([
         ["agent-lab", "built"],
         ["rag-notes", "designed"],
+      ]);
+      expect(state.explorations.map(({ caseStudy }) => caseStudy)).toMatchObject([
+        { exploration: "agent-lab", role: "Sole builder" },
+        null,
       ]);
       expect(state.services[0]?.evidence.map((piece) => piece.kind)).toEqual([
         "project",
@@ -862,6 +869,10 @@ describe("seed service", () => {
       await profile.updatePerson({ headline: "Edited by hand" });
       await profile.createTopic({ slug: "evals", name: "Evals", position: 5 });
       await profile.createCaseStudy("rate-sheet", { role: "Analyst", body: "Written by hand." });
+      await profile.createExplorationCaseStudy("rag-notes", {
+        role: "Reader",
+        body: "Written by hand.",
+      });
 
       await load(fixture());
 
@@ -873,6 +884,9 @@ describe("seed service", () => {
       ]);
       await expect(profile.getCaseStudy("rate-sheet")).resolves.toMatchObject({
         role: "Analyst",
+      });
+      await expect(profile.getExplorationCaseStudy("rag-notes")).resolves.toMatchObject({
+        role: "Reader",
       });
     });
 
@@ -1539,6 +1553,8 @@ describe("seed service", () => {
       ];
       const [planner, rateSheet] = files["projects.json"] as Record<string, unknown>[];
       files["projects.json"] = [{ ...planner, cover: { file: "files/missing.png" } }, rateSheet];
+      const [agentLab, ragNotes] = files["explorations.json"] as Record<string, unknown>[];
+      files["explorations.json"] = [agentLab, { ...ragNotes, caseStudy: { body: "No role." } }];
       const [words] = files["testimonials.json"] as Record<string, unknown>[];
       files["testimonials.json"] = [{ ...words, authorPhoto: { file: "files/cv.pdf" } }];
       files["extras.json"] = [];
@@ -1553,6 +1569,7 @@ describe("seed service", () => {
           "extras.json",
           "organizations.json[0].logo.file",
           "person.json.cvPdf.file",
+          "explorations.json[1].caseStudy.role",
           "person.json.photoId",
           "projects.json[0].cover.file",
           "technologies.json[1].group",
