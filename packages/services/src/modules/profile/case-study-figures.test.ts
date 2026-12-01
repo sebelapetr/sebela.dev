@@ -85,6 +85,7 @@ describe("case-study figures", () => {
       website: null,
       description: null,
       logoId: null,
+      logoDarkId: null,
     });
     await profile.createExperience({
       slug: "northwind-lead",
