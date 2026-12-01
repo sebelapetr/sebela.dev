@@ -251,7 +251,10 @@ from .time_entry_update import TimeEntryUpdate
 from .time_entry_write import TimeEntryWrite
 from .topic import Topic
 from .topic_create import TopicCreate
+from .topic_create_group_type_0 import TopicCreateGroupType0
+from .topic_group_type_0 import TopicGroupType0
 from .topic_update import TopicUpdate
+from .topic_update_group_type_0 import TopicUpdateGroupType0
 
 __all__ = (
     "AuditChange",
@@ -501,5 +504,8 @@ __all__ = (
     "TimeEntryWrite",
     "Topic",
     "TopicCreate",
+    "TopicCreateGroupType0",
+    "TopicGroupType0",
     "TopicUpdate",
+    "TopicUpdateGroupType0",
 )
