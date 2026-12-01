@@ -54,7 +54,8 @@ export type { AskContent, AskResult } from "./data/load-ask";
 export type {
   CaseStudyAddress,
   CaseStudyContent,
-  CaseStudyFigure,
+  CaseStudyBlock,
+  CaseStudyFigureBlock,
   CaseStudyRecord,
   CaseStudyResult,
 } from "./data/load-case-study";

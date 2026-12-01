@@ -2,27 +2,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import type { CaseStudyFigure } from "../../profile";
+import { BlockMarkdown } from "./block-markdown";
 
-import { CaseStudyMarkdown } from "./case-study-markdown";
-
-const IMAGE = { url: "/media/a1.png", altText: "The media's own text", width: 1200, height: 800 };
-const IMAGE_DARK = { url: "/media/b2.png", altText: "", width: 1200, height: 800 };
-
-const FIGURE: CaseStudyFigure = {
-  key: "architecture",
-  image: IMAGE,
-  imageDark: null,
-  alt: "Three fictional services in a row",
-  caption: "The fictional architecture.",
-};
-
-function render(markdown: string, figures: readonly CaseStudyFigure[] = []): string {
-  return renderToStaticMarkup(createElement(CaseStudyMarkdown, { figures, children: markdown }));
+function render(markdown: string): string {
+  return renderToStaticMarkup(createElement(BlockMarkdown, { children: markdown }));
 }
 
-describe("CaseStudyMarkdown", () => {
-  it("renders the body's sections as h2 and h3 below the page's h1", () => {
+describe("BlockMarkdown", () => {
+  it("renders the block's sections as h2 and h3 below the page's h1", () => {
     const html = render(
       "# Top\n\n## Context\n\nA **fictional** account.\n\n### Detail\n\n#### Deeper\n\nMore.",
     );
@@ -81,51 +68,14 @@ describe("CaseStudyMarkdown", () => {
     expect(html).toMatch(/aria-label="[^"]+"/);
   });
 
-  it("renders a figure line as a figure with its own alt text and caption, outside a paragraph", () => {
-    const html = render("Before.\n\n![ignored](figure:architecture)\n\nAfter.", [FIGURE]);
-
-    expect(html).toMatch(/<figure[^>]*>/);
-    expect(html).toContain('alt="Three fictional services in a row"');
-    expect(html).not.toContain("The media&#x27;s own text");
-    expect(html).toMatch(/<figcaption[^>]*>The fictional architecture\.<\/figcaption>/);
-    expect(html).not.toMatch(/<p[^>]*>\s*<figure/);
-    expect(html).toContain("Before.");
-    expect(html).toContain("After.");
-  });
-
-  it("serves the figure from the site's own media path", () => {
-    const html = render("![](figure:architecture)", [FIGURE]);
-
-    expect(html).toMatch(/<img[^>]*src="[^"]*%2Fmedia%2Fa1\.png|<img[^>]*src="\/media\/a1\.png/);
-  });
-
-  it("renders the dark variant beside the figure, each shown in its own theme", () => {
-    const html = render("![](figure:architecture)", [{ ...FIGURE, imageDark: IMAGE_DARK }]);
-
-    expect(html.match(/<img/g)).toHaveLength(2);
-    expect(html).toMatch(/<img[^>]*class="[^"]*dark:hidden[^"]*print:block/);
-    expect(html).toMatch(/<img[^>]*class="[^"]*hidden dark:block print:hidden/);
-    expect(html.match(/alt="Three fictional services in a row"/g)).toHaveLength(2);
-    expect(html.match(/<figcaption/g)).toHaveLength(1);
-  });
-
-  it("skips a figure whose key the case study does not have, keeping the rest", () => {
-    const html = render("Before.\n\n![Lost](figure:unknown)\n\nAfter.", [FIGURE]);
-
-    expect(html).not.toMatch(/<figure|<img/);
-    expect(html).not.toContain("Lost");
-    expect(html).toContain("Before.");
-    expect(html).toContain("After.");
-  });
-
   it.each([
     ["an outside image", "![A picture](https://images.example.test/a.png)"],
     ["a protocol-relative image", "![A picture](//images.example.test/a.png)"],
     ["a site path image", "![A picture](/media/a1.png)"],
     ["a data image", "![A picture](data:image/png;base64,iVBORw0KGgo=)"],
-    ["a figure inside a sentence", "See ![A picture](figure:architecture) here."],
+    ["a former figure reference", "![A picture](figure:architecture)"],
   ])("never renders %s", (_label, markdown) => {
-    const html = render(markdown, [FIGURE]);
+    const html = render(markdown);
 
     expect(html).not.toMatch(/<img|<figure/);
   });
