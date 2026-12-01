@@ -40,9 +40,12 @@ const allowedElements = [
 
 const FIGURE_PREFIX = "figure:";
 
-/** The figure's image fills the measure of the text, up to the page's 768 px column. */
+/**
+ * The figure's image is shown at its own size and narrows with the text's measure; it is never
+ * enlarged, so a small image does not blur.
+ */
 const SIZES = "(min-width: 768px) 768px, 100vw";
-const IMAGE_BOX = "h-auto w-full rounded-md border border-border";
+const IMAGE_BOX = "h-auto max-w-full self-start rounded-md border border-border";
 const IN_LIGHT_THEME = `dark:hidden print:block ${IMAGE_BOX}`;
 const IN_DARK_THEME = `hidden dark:block print:hidden ${IMAGE_BOX}`;
 
