@@ -39,6 +39,7 @@ describe("migrateDatabase", () => {
     expect(tables.map((row) => row["name"])).toEqual([
       "auth.api_keys",
       "profile.case_studies",
+      "profile.case_study_blocks",
       "profile.case_study_figures",
       "profile.current_focus",
       "profile.current_focus_topics",

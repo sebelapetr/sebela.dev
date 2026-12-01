@@ -8,7 +8,12 @@ import { createProfilePersistence, type ProfilePersistence } from "./index.js";
 
 const narrative = {
   role: "Sole builder of a fictional weekend prototype.",
-  body: "## Question\n\nCan a **fictional** agent plan its own evaluation loop?",
+  blocks: [
+    {
+      type: "markdown",
+      props: { text: "## Question\n\nCan a **fictional** agent plan its own evaluation loop?" },
+    },
+  ],
 };
 
 const exploration = (slug: string, position: number) => ({
@@ -103,7 +108,6 @@ describe("exploration case-study persistence", () => {
         id: expect.any(String) as unknown,
         exploration: "agent-lab",
         ...narrative,
-        figures: [],
         createdAt: expect.any(Date) as unknown,
         updatedAt: expect.any(Date) as unknown,
       },
@@ -179,16 +183,19 @@ describe("exploration case-study persistence", () => {
   });
 
   it("changes only the given fields, keeps id and createdAt and advances updatedAt", async () => {
+    const rewritten = [{ type: "callout", props: { tone: "note", text: "Rewritten." } }];
     const created = await profile.createExplorationCaseStudy("agent-lab", narrative);
     if (!created.ok) throw new Error("The case study was not created.");
 
-    const updated = await profile.updateExplorationCaseStudy("agent-lab", { body: "Rewritten." });
+    const updated = await profile.updateExplorationCaseStudy("agent-lab", {
+      blocks: rewritten,
+    });
 
     expect(updated).toEqual({
       ok: true,
       caseStudy: {
         ...created.caseStudy,
-        body: "Rewritten.",
+        blocks: rewritten,
         updatedAt: expect.any(Date) as unknown,
       },
     });

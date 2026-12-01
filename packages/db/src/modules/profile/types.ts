@@ -365,38 +365,27 @@ export interface ProjectPersistence {
   deleteProject(slug: string): Promise<DeleteProjectResult>;
 }
 
+/**
+ * One block of a case study: a type and its props, stored as given. The database does not know the
+ * block types; the contracts validate them before a write. A string `imageId` or `imageDarkId` in
+ * the props names an uploaded image, which is checked, locked against deletion while the block
+ * shows it and read back in the same place.
+ */
+export interface CaseStudyBlockRecord {
+  type: string;
+  props: Record<string, unknown>;
+}
+
 /** Writable fields of a case study. Its project is fixed when it is created. */
 export interface CaseStudyFields {
   /** The person's own role in the project, plain text. */
   role: string;
-  /** Markdown, stored as written. */
-  body: string;
-}
-
-/**
- * A figure of a case study: an image from the site's media, with an optional variant for the dark
- * theme. The body shows it where a line reads `![](figure:<key>)`.
- */
-export interface CaseStudyFigureRecord {
-  /** Unique within the case study. */
-  key: string;
-  /** An image. */
-  imageId: string;
-  /** An image for the dark theme, or `null` to use `imageId` in both themes. */
-  imageDarkId: string | null;
-  /** Plain text. */
-  alt: string;
-  /** Plain text. */
-  caption: string;
-}
-
-/** The figures of a case study, in their intended order. */
-export interface CaseStudyFigures {
-  figures: CaseStudyFigureRecord[];
+  /** The blocks the case study is composed of, in their order. */
+  blocks: CaseStudyBlockRecord[];
 }
 
 /** The case study of a project, which names its project by slug. */
-export interface CaseStudyRecord extends CaseStudyFields, CaseStudyFigures {
+export interface CaseStudyRecord extends CaseStudyFields {
   id: string;
   /** The slug of the project the case study explains. */
   project: string;
@@ -406,8 +395,8 @@ export interface CaseStudyRecord extends CaseStudyFields, CaseStudyFigures {
 
 /**
  * A create or an update of a case study also refuses with `unknown_media` or `unsuitable_media`
- * (see `MediaReferenceFailure`) when a figure names missing media or a PDF; the field is
- * `figures.<index>.imageId` or `figures.<index>.imageDarkId`.
+ * (see `MediaReferenceFailure`) when a block names missing media or a PDF; the field is
+ * `blocks.<index>.props.imageId` or `blocks.<index>.props.imageDarkId`.
  */
 export type CreateCaseStudyResult =
   | { ok: true; caseStudy: CaseStudyRecord }
@@ -432,24 +421,21 @@ export interface CaseStudyPersistence {
    * Creates the case study of the project; `unknown_project` when no project has the slug,
    * `conflict` when it already has one, also for a racing create.
    */
-  createCaseStudy(
-    project: string,
-    fields: CaseStudyFields & Partial<CaseStudyFigures>,
-  ): Promise<CreateCaseStudyResult>;
+  createCaseStudy(project: string, fields: CaseStudyFields): Promise<CreateCaseStudyResult>;
   /**
-   * Changes only the given fields; given `figures` replace every figure and omitted ones keep
+   * Changes only the given fields; given `blocks` replace every block and omitted ones keep
    * them. `not_found` when the project or its case study is missing.
    */
   updateCaseStudy(
     project: string,
-    changes: Partial<CaseStudyFields & CaseStudyFigures>,
+    changes: Partial<CaseStudyFields>,
   ): Promise<UpdateCaseStudyResult>;
   /** Deletes only the case study, never its project; `not_found` when there is none. */
   deleteCaseStudy(project: string): Promise<DeleteCaseStudyResult>;
 }
 
 /** The case study of an exploration, which names its exploration by slug. */
-export interface ExplorationCaseStudyRecord extends CaseStudyFields, CaseStudyFigures {
+export interface ExplorationCaseStudyRecord extends CaseStudyFields {
   id: string;
   /** The slug of the exploration the case study explains. */
   exploration: string;
@@ -482,15 +468,15 @@ export interface ExplorationCaseStudyPersistence {
    */
   createExplorationCaseStudy(
     exploration: string,
-    fields: CaseStudyFields & Partial<CaseStudyFigures>,
+    fields: CaseStudyFields,
   ): Promise<CreateExplorationCaseStudyResult>;
   /**
-   * Changes only the given fields, figures as `updateCaseStudy` does; `not_found` when the
+   * Changes only the given fields, blocks as `updateCaseStudy` does; `not_found` when the
    * exploration or its case study is missing.
    */
   updateExplorationCaseStudy(
     exploration: string,
-    changes: Partial<CaseStudyFields & CaseStudyFigures>,
+    changes: Partial<CaseStudyFields>,
   ): Promise<UpdateExplorationCaseStudyResult>;
   /** Deletes only the case study, never its exploration; `not_found` when there is none. */
   deleteExplorationCaseStudy(exploration: string): Promise<DeleteCaseStudyResult>;
