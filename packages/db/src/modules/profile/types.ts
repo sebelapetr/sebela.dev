@@ -470,6 +470,8 @@ export interface ExplorationRecord extends ExplorationFields {
   slug: string;
   technologies: TechnologyRecord[];
   topics: TopicRecord[];
+  /** The exploration's case study, or `null` when it has none. */
+  caseStudy: ExplorationCaseStudyRecord | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -525,7 +527,8 @@ export interface ExplorationPersistence {
   ): Promise<UpdateExplorationResult>;
   /**
    * Deletes the exploration and its links, never the technologies or topics; `not_found` when
-   * there is none, `referenced` (and nothing deleted) while a service names it as evidence.
+   * there is none, `referenced` (and nothing deleted) while a case study or a service naming it as
+   * evidence still refers to it.
    */
   deleteExploration(slug: string): Promise<DeleteExplorationResult>;
 }
