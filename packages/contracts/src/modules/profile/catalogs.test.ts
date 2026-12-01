@@ -156,12 +156,21 @@ describe("TopicCreateSchema", () => {
   });
 
   it.each([
+    ["the engineering focus group", "engineering_focus"],
+    ["no group", null],
+  ])("accepts a topic with %s", (_, group) => {
+    const topic = { slug: "api-design", name: "API Design", position: 0, group };
+    expect(TopicCreateSchema.parse(topic)).toEqual(topic);
+  });
+
+  it.each([
     ["a missing position", { slug: "mcp", name: "MCP" }],
     ["a negative position", { slug: "mcp", name: "MCP", position: -1 }],
     ["an invalid slug", { slug: "MCP!", name: "MCP", position: 0 }],
     ["an empty name", { slug: "mcp", name: "", position: 0 }],
     ["a name that is too long", { slug: "mcp", name: "x".repeat(101), position: 0 }],
     ["an unexpected field", { slug: "mcp", name: "MCP", position: 0, roadmap: true }],
+    ["an unknown group", { slug: "mcp", name: "MCP", position: 0, group: "core" }],
   ])("rejects %s", (_, input) => {
     expect(TopicCreateSchema.safeParse(input).success).toBe(false);
   });
@@ -172,10 +181,15 @@ describe("TopicUpdateSchema", () => {
     expect(TopicUpdateSchema.parse({ name: "Agents" })).toEqual({ name: "Agents" });
   });
 
+  it.each(["engineering_focus", null])("accepts a change of the group to %s", (group) => {
+    expect(TopicUpdateSchema.parse({ group })).toEqual({ group });
+  });
+
   it.each([
     ["an empty change", {}],
     ["a change of the slug", { slug: "renamed" }],
     ["a fractional position", { position: 0.5 }],
+    ["an unknown group", { group: "focus" }],
   ])("rejects %s", (_, input) => {
     expect(TopicUpdateSchema.safeParse(input).success).toBe(false);
   });
@@ -183,8 +197,15 @@ describe("TopicUpdateSchema", () => {
 
 describe("TopicSchema and TopicListSchema", () => {
   it("describe stored topics with identifiers and timestamps", () => {
-    const topic = { ...stored, slug: "agents", name: "Agents", position: 0 };
+    const topic = { ...stored, slug: "agents", name: "Agents", position: 0, group: null };
     expect(TopicSchema.parse(topic)).toEqual(topic);
     expect(TopicListSchema.parse([topic])).toEqual([topic]);
+    const focus = { ...topic, group: "engineering_focus" };
+    expect(TopicSchema.parse(focus)).toEqual(focus);
+  });
+
+  it("requires the group of a stored topic, null when it has none", () => {
+    const topic = { ...stored, slug: "agents", name: "Agents", position: 0 };
+    expect(TopicSchema.safeParse(topic).success).toBe(false);
   });
 });
