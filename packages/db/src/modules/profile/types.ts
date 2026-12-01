@@ -274,6 +274,15 @@ export interface ProjectRelations {
   technologies: string[];
 }
 
+/**
+ * Where a selected project or exploration stands in the homepage's Selected work: ascending, a
+ * missing position after every given one. Ignored while the record is not selected.
+ */
+export interface HomepageOrder {
+  /** Zero or more; `null` keeps the default order. */
+  homepagePosition: number | null;
+}
+
 /** Media attached to a project, by media id; `null` while none is attached. */
 export interface ProjectMedia {
   /** An image. */
@@ -281,7 +290,7 @@ export interface ProjectMedia {
 }
 
 /** A project with its owning experience (by slug) and its technologies (in link order). */
-export interface ProjectRecord extends ProjectFields, ProjectMedia {
+export interface ProjectRecord extends ProjectFields, HomepageOrder, ProjectMedia {
   id: string;
   slug: string;
   /** The slug of the owning experience. */
@@ -329,7 +338,9 @@ export interface ProjectPersistence {
   findProject(slug: string): Promise<ProjectRecord | null>;
   /** `conflict` when the slug is taken, also for a racing create; see `ProjectWriteFailure`. */
   createProject(
-    fields: ProjectFields & Partial<ProjectMedia> & ProjectRelations & { slug: string },
+    fields: ProjectFields &
+      Partial<HomepageOrder & ProjectMedia> &
+      ProjectRelations & { slug: string },
   ): Promise<CreateProjectResult>;
   /**
    * Changes only the given fields. A given `experience` moves the project to that experience;
@@ -338,7 +349,7 @@ export interface ProjectPersistence {
    */
   updateProject(
     slug: string,
-    changes: Partial<ProjectFields & ProjectMedia & ProjectRelations>,
+    changes: Partial<ProjectFields & HomepageOrder & ProjectMedia & ProjectRelations>,
   ): Promise<UpdateProjectResult>;
   /**
    * Deletes the project and its technology links, never its experience or technologies;
@@ -356,8 +367,30 @@ export interface CaseStudyFields {
   body: string;
 }
 
+/**
+ * A figure of a case study: an image from the site's media, with an optional variant for the dark
+ * theme. The body shows it where a line reads `![](figure:<key>)`.
+ */
+export interface CaseStudyFigureRecord {
+  /** Unique within the case study. */
+  key: string;
+  /** An image. */
+  imageId: string;
+  /** An image for the dark theme, or `null` to use `imageId` in both themes. */
+  imageDarkId: string | null;
+  /** Plain text. */
+  alt: string;
+  /** Plain text. */
+  caption: string;
+}
+
+/** The figures of a case study, in their intended order. */
+export interface CaseStudyFigures {
+  figures: CaseStudyFigureRecord[];
+}
+
 /** The case study of a project, which names its project by slug. */
-export interface CaseStudyRecord extends CaseStudyFields {
+export interface CaseStudyRecord extends CaseStudyFields, CaseStudyFigures {
   id: string;
   /** The slug of the project the case study explains. */
   project: string;
@@ -365,11 +398,20 @@ export interface CaseStudyRecord extends CaseStudyFields {
   updatedAt: Date;
 }
 
+/**
+ * A create or an update of a case study also refuses with `unknown_media` or `unsuitable_media`
+ * (see `MediaReferenceFailure`) when a figure names missing media or a PDF; the field is
+ * `figures.<index>.imageId` or `figures.<index>.imageDarkId`.
+ */
 export type CreateCaseStudyResult =
-  { ok: true; caseStudy: CaseStudyRecord } | { ok: false; reason: "unknown_project" | "conflict" };
+  | { ok: true; caseStudy: CaseStudyRecord }
+  | { ok: false; reason: "unknown_project" | "conflict" }
+  | MediaReferenceFailure;
 
 export type UpdateCaseStudyResult =
-  { ok: true; caseStudy: CaseStudyRecord } | { ok: false; reason: "not_found" };
+  | { ok: true; caseStudy: CaseStudyRecord }
+  | { ok: false; reason: "not_found" }
+  | MediaReferenceFailure;
 
 export type DeleteCaseStudyResult = { ok: true } | { ok: false; reason: "not_found" };
 
@@ -384,18 +426,24 @@ export interface CaseStudyPersistence {
    * Creates the case study of the project; `unknown_project` when no project has the slug,
    * `conflict` when it already has one, also for a racing create.
    */
-  createCaseStudy(project: string, fields: CaseStudyFields): Promise<CreateCaseStudyResult>;
-  /** Changes only the given fields; `not_found` when the project or its case study is missing. */
+  createCaseStudy(
+    project: string,
+    fields: CaseStudyFields & Partial<CaseStudyFigures>,
+  ): Promise<CreateCaseStudyResult>;
+  /**
+   * Changes only the given fields; given `figures` replace every figure and omitted ones keep
+   * them. `not_found` when the project or its case study is missing.
+   */
   updateCaseStudy(
     project: string,
-    changes: Partial<CaseStudyFields>,
+    changes: Partial<CaseStudyFields & CaseStudyFigures>,
   ): Promise<UpdateCaseStudyResult>;
   /** Deletes only the case study, never its project; `not_found` when there is none. */
   deleteCaseStudy(project: string): Promise<DeleteCaseStudyResult>;
 }
 
 /** The case study of an exploration, which names its exploration by slug. */
-export interface ExplorationCaseStudyRecord extends CaseStudyFields {
+export interface ExplorationCaseStudyRecord extends CaseStudyFields, CaseStudyFigures {
   id: string;
   /** The slug of the exploration the case study explains. */
   exploration: string;
@@ -403,12 +451,16 @@ export interface ExplorationCaseStudyRecord extends CaseStudyFields {
   updatedAt: Date;
 }
 
+/** Also refuses with a `MediaReferenceFailure`, as `CreateCaseStudyResult` describes. */
 export type CreateExplorationCaseStudyResult =
   | { ok: true; caseStudy: ExplorationCaseStudyRecord }
-  | { ok: false; reason: "unknown_exploration" | "conflict" };
+  | { ok: false; reason: "unknown_exploration" | "conflict" }
+  | MediaReferenceFailure;
 
 export type UpdateExplorationCaseStudyResult =
-  { ok: true; caseStudy: ExplorationCaseStudyRecord } | { ok: false; reason: "not_found" };
+  | { ok: true; caseStudy: ExplorationCaseStudyRecord }
+  | { ok: false; reason: "not_found" }
+  | MediaReferenceFailure;
 
 /**
  * Persistence operations of the exploration case studies, addressed by the slug of their
@@ -424,12 +476,15 @@ export interface ExplorationCaseStudyPersistence {
    */
   createExplorationCaseStudy(
     exploration: string,
-    fields: CaseStudyFields,
+    fields: CaseStudyFields & Partial<CaseStudyFigures>,
   ): Promise<CreateExplorationCaseStudyResult>;
-  /** Changes only the given fields; `not_found` when the exploration or its case study is missing. */
+  /**
+   * Changes only the given fields, figures as `updateCaseStudy` does; `not_found` when the
+   * exploration or its case study is missing.
+   */
   updateExplorationCaseStudy(
     exploration: string,
-    changes: Partial<CaseStudyFields>,
+    changes: Partial<CaseStudyFields & CaseStudyFigures>,
   ): Promise<UpdateExplorationCaseStudyResult>;
   /** Deletes only the case study, never its exploration; `not_found` when there is none. */
   deleteExplorationCaseStudy(exploration: string): Promise<DeleteCaseStudyResult>;
@@ -455,6 +510,14 @@ export interface ExplorationFields {
   position: number;
 }
 
+/**
+ * Whether an exploration is shown in the homepage's Selected work, and where. A `designed`
+ * exploration is never selected.
+ */
+export interface ExplorationHomepage extends HomepageOrder {
+  selectedForHomepage: boolean;
+}
+
 /** Relations of an exploration as written: slugs of existing catalog records. */
 export interface ExplorationRelations {
   /** Slugs of the technologies, each once, in their intended order. */
@@ -467,7 +530,7 @@ export interface ExplorationRelations {
  * An exploration with its technologies and topics resolved in link order. It refers to no
  * experience and no project.
  */
-export interface ExplorationRecord extends ExplorationFields {
+export interface ExplorationRecord extends ExplorationFields, ExplorationHomepage {
   id: string;
   slug: string;
   technologies: TechnologyRecord[];
@@ -484,13 +547,15 @@ export interface ExplorationRecord extends ExplorationFields {
  * - `unknown_technologies` / `unknown_topics`: some slugs exist nowhere; `slugs` lists them.
  * - `repeated_technologies` / `repeated_topics`: a slug is given more than once.
  * - `invalid_period`: the end would be before the start.
+ * - `designed_selected`: the exploration would be `designed` and selected for the homepage.
  */
 export type ExplorationWriteFailure =
   | { ok: false; reason: "unknown_technologies"; slugs: string[] }
   | { ok: false; reason: "repeated_technologies" }
   | { ok: false; reason: "unknown_topics"; slugs: string[] }
   | { ok: false; reason: "repeated_topics" }
-  | { ok: false; reason: "invalid_period" };
+  | { ok: false; reason: "invalid_period" }
+  | { ok: false; reason: "designed_selected" };
 
 export type CreateExplorationResult =
   | { ok: true; exploration: ExplorationRecord }
@@ -516,7 +581,9 @@ export interface ExplorationPersistence {
   findExploration(slug: string): Promise<ExplorationRecord | null>;
   /** `conflict` when the slug is taken, also for a racing create; see `ExplorationWriteFailure`. */
   createExploration(
-    fields: ExplorationFields & ExplorationRelations & { slug: string },
+    fields: ExplorationFields &
+      Partial<ExplorationHomepage> &
+      ExplorationRelations & { slug: string },
   ): Promise<CreateExplorationResult>;
   /**
    * Changes only the given fields. Given `technologies` or `topics` replace every link of that
@@ -525,7 +592,7 @@ export interface ExplorationPersistence {
    */
   updateExploration(
     slug: string,
-    changes: Partial<ExplorationFields & ExplorationRelations>,
+    changes: Partial<ExplorationFields & ExplorationHomepage & ExplorationRelations>,
   ): Promise<UpdateExplorationResult>;
   /**
    * Deletes the exploration and its links, never the technologies or topics; `not_found` when

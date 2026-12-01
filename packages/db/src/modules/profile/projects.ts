@@ -67,6 +67,7 @@ export async function loadProjects(db: Executor, where: SQL | undefined): Promis
     ...row,
     technologies: linked.get(row.id) ?? [],
     caseStudy: caseStudies.get(row.id) ?? null,
+    homepagePosition: null,
   }));
 }
 

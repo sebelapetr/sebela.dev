@@ -52,7 +52,7 @@ async function loadOwnedCaseStudies(
     .from(caseStudies)
     .innerJoin(table, eq(column, table.id))
     .where(inArray(column, ownerIds));
-  return new Map(rows.map(({ ownerId, ...row }) => [ownerId, row]));
+  return new Map(rows.map(({ ownerId, ...row }) => [ownerId, { ...row, figures: [] }]));
 }
 
 /** The case studies of the given projects by project id, each naming its project by slug. */
@@ -89,7 +89,7 @@ function ownedCaseStudies(db: Database, kind: OwnerKind) {
   return {
     async find(slug: string): Promise<CaseStudyRow | null> {
       const [row] = await db.select(columns).from(caseStudies).where(ofOwner(db, slug));
-      return row ?? null;
+      return row ? { ...row, figures: [] } : null;
     },
     create(
       slug: string,
@@ -104,7 +104,9 @@ function ownedCaseStudies(db: Database, kind: OwnerKind) {
           .values({ ...fields, [key]: owner.id })
           .onConflictDoNothing({ target: column })
           .returning(columns);
-        return row ? ({ ok: true, row } as const) : ({ ok: false, reason: "conflict" } as const);
+        return row
+          ? ({ ok: true, row: { ...row, figures: [] } } as const)
+          : ({ ok: false, reason: "conflict" } as const);
       });
     },
     async update(slug: string, changes: Partial<CaseStudyFields>): Promise<CaseStudyRow | null> {
@@ -113,7 +115,7 @@ function ownedCaseStudies(db: Database, kind: OwnerKind) {
         .set({ ...changes, updatedAt: now })
         .where(ofOwner(db, slug))
         .returning(columns);
-      return row ?? null;
+      return row ? { ...row, figures: [] } : null;
     },
     async remove(slug: string): Promise<boolean> {
       const rows = await db

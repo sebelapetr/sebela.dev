@@ -32,6 +32,8 @@ import type {
 
 export type {
   CaseStudyFields,
+  CaseStudyFigureRecord,
+  CaseStudyFigures,
   CaseStudyPersistence,
   CaseStudyRecord,
   CatalogPersistence,
@@ -78,6 +80,7 @@ export type {
   ExplorationCaseStudyPersistence,
   ExplorationCaseStudyRecord,
   ExplorationFields,
+  ExplorationHomepage,
   ExplorationPersistence,
   ExplorationRecord,
   ExplorationRelations,
@@ -96,6 +99,7 @@ export type {
   ProjectFields,
   ProjectLinkRecord,
   ProjectMedia,
+  HomepageOrder,
   ProjectPersistence,
   ProjectRecord,
   ProjectRelations,
