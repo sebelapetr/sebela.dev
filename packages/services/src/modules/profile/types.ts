@@ -166,6 +166,14 @@ export interface ProjectService {
  * The `...ExplorationCaseStudy` operations do the same for the case study of an exploration,
  * addressed by the exploration's slug, with `not_found` for an unknown exploration.
  *
+ * Figures: a create stores the given figures in order (none when omitted); an update with
+ * `figures` replaces them all and an omitted list keeps them. A body that shows a figure key the
+ * case study does not have (`![](figure:<key>)`) is `validation_failed` on `body`, or on
+ * `figures` when only the list was sent; an update is judged against the stored case study merged
+ * with its changes. A figure naming missing media or media that is not an image is
+ * `validation_failed` on `figures.<n>.imageId` or `figures.<n>.imageDarkId`. Nothing is written
+ * on a refusal. A figure the body does not show is kept.
+ *
  * A project or an exploration that has a case study cannot be deleted
  * (`ProjectService.deleteProject` and `ExplorationService.deleteExploration` answer `conflict`);
  * the case study goes first.
@@ -202,6 +210,10 @@ export interface CaseStudyService {
  *   in its order; an omitted one keeps them. `not_found` for an unknown slug.
  * - Create and update refuse, as `validation_failed` naming the field and writing nothing, unknown
  *   or repeated `technologies` or `topics` and an `endedOn` before the (stored or given) start.
+ * - Only a `built` or `tested` exploration can be `selectedForHomepage`; a write that would leave
+ *   a `designed` exploration selected, judged on the stored row, is `validation_failed` on
+ *   `selectedForHomepage`. Nothing is unselected silently. `homepagePosition` orders it among the
+ *   selected projects and explorations.
  * - `deleteExploration`: removes the exploration and its links, never the technologies or topics;
  *   `not_found` for an unknown slug, `conflict` while it has a case study or a service names it as
  *   evidence.
