@@ -220,6 +220,28 @@ describe("case-study figures", () => {
     });
   });
 
+  it.each([
+    ["with a title", '![](figure:missing "A title")'],
+    ["with an angle-bracket destination", "![](<figure:missing>)"],
+    ["through a reference definition", "![A diagram][d]\n\n[d]: figure:missing"],
+    ["through an angle-bracket reference definition", "![A diagram][d]\n\n[d]: <figure:missing>"],
+  ])("refuses a body showing an unknown figure %s", async (_, body) => {
+    await expect(
+      refusal(profile.createCaseStudy("routing-engine", withFigures(body, [figure("other")]))),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["body"] });
+  });
+
+  it("accepts every written form of a known figure", async () => {
+    const created = await profile.createCaseStudy(
+      "routing-engine",
+      withFigures('![](figure:a "Title")\n\n![](<figure:a>)\n\n![A][d]\n\n[d]: figure:a "Title"', [
+        figure("a"),
+      ]),
+    );
+
+    expect(created.figures.map(({ key }) => key)).toEqual(["a"]);
+  });
+
   it("judges an update's figure references against the stored body and figures", async () => {
     await profile.createCaseStudy(
       "routing-engine",
