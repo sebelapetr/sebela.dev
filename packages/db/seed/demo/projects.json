@@ -28,22 +28,22 @@
         {
           "type": "metrics",
           "props": {
-            "title": "After eight weeks with the test group",
+            "eyebrow": "Outcome",
+            "heading": "After eight weeks with the test group",
             "items": [
               {
-                "label": "Answers with a supporting citation",
                 "value": "94 %",
-                "note": "Fictional evaluation set of 120 questions"
+                "label": "Answers with a supporting citation",
+                "detail": "Fictional evaluation set of 120 questions"
               },
               {
-                "label": "Median answer time",
                 "value": "2.1 s",
-                "note": null
+                "label": "Median answer time"
               },
               {
-                "label": "Questions refused for lack of a source",
                 "value": "7 %",
-                "note": "Instead of a guessed answer"
+                "label": "Questions refused for lack of a source",
+                "detail": "Instead of a guessed answer"
               }
             ]
           }
@@ -57,118 +57,244 @@
         {
           "type": "pipeline",
           "props": {
-            "title": "How a question is answered",
+            "heading": "How a question is answered",
+            "intro": "Every question passes the same four steps. Play a scenario to see where it ends.",
             "steps": [
               {
+                "id": "question",
                 "label": "Question",
-                "description": "The reader asks in their own words."
+                "does": "The reader asks in their own words.",
+                "output": "a question"
               },
               {
+                "id": "retrieve",
                 "label": "Retrieve",
-                "description": "Hybrid search finds candidate passages in the archive."
+                "does": "Hybrid search finds candidate passages in the archive.",
+                "output": "candidate passages"
               },
               {
+                "id": "rerank",
                 "label": "Rerank",
-                "description": "A reranker keeps the passages that answer the question."
+                "does": "A reranker keeps the passages that answer the question.",
+                "output": "kept passages"
               },
               {
+                "id": "answer",
                 "label": "Answer",
-                "description": "The model answers only from the kept passages and cites them."
+                "does": "The model answers only from the kept passages and cites them."
               }
-            ]
+            ],
+            "example": {
+              "label": "Example question",
+              "input": "Which article covered the harbour bridge reopening?"
+            },
+            "scenarios": [
+              {
+                "id": "answered",
+                "label": "A question the archive answers",
+                "input": "Which article covered the harbour bridge reopening?",
+                "steps": [
+                  {
+                    "stage": "question",
+                    "verdict": "pass",
+                    "text": "A clear question about one event."
+                  },
+                  {
+                    "stage": "retrieve",
+                    "verdict": "info",
+                    "text": "Twelve candidate passages from three articles."
+                  },
+                  {
+                    "stage": "rerank",
+                    "verdict": "pass",
+                    "text": "Two passages from one article remain."
+                  },
+                  {
+                    "stage": "answer",
+                    "verdict": "pass",
+                    "text": "Answers with a citation to that article."
+                  }
+                ],
+                "outcome": {
+                  "verdict": "pass",
+                  "text": "Answered with a source."
+                }
+              },
+              {
+                "id": "no-source",
+                "label": "A question without a source",
+                "input": "What will the paper write next year?",
+                "steps": [
+                  {
+                    "stage": "question",
+                    "verdict": "pass",
+                    "text": "A question the archive cannot know."
+                  },
+                  {
+                    "stage": "retrieve",
+                    "verdict": "info",
+                    "text": "Only loosely related passages."
+                  },
+                  {
+                    "stage": "rerank",
+                    "verdict": "block",
+                    "text": "No passage answers the question."
+                  }
+                ],
+                "outcome": {
+                  "verdict": "block",
+                  "text": "Refused politely instead of guessing."
+                }
+              }
+            ],
+            "note": "Illustrative scenarios written for this demo, not a recorded trace."
           }
         },
         {
           "type": "chart",
           "props": {
-            "title": "Chunking strategies on the evaluation set",
+            "heading": "Evaluation runs",
+            "intro": "Correctly cited answers on the fictional evaluation set, per run.",
             "kind": "bar",
-            "xAxis": {
-              "label": "Chunking strategy",
-              "categories": ["Fixed 512 tokens", "By paragraph", "By heading"]
-            },
-            "yAxis": {
-              "label": "Correctly cited answers",
-              "unit": "%"
-            },
+            "unit": "%",
+            "max": 100,
             "series": [
               {
-                "name": "First run",
-                "values": [71, 82, 88]
+                "label": "Fixed chunks",
+                "value": 71
               },
               {
-                "name": "After reranking",
-                "values": [78, 89, 94]
+                "label": "By paragraph",
+                "value": 82
+              },
+              {
+                "label": "By heading",
+                "value": 88
+              },
+              {
+                "label": "By heading, reranked",
+                "value": 94,
+                "accepted": true
               }
             ],
-            "caption": "Fictional figures from the evaluation suite."
+            "threshold": {
+              "value": 90,
+              "label": "Release mark"
+            },
+            "gates": [
+              {
+                "label": "Every answer cites a source",
+                "threshold": "all answers",
+                "met": true
+              },
+              {
+                "label": "Median answer time",
+                "threshold": "under 3 s",
+                "met": true
+              },
+              {
+                "label": "Refusals without a source",
+                "threshold": "under 5 %",
+                "met": false
+              }
+            ],
+            "note": "Fictional figures from the evaluation suite."
           }
         },
         {
           "type": "comparison",
           "props": {
-            "title": "What we weighed",
-            "columns": ["Keyword search", "Assistant with citations"],
+            "heading": "What we weighed",
+            "left": {
+              "label": "Keyword search",
+              "tag": "before"
+            },
+            "right": {
+              "label": "Assistant with citations",
+              "tag": "after"
+            },
             "rows": [
               {
-                "label": "Finds an article without its exact words",
-                "cells": ["Rarely", "Usually"]
+                "aspect": "Finds an article without its exact words",
+                "left": "Rarely",
+                "right": "Usually"
               },
               {
-                "label": "Shows where an answer comes from",
-                "cells": ["The article list", "A citation per claim"]
+                "aspect": "Shows where an answer comes from",
+                "left": "The article list",
+                "right": "A citation per claim"
               },
               {
-                "label": "Running cost",
-                "cells": ["Low", "Moderate"]
+                "aspect": "Running cost",
+                "left": "Low",
+                "right": "Moderate"
               }
-            ],
-            "caption": null
+            ]
           }
         },
         {
           "type": "diagram",
           "props": {
-            "source": "flowchart LR\n  reader[Reader] --> assistant[Assistant]\n  assistant --> search[(Article index)]\n  search --> assistant\n  assistant --> reader",
-            "description": "The reader asks the assistant, which searches the article index and answers with citations.",
-            "caption": "The request loop."
+            "mermaid": "flowchart LR\n  reader[Reader] --> assistant[Assistant]\n  assistant --> search[(Article index)]\n  search --> assistant\n  assistant --> reader",
+            "caption": "The reader asks the assistant, which searches the article index and answers with citations."
           }
         },
         {
           "type": "architecture",
           "props": {
-            "title": "Components",
+            "heading": "Components",
+            "intro": "Select a component for its details, or follow a path.",
             "nodes": [
               {
                 "id": "web",
                 "label": "Reader app",
-                "layer": 0,
-                "description": "Asks questions and shows cited answers."
+                "kind": "surface",
+                "x": 0,
+                "y": 200,
+                "details": "Asks questions and shows cited answers."
               },
               {
                 "id": "api",
                 "label": "Assistant API",
-                "layer": 1,
-                "description": "Runs retrieval and the model call."
+                "sub": "Python",
+                "kind": "boundary",
+                "x": 360,
+                "y": 200,
+                "details": "Runs retrieval and the model call."
               },
               {
                 "id": "index",
                 "label": "Article index",
-                "layer": 2,
-                "description": "Passages with embeddings and keywords."
+                "sub": "pgvector",
+                "kind": "store",
+                "x": 720,
+                "y": 80,
+                "details": "Passages with embeddings and keywords."
               },
               {
                 "id": "evals",
                 "label": "Evaluation suite",
-                "layer": 2,
-                "description": "Guards every change."
+                "kind": "service",
+                "x": 720,
+                "y": 320,
+                "details": "Guards every change."
+              },
+              {
+                "id": "feedback",
+                "label": "Reader feedback",
+                "kind": "service",
+                "x": 360,
+                "y": 440,
+                "planned": true,
+                "details": "Will collect thumbs on answers."
               }
             ],
             "edges": [
               {
                 "from": "web",
                 "to": "api",
-                "label": "HTTP"
+                "label": "HTTP",
+                "both": true
               },
               {
                 "from": "api",
@@ -177,8 +303,31 @@
               },
               {
                 "from": "evals",
-                "to": "api",
-                "label": null
+                "to": "api"
+              },
+              {
+                "from": "web",
+                "to": "feedback",
+                "planned": true
+              }
+            ],
+            "paths": [
+              {
+                "id": "question",
+                "label": "A question",
+                "nodes": ["web", "api", "index"],
+                "edges": [
+                  ["web", "api"],
+                  ["api", "index"]
+                ],
+                "caption": "A question goes through the API to the index and back with passages."
+              },
+              {
+                "id": "change",
+                "label": "A change",
+                "nodes": ["evals", "api"],
+                "edges": [["evals", "api"]],
+                "caption": "Every change to prompts or chunking runs the suite against the API first."
               }
             ]
           }
@@ -194,8 +343,8 @@
         {
           "type": "callout",
           "props": {
-            "tone": "insight",
-            "title": "Evaluation first",
+            "heading": "Evaluation first",
+            "tone": "result",
             "text": "Writing the questions before the first prompt made every later change measurable."
           }
         },
@@ -222,7 +371,10 @@
     "homepagePosition": 2,
     "position": 1,
     "links": [
-      { "label": "Write-up", "url": "https://lumen-press.example.test/engineering/workbench" }
+      {
+        "label": "Write-up",
+        "url": "https://lumen-press.example.test/engineering/workbench"
+      }
     ],
     "technologies": ["typescript", "nextjs", "postgresql"],
     "cover": {

@@ -129,7 +129,13 @@ describe("case-study block persistence", () => {
       figure("The overview", { imageDarkId: dark }),
       {
         type: "metrics",
-        props: { title: null, items: [{ label: "Routes", value: "120", note: null }] },
+        props: {
+          heading: "Results",
+          items: [
+            { value: "120", label: "Routes", detail: "Fictional" },
+            { value: "4 min", label: "Planning time" },
+          ],
+        },
       },
       figure("The detail", { imageId: other }),
     ];

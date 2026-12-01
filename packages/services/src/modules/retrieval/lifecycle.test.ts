@@ -483,20 +483,30 @@ describe("the lifecycle of supplemental sources", () => {
     expect((await statuses(knowledge))[late.version.contentHash]).toBe("approved");
   });
 
-  it("indexes a case study as the prose of its Markdown blocks, without the other blocks' data", async () => {
+  it("indexes a case study as the text of all its blocks, never as their JSON", async () => {
     await loadDemoSeed();
     const knowledge = open();
     await knowledge.reindexPortfolio();
 
-    const found = await knowledge.search({
-      query: "Lumen Press readers find old articles by asking",
-      kinds: ["case_study"],
-    });
-
-    const texts = found.passages.map((passage) => passage.text).join("\n");
+    const texts = (
+      await Promise.all(
+        [
+          "Lumen Press readers find old articles by asking",
+          "the evaluation suite guards every change to prompts",
+          "Refused politely instead of guessing",
+          "Passages with embeddings and keywords",
+          "By heading, reranked",
+        ].map(async (query) => knowledge.search({ query, kinds: ["case_study"] })),
+      )
+    )
+      .flatMap((result) => result.passages.map((passage) => passage.text))
+      .join("\n");
     expect(texts).toContain("find old articles by asking, not by guessing keywords");
     expect(texts).toContain("the evaluation suite now guards every change");
-    expect(texts).not.toMatch(/"type"|Chunking strategies on the evaluation set|flowchart/);
+    expect(texts).toContain("Outcome: block. Refused politely instead of guessing.");
+    expect(texts).toContain("Article index (pgvector): Passages with embeddings and keywords.");
+    expect(texts).toContain("By heading, reranked: 94 % (accepted)");
+    expect(texts).not.toMatch(/"type"|"props"|\{"/);
   });
 
   it("records a conflict with the API facts, shows it and leaves its chunk out of search", async () => {

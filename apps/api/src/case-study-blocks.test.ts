@@ -34,66 +34,110 @@ const composed: ContentBlock[] = [
   {
     type: "metrics",
     props: {
-      title: "Results",
-      items: [{ label: "Planning time", value: "4 min", note: "Down from an hour" }],
+      eyebrow: "Outcome",
+      heading: "Results",
+      items: [
+        { value: "4 min", label: "Planning time", detail: "Down from an hour" },
+        { value: "120/120", label: "Routes planned" },
+      ],
     },
   },
   {
     type: "pipeline",
     props: {
-      title: null,
+      heading: "How an order is planned",
       steps: [
-        { label: "Collect", description: null },
-        { label: "Plan", description: "A fictional solver plans the routes." },
+        {
+          id: "collect",
+          label: "Collect",
+          does: "Gathers the fictional orders.",
+          output: "orders",
+        },
+        { id: "plan", label: "Plan", does: "A fictional solver plans the routes." },
       ],
+      example: { label: "Example order", input: "Two pallets to the fictional depot." },
+      scenarios: [
+        {
+          id: "oversized",
+          label: "An oversized order",
+          input: "Forty pallets for one van.",
+          steps: [{ stage: "collect", verdict: "block", text: "Too large for any van." }],
+          outcome: { verdict: "block", text: "Sent back to the dispatcher." },
+        },
+      ],
+      note: "An illustrative scenario, not a recorded run.",
     },
   },
   {
     type: "diagram",
     props: {
-      source: "flowchart LR\n  a[Orders] --> b[Planner]",
-      description: "Orders flow into the planner.",
-      caption: null,
+      mermaid: "flowchart LR\n  a[Orders] --> b[Planner]",
+      caption: "Orders flow into the planner.",
     },
   },
   {
     type: "architecture",
     props: {
-      title: "Components",
+      heading: "Components",
       nodes: [
-        { id: "web", label: "Website", layer: 0, description: null },
-        { id: "api", label: "API", layer: 1, description: "Owns the data." },
+        { id: "web", label: "Website", kind: "surface", x: 0, y: 100 },
+        {
+          id: "api",
+          label: "API",
+          sub: "Hono",
+          kind: "boundary",
+          x: 400,
+          y: 100,
+          details: "Owns the data.",
+        },
+        { id: "queue", label: "Queue", x: 800, y: 100, planned: true },
       ],
-      edges: [{ from: "web", to: "api", label: "HTTP" }],
+      edges: [
+        { from: "web", to: "api", label: "HTTP", both: true },
+        { from: "api", to: "queue", planned: true },
+      ],
+      paths: [
+        {
+          id: "read",
+          label: "A page view",
+          nodes: ["web", "api"],
+          edges: [["web", "api"]],
+          caption: "The website reads through the API.",
+        },
+      ],
     },
   },
   {
     type: "chart",
     props: {
-      title: "Late deliveries",
-      kind: "line",
-      xAxis: { label: "Month", categories: ["Jan", "Feb", "Mar"] },
-      yAxis: { label: "Share", unit: "%" },
-      series: [{ name: "Late", values: [12, null, 4] }],
-      caption: null,
+      heading: "Late deliveries",
+      kind: "bar",
+      unit: "%",
+      max: 20,
+      series: [
+        { label: "January", value: 12 },
+        { label: "March", value: 4, accepted: true },
+      ],
+      threshold: { value: 5, label: "Target" },
+      gates: [{ label: "Under the target", threshold: "5 %", met: true }],
+      note: "Fictional figures.",
     },
   },
   {
     type: "comparison",
     props: {
-      title: null,
-      columns: ["Before", "After"],
-      rows: [{ label: "Planning", cells: ["Manual", "Automatic"] }],
-      caption: "A fictional comparison.",
+      left: { label: "Before", tag: "manual" },
+      right: { label: "After" },
+      rows: [{ aspect: "Planning", left: "Manual", right: "Automatic" }],
     },
   },
   {
     type: "callout",
-    props: { tone: "warning", title: null, text: "Check the **fictional** inputs first." },
+    props: { tone: "warning", text: "Check the **fictional** inputs first." },
   },
   {
     type: "code",
-    props: { language: "typescript", code: "const late = 0;\n", caption: null },
+    props: { language: "typescript", code: "const late = 0;\n" },
   },
 ];
 
@@ -255,8 +299,7 @@ describe("the blocks of a case study over the API", () => {
         {
           type: "diagram",
           props: {
-            source: 'flowchart LR\n  a --> b\n  click a href "https://example.test"',
-            description: "x",
+            mermaid: 'flowchart LR\n  a --> b\n  click a href "https://example.test"',
           },
         },
       ],
@@ -266,13 +309,66 @@ describe("the blocks of a case study over the API", () => {
       () => [
         {
           type: "diagram",
-          props: { source: "%%{init: {}}%%\nflowchart LR\n  a --> b", description: "x" },
+          props: { mermaid: "%%{init: {}}%%\nflowchart LR\n  a --> b" },
         },
       ],
     ],
     [
       "a callout of an unknown tone",
-      () => [{ type: "callout", props: { tone: "loud", title: null, text: "Hey." } }],
+      () => [{ type: "callout", props: { tone: "loud", text: "Hey." } }],
+    ],
+    [
+      "HTML in a heading",
+      () => [{ type: "markdown", props: { heading: "<b>Loud</b>", text: "Hi." } }],
+    ],
+    [
+      "a scenario reaching a stage the pipeline lacks",
+      () => [
+        {
+          type: "pipeline",
+          props: {
+            steps: [
+              { id: "a", label: "A", does: "First." },
+              { id: "b", label: "B", does: "Second." },
+            ],
+            scenarios: [
+              {
+                id: "s",
+                label: "S",
+                input: "In.",
+                steps: [{ stage: "c", verdict: "pass", text: "Missing." }],
+                outcome: { verdict: "pass", text: "Out." },
+              },
+            ],
+            note: "Illustrative.",
+          },
+        },
+      ],
+    ],
+    [
+      "a path along a connection the diagram lacks",
+      () => [
+        {
+          type: "architecture",
+          props: {
+            nodes: [
+              { id: "a", label: "A", x: 0, y: 0 },
+              { id: "b", label: "B", x: 500, y: 0 },
+            ],
+            edges: [],
+            paths: [{ id: "p", label: "P", nodes: ["a", "b"], edges: [["a", "b"]], caption: "x" }],
+          },
+        },
+      ],
+    ],
+    [
+      "a bar above the chart's maximum",
+      () => [
+        {
+          type: "chart",
+          props: { kind: "bar", max: 10, series: [{ label: "A", value: 11 }] },
+        },
+      ],
     ],
     ["no blocks", () => []],
   ])(

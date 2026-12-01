@@ -77,11 +77,14 @@ describe("case-study blocks", () => {
     {
       type: "metrics",
       props: {
-        title: null,
-        items: [{ label: "Late deliveries", value: "−38 %", note: null }],
+        heading: "Results",
+        items: [
+          { value: "−38 %", label: "Late deliveries", detail: "Fictional" },
+          { value: "120/120", label: "Routes planned" },
+        ],
       },
     },
-    { type: "callout", props: { tone: "insight", title: null, text: "Plans beat guesses." } },
+    { type: "callout", props: { tone: "result", heading: "Lesson", text: "Plans beat guesses." } },
     markdown("## Outcome\n\nThe fictional fleet stayed on time."),
   ];
 
