@@ -3,7 +3,7 @@
 // website reads the API through a proxy the test can take down. With a fallback interval of five
 // seconds, a write to the profile, the roadmap, the learning diary, the bookshelf, the events or the
 // logged time behind the learning statistics shows once the interval has elapsed, on the
-// overview, an area's page and the homepage's Exploring alike, and a moved or deleted module
+// overview, an area's page and the homepage's Currently Exploring alike, and a moved or deleted module
 // leaves its old address; supporting-content writes reach the overview, and roadmap writes add
 // and remove pages in the sitemap and llms.txt, the same way; a restarted website reads current content at once; during an outage cached pages keep their last
 // good content while uncached pages say the content is unavailable; and once the API answers
@@ -230,7 +230,7 @@ test.describe("cached content without invalidation notifications", () => {
     await expect.poll(async () => (await read(events)).body, within).toContain("November 7, 2025");
   });
 
-  test("a new module and resource reach the warmed area page and homepage Exploring after the interval", async () => {
+  test("a new module and resource reach the warmed area page and homepage Currently Exploring after the interval", async () => {
     async function create(path: string, body: unknown) {
       const response = await fetch(`${api.url}${path}`, {
         method: "POST",
@@ -242,7 +242,7 @@ test.describe("cached content without invalidation notifications", () => {
 
     // Warm the area page and the homepage: the area has no modules, and nothing is in progress.
     expect((await read("/ai-roadmap/late-orbits")).body).toContain("No modules yet.");
-    expect((await read("/")).body).not.toContain("Exploring");
+    expect((await read("/")).body).not.toContain("Currently Exploring");
 
     await create("/v1/roadmap/modules", {
       slug: "slow-drift",
@@ -269,7 +269,7 @@ test.describe("cached content without invalidation notifications", () => {
     );
     await expect
       .poll(async () => (await read("/")).body, fallback)
-      .toMatch(/Exploring[\s\S]*Late orbits[\s\S]*Slow drift/u);
+      .toMatch(/Currently Exploring[\s\S]*Late orbits/u);
   });
 
   test("a moved and then deleted module leaves its warmed old address after the interval", async () => {

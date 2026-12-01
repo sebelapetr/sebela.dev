@@ -6,7 +6,7 @@ import { startApi, startWebsite, type Started } from "./stack";
 // Fixture values (e2e/fixtures/with-experience/): a fictional career that exists only for these
 // tests. Two current-focus entries (one on the route planner, one with its own web link), one
 // ongoing exploration (Tool scopes, designed only) beside two finished ones, two current roles and
-// three services, and no AI Roadmap, so Now has no Exploring column.
+// three services, and no AI Roadmap, so Now has no Currently Exploring column.
 const workingOn = [
   {
     title: "Taking the route planner to every depot",
@@ -143,7 +143,7 @@ test.describe("the homepage's narrative read from the API", () => {
     await page.goto(website.url);
     const section = region(page, "Now");
     const columns = section.getByRole("heading", { level: 3 });
-    // Exploring is the AI Roadmap's learning in progress; this fixture has no roadmap, so the column
+    // Currently Exploring is the AI Roadmap's learning in progress; this fixture has no roadmap, so the column
     // is left out rather than filled with explorations or made-up activity.
     await expect(columns).toHaveText(["Working on"]);
     for (const item of workingOn) {

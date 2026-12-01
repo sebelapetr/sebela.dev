@@ -6,12 +6,16 @@ import type { NowContent, WorkingOnItem } from "../data/now";
 import { TextLink, textLinkClass } from "./text-link";
 
 /**
- * The homepage's Now: what is being built (Working on) beside what is being learned (Exploring),
- * each column left out when empty, then the links to the independent R&D and the AI Roadmap.
- * Exploring is the AI Roadmap's areas and modules in progress, each linking to its own page and
- * marked as in progress with the API's completed count, so learning never reads as delivered work.
+ * The homepage's Now: what is being built (Working on) beside what is being learned (Currently
+ * Exploring), each column left out when empty, then the link to the independent R&D. Currently
+ * Exploring is the AI Roadmap's areas in progress, each linking to its own page with one plain line
+ * of description, framed as ongoing research and ending with the link to the roadmap. It shows no
+ * progress numbers, so learning reads neither as delivered work nor as missing knowledge. Without
+ * it, the AI Roadmap link sits beside the independent R&D instead.
  */
 export function Now({ now }: { readonly now: NowContent }) {
+  const exploring = now.exploring.length > 0;
+  const links = now.independentRdHref !== null || !exploring;
   return (
     <section aria-labelledby="now-heading" className="flex flex-col gap-10">
       <h2 id="now-heading" className="type-heading">
@@ -28,57 +32,54 @@ export function Now({ now }: { readonly now: NowContent }) {
             </ul>
           </div>
         )}
-        {now.exploring.length === 0 ? null : (
-          <div className="flex min-w-0 flex-col gap-6">
-            <h3 className="type-label text-foreground">Exploring</h3>
-            <ul className="flex flex-col">
-              {now.exploring.map((item) => (
-                <li
-                  key={item.slug}
-                  className="flex flex-col gap-1.5 border-t border-border py-4 last:border-b"
-                >
-                  <Link
-                    href={item.href}
-                    prefetch={false}
-                    className="type-item inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:underline"
-                  >
-                    {item.name}
-                  </Link>
-                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="type-tag rounded-sm border border-border px-1.5">
-                      In progress
-                    </span>
-                    <span className="type-label">{item.progress} resources completed</span>
-                  </p>
-                  {item.modules.length === 0 ? null : (
-                    <ul aria-label={`${item.name} modules in progress`} className="flex flex-col">
-                      {item.modules.map((module) => (
-                        <li key={module.slug} className="flex flex-wrap items-center gap-x-3">
-                          <Link
-                            href={module.href}
-                            prefetch={false}
-                            className="inline-flex min-h-11 items-center text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:underline"
-                          >
-                            {module.name}
-                          </Link>
-                          <span className="type-label">{module.progress}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {exploring ? <CurrentlyExploring now={now} /> : null}
       </div>
-      <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-x-6">
-        {now.independentRdHref === null ? null : (
-          <TextLink href={now.independentRdHref}>Independent R&amp;D</TextLink>
-        )}
-        <TextLink href={now.roadmapHref}>AI Roadmap</TextLink>
-      </div>
+      {links ? (
+        <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-x-6">
+          {now.independentRdHref === null ? null : (
+            <TextLink href={now.independentRdHref}>Independent R&amp;D</TextLink>
+          )}
+          {exploring ? null : <TextLink href={now.roadmapHref}>AI Roadmap</TextLink>}
+        </div>
+      ) : null}
     </section>
+  );
+}
+
+function CurrentlyExploring({ now }: { readonly now: NowContent }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <h3 className="type-label text-foreground">Currently Exploring</h3>
+        <p className="max-w-prose text-pretty text-muted-foreground">
+          My ongoing research and practical experiments in AI engineering.
+        </p>
+      </div>
+      <ul aria-label="Roadmap areas in progress" className="flex flex-col">
+        {now.exploring.map((item) => (
+          <li
+            key={item.slug}
+            className="flex flex-col gap-1 border-t border-border py-3 last:border-b"
+          >
+            <Link
+              href={item.href}
+              prefetch={false}
+              className="type-item inline-flex min-h-11 items-center self-start underline-offset-4 hover:underline focus-visible:underline"
+            >
+              {item.name}
+            </Link>
+            {item.summary === null ? null : (
+              <p className="max-w-prose text-sm text-pretty text-muted-foreground">
+                {item.summary}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div>
+        <TextLink href={now.roadmapHref}>Explore my AI Engineering Roadmap</TextLink>
+      </div>
+    </div>
   );
 }
 
