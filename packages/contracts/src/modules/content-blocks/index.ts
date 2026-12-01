@@ -10,9 +10,9 @@ import { z } from "zod";
 /** Trimmed, non-empty text of at most `max` characters. */
 const text = (max: number) => z.string().trim().min(1).max(max);
 
-// An HTML tag, comment or declaration: `<` followed by a letter, `/`, `!` or `?`. A comparison
-// such as `a < b` or `<=` stays plain text.
-const HTML_TAG = /(?<!<)<[a-z/!?]/i;
+// An HTML tag, comment or declaration: `<` followed by a letter, `/`, `!` or `?`, wherever it
+// stands (also behind another `<`). A comparison such as `a < b` or `<=` stays plain text.
+const HTML_TAG = /<[a-z/!?]/i;
 
 /** Plain text: trimmed, non-empty, at most `max` characters and without HTML. */
 const plain = (max: number, description: string) =>
@@ -123,8 +123,11 @@ const MERMAID_REFUSED: readonly [RegExp, string][] = [
   [/javascript:/i, "Addresses are not allowed."],
   [/url\s*\(/i, "CSS addresses are not allowed."],
   [/@import/i, "Stylesheet imports are not allowed."],
-  [HTML_TAG, "HTML is not allowed."],
 ];
+
+// A class-diagram stereotype such as `<<interface>>`: words between doubled angle brackets. It is
+// removed before the HTML check, so anything else that starts like a tag is still refused.
+const MERMAID_STEREOTYPE = /<<[a-z][a-z0-9 _-]*>>/gi;
 
 function checkMermaid(source: string, context: z.core.$RefinementCtx) {
   const first = source
@@ -140,6 +143,9 @@ function checkMermaid(source: string, context: z.core.$RefinementCtx) {
   }
   for (const [pattern, message] of MERMAID_REFUSED) {
     if (pattern.test(source)) context.addIssue({ code: "custom", message });
+  }
+  if (HTML_TAG.test(source.replace(MERMAID_STEREOTYPE, ""))) {
+    context.addIssue({ code: "custom", message: "HTML is not allowed." });
   }
 }
 
