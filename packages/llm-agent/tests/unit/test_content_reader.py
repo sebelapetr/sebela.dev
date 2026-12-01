@@ -122,8 +122,26 @@ PROJECT_JSON: dict[str, Any] = {
         "id": "00000000-0000-4000-8000-0000000000c1",
         "project": "support-answer-engine",
         "role": "Lead engineer",
-        "body": "A fictional case study.",
-        "figures": [],
+        "blocks": [
+            {"type": "markdown", "props": {"text": "## Context\n\nA fictional case study."}},
+            {
+                "type": "figure",
+                "props": {
+                    "imageId": "00000000-0000-4000-8000-0000000000f1",
+                    "imageDarkId": None,
+                    "alt": "A fictional diagram.",
+                    "caption": "The fictional flow.",
+                },
+            },
+            {
+                "type": "metrics",
+                "props": {
+                    "title": None,
+                    "items": [{"label": "Answer time", "value": "4 min", "note": None}],
+                },
+            },
+            {"type": "markdown", "props": {"text": "## Outcome\n\nFewer escalations."}},
+        ],
         **STAMPS,
     },
     **STAMPS,
@@ -270,6 +288,10 @@ async def test_the_career_reads_map_the_public_records_and_send_no_credentials()
     assert project.experience == "brindle-labs-ai-engineer"
     assert project.case_study is not None
     assert project.case_study.role == "Lead engineer"
+    # The model reads the prose of the Markdown blocks as one body, as it read the Markdown body.
+    assert project.case_study.body == (
+        "## Context\n\nA fictional case study.\n\n## Outcome\n\nFewer escalations."
+    )
     assert explorations[0].status == "tested"
     assert explorations[0].topics == ["Retrieval"]
     # Link evidence is a free site path, not a record: only record evidence is read.
