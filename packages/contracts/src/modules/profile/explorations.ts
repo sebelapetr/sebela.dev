@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ExplorationCaseStudySchema } from "./case-studies.js";
 import { PositionSchema, TechnologySchema, TopicSchema } from "./catalogs.js";
 import {
   DateSchema,
@@ -71,6 +72,11 @@ export const ExplorationSchema = z
     topics: z
       .array(TopicSchema)
       .meta({ description: "The linked topics, in their intended order." }),
+    caseStudy: ExplorationCaseStudySchema.nullable().meta({
+      description:
+        "The long-form case study of the exploration, or `null` while it has none. It is written " +
+        "at `/v1/explorations/{slug}/case-study`, never in an exploration body.",
+    }),
     ...timestamps,
   })
   .meta({ id: "Exploration" });

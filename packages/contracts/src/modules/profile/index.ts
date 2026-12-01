@@ -83,7 +83,12 @@ export type {
   ExplorationStatus,
   ExplorationUpdate,
 } from "./explorations.js";
-export type { CaseStudy, CaseStudyCreate, CaseStudyUpdate } from "./case-studies.js";
+export type {
+  CaseStudy,
+  CaseStudyCreate,
+  CaseStudyUpdate,
+  ExplorationCaseStudy,
+} from "./case-studies.js";
 export {
   EducationCreateSchema,
   EducationListSchema,
