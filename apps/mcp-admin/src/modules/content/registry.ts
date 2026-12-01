@@ -175,6 +175,20 @@ const media = (field: string, what: string): Relationship => ({
   target: "media",
   rule: `The UUID of existing media to use as ${what}, or null to remove it. A new photo, logo or PDF is stored first by the owner with the API's command \`pnpm --silent --filter @sebela/api media upload <file>\`, which prints its media ID; use only a media ID the owner returned or a successful upload gave.`,
 });
+/** The media of a case study's figures, shown where the body reads `![](figure:<key>)`. */
+const figureMedia: readonly Relationship[] = [
+  {
+    field: "figures",
+    target: "media",
+    rule: "Each figure's `imageId` is the UUID of an existing uploaded image (PNG, JPEG or WebP); its `imageDarkId` is another one shown instead in the dark theme, or null to show `imageId` in both. A new image is stored first by the owner with `pnpm --silent --filter @sebela/api media upload <file> --alt <text>`, which prints its media ID; use only a media ID the owner returned or a successful upload gave. Missing media or a PDF is refused on `figures.<n>.imageId` or `figures.<n>.imageDarkId`.",
+  },
+];
+/** The shared order of the homepage's Selected work. */
+const homepageOrderNote =
+  "`homepagePosition` orders the homepage's Selected work, shared by selected projects and explorations: ascending, records without one last; at equal positions projects come before explorations. It does not change any other listing.";
+/** How a case-study body shows its figures and tables; the same for projects and explorations. */
+const caseStudyBodyNote =
+  "The body is Markdown with GFM tables. It shows a figure on a line of its own as `![](figure:<key>)`, naming the `key` of one of `figures`; every such reference must name a figure or the write is refused on `body`. Images from anywhere else and raw HTML are never shown. `figures` carries each figure's `key`, `imageId`, optional `imageDarkId`, required `alt` text and `caption`; a sent list replaces every figure, an omitted one keeps them.";
 const slugsOf = (field: string, target: Entity): Relationship => ({
   field,
   target,
@@ -303,6 +317,7 @@ const DEFINITIONS: readonly EntityDefinition[] = [
       slugsOf("technologies", "technology"),
       media("coverId", "the cover image"),
     ],
+    [homepageOrderNote],
   ),
   {
     entity: "case-study",
@@ -316,8 +331,8 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     },
     update: { route: "/v1/projects/{slug}/case-study", schema: CaseStudyUpdateSchema },
     delete: "/v1/projects/{slug}/case-study",
-    relationships: [],
-    notes: ["Give the project's slug as `id`, also when creating."],
+    relationships: figureMedia,
+    notes: ["Give the project's slug as `id`, also when creating.", caseStudyBodyNote],
   },
   collection(
     "testimonial",
@@ -344,6 +359,10 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     },
     { create: ExplorationCreateSchema, update: ExplorationUpdateSchema },
     [slugsOf("technologies", "technology"), slugsOf("topics", "topic")],
+    [
+      "`selectedForHomepage` puts a `built` or `tested` exploration in the homepage's Selected work beside the selected projects, with its status tag. A `designed` exploration is never selected: a write that would leave one selected is refused on `selectedForHomepage`; unselect it in the same write that sets `designed`.",
+      homepageOrderNote,
+    ],
   ),
   {
     entity: "exploration-case-study",
@@ -357,8 +376,8 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     },
     update: { route: "/v1/explorations/{slug}/case-study", schema: CaseStudyUpdateSchema },
     delete: "/v1/explorations/{slug}/case-study",
-    relationships: [],
-    notes: ["Give the exploration's slug as `id`, also when creating."],
+    relationships: figureMedia,
+    notes: ["Give the exploration's slug as `id`, also when creating.", caseStudyBodyNote],
   },
   collection(
     "service",

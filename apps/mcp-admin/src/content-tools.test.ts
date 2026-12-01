@@ -297,10 +297,7 @@ describe("selected work and case-study figures", () => {
       expect(description.create.properties).toHaveProperty("figures");
       expect(description.update.properties).toHaveProperty("figures");
       expect(description.relationships.map(({ field, target }) => ({ field, target }))).toEqual(
-        expect.arrayContaining([
-          { field: "figures[].imageId", target: "media" },
-          { field: "figures[].imageDarkId", target: "media" },
-        ]),
+        expect.arrayContaining([{ field: "figures", target: "media" }]),
       );
       expect(description.notes.join(" ")).toContain("![](figure:");
     },
