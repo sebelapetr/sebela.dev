@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Experience, Technology } from "@sebela/api-client";
+import type { Experience, Technology, Topic } from "@sebela/api-client";
 
 import { toExperienceSnapshot } from "./experience-snapshot";
 
@@ -54,10 +54,23 @@ function technology(overrides: Partial<Technology> = {}): Technology {
   };
 }
 
+function topic(overrides: Partial<Topic> = {}): Topic {
+  return {
+    id: "9f0a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c",
+    slug: "fictional-topic",
+    name: "Fictional Topic",
+    position: 0,
+    group: "engineering_focus",
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    ...overrides,
+  };
+}
+
 describe("toExperienceSnapshot", () => {
   it("counts the whole years of the career, not of one technology", () => {
     const snapshot = toExperienceSnapshot(
-      { careerStartedOn: "2018-03-01", experiences: [], technologies: [] },
+      { careerStartedOn: "2018-03-01", experiences: [], technologies: [], engineeringFocus: [] },
       TODAY,
     );
 
@@ -66,7 +79,7 @@ describe("toExperienceSnapshot", () => {
 
   it("states no years without a career start", () => {
     const snapshot = toExperienceSnapshot(
-      { careerStartedOn: null, experiences: [], technologies: [] },
+      { careerStartedOn: null, experiences: [], technologies: [], engineeringFocus: [] },
       TODAY,
     );
 
@@ -88,6 +101,7 @@ describe("toExperienceSnapshot", () => {
           }),
         ],
         technologies: [],
+        engineeringFocus: [],
       },
       TODAY,
     );
@@ -119,6 +133,7 @@ describe("toExperienceSnapshot", () => {
           technology({ slug: "evals", name: "Evals", group: "ai_engineering_focus" }),
           technology({ slug: "python", name: "Python", tier: "secondary", group: null }),
         ],
+        engineeringFocus: [],
       },
       TODAY,
     );
@@ -129,7 +144,27 @@ describe("toExperienceSnapshot", () => {
 
   it("is empty but present without any experience or technology", () => {
     expect(
-      toExperienceSnapshot({ careerStartedOn: null, experiences: [], technologies: [] }, TODAY),
-    ).toEqual({ years: null, current: [], core: [], aiFocus: [] });
+      toExperienceSnapshot(
+        { careerStartedOn: null, experiences: [], technologies: [], engineeringFocus: [] },
+        TODAY,
+      ),
+    ).toEqual({ years: null, current: [], core: [], aiFocus: [], engineeringFocus: [] });
+  });
+
+  it("names the engineering focus topics in the order they are given", () => {
+    const snapshot = toExperienceSnapshot(
+      {
+        careerStartedOn: null,
+        experiences: [],
+        technologies: [],
+        engineeringFocus: [
+          topic({ slug: "api-design", name: "API Design" }),
+          topic({ slug: "rag", name: "RAG", position: 1 }),
+        ],
+      },
+      TODAY,
+    );
+
+    expect(snapshot.engineeringFocus).toEqual(["API Design", "RAG"]);
   });
 });
