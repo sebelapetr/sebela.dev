@@ -29,6 +29,7 @@ import {
   roadmapPageMetadata as buildRoadmapPageMetadata,
   type RoadmapPageFacts,
 } from "./data/roadmap-page";
+import { caseStudyPaths, discoveredCaseStudies } from "./data/case-study-discovery";
 import { discoveryResult, roadmapPaths, type DiscoveryResult } from "./data/roadmap-discovery";
 import { siteOrigin } from "./data/site-origin";
 import {
@@ -99,14 +100,17 @@ async function readDiscovery(): Promise<DiscoveryResult> {
 }
 
 /**
- * The sitemap of the indexed pages and every AI Roadmap page; 404 or 503 while the profile or the
+ * The sitemap of the indexed pages, every case study's page and every AI Roadmap page; 404 or 503 while the profile or the
  * roadmap is missing or unreadable, never a sitemap with pages left out.
  */
 export async function sitemapResponse(): Promise<Response> {
   const result = await readDiscovery();
   const origin = siteOrigin();
-  return profileTextResponse(result, "application/xml; charset=utf-8", ({ roadmap }) =>
-    sitemapXml(origin, roadmapPaths(roadmap)),
+  return profileTextResponse(result, "application/xml; charset=utf-8", ({ profile, roadmap }) =>
+    sitemapXml(origin, [
+      ...caseStudyPaths(discoveredCaseStudies(profile)),
+      ...roadmapPaths(roadmap),
+    ]),
   );
 }
 
