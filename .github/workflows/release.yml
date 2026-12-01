@@ -164,7 +164,7 @@ jobs:
       # sign-in to GHCR lasts: the attestations are pushed to the registry beside the image.
       - name: SBOM of api
         if: ${{ fromJSON(steps.publish.outputs.digests).api }}
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ghcr.io/sebelapetr/sebela-api@${{ fromJSON(steps.publish.outputs.digests).api }}
           format: spdx-json
@@ -191,7 +191,7 @@ jobs:
           create-storage-record: false
       - name: SBOM of web
         if: ${{ fromJSON(steps.publish.outputs.digests).web }}
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ghcr.io/sebelapetr/sebela-web@${{ fromJSON(steps.publish.outputs.digests).web }}
           format: spdx-json
@@ -218,7 +218,7 @@ jobs:
           create-storage-record: false
       - name: SBOM of mcp-admin
         if: ${{ fromJSON(steps.publish.outputs.digests)['mcp-admin'] }}
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ghcr.io/sebelapetr/sebela-mcp-admin@${{ fromJSON(steps.publish.outputs.digests)['mcp-admin'] }}
           format: spdx-json
@@ -245,7 +245,7 @@ jobs:
           create-storage-record: false
       - name: SBOM of ai-service
         if: ${{ fromJSON(steps.publish.outputs.digests)['ai-service'] }}
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ghcr.io/sebelapetr/sebela-ai-service@${{ fromJSON(steps.publish.outputs.digests)['ai-service'] }}
           format: spdx-json
