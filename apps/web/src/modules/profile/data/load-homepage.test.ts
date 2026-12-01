@@ -10,6 +10,7 @@ import {
   type Project,
   type Service,
   type Technology,
+  type Topic,
 } from "@sebela/api-client";
 
 import { loadHomepage } from "./load-homepage";
@@ -120,6 +121,19 @@ function experience(overrides: Partial<Experience> = {}): Experience {
   };
 }
 
+function topic(overrides: Partial<Topic> = {}): Topic {
+  return {
+    id: "6d7e8f9a-0b1c-4d2e-8f3a-4b5c6d7e8f9a",
+    slug: "fictional-topic",
+    name: "Fictional Topic",
+    position: 0,
+    group: "engineering_focus",
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    ...overrides,
+  };
+}
+
 function technology(overrides: Partial<Technology> = {}): Technology {
   return {
     id: "8e3f5a7b-9c1d-4e4f-8a2b-3c5d7e9f1a43",
@@ -211,6 +225,7 @@ const LISTS = [
   "/v1/explorations",
   "/v1/services",
   "/v1/roadmap/current",
+  "/v1/topics",
 ] as const;
 
 /** What a list route answers when a test does not say: nothing published. */
@@ -271,6 +286,7 @@ describe("loadHomepage", () => {
         experiences: [],
         projects: [],
         technologies: [],
+        engineeringFocus: [],
         currentFocus: [],
         explorations: [],
         services: [],
@@ -469,9 +485,16 @@ describe("loadHomepage", () => {
         exploration({ slug: "ended", endedOn: "2026-03-01" }),
       ];
       const services = [service({ slug: "one" }), service({ slug: "two", position: 1 })];
+      const engineeringFocus = [topic({ slug: "api-design" }), topic({ slug: "rag", position: 2 })];
       const { client } = clientWith({
         "/v1/person": () => json(person({ photoId: null, careerStartedOn: "2018-03-01" })),
         "/v1/technologies": () => json(technologies),
+        "/v1/topics": () =>
+          json([
+            engineeringFocus[0],
+            topic({ slug: "tool-use", group: null, position: 1 }),
+            engineeringFocus[1],
+          ]),
         "/v1/current-focus": () => json(currentFocus),
         "/v1/explorations": () => json(explorations),
         "/v1/services": () => json(services),
@@ -482,6 +505,7 @@ describe("loadHomepage", () => {
 
       expect(result.profile.careerStartedOn).toBe("2018-03-01");
       expect(result.profile.technologies).toEqual(technologies);
+      expect(result.profile.engineeringFocus).toEqual(engineeringFocus);
       expect(result.profile.currentFocus).toEqual(currentFocus);
       expect(result.profile.explorations).toEqual(explorations);
       expect(result.profile.services).toEqual(services);

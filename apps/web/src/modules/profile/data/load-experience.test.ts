@@ -9,6 +9,7 @@ import {
   type Person,
   type Technology,
   type Testimonial,
+  type Topic,
 } from "@sebela/api-client";
 
 import { loadExperience } from "./load-experience";
@@ -154,13 +155,26 @@ function education(slug: string): Education {
   };
 }
 
+function topic(slug: string, group: Topic["group"], position: number): Topic {
+  return {
+    id: "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+    slug,
+    name: `Fictional ${slug}`,
+    position,
+    group,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
 type Route = (request: Request) => Response | Promise<Response>;
 
-/** Routes most tests do not care about: no explorations, technologies or education. */
+/** Routes most tests do not care about: no explorations, technologies, education or topics. */
 const QUIET_ROUTES: Record<string, Route> = {
   "/v1/explorations": () => json([]),
   "/v1/technologies": () => json([]),
   "/v1/education": () => json([]),
+  "/v1/topics": () => json([]),
 };
 
 const isMediaRead = (request: Request) => new URL(request.url).pathname.startsWith("/v1/media/");
@@ -194,12 +208,17 @@ describe("loadExperience", () => {
     const explorations = [exploration("local-agent"), exploration("memory-graph")];
     const technologies = [technology("typescript"), technology("react")];
     const educations = [education("workshop"), education("degree")];
+    const focus = [
+      topic("api-design", "engineering_focus", 0),
+      topic("rag", "engineering_focus", 2),
+    ];
     const { client } = clientWith({
       "/v1/person": () => json(person()),
       "/v1/experiences": () => json(twoExperiences),
       "/v1/explorations": () => json(explorations),
       "/v1/technologies": () => json(technologies),
       "/v1/education": () => json(educations),
+      "/v1/topics": () => json([focus[0], topic("tool-use", null, 1), focus[1]]),
     });
 
     expect(await loadExperience(client, OPTIONS)).toEqual({
@@ -212,6 +231,7 @@ describe("loadExperience", () => {
         explorations,
         technologies,
         education: educations,
+        engineeringFocus: focus,
         logos: new Map(),
         authorPhotos: new Map(),
         cvPdf: null,
@@ -273,15 +293,16 @@ describe("loadExperience", () => {
     expect(result.status === "ready" && result.content.careerStartedOn).toBeNull();
   });
 
-  it("is ready without explorations, technologies or education", async () => {
+  it("is ready without explorations, technologies, education or an engineering focus", async () => {
     const { client } = clientWith({
       "/v1/person": () => json(person()),
       "/v1/experiences": () => json(twoExperiences),
+      "/v1/topics": () => json([topic("tool-use", null, 0)]),
     });
 
     expect(await loadExperience(client, OPTIONS)).toMatchObject({
       status: "ready",
-      content: { explorations: [], technologies: [], education: [] },
+      content: { explorations: [], technologies: [], education: [], engineeringFocus: [] },
     });
   });
 
@@ -301,6 +322,7 @@ describe("loadExperience", () => {
       ["GET", "/v1/explorations"],
       ["GET", "/v1/person"],
       ["GET", "/v1/technologies"],
+      ["GET", "/v1/topics"],
     ]);
     for (const request of requests) {
       expect(request.headers.get("Authorization")).toBeNull();
@@ -350,7 +372,7 @@ describe("loadExperience", () => {
     },
   );
 
-  describe.each(["/v1/explorations", "/v1/technologies", "/v1/education"])(
+  describe.each(["/v1/explorations", "/v1/technologies", "/v1/education", "/v1/topics"])(
     "when %s cannot be read",
     (path) => {
       it.each(failures)(
@@ -383,6 +405,7 @@ describe("loadExperience", () => {
       "/v1/explorations": hang,
       "/v1/technologies": hang,
       "/v1/education": hang,
+      "/v1/topics": hang,
     });
 
     expect(await loadExperience(client, { ...OPTIONS, timeoutMs: 20 })).toEqual({
