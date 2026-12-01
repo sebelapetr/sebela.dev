@@ -65,6 +65,7 @@ function exploration(overrides: Partial<Exploration> = {}): Exploration {
         slug: "rag",
         name: "RAG",
         position: 0,
+        group: null,
         createdAt: STAMP,
         updatedAt: STAMP,
       },
