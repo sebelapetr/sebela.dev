@@ -50,7 +50,6 @@ from sebela_api_client.models.exploration import Exploration
 from sebela_api_client.models.learning_time_area import LearningTimeArea
 from sebela_api_client.models.learning_time_event import LearningTimeEvent
 from sebela_api_client.models.learning_time_resource import LearningTimeResource
-from sebela_api_client.models.markdown_block import MarkdownBlock
 from sebela_api_client.models.person import Person
 from sebela_api_client.models.project import Project
 from sebela_api_client.models.roadmap import Roadmap
@@ -566,15 +565,122 @@ def _experience(experience: Experience) -> PublicExperience:
     )
 
 
-def _case_study_body(study: CaseStudy) -> str:
-    """The prose of a case study's Markdown blocks, joined as the Markdown body they replaced.
+def _number(value: float) -> str:
+    """A number as JavaScript's `String(value)` writes it: `90`, not `90.0`."""
+    return str(int(value)) if float(value).is_integer() else repr(float(value))
 
-    The other block types (figures, diagrams, metrics and the like) are not read yet, so the
-    model's input is the same text it read before case studies were composed of blocks.
+
+def _with_unit(value: float, unit: str | None) -> str:
+    return _number(value) if unit is None else f"{_number(value)} {unit}"
+
+
+def _suffix(value: str | None, before: str, after: str = "") -> str:
+    return "" if value is None else f"{before}{value}{after}"
+
+
+def _planned(value: bool | None) -> str:
+    return " (planned)" if value is True else ""
+
+
+def _own_text(kind: str, props: dict[str, Any]) -> list[str]:
+    """The lines of a block's own text, after its common props (`contentBlocksText`'s rules)."""
+    if kind in ("markdown", "callout"):
+        return [props["text"]]
+    if kind == "figure":
+        return [props["alt"], props["caption"]]
+    if kind in ("diagram", "code"):
+        source = props["mermaid"] if kind == "diagram" else props["code"]
+        caption = props.get("caption")
+        return [source] if caption is None else [caption, source]
+    if kind == "metrics":
+        return [
+            f"{item['value']} {item['label']}{_suffix(item.get('detail'), ' (', ')')}"
+            for item in props["items"]
+        ]
+    if kind == "comparison":
+        left, right = props["left"], props["right"]
+
+        def side(each: dict[str, Any]) -> str:
+            return f"{each['label']}{_suffix(each.get('tag'), ' (', ')')}"
+
+        return [
+            f"{side(left)} vs {side(right)}",
+            *(
+                f"{row['aspect']}: {left['label']}: {row['left']}; {right['label']}: {row['right']}"
+                for row in props["rows"]
+            ),
+        ]
+    if kind == "pipeline":
+        labels = {step["id"]: step["label"] for step in props["steps"]}
+        lines = [
+            f"{step['label']}: {step['does']}{_suffix(step.get('output'), ' → ')}"
+            for step in props["steps"]
+        ]
+        example = props.get("example")
+        if example is not None:
+            lines.append(f"{example['label']}: {example['input']}")
+        for scenario in props.get("scenarios") or []:
+            lines.append(f"{scenario['label']}: {scenario['input']}")
+            lines.extend(
+                f"{labels.get(step['stage'], step['stage'])}: {step['verdict']}. {step['text']}"
+                for step in scenario["steps"]
+            )
+            outcome = scenario["outcome"]
+            lines.append(f"Outcome: {outcome['verdict']}. {outcome['text']}")
+        if props.get("note") is not None:
+            lines.append(props["note"])
+        return lines
+    if kind == "architecture":
+        names = {node["id"]: node["label"] for node in props["nodes"]}
+        lines = [
+            f"{node['label']}{_suffix(node.get('sub'), ' (', ')')}{_planned(node.get('planned'))}"
+            f"{_suffix(node.get('eyebrow'), ': ')}{_suffix(node.get('details'), ': ')}"
+            for node in props["nodes"]
+        ]
+        lines.extend(
+            f"{names.get(edge['from'], edge['from'])} {'↔' if edge.get('both') is True else '→'} "
+            f"{names.get(edge['to'], edge['to'])}{_planned(edge.get('planned'))}"
+            f"{_suffix(edge.get('label'), ': ')}"
+            for edge in props["edges"]
+        )
+        lines.extend(f"{path['label']}: {path['caption']}" for path in props.get("paths") or [])
+        return lines
+    if kind == "chart":
+        unit = props.get("unit")
+        lines = [
+            f"{bar['label']}: {_with_unit(bar['value'], unit)}"
+            f"{' (accepted)' if bar.get('accepted') is True else ''}"
+            for bar in props["series"]
+        ]
+        threshold = props.get("threshold")
+        if threshold is not None:
+            lines.append(f"{threshold['label']}: {_with_unit(threshold['value'], unit)}")
+        lines.extend(
+            f"{gate['label']}: {gate['threshold']}, {'met' if gate['met'] else 'not met'}"
+            for gate in props.get("gates") or []
+        )
+        if props.get("note") is not None:
+            lines.append(props["note"])
+        return lines
+    return []
+
+
+def _case_study_body(study: CaseStudy) -> str:
+    """The text of every block of a case study, as search reads it.
+
+    Mirrors `contentBlocksText` in `@sebela/contracts`, held to the same shared cases
+    (`text-cases.json`): per block its eyebrow, heading and intro, then the text of its props, one
+    per line, blocks a blank line apart. A case study of Markdown blocks reads as the Markdown body
+    it replaced, so the eval fixtures' model input is unchanged.
     """
-    return "\n\n".join(
-        block.props.text for block in study.blocks if isinstance(block, MarkdownBlock)
-    )
+    texts: list[str] = []
+    for block in study.blocks:
+        data = block.to_dict()
+        props: dict[str, Any] = data["props"]
+        common = [props.get(key) for key in ("eyebrow", "heading", "intro")]
+        lines = [line for line in common if line is not None]
+        texts.append("\n".join([*lines, *_own_text(str(data["type"]), props)]))
+    return "\n\n".join(texts)
 
 
 def _project(project: Project) -> PublicProject:

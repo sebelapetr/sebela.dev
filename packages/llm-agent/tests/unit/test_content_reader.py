@@ -837,9 +837,17 @@ TEXT_CASES: list[dict[str, Any]] = json.loads(
 )
 
 
+def _as_read(block: dict[str, Any]) -> dict[str, Any]:
+    """A block as the API returns it: a figure always carries `imageDarkId`."""
+    if block["type"] != "figure":
+        return block
+    return {**block, "props": {"imageDarkId": None, **block["props"]}}
+
+
 @pytest.mark.parametrize("case", TEXT_CASES, ids=[case["name"] for case in TEXT_CASES])
 async def test_a_case_study_reads_as_the_text_search_reads(case: dict[str, Any]) -> None:
-    project = {**PROJECT_JSON, "caseStudy": {**PROJECT_JSON["caseStudy"], "blocks": case["blocks"]}}
+    blocks = [_as_read(block) for block in case["blocks"]]
+    project = {**PROJECT_JSON, "caseStudy": {**PROJECT_JSON["caseStudy"], "blocks": blocks}}
     path = "/v1/projects/support-answer-engine"
     async with ApiContentReader(BASE_URL, transport=routes([], **{path: (200, project)})) as reader:
         read = await reader.read_project("support-answer-engine")
