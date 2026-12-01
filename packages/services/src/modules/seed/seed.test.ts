@@ -868,10 +868,15 @@ describe("seed service", () => {
       await load(fixture());
       await profile.updatePerson({ headline: "Edited by hand" });
       await profile.createTopic({ slug: "evals", name: "Evals", position: 5 });
-      await profile.createCaseStudy("rate-sheet", { role: "Analyst", body: "Written by hand." });
+      await profile.createCaseStudy("rate-sheet", {
+        role: "Analyst",
+        body: "Written by hand.",
+        figures: [],
+      });
       await profile.createExplorationCaseStudy("rag-notes", {
         role: "Reader",
         body: "Written by hand.",
+        figures: [],
       });
 
       await load(fixture());

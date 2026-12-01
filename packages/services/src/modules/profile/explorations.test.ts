@@ -24,6 +24,8 @@ const agentLab: ExplorationCreate = {
   position: 1,
   technologies: ["typescript", "postgres"],
   topics: ["agents", "rag"],
+  selectedForHomepage: false,
+  homepagePosition: null,
 };
 
 const vectorNotes: ExplorationCreate = {
@@ -37,6 +39,16 @@ const vectorNotes: ExplorationCreate = {
   technologies: [],
   topics: [],
 };
+
+async function refusal(operation: Promise<unknown>) {
+  const error = await operation.then(
+    () => null,
+    (reason: unknown) => reason,
+  );
+  expect(error).toBeInstanceOf(DomainError);
+  const { code, fields } = error as DomainError;
+  return { code, paths: fields?.map(({ path }) => path) };
+}
 
 describe("exploration service", () => {
   let database: TemporaryDatabase;
@@ -207,6 +219,50 @@ describe("exploration service", () => {
     await expect(profile.getExploration("agent-lab")).resolves.toMatchObject({
       technologies: [{ slug: "typescript" }, { slug: "postgres" }],
       topics: [{ slug: "agents" }, { slug: "rag" }],
+    });
+  });
+
+  it("selects a built or tested exploration for the homepage at a shared position", async () => {
+    const created = await profile.createExploration({
+      ...agentLab,
+      status: "built",
+      selectedForHomepage: true,
+      homepagePosition: 2,
+    });
+    expect(created).toMatchObject({ selectedForHomepage: true, homepagePosition: 2 });
+
+    const moved = await profile.updateExploration("agent-lab", {
+      status: "tested",
+      homepagePosition: 0,
+    });
+    expect(moved).toMatchObject({
+      status: "tested",
+      selectedForHomepage: true,
+      homepagePosition: 0,
+    });
+  });
+
+  it("refuses to select a designed exploration, naming the field", async () => {
+    const designed = refusal(
+      profile.createExploration({ ...vectorNotes, selectedForHomepage: true }),
+    );
+    await expect(designed).resolves.toEqual({
+      code: "validation_failed",
+      paths: ["selectedForHomepage"],
+    });
+
+    await profile.createExploration(vectorNotes);
+    await expect(
+      refusal(profile.updateExploration("vector-notes", { selectedForHomepage: true })),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["selectedForHomepage"] });
+
+    await profile.createExploration({ ...agentLab, selectedForHomepage: true });
+    await expect(
+      refusal(profile.updateExploration("agent-lab", { status: "designed" })),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["selectedForHomepage"] });
+    await expect(profile.getExploration("agent-lab")).resolves.toMatchObject({
+      status: "tested",
+      selectedForHomepage: true,
     });
   });
 

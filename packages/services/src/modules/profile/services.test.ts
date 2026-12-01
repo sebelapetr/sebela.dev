@@ -78,6 +78,7 @@ describe("service service", () => {
         endedOn: null,
         links: [],
         selectedForHomepage: false,
+        homepagePosition: null,
         position,
         technologies: [],
         coverId: null,
@@ -95,6 +96,8 @@ describe("service service", () => {
         position,
         technologies: [],
         topics: [],
+        selectedForHomepage: false,
+        homepagePosition: null,
       });
     }
   });

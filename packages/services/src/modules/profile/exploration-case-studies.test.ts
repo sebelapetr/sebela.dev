@@ -15,6 +15,7 @@ import { createProfileService, type ProfileService } from "./index.js";
 const narrative = {
   role: "Sole builder of a fictional weekend prototype.",
   body: "## Question\n\nCan a **fictional** agent plan its own evaluation loop?",
+  figures: [],
 };
 
 const exploration = (slug: string, position: number): ExplorationCreate => ({
@@ -28,6 +29,8 @@ const exploration = (slug: string, position: number): ExplorationCreate => ({
   position,
   technologies: [],
   topics: [],
+  selectedForHomepage: false,
+  homepagePosition: null,
 });
 
 describe("exploration case-study service", () => {

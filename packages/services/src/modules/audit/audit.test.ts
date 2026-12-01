@@ -189,8 +189,10 @@ describe("the audit service", () => {
       position: 0,
       technologies: [],
       topics: [],
+      selectedForHomepage: false,
+      homepagePosition: null,
     });
-    const narrative = { role: "Sole builder", body: "A **fictional** case study." };
+    const narrative = { role: "Sole builder", body: "A **fictional** case study.", figures: [] };
 
     const created = await services.audit.write(
       write({

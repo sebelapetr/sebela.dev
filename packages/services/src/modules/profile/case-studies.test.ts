@@ -10,6 +10,7 @@ import { createProfileService, type ProfileService } from "./index.js";
 const narrative = {
   role: "Lead engineer of a fictional team of four.",
   body: "## Context\n\nA **fictional** dispatcher planned routes by hand.",
+  figures: [],
 };
 
 describe("case-study service", () => {
@@ -29,6 +30,7 @@ describe("case-study service", () => {
     endedOn: null,
     links: [],
     selectedForHomepage: true,
+    homepagePosition: null,
     position,
     technologies: [],
     coverId: null,

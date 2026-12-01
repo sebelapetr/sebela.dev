@@ -25,6 +25,7 @@ const routing: ProjectCreate = {
   endedOn: "2022-09-30",
   links: [{ label: "Product page", url: "https://example.com/routing" }],
   selectedForHomepage: true,
+  homepagePosition: null,
   position: 1,
   technologies: ["typescript", "postgres"],
   coverId: null,
@@ -118,6 +119,16 @@ describe("project service", () => {
     expect(created).toMatchObject(fields);
     expect(created.technologies.map((technology) => technology.slug)).toEqual(technologies);
     await expect(profile.getProject("routing-engine")).resolves.toEqual(created);
+  });
+
+  it("keeps a project's homepage position and clears it", async () => {
+    await profile.createProject({ ...routing, homepagePosition: 1 });
+    await expect(profile.getProject("routing-engine")).resolves.toMatchObject({
+      homepagePosition: 1,
+    });
+
+    const cleared = await profile.updateProject("routing-engine", { homepagePosition: null });
+    expect(cleared.homepagePosition).toBeNull();
   });
 
   it("lists projects by experience order, then by position", async () => {
