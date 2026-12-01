@@ -1,6 +1,7 @@
 // llms.txt (https://llmstxt.org): the profile as Markdown for language models — who the person is,
 // the site's pages and the experience, services, independent R&D and contact the API supplies, each
-// linked to its stable anchor on the configured origin, and the AI Engineering Roadmap's pages with
+// linked to its stable anchor on the configured origin, every case study's own page (an
+// exploration's with its stored status, never stronger), and the AI Engineering Roadmap's pages with
 // its areas, modules and books. Text from the API is written as plain words
 // on one line with Markdown's link characters escaped, so it can never add a heading, a list item
 // or a link of its own. Nothing is listed that the site does not show: no chat and no
@@ -8,6 +9,7 @@
 import {
   anchorHref,
   bookshelfHref,
+  caseStudyHref,
   cvPdfRoutes,
   explorationStatusText,
   formatDate,
@@ -18,6 +20,7 @@ import {
   routes,
 } from "../../_shared";
 import type { HomepageProfile } from "../../profile";
+import { discoveredCaseStudies } from "./case-study-discovery";
 import type { RoadmapDiscovery } from "./roadmap-discovery";
 
 /** The longest summary of one item. */
@@ -117,6 +120,20 @@ export function llmsTxt(
     );
   });
 
+  const caseStudies = discoveredCaseStudies(profile).map((caseStudy) => {
+    const status = caseStudy.status === null ? null : explorationStatusText(caseStudy.status);
+    return item(
+      caseStudy.name,
+      at(caseStudyHref(caseStudy)),
+      sentences(
+        status === null
+          ? "Project"
+          : `Exploration, ${status.label.toLowerCase()} (${status.meaning.toLowerCase()})`,
+        caseStudy.summary,
+      ),
+    );
+  });
+
   const roadmapPages = [
     item(
       "AI Engineering Roadmap",
@@ -178,6 +195,7 @@ export function llmsTxt(
     ...section("Experience", experiences),
     ...section("Services", services),
     ...section("Independent R&D", explorations),
+    ...section("Case studies", caseStudies),
     ...section("AI Engineering Roadmap", roadmapPages),
     ...section("Learning areas", areas),
     ...section("Bookshelf", books),
