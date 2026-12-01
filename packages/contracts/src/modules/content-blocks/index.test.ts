@@ -542,15 +542,19 @@ describe("ContentBlockSchema", () => {
       ["a repeated node", { nodes: [nodes[0], ...nodes] }, ["props", "nodes"]],
       [
         "an edge to an unknown node",
-        { edges: [{ from: "web", to: "cache" }] },
+        { edges: [{ from: "web", to: "cache" }], paths: undefined },
         ["props", "edges", 0, "to"],
       ],
       [
         "an edge from an unknown node",
-        { edges: [{ from: "cdn", to: "web" }] },
+        { edges: [{ from: "cdn", to: "web" }], paths: undefined },
         ["props", "edges", 0, "from"],
       ],
-      ["an edge to itself", { edges: [{ from: "api", to: "api" }] }, ["props", "edges", 0, "to"]],
+      [
+        "an edge to itself",
+        { edges: [{ from: "api", to: "api" }], paths: undefined },
+        ["props", "edges", 0, "to"],
+      ],
       [
         "a path through an unknown node",
         { paths: [{ ...path, nodes: ["web", "cache"] }] },

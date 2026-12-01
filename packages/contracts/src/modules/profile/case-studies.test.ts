@@ -29,7 +29,7 @@ const blocks = [
       caption: "Routes the fictional planner proposed for one morning.",
     },
   },
-  { type: "callout", props: { tone: "insight", title: null, text: "Plan first." } },
+  { type: "callout", props: { heading: "Lesson", tone: "result", text: "Plan first." } },
 ];
 
 const narrative = { role: "Lead engineer of a fictional team of four.", blocks };

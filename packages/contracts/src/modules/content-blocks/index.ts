@@ -1,17 +1,24 @@
 // The content-block contract: an ordered list of typed blocks a long-form page is composed of.
 //
-// A block is `{ type, props }`; each type has its own strict props. Every text is plain text or
-// Markdown rendered without HTML; no prop is an address, so a block never loads anything from
-// outside the site. Images are uploaded media named by identifier. Case studies use it today;
-// content pages reuse it later.
+// A block is `{ type, props }`; each type has its own strict props, and every type may carry an
+// optional eyebrow, heading and intro. Plain-text props refuse HTML; Markdown is rendered without
+// HTML; code is shown, never run. No prop is an address, so a block never loads anything from
+// outside the site. Images are uploaded media named by identifier. Content is data; the website
+// owns how a block looks and behaves. Case studies use it today; content pages reuse it later.
 import { z } from "zod";
 
 /** Trimmed, non-empty text of at most `max` characters. */
 const text = (max: number) => z.string().trim().min(1).max(max);
 
-/** Optional trimmed text: `null` (the default) when there is none. */
-const optionalText = (max: number, description: string) =>
-  text(max).nullable().default(null).meta({ description });
+// An HTML tag, comment or declaration: `<` followed by a letter, `/`, `!` or `?`. A comparison
+// such as `a < b` or `<=` stays plain text.
+const HTML_TAG = /(?<!<)<[a-z/!?]/i;
+
+/** Plain text: trimmed, non-empty, at most `max` characters and without HTML. */
+const plain = (max: number, description: string) =>
+  text(max)
+    .refine((value) => !HTML_TAG.test(value), { message: "HTML is not allowed; write plain text." })
+    .meta({ description });
 
 const KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -24,9 +31,6 @@ const key = (description: string) =>
     .regex(KEY_PATTERN, "Use lower-case words joined by hyphens.")
     .meta({ description });
 
-const titleField = optionalText(200, "A short heading shown above the block, or `null`.");
-const captionField = optionalText(1000, "A visible caption under the block, or `null`.");
-
 // Markdown image syntax, inline (`![alt](…)`) or by reference (`![alt][ref]`).
 const MARKDOWN_IMAGE = /!\[[^\]]*\]\s*[([]/;
 const USE_FIGURE = "Show images with a figure block; Markdown images are not shown.";
@@ -37,32 +41,55 @@ const markdownText = (max: number, description: string) =>
     .refine((value) => !MARKDOWN_IMAGE.test(value), { message: USE_FIGURE })
     .meta({ description });
 
-const MarkdownPropsSchema = z
-  .strictObject({
-    text: markdownText(
-      50000,
-      "Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is shown " +
-        "as text, never rendered, and images are not allowed: use a figure block.",
-    ),
-  })
-  .meta({ id: "MarkdownBlockProps" });
+/** The optional eyebrow, heading and intro every block type may carry. */
+const common = {
+  eyebrow: plain(100, "A short label above the heading, for example `Step two`.").optional(),
+  heading: plain(200, "The block's heading.").optional(),
+  intro: plain(1000, "A sentence or two under the heading.").optional(),
+};
 
-const FigurePropsSchema = z
-  .strictObject({
-    imageId: z.uuid().meta({ description: "The identifier of the uploaded image." }),
-    imageDarkId: z
-      .uuid()
-      .nullable()
-      .default(null)
-      .meta({
-        description:
-          "The identifier of an uploaded image shown instead in the dark theme, or `null` to show " +
-          "the same image in both themes.",
-      }),
-    alt: text(500).meta({ description: "What the image shows, for readers who cannot see it." }),
-    caption: text(1000).meta({ description: "The visible caption under the image. Plain text." }),
-  })
-  .meta({ id: "FigureBlockProps" });
+const caption = plain(1000, "A visible caption under the block.").optional();
+
+/** A strict props object with the common props. */
+const props = <S extends z.core.$ZodLooseShape>(id: string, shape: S) =>
+  z.strictObject({ ...common, ...shape }).meta({ id });
+
+const flag = (description: string) => z.boolean().optional().meta({ description });
+
+/** Records `message` at `path` for every repeated `id`. */
+function uniqueIds(
+  items: readonly { id: string }[],
+  context: z.core.$RefinementCtx,
+  path: PropertyKey[],
+  message: string,
+) {
+  if (new Set(items.map((item) => item.id)).size !== items.length) {
+    context.addIssue({ code: "custom", path, message });
+  }
+}
+
+const MarkdownPropsSchema = props("MarkdownBlockProps", {
+  text: markdownText(
+    50000,
+    "Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is shown " +
+      "as text, never rendered, and images are not allowed: use a figure block.",
+  ),
+});
+
+const FigurePropsSchema = props("FigureBlockProps", {
+  imageId: z.uuid().meta({ description: "The identifier of the uploaded image." }),
+  imageDarkId: z
+    .uuid()
+    .nullable()
+    .default(null)
+    .meta({
+      description:
+        "The identifier of an uploaded image shown instead in the dark theme, or `null` to show " +
+        "the same image in both themes.",
+    }),
+  alt: plain(500, "What the image shows, for readers who cannot see it."),
+  caption: plain(1000, "The visible caption under the image."),
+});
 
 /** The Mermaid diagram types a diagram block may draw; the first line names one. */
 const MERMAID_TYPES = [
@@ -96,7 +123,7 @@ const MERMAID_REFUSED: readonly [RegExp, string][] = [
   [/javascript:/i, "Addresses are not allowed."],
   [/url\s*\(/i, "CSS addresses are not allowed."],
   [/@import/i, "Stylesheet imports are not allowed."],
-  [/(?<!<)<[a-z/!?]/i, "HTML is not allowed."],
+  [HTML_TAG, "HTML is not allowed."],
 ];
 
 function checkMermaid(source: string, context: z.core.$RefinementCtx) {
@@ -116,67 +143,190 @@ function checkMermaid(source: string, context: z.core.$RefinementCtx) {
   }
 }
 
-const DiagramPropsSchema = z
-  .strictObject({
-    source: text(10000)
-      .superRefine(checkMermaid)
-      .meta({
-        description:
-          "Mermaid source; the first line names the diagram type, for example `flowchart LR`. " +
-          `Allowed types: ${MERMAID_TYPES.join(", ")}. No directives, interactions, addresses, ` +
-          "node metadata or HTML.",
-      }),
-    description: text(2000).meta({
-      description: "The text alternative: what the diagram shows, for readers who cannot see it.",
+const DiagramPropsSchema = props("DiagramBlockProps", {
+  mermaid: text(10000)
+    .superRefine(checkMermaid)
+    .meta({
+      description:
+        "Mermaid source; the first line names the diagram type, for example `flowchart LR`. " +
+        `Allowed types: ${MERMAID_TYPES.join(", ")}. No directives, interactions, addresses, ` +
+        "node metadata or HTML. The source is also offered to readers as the text alternative.",
     }),
-    caption: captionField,
-  })
-  .meta({ id: "DiagramBlockProps" });
+  caption,
+});
+
+const CalloutPropsSchema = props("CalloutBlockProps", {
+  tone: z.enum(["note", "warning", "result"]).meta({
+    description: "`note` for context, `warning` for a pitfall, `result` for an outcome or lesson.",
+  }),
+  text: markdownText(2000, "Markdown without images; HTML is shown as text."),
+});
+
+const CodePropsSchema = props("CodeBlockProps", {
+  language: key("The language for highlighting, for example `typescript`."),
+  code: z
+    .string()
+    .max(20000)
+    .refine((value) => value.trim() !== "", { message: "Give the code." })
+    .meta({ description: "The code exactly as written, at most 20,000 characters; never run." }),
+  caption,
+});
 
 const MetricItemSchema = z
   .strictObject({
-    label: text(100).meta({ description: "What is measured, for example `Planning time`." }),
-    value: text(40).meta({
-      description: "The figure as shown, for example `4 min`, `−38 %` or `120`.",
-    }),
-    note: optionalText(200, "A short qualifier under the value, or `null`."),
+    value: plain(
+      40,
+      "The figure as shown, for example `4`, `−38 %` or `120/120`. A number counts up.",
+    ),
+    label: plain(100, "What is measured, for example `Minutes to plan`."),
+    detail: plain(200, "A short qualifier, for example `down from two hours`.").optional(),
   })
   .meta({ id: "MetricItem" });
 
-const MetricsPropsSchema = z
+const MetricsPropsSchema = props("MetricsBlockProps", {
+  items: z.array(MetricItemSchema).min(2).max(4).meta({ description: "Two to four figures." }),
+});
+
+const ComparisonSideSchema = z
   .strictObject({
-    title: titleField,
-    items: z.array(MetricItemSchema).min(1).max(8).meta({ description: "One to eight figures." }),
+    label: plain(100, "The option's name, for example `By hand`."),
+    tag: plain(40, "A short tag beside the name, for example `before`.").optional(),
   })
-  .meta({ id: "MetricsBlockProps" });
+  .meta({ id: "ComparisonSide" });
+
+const ComparisonPropsSchema = props("ComparisonBlockProps", {
+  left: ComparisonSideSchema,
+  right: ComparisonSideSchema,
+  rows: z
+    .array(
+      z
+        .strictObject({
+          aspect: plain(100, "What the row compares, for example `Time`."),
+          left: plain(500, "The left option's side."),
+          right: plain(500, "The right option's side."),
+        })
+        .meta({ id: "ComparisonRow" }),
+    )
+    .min(1)
+    .max(30)
+    .meta({ description: "One to thirty rows." }),
+});
+
+const VerdictSchema = z.enum(["pass", "block", "warn", "info"]).meta({
+  id: "PipelineVerdict",
+  description:
+    "`pass`, `block` (stops the scenario), `warn` or `info`; shown with an icon and a label.",
+});
 
 const PipelineStepSchema = z
   .strictObject({
-    label: text(100).meta({ description: "The step's name." }),
-    description: optionalText(500, "What happens in the step, or `null`."),
+    id: key("The step's name within the pipeline, which scenarios refer to."),
+    label: plain(100, "The step's visible name."),
+    does: plain(500, "What the step does."),
+    output: plain(300, "What the step hands on.").optional(),
   })
   .meta({ id: "PipelineStep" });
 
-const PipelinePropsSchema = z
+const PipelineScenarioSchema = z
   .strictObject({
-    title: titleField,
+    id: key("The scenario's name within the pipeline."),
+    label: plain(100, "The scenario's visible name, for example `An injection attempt`."),
+    input: plain(1000, "What enters the pipeline."),
     steps: z
-      .array(PipelineStepSchema)
-      .min(2)
+      .array(
+        z
+          .strictObject({
+            stage: key("The `id` of the step this is."),
+            verdict: VerdictSchema,
+            text: plain(500, "What happened at the step."),
+          })
+          .meta({ id: "PipelineScenarioStep" }),
+      )
+      .min(1)
       .max(12)
-      .meta({ description: "Two to twelve steps, in their order." }),
+      .meta({
+        description:
+          "The steps the scenario reaches, in pipeline order. It may stop early; steps it does " +
+          "not reach are shown as not reached.",
+      }),
+    outcome: z
+      .strictObject({ verdict: VerdictSchema, text: plain(500, "How the scenario ends.") })
+      .meta({ id: "PipelineOutcome" }),
   })
-  .meta({ id: "PipelineBlockProps" });
+  .meta({ id: "PipelineScenario" });
+
+const PipelinePropsSchema = props("PipelineBlockProps", {
+  steps: z
+    .array(PipelineStepSchema)
+    .min(2)
+    .max(12)
+    .meta({ description: "Two to twelve steps, in their order; each with its own `id`." }),
+  example: z
+    .strictObject({
+      label: plain(100, "The example's name, for example `Example`."),
+      input: plain(1000, "A sample input."),
+    })
+    .optional()
+    .meta({ id: "PipelineExample" }),
+  scenarios: z
+    .array(PipelineScenarioSchema)
+    .min(1)
+    .max(8)
+    .optional()
+    .meta({ description: "One to eight scenarios a visitor can play step by step." }),
+  note: plain(
+    500,
+    "A visible note, required with scenarios: say that they are illustrative, not a live trace.",
+  ).optional(),
+}).superRefine(({ steps, scenarios, note }, context) => {
+  uniqueIds(steps, context, ["steps"], "Give each step its own id.");
+  if (scenarios === undefined) return;
+  uniqueIds(scenarios, context, ["scenarios"], "Give each scenario its own id.");
+  if (note === undefined) {
+    context.addIssue({
+      code: "custom",
+      path: ["note"],
+      message: "Add a note that says the scenarios are illustrative.",
+    });
+  }
+  const order = new Map(steps.map((step, index) => [step.id, index]));
+  scenarios.forEach((scenario, index) => {
+    let last = -1;
+    scenario.steps.forEach((step, at) => {
+      const position = order.get(step.stage);
+      const path = ["scenarios", index, "steps", at, "stage"];
+      if (position === undefined) {
+        context.addIssue({ code: "custom", path, message: "Name a step of this pipeline." });
+      } else if (position <= last) {
+        context.addIssue({
+          code: "custom",
+          path,
+          message: "Follow the pipeline's order and name each step once.",
+        });
+      } else {
+        last = position;
+      }
+    });
+  });
+});
+
+const coordinate = (description: string) => z.number().min(0).max(1000).meta({ description });
 
 const ArchitectureNodeSchema = z
   .strictObject({
-    id: key("The node's name within the diagram, which edges refer to, for example `api`."),
-    label: text(100).meta({ description: "The visible name of the component." }),
-    layer: z.int().min(0).max(5).meta({
-      description:
-        "The tier the node is drawn in, 0 (the front, for example the client) to 5 (the back).",
-    }),
-    description: optionalText(300, "What the component does, or `null`."),
+    id: key("The node's name within the diagram, which edges and paths refer to, e.g. `api`."),
+    label: plain(100, "The visible name of the component."),
+    sub: plain(100, "A short line under the name, for example the technology.").optional(),
+    eyebrow: plain(100, "A short label above the name.").optional(),
+    kind: z
+      .enum(["surface", "boundary", "service", "store"])
+      .optional()
+      .meta({ description: "What the component is; sets its style." }),
+    x: coordinate("The left edge on a 1000-px-wide canvas, 0 to 1000."),
+    y: coordinate("The top edge, 0 to 1000."),
+    w: z.number().min(40).max(1000).optional().meta({ description: "The width, 40 to 1000 px." }),
+    planned: flag("`true` for a component that is planned, not built; drawn dashed."),
+    details: plain(1000, "What the component does; shown when the node is selected.").optional(),
   })
   .meta({ id: "ArchitectureNode" });
 
@@ -184,148 +334,144 @@ const ArchitectureEdgeSchema = z
   .strictObject({
     from: key("The `id` of the node the connection starts at."),
     to: key("The `id` of the node the connection leads to."),
-    label: optionalText(100, "What flows along the connection, for example `HTTP`, or `null`."),
+    label: plain(100, "What flows along the connection, for example `HTTP`.").optional(),
+    planned: flag("`true` for a planned connection; drawn dashed."),
+    both: flag("`true` when it flows both ways."),
   })
   .meta({ id: "ArchitectureEdge" });
 
-const ArchitecturePropsSchema = z
+const ArchitecturePathSchema = z
   .strictObject({
-    title: titleField,
-    nodes: z
-      .array(ArchitectureNodeSchema)
-      .min(2)
-      .max(30)
-      .meta({ description: "Two to thirty components, each with its own `id`." }),
+    id: key("The path's name within the diagram."),
+    label: plain(100, "The chip's text after `Follow:`, for example `A page view`."),
+    nodes: z.array(key("The `id` of a node.")).min(1).max(30),
     edges: z
-      .array(ArchitectureEdgeSchema)
+      .array(z.tuple([key("The `from` node."), key("The `to` node.")]))
       .max(60)
-      .meta({ description: "Up to sixty connections between two different nodes." }),
+      .meta({ description: "The connections it follows as `[from, to]`, either direction." }),
+    caption: plain(1000, "What the path shows; shown while it is selected."),
   })
-  .superRefine(({ nodes, edges }, context) => {
-    const ids = new Set(nodes.map((node) => node.id));
-    if (ids.size !== nodes.length) {
-      context.addIssue({ code: "custom", path: ["nodes"], message: "Give each node its own id." });
+  .meta({ id: "ArchitecturePath" });
+
+const ArchitecturePropsSchema = props("ArchitectureBlockProps", {
+  nodes: z
+    .array(ArchitectureNodeSchema)
+    .min(2)
+    .max(30)
+    .meta({ description: "Two to thirty components, each with its own `id`." }),
+  edges: z
+    .array(ArchitectureEdgeSchema)
+    .max(60)
+    .meta({ description: "Up to sixty connections between two different nodes." }),
+  paths: z
+    .array(ArchitecturePathSchema)
+    .min(1)
+    .max(8)
+    .optional()
+    .meta({ description: "One to eight paths a visitor can follow through the diagram." }),
+}).superRefine(({ nodes, edges, paths }, context) => {
+  uniqueIds(nodes, context, ["nodes"], "Give each node its own id.");
+  const ids = new Set(nodes.map((node) => node.id));
+  edges.forEach((edge, index) => {
+    for (const end of ["from", "to"] as const) {
+      if (!ids.has(edge[end])) {
+        context.addIssue({
+          code: "custom",
+          path: ["edges", index, end],
+          message: "Name a node of this diagram.",
+        });
+      }
     }
-    edges.forEach((edge, index) => {
-      for (const end of ["from", "to"] as const) {
-        if (!ids.has(edge[end])) {
-          context.addIssue({
-            code: "custom",
-            path: ["edges", index, end],
-            message: "Name a node of this diagram.",
-          });
-        }
-      }
-      if (edge.from === edge.to) {
+    if (edge.from === edge.to) {
+      context.addIssue({
+        code: "custom",
+        path: ["edges", index, "to"],
+        message: "Connect two different nodes.",
+      });
+    }
+  });
+  if (paths === undefined) return;
+  uniqueIds(paths, context, ["paths"], "Give each path its own id.");
+  const declared = new Set(edges.flatMap(({ from, to }) => [`${from} ${to}`, `${to} ${from}`]));
+  paths.forEach((path, index) => {
+    path.nodes.forEach((node, at) => {
+      if (!ids.has(node)) {
         context.addIssue({
           code: "custom",
-          path: ["edges", index, "to"],
-          message: "Connect two different nodes.",
+          path: ["paths", index, "nodes", at],
+          message: "Name a node of this diagram.",
         });
       }
     });
-  })
-  .meta({ id: "ArchitectureBlockProps" });
-
-const ChartSeriesSchema = z
-  .strictObject({
-    name: text(100).meta({ description: "The series' name in the legend." }),
-    values: z
-      .array(z.number().nullable())
-      .meta({ description: "One value per category, in their order; `null` for a gap." }),
-  })
-  .meta({ id: "ChartSeries" });
-
-const ChartPropsSchema = z
-  .strictObject({
-    title: titleField,
-    kind: z.enum(["bar", "line"]).meta({ description: "Grouped bars or lines." }),
-    xAxis: z
-      .strictObject({
-        label: text(100).meta({ description: "The axis title." }),
-        categories: z
-          .array(text(50))
-          .min(1)
-          .max(24)
-          .meta({ description: "One to twenty-four category labels, in their order." }),
-      })
-      .meta({ id: "ChartXAxis" }),
-    yAxis: z
-      .strictObject({
-        label: text(100).meta({ description: "The axis title." }),
-        unit: optionalText(20, "The unit of the values, for example `ms`, or `null`."),
-      })
-      .meta({ id: "ChartYAxis" }),
-    series: z.array(ChartSeriesSchema).min(1).max(6).meta({ description: "One to six series." }),
-    caption: captionField,
-  })
-  .superRefine(({ xAxis, series }, context) => {
-    series.forEach((each, index) => {
-      if (each.values.length !== xAxis.categories.length) {
+    path.edges.forEach(([from, to], at) => {
+      if (!declared.has(`${from} ${to}`)) {
         context.addIssue({
           code: "custom",
-          path: ["series", index, "values"],
-          message: "Give one value per category.",
+          path: ["paths", index, "edges", at],
+          message: "Follow a connection of this diagram.",
         });
       }
     });
-  })
-  .meta({ id: "ChartBlockProps" });
+  });
+});
 
-const ComparisonRowSchema = z
-  .strictObject({
-    label: text(100).meta({ description: "What the row compares, for example `Cost`." }),
-    cells: z.array(text(300)).meta({ description: "One plain-text cell per column." }),
-  })
-  .meta({ id: "ComparisonRow" });
-
-const ComparisonPropsSchema = z
-  .strictObject({
-    title: titleField,
-    columns: z
-      .array(text(100))
-      .min(2)
-      .max(6)
-      .meta({ description: "Two to six headings of the options compared." }),
-    rows: z.array(ComparisonRowSchema).min(1).max(30).meta({ description: "One to thirty rows." }),
-    caption: captionField,
-  })
-  .superRefine(({ columns, rows }, context) => {
-    rows.forEach((row, index) => {
-      if (row.cells.length !== columns.length) {
-        context.addIssue({
-          code: "custom",
-          path: ["rows", index, "cells"],
-          message: "Give one cell per column.",
-        });
-      }
+const ChartPropsSchema = props("ChartBlockProps", {
+  kind: z.literal("bar").meta({ description: "Bars; the chart always has a table view too." }),
+  unit: plain(20, "The unit of the values, for example `%` or `cases`.").optional(),
+  max: z.number().positive().max(1e9).meta({ description: "The top of the scale." }),
+  series: z
+    .array(
+      z
+        .strictObject({
+          label: plain(100, "The bar's name, for example `Run 3`."),
+          value: z.number().min(0).meta({ description: "The value, 0 to `max`." }),
+          accepted: flag("`true` for the run that was accepted."),
+        })
+        .meta({ id: "ChartBar" }),
+    )
+    .min(1)
+    .max(24)
+    .meta({ description: "One to twenty-four bars, in their order." }),
+  threshold: z
+    .strictObject({
+      value: z.number().min(0).meta({ description: "Where the line is drawn, 0 to `max`." }),
+      label: plain(100, "The line's name, for example `Pass mark`."),
+    })
+    .optional()
+    .meta({ id: "ChartThreshold" }),
+  gates: z
+    .array(
+      z
+        .strictObject({
+          label: plain(100, "What is checked."),
+          threshold: plain(60, "What passing means, for example `all pass`."),
+          met: z.boolean().meta({ description: "Whether the gate is met." }),
+        })
+        .meta({ id: "ChartGate" }),
+    )
+    .min(1)
+    .max(12)
+    .optional()
+    .meta({ description: "One to twelve gates, shown as a checklist." }),
+  note: plain(500, "A visible note under the chart.").optional(),
+}).superRefine(({ max, series, threshold }, context) => {
+  series.forEach((bar, index) => {
+    if (bar.value > max) {
+      context.addIssue({
+        code: "custom",
+        path: ["series", index, "value"],
+        message: "Keep the value at most `max`.",
+      });
+    }
+  });
+  if (threshold !== undefined && threshold.value > max) {
+    context.addIssue({
+      code: "custom",
+      path: ["threshold", "value"],
+      message: "Keep the threshold at most `max`.",
     });
-  })
-  .meta({ id: "ComparisonBlockProps" });
-
-const CalloutPropsSchema = z
-  .strictObject({
-    tone: z.enum(["note", "insight", "warning"]).meta({
-      description: "`note` for context, `insight` for a lesson learned, `warning` for a pitfall.",
-    }),
-    title: titleField,
-    text: markdownText(2000, "Markdown without images; HTML is shown as text."),
-  })
-  .meta({ id: "CalloutBlockProps" });
-
-const CodePropsSchema = z
-  .strictObject({
-    language: key("The language for highlighting, for example `typescript`, or `null`.")
-      .nullable()
-      .default(null),
-    code: z
-      .string()
-      .max(20000)
-      .refine((value) => value.trim() !== "", { message: "Give the code." })
-      .meta({ description: "The code exactly as written, at most 20,000 characters." }),
-    caption: captionField,
-  })
-  .meta({ id: "CodeBlockProps" });
+  }
+});
 
 const block = <T extends string, P extends z.ZodType>(type: T, props: P, description: string) =>
   z
@@ -337,14 +483,26 @@ export const ContentBlockSchema = z
   .discriminatedUnion("type", [
     block("markdown", MarkdownPropsSchema, "Prose in Markdown."),
     block("figure", FigurePropsSchema, "An uploaded image with alt text and a caption."),
-    block("diagram", DiagramPropsSchema, "A Mermaid diagram with a text alternative."),
-    block("metrics", MetricsPropsSchema, "A row of headline figures."),
-    block("pipeline", PipelinePropsSchema, "Ordered steps of a process."),
-    block("architecture", ArchitecturePropsSchema, "Components in tiers and their connections."),
-    block("chart", ChartPropsSchema, "A bar or line chart of a few series."),
-    block("comparison", ComparisonPropsSchema, "A table comparing options side by side."),
-    block("callout", CalloutPropsSchema, "A highlighted note, insight or warning."),
-    block("code", CodePropsSchema, "A code listing."),
+    block("diagram", DiagramPropsSchema, "A Mermaid diagram, drawn in both themes."),
+    block("callout", CalloutPropsSchema, "A highlighted note, warning or result."),
+    block("code", CodePropsSchema, "A code listing, shown and never run."),
+    block("metrics", MetricsPropsSchema, "Two to four headline figures; numbers count up."),
+    block(
+      "comparison",
+      ComparisonPropsSchema,
+      "Two options side by side, row by row; the visitor can highlight either side.",
+    ),
+    block(
+      "pipeline",
+      PipelinePropsSchema,
+      "Ordered steps a visitor plays, with optional scenarios that may stop early.",
+    ),
+    block(
+      "architecture",
+      ArchitecturePropsSchema,
+      "Components on a canvas with connections, details and paths to follow.",
+    ),
+    block("chart", ChartPropsSchema, "A bar chart with a table view, threshold and gates."),
   ])
   .meta({ id: "ContentBlock" });
 
@@ -395,11 +553,106 @@ export const StoredContentBlocksSchema = z
       "Empty only for a page migrated from a Markdown body without visible text.",
   });
 
+const number = (value: number) => String(value);
+const withUnit = (value: number, unit: string | undefined) =>
+  unit === undefined ? number(value) : `${number(value)} ${unit}`;
+const suffix = (value: string | undefined, before: string, after = "") =>
+  value === undefined ? "" : `${before}${value}${after}`;
+const planned = (value: boolean | undefined) => (value === true ? " (planned)" : "");
+
+/** The lines of a block's own text, after its common props. */
+function ownText(block: ContentBlock): string[] {
+  switch (block.type) {
+    case "markdown":
+    case "callout":
+      return [block.props.text];
+    case "figure":
+      return [block.props.alt, block.props.caption];
+    case "diagram":
+    case "code": {
+      const source = block.type === "diagram" ? block.props.mermaid : block.props.code;
+      return block.props.caption === undefined ? [source] : [block.props.caption, source];
+    }
+    case "metrics":
+      return block.props.items.map(
+        (item) => `${item.value} ${item.label}${suffix(item.detail, " (", ")")}`,
+      );
+    case "comparison": {
+      const { left, right, rows } = block.props;
+      const side = (each: typeof left) => `${each.label}${suffix(each.tag, " (", ")")}`;
+      return [
+        `${side(left)} vs ${side(right)}`,
+        ...rows.map(
+          (row) => `${row.aspect}: ${left.label}: ${row.left}; ${right.label}: ${row.right}`,
+        ),
+      ];
+    }
+    case "pipeline": {
+      const { steps, example, scenarios = [], note } = block.props;
+      const labels = new Map(steps.map((step) => [step.id, step.label]));
+      return [
+        ...steps.map((step) => `${step.label}: ${step.does}${suffix(step.output, " → ")}`),
+        ...(example === undefined ? [] : [`${example.label}: ${example.input}`]),
+        ...scenarios.flatMap((scenario) => [
+          `${scenario.label}: ${scenario.input}`,
+          ...scenario.steps.map(
+            (step) => `${labels.get(step.stage) ?? step.stage}: ${step.verdict}. ${step.text}`,
+          ),
+          `Outcome: ${scenario.outcome.verdict}. ${scenario.outcome.text}`,
+        ]),
+        ...(note === undefined ? [] : [note]),
+      ];
+    }
+    case "architecture": {
+      const { nodes, edges, paths = [] } = block.props;
+      const labels = new Map(nodes.map((node) => [node.id, node.label]));
+      const label = (id: string) => labels.get(id) ?? id;
+      return [
+        ...nodes.map(
+          (node) =>
+            `${node.label}${suffix(node.sub, " (", ")")}${planned(node.planned)}` +
+            `${suffix(node.eyebrow, ": ")}${suffix(node.details, ": ")}`,
+        ),
+        ...edges.map(
+          (edge) =>
+            `${label(edge.from)} ${edge.both === true ? "↔" : "→"} ${label(edge.to)}` +
+            `${planned(edge.planned)}${suffix(edge.label, ": ")}`,
+        ),
+        ...paths.map((path) => `${path.label}: ${path.caption}`),
+      ];
+    }
+    case "chart": {
+      const { unit, series, threshold, gates = [], note } = block.props;
+      return [
+        ...series.map(
+          (bar) =>
+            `${bar.label}: ${withUnit(bar.value, unit)}${bar.accepted === true ? " (accepted)" : ""}`,
+        ),
+        ...(threshold === undefined
+          ? []
+          : [`${threshold.label}: ${withUnit(threshold.value, unit)}`]),
+        ...gates.map((gate) => `${gate.label}: ${gate.threshold}, ${gate.met ? "met" : "not met"}`),
+        ...(note === undefined ? [] : [note]),
+      ];
+    }
+  }
+}
+
 /**
- * The prose of the blocks as one Markdown text: the Markdown blocks' text in their order, a blank
- * line apart; other block types contribute nothing. A page of one Markdown block yields its text
- * exactly. Search and the chat's knowledge read this text.
+ * The text of the blocks, which search and the chat's knowledge read: per block its eyebrow,
+ * heading and intro, then the text of its props (captions, labels, details, scenarios, values),
+ * one per line; blocks a blank line apart. A page of Markdown blocks without common props yields
+ * its Markdown exactly. The agent library reads a case study the same way; the shared cases in
+ * `text-cases.json` hold both to it.
  */
 export function contentBlocksText(blocks: readonly ContentBlock[]): string {
-  return blocks.flatMap((each) => (each.type === "markdown" ? [each.props.text] : [])).join("\n\n");
+  return blocks
+    .map((block) => {
+      const { eyebrow, heading, intro } = block.props;
+      return [eyebrow, heading, intro]
+        .filter((line) => line !== undefined)
+        .concat(ownText(block))
+        .join("\n");
+    })
+    .join("\n\n");
 }
