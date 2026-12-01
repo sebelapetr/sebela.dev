@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { anchorHref, anchorId, bookshelfHref, diaryHref, roadmapHref } from "./anchors";
+import {
+  anchorHref,
+  anchorId,
+  bookshelfHref,
+  caseStudyHref,
+  diaryHref,
+  roadmapHref,
+} from "./anchors";
 
 describe("anchorId", () => {
   it("names each kind of item by its stable slug", () => {
@@ -141,5 +148,25 @@ describe("diaryHref", () => {
 
   it("never lets a date leave the diary", () => {
     expect(diaryHref("../cv")).toBe("/ai-roadmap/diary/..%2Fcv");
+  });
+});
+
+describe("caseStudyHref", () => {
+  it("addresses a project's and an exploration's case-study page", () => {
+    expect(caseStudyHref({ kind: "project", slug: "route-planner" })).toBe(
+      "/case-studies/projects/route-planner",
+    );
+    expect(caseStudyHref({ kind: "exploration", slug: "tide-model" })).toBe(
+      "/case-studies/explorations/tide-model",
+    );
+  });
+
+  it("never lets a slug leave its own path segment", () => {
+    expect(caseStudyHref({ kind: "project", slug: "../cv" })).toBe(
+      "/case-studies/projects/..%2Fcv",
+    );
+    expect(caseStudyHref({ kind: "exploration", slug: "a?b#c" })).toBe(
+      "/case-studies/explorations/a%3Fb%23c",
+    );
   });
 });

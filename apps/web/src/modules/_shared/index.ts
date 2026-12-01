@@ -16,9 +16,11 @@ export {
   anchorHref,
   anchorId,
   bookshelfHref,
+  caseStudyHref,
   diaryHref,
   roadmapHref,
   type AnchorTarget,
+  type CaseStudyTarget,
   type RoadmapPageTarget,
 } from "./anchors";
 export { toEducationRows, type EducationRow } from "./education";
