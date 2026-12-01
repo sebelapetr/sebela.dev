@@ -103,6 +103,7 @@ describe("exploration case-study persistence", () => {
         id: expect.any(String) as unknown,
         exploration: "agent-lab",
         ...narrative,
+        figures: [],
         createdAt: expect.any(Date) as unknown,
         updatedAt: expect.any(Date) as unknown,
       },

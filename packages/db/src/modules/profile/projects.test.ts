@@ -142,6 +142,28 @@ describe("project persistence", () => {
     expect(found).toEqual(created.project);
   });
 
+  it("stores, changes and clears the homepage position of a project, null by default", async () => {
+    await profile.createProject(routing);
+    await expect(profile.findProject(routing.slug)).resolves.toMatchObject({
+      homepagePosition: null,
+    });
+
+    await expect(
+      profile.updateProject(routing.slug, { homepagePosition: 3 }),
+    ).resolves.toMatchObject({ ok: true, project: { homepagePosition: 3 } });
+    await expect(
+      profile.updateProject(routing.slug, { homepagePosition: null }),
+    ).resolves.toMatchObject({ ok: true, project: { homepagePosition: null } });
+    await expect(
+      profile.createProject({ ...routing, slug: "ranked", homepagePosition: 0 }),
+    ).resolves.toMatchObject({ ok: true, project: { homepagePosition: 0 } });
+    await expect(
+      connection.db.execute(
+        sql`UPDATE profile.projects SET homepage_position = -1 WHERE slug = 'ranked'`,
+      ),
+    ).rejects.toThrow();
+  });
+
   it("stores an ongoing project without links or technologies", async () => {
     await profile.createProject(
       project("fleet", "acme-founder", 0, { endedOn: null, links: [], selectedForHomepage: false }),

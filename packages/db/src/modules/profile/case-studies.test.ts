@@ -99,6 +99,7 @@ describe("case-study persistence", () => {
         id: expect.any(String) as unknown,
         project: "routing-engine",
         ...narrative,
+        figures: [],
         createdAt: expect.any(Date) as unknown,
         updatedAt: expect.any(Date) as unknown,
       },
