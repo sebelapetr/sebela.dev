@@ -44,6 +44,7 @@ const BODIES: [string, string][] = [
   ["figure-then-text", "![](figure:a)\nText"],
   ["nested-brackets", "Before ![a [b] c](https://example.com/a.png) after."],
   ["shortcut-reference", "See ![ref] and ![lost].\n\n[ref]: https://example.com/a.png"],
+  ["reference-after-figure", "See ![ref].\n\n![](figure:a)\n\n[ref]: https://example.com/a.png"],
   ["unclosed-image", "Wow![not an image"],
   ["bang-before-image", "Hey!![x](https://example.com/a.png)[y]"],
 ];
@@ -226,6 +227,7 @@ describe("the case-study blocks migration", () => {
     ["figure-then-text", ["Text"]],
     ["nested-brackets", ["Before  after."]],
     ["shortcut-reference", ["See  and \\![lost].\n\n[ref]: https://example.com/a.png"]],
+    ["reference-after-figure", ["See .", "figure", "[ref]: https://example.com/a.png"]],
     ["unclosed-image", ["Wow\\![not an image"]],
     ["bang-before-image", ["Hey\\![y]"]],
   ])("converts the body %s as the page showed it", async (slug, expected) => {
