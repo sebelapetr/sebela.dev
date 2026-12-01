@@ -26,6 +26,7 @@ const routing = {
   endedOn: "2022-09-30",
   links: [{ label: "Product page", url: "https://example.com/routing" }],
   selectedForHomepage: true,
+  homepagePosition: 2,
   position: 1,
   technologies: ["typescript", "postgres"],
   coverId: "0b8f5c2e-1d4a-4f6b-9c3e-2a7d8e9f0a1b",
@@ -71,6 +72,7 @@ describe("ProjectCreateSchema", () => {
       endedOn: null,
       links: [],
       selectedForHomepage: false,
+      homepagePosition: null,
       technologies: [],
       coverId: null,
     });
@@ -176,6 +178,21 @@ describe("ProjectUpdateSchema", () => {
       coverId: routing.coverId,
     });
     expect(ProjectUpdateSchema.parse({ coverId: null })).toEqual({ coverId: null });
+  });
+
+  it("orders the project on the homepage and clears that order", () => {
+    expect(ProjectUpdateSchema.parse({ homepagePosition: 0 })).toEqual({ homepagePosition: 0 });
+    expect(ProjectUpdateSchema.parse({ homepagePosition: null })).toEqual({
+      homepagePosition: null,
+    });
+  });
+
+  it.each([
+    ["a negative homepage position", { homepagePosition: -1 }],
+    ["a fractional homepage position", { homepagePosition: 1.5 }],
+    ["a homepage position that is not a number", { homepagePosition: "first" }],
+  ])("rejects %s", (_, input) => {
+    expect(ProjectUpdateSchema.safeParse(input).success).toBe(false);
   });
 
   it("accepts deselecting the project and reopening its end", () => {
