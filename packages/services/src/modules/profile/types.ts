@@ -168,7 +168,8 @@ export interface ProjectService {
  *
  * Figures: a create stores the given figures in order (none when omitted); an update with
  * `figures` replaces them all and an omitted list keeps them. A body that shows a figure key the
- * case study does not have (`![](figure:<key>)`) is `validation_failed` on `body`, or on
+ * case study does not have (`![](figure:<key>)`, also with angle brackets or a title, or a
+ * reference definition `[label]: figure:<key>`) is `validation_failed` on `body`, or on
  * `figures` when only the list was sent; an update is judged against the stored case study merged
  * with its changes. A figure naming missing media or media that is not an image is
  * `validation_failed` on `figures.<n>.imageId` or `figures.<n>.imageDarkId`. Nothing is written

@@ -23,8 +23,16 @@ const missing = (project: string) =>
 const missingOfExploration = (exploration: string) =>
   new DomainError("not_found", `The exploration "${exploration}" has no case study.`);
 
-/** The keys a body shows as figures, written `![alt](figure:<key>)`. */
-const figureReference = /\]\(figure:([^)\s]*)\)/g;
+/**
+ * The keys a body shows as figures: an inline image destination `![alt](figure:<key>)`, also in
+ * angle brackets or followed by a title, and a reference definition `[label]: figure:<key>`. A
+ * reference inside a code span counts too, so the check may refuse more than the page shows but
+ * never lets an unknown key through in these forms.
+ */
+const figureReferences = [
+  /\]\(\s*<?figure:([^)\s>]*)>?(?:\s[^)]*)?\)/g,
+  /^ {0,3}\[[^\]]+\]:\s*<?figure:([^\s>]*)>?/gm,
+];
 
 /**
  * Refuses a body that shows a figure its case study does not have. The path names the body when
@@ -36,7 +44,8 @@ function checkFigureReferences(
   path: "body" | "figures",
 ): void {
   const keys = new Set(figures.map(({ key }) => key));
-  const unknown = [...body.matchAll(figureReference)]
+  const unknown = figureReferences
+    .flatMap((pattern) => [...body.matchAll(pattern)])
     .map(([, key]) => key ?? "")
     .filter((key) => !keys.has(key));
   if (unknown.length === 0) return;
