@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 
@@ -9,6 +9,7 @@ from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
     from ..models.comparison_row import ComparisonRow
+    from ..models.comparison_side import ComparisonSide
 
 
 T = TypeVar("T", bound="ComparisonBlockProps")
@@ -18,58 +19,64 @@ T = TypeVar("T", bound="ComparisonBlockProps")
 class ComparisonBlockProps:
     """
     Attributes:
-        columns (list[str]): Two to six headings of the options compared.
+        left (ComparisonSide):
+        right (ComparisonSide):
         rows (list[ComparisonRow]): One to thirty rows.
-        title (None | str | Unset): A short heading shown above the block, or `null`.
-        caption (None | str | Unset): A visible caption under the block, or `null`.
+        eyebrow (str | Unset): A short label above the heading, for example `Step two`.
+        heading (str | Unset): The block's heading.
+        intro (str | Unset): A sentence or two under the heading.
     """
 
-    columns: list[str]
+    left: ComparisonSide
+    right: ComparisonSide
     rows: list[ComparisonRow]
-    title: None | str | Unset = UNSET
-    caption: None | str | Unset = UNSET
+    eyebrow: str | Unset = UNSET
+    heading: str | Unset = UNSET
+    intro: str | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        columns = self.columns
+        left = self.left.to_dict()
+
+        right = self.right.to_dict()
 
         rows = []
         for rows_item_data in self.rows:
             rows_item = rows_item_data.to_dict()
             rows.append(rows_item)
 
-        title: None | str | Unset
-        if isinstance(self.title, Unset):
-            title = UNSET
-        else:
-            title = self.title
+        eyebrow = self.eyebrow
 
-        caption: None | str | Unset
-        if isinstance(self.caption, Unset):
-            caption = UNSET
-        else:
-            caption = self.caption
+        heading = self.heading
+
+        intro = self.intro
 
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
             {
-                "columns": columns,
+                "left": left,
+                "right": right,
                 "rows": rows,
             }
         )
-        if title is not UNSET:
-            field_dict["title"] = title
-        if caption is not UNSET:
-            field_dict["caption"] = caption
+        if eyebrow is not UNSET:
+            field_dict["eyebrow"] = eyebrow
+        if heading is not UNSET:
+            field_dict["heading"] = heading
+        if intro is not UNSET:
+            field_dict["intro"] = intro
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         from ..models.comparison_row import ComparisonRow
+        from ..models.comparison_side import ComparisonSide
 
         d = dict(src_dict)
-        columns = cast(list[str], d.pop("columns"))
+        left = ComparisonSide.from_dict(d.pop("left"))
+
+        right = ComparisonSide.from_dict(d.pop("right"))
 
         rows = []
         _rows = d.pop("rows")
@@ -78,29 +85,19 @@ class ComparisonBlockProps:
 
             rows.append(rows_item)
 
-        def _parse_title(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+        eyebrow = d.pop("eyebrow", UNSET)
 
-        title = _parse_title(d.pop("title", UNSET))
+        heading = d.pop("heading", UNSET)
 
-        def _parse_caption(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
-
-        caption = _parse_caption(d.pop("caption", UNSET))
+        intro = d.pop("intro", UNSET)
 
         comparison_block_props = cls(
-            columns=columns,
+            left=left,
+            right=right,
             rows=rows,
-            title=title,
-            caption=caption,
+            eyebrow=eyebrow,
+            heading=heading,
+            intro=intro,
         )
 
         return comparison_block_props

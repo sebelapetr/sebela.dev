@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 
@@ -14,39 +14,48 @@ T = TypeVar("T", bound="CodeBlockProps")
 class CodeBlockProps:
     """
     Attributes:
-        code (str): The code exactly as written, at most 20,000 characters.
-        language (None | str | Unset):
-        caption (None | str | Unset): A visible caption under the block, or `null`.
+        language (str): The language for highlighting, for example `typescript`.
+        code (str): The code exactly as written, at most 20,000 characters; never run.
+        eyebrow (str | Unset): A short label above the heading, for example `Step two`.
+        heading (str | Unset): The block's heading.
+        intro (str | Unset): A sentence or two under the heading.
+        caption (str | Unset): A visible caption under the block.
     """
 
+    language: str
     code: str
-    language: None | str | Unset = UNSET
-    caption: None | str | Unset = UNSET
+    eyebrow: str | Unset = UNSET
+    heading: str | Unset = UNSET
+    intro: str | Unset = UNSET
+    caption: str | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
+        language = self.language
+
         code = self.code
 
-        language: None | str | Unset
-        if isinstance(self.language, Unset):
-            language = UNSET
-        else:
-            language = self.language
+        eyebrow = self.eyebrow
 
-        caption: None | str | Unset
-        if isinstance(self.caption, Unset):
-            caption = UNSET
-        else:
-            caption = self.caption
+        heading = self.heading
+
+        intro = self.intro
+
+        caption = self.caption
 
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
             {
+                "language": language,
                 "code": code,
             }
         )
-        if language is not UNSET:
-            field_dict["language"] = language
+        if eyebrow is not UNSET:
+            field_dict["eyebrow"] = eyebrow
+        if heading is not UNSET:
+            field_dict["heading"] = heading
+        if intro is not UNSET:
+            field_dict["intro"] = intro
         if caption is not UNSET:
             field_dict["caption"] = caption
 
@@ -55,29 +64,24 @@ class CodeBlockProps:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
+        language = d.pop("language")
+
         code = d.pop("code")
 
-        def _parse_language(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+        eyebrow = d.pop("eyebrow", UNSET)
 
-        language = _parse_language(d.pop("language", UNSET))
+        heading = d.pop("heading", UNSET)
 
-        def _parse_caption(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+        intro = d.pop("intro", UNSET)
 
-        caption = _parse_caption(d.pop("caption", UNSET))
+        caption = d.pop("caption", UNSET)
 
         code_block_props = cls(
-            code=code,
             language=language,
+            code=code,
+            eyebrow=eyebrow,
+            heading=heading,
+            intro=intro,
             caption=caption,
         )
 

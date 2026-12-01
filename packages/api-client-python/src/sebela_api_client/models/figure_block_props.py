@@ -17,7 +17,10 @@ class FigureBlockProps:
     Attributes:
         image_id (UUID): The identifier of the uploaded image.
         alt (str): What the image shows, for readers who cannot see it.
-        caption (str): The visible caption under the image. Plain text.
+        caption (str): The visible caption under the image.
+        eyebrow (str | Unset): A short label above the heading, for example `Step two`.
+        heading (str | Unset): The block's heading.
+        intro (str | Unset): A sentence or two under the heading.
         image_dark_id (None | Unset | UUID): The identifier of an uploaded image shown instead in the dark theme, or
             `null` to show the same image in both themes.
     """
@@ -25,6 +28,9 @@ class FigureBlockProps:
     image_id: UUID
     alt: str
     caption: str
+    eyebrow: str | Unset = UNSET
+    heading: str | Unset = UNSET
+    intro: str | Unset = UNSET
     image_dark_id: None | Unset | UUID = UNSET
 
     def to_dict(self) -> dict[str, Any]:
@@ -33,6 +39,12 @@ class FigureBlockProps:
         alt = self.alt
 
         caption = self.caption
+
+        eyebrow = self.eyebrow
+
+        heading = self.heading
+
+        intro = self.intro
 
         image_dark_id: None | str | Unset
         if isinstance(self.image_dark_id, Unset):
@@ -51,6 +63,12 @@ class FigureBlockProps:
                 "caption": caption,
             }
         )
+        if eyebrow is not UNSET:
+            field_dict["eyebrow"] = eyebrow
+        if heading is not UNSET:
+            field_dict["heading"] = heading
+        if intro is not UNSET:
+            field_dict["intro"] = intro
         if image_dark_id is not UNSET:
             field_dict["imageDarkId"] = image_dark_id
 
@@ -64,6 +82,12 @@ class FigureBlockProps:
         alt = d.pop("alt")
 
         caption = d.pop("caption")
+
+        eyebrow = d.pop("eyebrow", UNSET)
+
+        heading = d.pop("heading", UNSET)
+
+        intro = d.pop("intro", UNSET)
 
         def _parse_image_dark_id(data: object) -> None | Unset | UUID:
             if data is None:
@@ -86,6 +110,9 @@ class FigureBlockProps:
             image_id=image_id,
             alt=alt,
             caption=caption,
+            eyebrow=eyebrow,
+            heading=heading,
+            intro=intro,
             image_dark_id=image_dark_id,
         )
 

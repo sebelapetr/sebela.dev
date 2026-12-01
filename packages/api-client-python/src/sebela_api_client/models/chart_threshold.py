@@ -1,35 +1,35 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 
-T = TypeVar("T", bound="ChartXAxis")
+T = TypeVar("T", bound="ChartThreshold")
 
 
 @_attrs_define
-class ChartXAxis:
+class ChartThreshold:
     """
     Attributes:
-        label (str): The axis title.
-        categories (list[str]): One to twenty-four category labels, in their order.
+        value (float): Where the line is drawn, 0 to `max`.
+        label (str): The line's name, for example `Pass mark`.
     """
 
+    value: float
     label: str
-    categories: list[str]
 
     def to_dict(self) -> dict[str, Any]:
-        label = self.label
+        value = self.value
 
-        categories = self.categories
+        label = self.label
 
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
             {
+                "value": value,
                 "label": label,
-                "categories": categories,
             }
         )
 
@@ -38,13 +38,13 @@ class ChartXAxis:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
+        value = d.pop("value")
+
         label = d.pop("label")
 
-        categories = cast(list[str], d.pop("categories"))
-
-        chart_x_axis = cls(
+        chart_threshold = cls(
+            value=value,
             label=label,
-            categories=categories,
         )
 
-        return chart_x_axis
+        return chart_threshold

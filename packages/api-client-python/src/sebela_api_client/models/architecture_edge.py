@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 
@@ -16,23 +16,27 @@ class ArchitectureEdge:
     Attributes:
         from_ (str): The `id` of the node the connection starts at.
         to (str): The `id` of the node the connection leads to.
-        label (None | str | Unset): What flows along the connection, for example `HTTP`, or `null`.
+        label (str | Unset): What flows along the connection, for example `HTTP`.
+        planned (bool | Unset): `true` for a planned connection; drawn dashed.
+        both (bool | Unset): `true` when it flows both ways.
     """
 
     from_: str
     to: str
-    label: None | str | Unset = UNSET
+    label: str | Unset = UNSET
+    planned: bool | Unset = UNSET
+    both: bool | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
         from_ = self.from_
 
         to = self.to
 
-        label: None | str | Unset
-        if isinstance(self.label, Unset):
-            label = UNSET
-        else:
-            label = self.label
+        label = self.label
+
+        planned = self.planned
+
+        both = self.both
 
         field_dict: dict[str, Any] = {}
 
@@ -44,6 +48,10 @@ class ArchitectureEdge:
         )
         if label is not UNSET:
             field_dict["label"] = label
+        if planned is not UNSET:
+            field_dict["planned"] = planned
+        if both is not UNSET:
+            field_dict["both"] = both
 
         return field_dict
 
@@ -54,19 +62,18 @@ class ArchitectureEdge:
 
         to = d.pop("to")
 
-        def _parse_label(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+        label = d.pop("label", UNSET)
 
-        label = _parse_label(d.pop("label", UNSET))
+        planned = d.pop("planned", UNSET)
+
+        both = d.pop("both", UNSET)
 
         architecture_edge = cls(
             from_=from_,
             to=to,
             label=label,
+            planned=planned,
+            both=both,
         )
 
         return architecture_edge

@@ -1,17 +1,23 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Literal,
+    Self,
+    TypeVar,
+    cast,
+)
 
 from attrs import define as _attrs_define
 
-from ..models.chart_block_props_kind import ChartBlockPropsKind
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
-    from ..models.chart_series import ChartSeries
-    from ..models.chart_x_axis import ChartXAxis
-    from ..models.chart_y_axis import ChartYAxis
+    from ..models.chart_bar import ChartBar
+    from ..models.chart_gate import ChartGate
+    from ..models.chart_threshold import ChartThreshold
 
 
 T = TypeVar("T", bound="ChartBlockProps")
@@ -21,107 +27,143 @@ T = TypeVar("T", bound="ChartBlockProps")
 class ChartBlockProps:
     """
     Attributes:
-        kind (ChartBlockPropsKind): Grouped bars or lines.
-        x_axis (ChartXAxis):
-        y_axis (ChartYAxis):
-        series (list[ChartSeries]): One to six series.
-        title (None | str | Unset): A short heading shown above the block, or `null`.
-        caption (None | str | Unset): A visible caption under the block, or `null`.
+        kind (Literal['bar']): Bars; the chart always has a table view too.
+        max_ (float): The top of the scale.
+        series (list[ChartBar]): One to twenty-four bars, in their order.
+        eyebrow (str | Unset): A short label above the heading, for example `Step two`.
+        heading (str | Unset): The block's heading.
+        intro (str | Unset): A sentence or two under the heading.
+        unit (str | Unset): The unit of the values, for example `%` or `cases`.
+        threshold (ChartThreshold | Unset):
+        gates (list[ChartGate] | Unset): One to twelve gates, shown as a checklist.
+        note (str | Unset): A visible note under the chart.
     """
 
-    kind: ChartBlockPropsKind
-    x_axis: ChartXAxis
-    y_axis: ChartYAxis
-    series: list[ChartSeries]
-    title: None | str | Unset = UNSET
-    caption: None | str | Unset = UNSET
+    kind: Literal["bar"]
+    max_: float
+    series: list[ChartBar]
+    eyebrow: str | Unset = UNSET
+    heading: str | Unset = UNSET
+    intro: str | Unset = UNSET
+    unit: str | Unset = UNSET
+    threshold: ChartThreshold | Unset = UNSET
+    gates: list[ChartGate] | Unset = UNSET
+    note: str | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        kind = self.kind.value
+        kind = self.kind
 
-        x_axis = self.x_axis.to_dict()
-
-        y_axis = self.y_axis.to_dict()
+        max_ = self.max_
 
         series = []
         for series_item_data in self.series:
             series_item = series_item_data.to_dict()
             series.append(series_item)
 
-        title: None | str | Unset
-        if isinstance(self.title, Unset):
-            title = UNSET
-        else:
-            title = self.title
+        eyebrow = self.eyebrow
 
-        caption: None | str | Unset
-        if isinstance(self.caption, Unset):
-            caption = UNSET
-        else:
-            caption = self.caption
+        heading = self.heading
+
+        intro = self.intro
+
+        unit = self.unit
+
+        threshold: dict[str, Any] | Unset = UNSET
+        if not isinstance(self.threshold, Unset):
+            threshold = self.threshold.to_dict()
+
+        gates: list[dict[str, Any]] | Unset = UNSET
+        if not isinstance(self.gates, Unset):
+            gates = []
+            for gates_item_data in self.gates:
+                gates_item = gates_item_data.to_dict()
+                gates.append(gates_item)
+
+        note = self.note
 
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
             {
                 "kind": kind,
-                "xAxis": x_axis,
-                "yAxis": y_axis,
+                "max": max_,
                 "series": series,
             }
         )
-        if title is not UNSET:
-            field_dict["title"] = title
-        if caption is not UNSET:
-            field_dict["caption"] = caption
+        if eyebrow is not UNSET:
+            field_dict["eyebrow"] = eyebrow
+        if heading is not UNSET:
+            field_dict["heading"] = heading
+        if intro is not UNSET:
+            field_dict["intro"] = intro
+        if unit is not UNSET:
+            field_dict["unit"] = unit
+        if threshold is not UNSET:
+            field_dict["threshold"] = threshold
+        if gates is not UNSET:
+            field_dict["gates"] = gates
+        if note is not UNSET:
+            field_dict["note"] = note
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
-        from ..models.chart_series import ChartSeries
-        from ..models.chart_x_axis import ChartXAxis
-        from ..models.chart_y_axis import ChartYAxis
+        from ..models.chart_bar import ChartBar
+        from ..models.chart_gate import ChartGate
+        from ..models.chart_threshold import ChartThreshold
 
         d = dict(src_dict)
-        kind = ChartBlockPropsKind(d.pop("kind"))
+        kind = cast(Literal["bar"], d.pop("kind"))
+        if kind != "bar":
+            raise ValueError(f"kind must match const 'bar', got '{kind}'")
 
-        x_axis = ChartXAxis.from_dict(d.pop("xAxis"))
-
-        y_axis = ChartYAxis.from_dict(d.pop("yAxis"))
+        max_ = d.pop("max")
 
         series = []
         _series = d.pop("series")
         for series_item_data in _series:
-            series_item = ChartSeries.from_dict(series_item_data)
+            series_item = ChartBar.from_dict(series_item_data)
 
             series.append(series_item)
 
-        def _parse_title(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+        eyebrow = d.pop("eyebrow", UNSET)
 
-        title = _parse_title(d.pop("title", UNSET))
+        heading = d.pop("heading", UNSET)
 
-        def _parse_caption(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+        intro = d.pop("intro", UNSET)
 
-        caption = _parse_caption(d.pop("caption", UNSET))
+        unit = d.pop("unit", UNSET)
+
+        _threshold = d.pop("threshold", UNSET)
+        threshold: ChartThreshold | Unset
+        if isinstance(_threshold, Unset):
+            threshold = UNSET
+        else:
+            threshold = ChartThreshold.from_dict(_threshold)
+
+        _gates = d.pop("gates", UNSET)
+        gates: list[ChartGate] | Unset = UNSET
+        if _gates is not UNSET:
+            gates = []
+            for gates_item_data in _gates:
+                gates_item = ChartGate.from_dict(gates_item_data)
+
+                gates.append(gates_item)
+
+        note = d.pop("note", UNSET)
 
         chart_block_props = cls(
             kind=kind,
-            x_axis=x_axis,
-            y_axis=y_axis,
+            max_=max_,
             series=series,
-            title=title,
-            caption=caption,
+            eyebrow=eyebrow,
+            heading=heading,
+            intro=intro,
+            unit=unit,
+            threshold=threshold,
+            gates=gates,
+            note=note,
         )
 
         return chart_block_props

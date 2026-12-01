@@ -21,7 +21,7 @@ T = TypeVar("T", bound="ChartBlock")
 
 @_attrs_define
 class ChartBlock:
-    """A bar or line chart of a few series.
+    """A bar chart with a table view, threshold and gates.
 
     Attributes:
         type_ (Literal['chart']):

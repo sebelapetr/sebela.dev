@@ -21,7 +21,7 @@ T = TypeVar("T", bound="CalloutBlock")
 
 @_attrs_define
 class CalloutBlock:
-    """A highlighted note, insight or warning.
+    """A highlighted note, warning or result.
 
     Attributes:
         type_ (Literal['callout']):

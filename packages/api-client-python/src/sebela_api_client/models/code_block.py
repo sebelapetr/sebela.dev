@@ -21,7 +21,7 @@ T = TypeVar("T", bound="CodeBlock")
 
 @_attrs_define
 class CodeBlock:
-    """A code listing.
+    """A code listing, shown and never run.
 
     Attributes:
         type_ (Literal['code']):

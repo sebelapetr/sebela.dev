@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 
@@ -14,59 +14,48 @@ T = TypeVar("T", bound="MetricItem")
 class MetricItem:
     """
     Attributes:
-        label (str): What is measured, for example `Planning time`.
-        value (str): The figure as shown, for example `4 min`, `−38 %` or `120`.
-        note (None | str | Unset): A short qualifier under the value, or `null`.
+        value (str): The figure as shown, for example `4`, `−38 %` or `120/120`. A number counts up.
+        label (str): What is measured, for example `Minutes to plan`.
+        detail (str | Unset): A short qualifier, for example `down from two hours`.
     """
 
-    label: str
     value: str
-    note: None | str | Unset = UNSET
+    label: str
+    detail: str | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        label = self.label
-
         value = self.value
 
-        note: None | str | Unset
-        if isinstance(self.note, Unset):
-            note = UNSET
-        else:
-            note = self.note
+        label = self.label
+
+        detail = self.detail
 
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
             {
-                "label": label,
                 "value": value,
+                "label": label,
             }
         )
-        if note is not UNSET:
-            field_dict["note"] = note
+        if detail is not UNSET:
+            field_dict["detail"] = detail
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        label = d.pop("label")
-
         value = d.pop("value")
 
-        def _parse_note(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+        label = d.pop("label")
 
-        note = _parse_note(d.pop("note", UNSET))
+        detail = d.pop("detail", UNSET)
 
         metric_item = cls(
-            label=label,
             value=value,
-            note=note,
+            label=label,
+            detail=detail,
         )
 
         return metric_item

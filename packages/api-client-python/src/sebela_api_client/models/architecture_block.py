@@ -21,7 +21,7 @@ T = TypeVar("T", bound="ArchitectureBlock")
 
 @_attrs_define
 class ArchitectureBlock:
-    """Components in tiers and their connections.
+    """Components on a canvas with connections, details and paths to follow.
 
     Attributes:
         type_ (Literal['architecture']):

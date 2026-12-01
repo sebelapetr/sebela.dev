@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 
@@ -14,51 +14,56 @@ T = TypeVar("T", bound="PipelineStep")
 class PipelineStep:
     """
     Attributes:
-        label (str): The step's name.
-        description (None | str | Unset): What happens in the step, or `null`.
+        id (str): The step's name within the pipeline, which scenarios refer to.
+        label (str): The step's visible name.
+        does (str): What the step does.
+        output (str | Unset): What the step hands on.
     """
 
+    id: str
     label: str
-    description: None | str | Unset = UNSET
+    does: str
+    output: str | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
+        id = self.id
+
         label = self.label
 
-        description: None | str | Unset
-        if isinstance(self.description, Unset):
-            description = UNSET
-        else:
-            description = self.description
+        does = self.does
+
+        output = self.output
 
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
             {
+                "id": id,
                 "label": label,
+                "does": does,
             }
         )
-        if description is not UNSET:
-            field_dict["description"] = description
+        if output is not UNSET:
+            field_dict["output"] = output
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
+        id = d.pop("id")
+
         label = d.pop("label")
 
-        def _parse_description(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+        does = d.pop("does")
 
-        description = _parse_description(d.pop("description", UNSET))
+        output = d.pop("output", UNSET)
 
         pipeline_step = cls(
+            id=id,
             label=label,
-            description=description,
+            does=does,
+            output=output,
         )
 
         return pipeline_step

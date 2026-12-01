@@ -21,7 +21,7 @@ T = TypeVar("T", bound="MetricsBlock")
 
 @_attrs_define
 class MetricsBlock:
-    """A row of headline figures.
+    """Two to four headline figures; numbers count up.
 
     Attributes:
         type_ (Literal['metrics']):

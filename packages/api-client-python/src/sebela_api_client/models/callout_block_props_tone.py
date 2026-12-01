@@ -2,8 +2,8 @@ from enum import StrEnum
 
 
 class CalloutBlockPropsTone(StrEnum):
-    INSIGHT = "insight"
     NOTE = "note"
+    RESULT = "result"
     WARNING = "warning"
 
     def __str__(self) -> str:

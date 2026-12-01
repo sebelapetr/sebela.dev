@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 
@@ -14,36 +14,46 @@ T = TypeVar("T", bound="DiagramBlockProps")
 class DiagramBlockProps:
     """
     Attributes:
-        source (str): Mermaid source; the first line names the diagram type, for example `flowchart LR`. Allowed types:
+        mermaid (str): Mermaid source; the first line names the diagram type, for example `flowchart LR`. Allowed types:
             flowchart, graph, sequenceDiagram, classDiagram, stateDiagram, stateDiagram-v2, erDiagram, journey, gantt, pie,
-            mindmap, timeline, quadrantChart, gitGraph. No directives, interactions, addresses, node metadata or HTML.
-        description (str): The text alternative: what the diagram shows, for readers who cannot see it.
-        caption (None | str | Unset): A visible caption under the block, or `null`.
+            mindmap, timeline, quadrantChart, gitGraph. No directives, interactions, addresses, node metadata or HTML. The
+            source is also offered to readers as the text alternative.
+        eyebrow (str | Unset): A short label above the heading, for example `Step two`.
+        heading (str | Unset): The block's heading.
+        intro (str | Unset): A sentence or two under the heading.
+        caption (str | Unset): A visible caption under the block.
     """
 
-    source: str
-    description: str
-    caption: None | str | Unset = UNSET
+    mermaid: str
+    eyebrow: str | Unset = UNSET
+    heading: str | Unset = UNSET
+    intro: str | Unset = UNSET
+    caption: str | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        source = self.source
+        mermaid = self.mermaid
 
-        description = self.description
+        eyebrow = self.eyebrow
 
-        caption: None | str | Unset
-        if isinstance(self.caption, Unset):
-            caption = UNSET
-        else:
-            caption = self.caption
+        heading = self.heading
+
+        intro = self.intro
+
+        caption = self.caption
 
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
             {
-                "source": source,
-                "description": description,
+                "mermaid": mermaid,
             }
         )
+        if eyebrow is not UNSET:
+            field_dict["eyebrow"] = eyebrow
+        if heading is not UNSET:
+            field_dict["heading"] = heading
+        if intro is not UNSET:
+            field_dict["intro"] = intro
         if caption is not UNSET:
             field_dict["caption"] = caption
 
@@ -52,22 +62,21 @@ class DiagramBlockProps:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        source = d.pop("source")
+        mermaid = d.pop("mermaid")
 
-        description = d.pop("description")
+        eyebrow = d.pop("eyebrow", UNSET)
 
-        def _parse_caption(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+        heading = d.pop("heading", UNSET)
 
-        caption = _parse_caption(d.pop("caption", UNSET))
+        intro = d.pop("intro", UNSET)
+
+        caption = d.pop("caption", UNSET)
 
         diagram_block_props = cls(
-            source=source,
-            description=description,
+            mermaid=mermaid,
+            eyebrow=eyebrow,
+            heading=heading,
+            intro=intro,
             caption=caption,
         )
 

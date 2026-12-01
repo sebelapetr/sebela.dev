@@ -21,7 +21,7 @@ T = TypeVar("T", bound="ComparisonBlock")
 
 @_attrs_define
 class ComparisonBlock:
-    """A table comparing options side by side.
+    """Two options side by side, row by row; the visitor can highlight either side.
 
     Attributes:
         type_ (Literal['comparison']):

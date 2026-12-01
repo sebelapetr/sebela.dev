@@ -55,7 +55,7 @@ class CaseStudyUpdate:
     def to_dict(self) -> dict[str, Any]:
         from ..models.architecture_block import ArchitectureBlock
         from ..models.callout_block import CalloutBlock
-        from ..models.chart_block import ChartBlock
+        from ..models.code_block import CodeBlock
         from ..models.comparison_block import ComparisonBlock
         from ..models.diagram_block import DiagramBlock
         from ..models.figure_block import FigureBlock
@@ -74,12 +74,12 @@ class CaseStudyUpdate:
                     isinstance(blocks_item_data, MarkdownBlock)
                     or isinstance(blocks_item_data, FigureBlock)
                     or isinstance(blocks_item_data, DiagramBlock)
+                    or isinstance(blocks_item_data, CalloutBlock)
+                    or isinstance(blocks_item_data, CodeBlock)
                     or isinstance(blocks_item_data, MetricsBlock)
+                    or isinstance(blocks_item_data, ComparisonBlock)
                     or isinstance(blocks_item_data, PipelineBlock)
                     or isinstance(blocks_item_data, ArchitectureBlock)
-                    or isinstance(blocks_item_data, ChartBlock)
-                    or isinstance(blocks_item_data, ComparisonBlock)
-                    or isinstance(blocks_item_data, CalloutBlock)
                 ):
                     blocks_item = blocks_item_data.to_dict()
                 else:
@@ -180,7 +180,7 @@ class CaseStudyUpdate:
                     try:
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_content_block_type_3 = MetricsBlock.from_dict(
+                        componentsschemas_content_block_type_3 = CalloutBlock.from_dict(
                             data
                         )
 
@@ -190,8 +190,8 @@ class CaseStudyUpdate:
                     try:
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_content_block_type_4 = (
-                            PipelineBlock.from_dict(data)
+                        componentsschemas_content_block_type_4 = CodeBlock.from_dict(
+                            data
                         )
 
                         return componentsschemas_content_block_type_4
@@ -200,8 +200,8 @@ class CaseStudyUpdate:
                     try:
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_content_block_type_5 = (
-                            ArchitectureBlock.from_dict(data)
+                        componentsschemas_content_block_type_5 = MetricsBlock.from_dict(
+                            data
                         )
 
                         return componentsschemas_content_block_type_5
@@ -210,8 +210,8 @@ class CaseStudyUpdate:
                     try:
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_content_block_type_6 = ChartBlock.from_dict(
-                            data
+                        componentsschemas_content_block_type_6 = (
+                            ComparisonBlock.from_dict(data)
                         )
 
                         return componentsschemas_content_block_type_6
@@ -221,7 +221,7 @@ class CaseStudyUpdate:
                         if not isinstance(data, dict):
                             raise TypeError()
                         componentsschemas_content_block_type_7 = (
-                            ComparisonBlock.from_dict(data)
+                            PipelineBlock.from_dict(data)
                         )
 
                         return componentsschemas_content_block_type_7
@@ -230,8 +230,8 @@ class CaseStudyUpdate:
                     try:
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_content_block_type_8 = CalloutBlock.from_dict(
-                            data
+                        componentsschemas_content_block_type_8 = (
+                            ArchitectureBlock.from_dict(data)
                         )
 
                         return componentsschemas_content_block_type_8
@@ -239,7 +239,7 @@ class CaseStudyUpdate:
                         pass
                     if not isinstance(data, dict):
                         raise TypeError()
-                    componentsschemas_content_block_type_9 = CodeBlock.from_dict(data)
+                    componentsschemas_content_block_type_9 = ChartBlock.from_dict(data)
 
                     return componentsschemas_content_block_type_9
 

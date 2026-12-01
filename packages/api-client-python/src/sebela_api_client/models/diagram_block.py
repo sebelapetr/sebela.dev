@@ -21,7 +21,7 @@ T = TypeVar("T", bound="DiagramBlock")
 
 @_attrs_define
 class DiagramBlock:
-    """A Mermaid diagram with a text alternative.
+    """A Mermaid diagram, drawn in both themes.
 
     Attributes:
         type_ (Literal['diagram']):

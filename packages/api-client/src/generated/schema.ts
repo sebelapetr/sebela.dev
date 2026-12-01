@@ -2003,7 +2003,7 @@ export interface components {
             /** @description The page's content: one to 100 typed blocks in reading order. Each is `{ type, props }`; unknown types and props are refused. Together the blocks are at most 64000 characters long, counted as their JSON. */
             blocks: components["schemas"]["ContentBlock"][];
         };
-        ContentBlock: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlock"] | components["schemas"]["DiagramBlock"] | components["schemas"]["MetricsBlock"] | components["schemas"]["PipelineBlock"] | components["schemas"]["ArchitectureBlock"] | components["schemas"]["ChartBlock"] | components["schemas"]["ComparisonBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"];
+        ContentBlock: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlock"] | components["schemas"]["DiagramBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"] | components["schemas"]["MetricsBlock"] | components["schemas"]["ComparisonBlock"] | components["schemas"]["PipelineBlock"] | components["schemas"]["ArchitectureBlock"] | components["schemas"]["ChartBlock"];
         /** @description Prose in Markdown. */
         MarkdownBlock: {
             /**
@@ -2014,6 +2014,12 @@ export interface components {
             props: components["schemas"]["MarkdownBlockProps"];
         };
         MarkdownBlockProps: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
             /** @description Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is shown as text, never rendered, and images are not allowed: use a figure block. */
             text: string;
         };
@@ -2027,6 +2033,12 @@ export interface components {
             props: components["schemas"]["FigureBlockProps"];
         };
         FigureBlockProps: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
             /**
              * Format: uuid
              * @description The identifier of the uploaded image.
@@ -2039,10 +2051,10 @@ export interface components {
             imageDarkId?: string | null;
             /** @description What the image shows, for readers who cannot see it. */
             alt: string;
-            /** @description The visible caption under the image. Plain text. */
+            /** @description The visible caption under the image. */
             caption: string;
         };
-        /** @description A Mermaid diagram with a text alternative. */
+        /** @description A Mermaid diagram, drawn in both themes. */
         DiagramBlock: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -2052,199 +2064,18 @@ export interface components {
             props: components["schemas"]["DiagramBlockProps"];
         };
         DiagramBlockProps: {
-            /** @description Mermaid source; the first line names the diagram type, for example `flowchart LR`. Allowed types: flowchart, graph, sequenceDiagram, classDiagram, stateDiagram, stateDiagram-v2, erDiagram, journey, gantt, pie, mindmap, timeline, quadrantChart, gitGraph. No directives, interactions, addresses, node metadata or HTML. */
-            source: string;
-            /** @description The text alternative: what the diagram shows, for readers who cannot see it. */
-            description: string;
-            /**
-             * @description A visible caption under the block, or `null`.
-             * @default null
-             */
-            caption?: string | null;
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
+            /** @description Mermaid source; the first line names the diagram type, for example `flowchart LR`. Allowed types: flowchart, graph, sequenceDiagram, classDiagram, stateDiagram, stateDiagram-v2, erDiagram, journey, gantt, pie, mindmap, timeline, quadrantChart, gitGraph. No directives, interactions, addresses, node metadata or HTML. The source is also offered to readers as the text alternative. */
+            mermaid: string;
+            /** @description A visible caption under the block. */
+            caption?: string;
         };
-        /** @description A row of headline figures. */
-        MetricsBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "metrics";
-            props: components["schemas"]["MetricsBlockProps"];
-        };
-        MetricsBlockProps: {
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title?: string | null;
-            /** @description One to eight figures. */
-            items: components["schemas"]["MetricItem"][];
-        };
-        MetricItem: {
-            /** @description What is measured, for example `Planning time`. */
-            label: string;
-            /** @description The figure as shown, for example `4 min`, `−38 %` or `120`. */
-            value: string;
-            /**
-             * @description A short qualifier under the value, or `null`.
-             * @default null
-             */
-            note?: string | null;
-        };
-        /** @description Ordered steps of a process. */
-        PipelineBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "pipeline";
-            props: components["schemas"]["PipelineBlockProps"];
-        };
-        PipelineBlockProps: {
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title?: string | null;
-            /** @description Two to twelve steps, in their order. */
-            steps: components["schemas"]["PipelineStep"][];
-        };
-        PipelineStep: {
-            /** @description The step's name. */
-            label: string;
-            /**
-             * @description What happens in the step, or `null`.
-             * @default null
-             */
-            description?: string | null;
-        };
-        /** @description Components in tiers and their connections. */
-        ArchitectureBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "architecture";
-            props: components["schemas"]["ArchitectureBlockProps"];
-        };
-        ArchitectureBlockProps: {
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title?: string | null;
-            /** @description Two to thirty components, each with its own `id`. */
-            nodes: components["schemas"]["ArchitectureNode"][];
-            /** @description Up to sixty connections between two different nodes. */
-            edges: components["schemas"]["ArchitectureEdge"][];
-        };
-        ArchitectureNode: {
-            /** @description The node's name within the diagram, which edges refer to, for example `api`. */
-            id: string;
-            /** @description The visible name of the component. */
-            label: string;
-            /** @description The tier the node is drawn in, 0 (the front, for example the client) to 5 (the back). */
-            layer: number;
-            /**
-             * @description What the component does, or `null`.
-             * @default null
-             */
-            description?: string | null;
-        };
-        ArchitectureEdge: {
-            /** @description The `id` of the node the connection starts at. */
-            from: string;
-            /** @description The `id` of the node the connection leads to. */
-            to: string;
-            /**
-             * @description What flows along the connection, for example `HTTP`, or `null`.
-             * @default null
-             */
-            label?: string | null;
-        };
-        /** @description A bar or line chart of a few series. */
-        ChartBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "chart";
-            props: components["schemas"]["ChartBlockProps"];
-        };
-        ChartBlockProps: {
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title?: string | null;
-            /**
-             * @description Grouped bars or lines.
-             * @enum {string}
-             */
-            kind: "bar" | "line";
-            xAxis: components["schemas"]["ChartXAxis"];
-            yAxis: components["schemas"]["ChartYAxis"];
-            /** @description One to six series. */
-            series: components["schemas"]["ChartSeries"][];
-            /**
-             * @description A visible caption under the block, or `null`.
-             * @default null
-             */
-            caption?: string | null;
-        };
-        ChartXAxis: {
-            /** @description The axis title. */
-            label: string;
-            /** @description One to twenty-four category labels, in their order. */
-            categories: string[];
-        };
-        ChartYAxis: {
-            /** @description The axis title. */
-            label: string;
-            /**
-             * @description The unit of the values, for example `ms`, or `null`.
-             * @default null
-             */
-            unit?: string | null;
-        };
-        ChartSeries: {
-            /** @description The series' name in the legend. */
-            name: string;
-            /** @description One value per category, in their order; `null` for a gap. */
-            values: (number | null)[];
-        };
-        /** @description A table comparing options side by side. */
-        ComparisonBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "comparison";
-            props: components["schemas"]["ComparisonBlockProps"];
-        };
-        ComparisonBlockProps: {
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title?: string | null;
-            /** @description Two to six headings of the options compared. */
-            columns: string[];
-            /** @description One to thirty rows. */
-            rows: components["schemas"]["ComparisonRow"][];
-            /**
-             * @description A visible caption under the block, or `null`.
-             * @default null
-             */
-            caption?: string | null;
-        };
-        ComparisonRow: {
-            /** @description What the row compares, for example `Cost`. */
-            label: string;
-            /** @description One plain-text cell per column. */
-            cells: string[];
-        };
-        /** @description A highlighted note, insight or warning. */
+        /** @description A highlighted note, warning or result. */
         CalloutBlock: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -2254,20 +2085,21 @@ export interface components {
             props: components["schemas"]["CalloutBlockProps"];
         };
         CalloutBlockProps: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
             /**
-             * @description `note` for context, `insight` for a lesson learned, `warning` for a pitfall.
+             * @description `note` for context, `warning` for a pitfall, `result` for an outcome or lesson.
              * @enum {string}
              */
-            tone: "note" | "insight" | "warning";
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title?: string | null;
+            tone: "note" | "warning" | "result";
             /** @description Markdown without images; HTML is shown as text. */
             text: string;
         };
-        /** @description A code listing. */
+        /** @description A code listing, shown and never run. */
         CodeBlock: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -2277,15 +2109,274 @@ export interface components {
             props: components["schemas"]["CodeBlockProps"];
         };
         CodeBlockProps: {
-            /** @default null */
-            language?: string | null;
-            /** @description The code exactly as written, at most 20,000 characters. */
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
+            /** @description The language for highlighting, for example `typescript`. */
+            language: string;
+            /** @description The code exactly as written, at most 20,000 characters; never run. */
             code: string;
+            /** @description A visible caption under the block. */
+            caption?: string;
+        };
+        /** @description Two to four headline figures; numbers count up. */
+        MetricsBlock: {
             /**
-             * @description A visible caption under the block, or `null`.
-             * @default null
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
-            caption?: string | null;
+            type: "metrics";
+            props: components["schemas"]["MetricsBlockProps"];
+        };
+        MetricsBlockProps: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
+            /** @description Two to four figures. */
+            items: components["schemas"]["MetricItem"][];
+        };
+        MetricItem: {
+            /** @description The figure as shown, for example `4`, `−38 %` or `120/120`. A number counts up. */
+            value: string;
+            /** @description What is measured, for example `Minutes to plan`. */
+            label: string;
+            /** @description A short qualifier, for example `down from two hours`. */
+            detail?: string;
+        };
+        /** @description Two options side by side, row by row; the visitor can highlight either side. */
+        ComparisonBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "comparison";
+            props: components["schemas"]["ComparisonBlockProps"];
+        };
+        ComparisonBlockProps: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
+            left: components["schemas"]["ComparisonSide"];
+            right: components["schemas"]["ComparisonSide"];
+            /** @description One to thirty rows. */
+            rows: components["schemas"]["ComparisonRow"][];
+        };
+        ComparisonSide: {
+            /** @description The option's name, for example `By hand`. */
+            label: string;
+            /** @description A short tag beside the name, for example `before`. */
+            tag?: string;
+        };
+        ComparisonRow: {
+            /** @description What the row compares, for example `Time`. */
+            aspect: string;
+            /** @description The left option's side. */
+            left: string;
+            /** @description The right option's side. */
+            right: string;
+        };
+        /** @description Ordered steps a visitor plays, with optional scenarios that may stop early. */
+        PipelineBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pipeline";
+            props: components["schemas"]["PipelineBlockProps"];
+        };
+        PipelineStep: {
+            /** @description The step's name within the pipeline, which scenarios refer to. */
+            id: string;
+            /** @description The step's visible name. */
+            label: string;
+            /** @description What the step does. */
+            does: string;
+            /** @description What the step hands on. */
+            output?: string;
+        };
+        PipelineExample: {
+            /** @description The example's name, for example `Example`. */
+            label: string;
+            /** @description A sample input. */
+            input: string;
+        };
+        PipelineScenario: {
+            /** @description The scenario's name within the pipeline. */
+            id: string;
+            /** @description The scenario's visible name, for example `An injection attempt`. */
+            label: string;
+            /** @description What enters the pipeline. */
+            input: string;
+            /** @description The steps the scenario reaches, in pipeline order. It may stop early; steps it does not reach are shown as not reached. */
+            steps: components["schemas"]["PipelineScenarioStep"][];
+            outcome: components["schemas"]["PipelineOutcome"];
+        };
+        PipelineScenarioStep: {
+            /** @description The `id` of the step this is. */
+            stage: string;
+            verdict: components["schemas"]["PipelineVerdict"];
+            /** @description What happened at the step. */
+            text: string;
+        };
+        /**
+         * @description `pass`, `block` (stops the scenario), `warn` or `info`; shown with an icon and a label.
+         * @enum {string}
+         */
+        PipelineVerdict: "pass" | "block" | "warn" | "info";
+        PipelineOutcome: {
+            verdict: components["schemas"]["PipelineVerdict"];
+            /** @description How the scenario ends. */
+            text: string;
+        };
+        PipelineBlockProps: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
+            /** @description Two to twelve steps, in their order; each with its own `id`. */
+            steps: components["schemas"]["PipelineStep"][];
+            example?: components["schemas"]["PipelineExample"];
+            /** @description One to eight scenarios a visitor can play step by step. */
+            scenarios?: components["schemas"]["PipelineScenario"][];
+            /** @description A visible note, required with scenarios: say that they are illustrative, not a live trace. */
+            note?: string;
+        };
+        /** @description Components on a canvas with connections, details and paths to follow. */
+        ArchitectureBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "architecture";
+            props: components["schemas"]["ArchitectureBlockProps"];
+        };
+        ArchitectureNode: {
+            /** @description The node's name within the diagram, which edges and paths refer to, e.g. `api`. */
+            id: string;
+            /** @description The visible name of the component. */
+            label: string;
+            /** @description A short line under the name, for example the technology. */
+            sub?: string;
+            /** @description A short label above the name. */
+            eyebrow?: string;
+            /**
+             * @description What the component is; sets its style.
+             * @enum {string}
+             */
+            kind?: "surface" | "boundary" | "service" | "store";
+            /** @description The left edge on a 1000-px-wide canvas, 0 to 1000. */
+            x: number;
+            /** @description The top edge, 0 to 1000. */
+            y: number;
+            /** @description The width, 40 to 1000 px. */
+            w?: number;
+            /** @description `true` for a component that is planned, not built; drawn dashed. */
+            planned?: boolean;
+            /** @description What the component does; shown when the node is selected. */
+            details?: string;
+        };
+        ArchitectureEdge: {
+            /** @description The `id` of the node the connection starts at. */
+            from: string;
+            /** @description The `id` of the node the connection leads to. */
+            to: string;
+            /** @description What flows along the connection, for example `HTTP`. */
+            label?: string;
+            /** @description `true` for a planned connection; drawn dashed. */
+            planned?: boolean;
+            /** @description `true` when it flows both ways. */
+            both?: boolean;
+        };
+        ArchitecturePath: {
+            /** @description The path's name within the diagram. */
+            id: string;
+            /** @description The chip's text after `Follow:`, for example `A page view`. */
+            label: string;
+            nodes: string[];
+            /** @description The connections it follows as `[from, to]`, either direction. */
+            edges: string[][];
+            /** @description What the path shows; shown while it is selected. */
+            caption: string;
+        };
+        ArchitectureBlockProps: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
+            /** @description Two to thirty components, each with its own `id`. */
+            nodes: components["schemas"]["ArchitectureNode"][];
+            /** @description Up to sixty connections between two different nodes. */
+            edges: components["schemas"]["ArchitectureEdge"][];
+            /** @description One to eight paths a visitor can follow through the diagram. */
+            paths?: components["schemas"]["ArchitecturePath"][];
+        };
+        /** @description A bar chart with a table view, threshold and gates. */
+        ChartBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chart";
+            props: components["schemas"]["ChartBlockProps"];
+        };
+        ChartBar: {
+            /** @description The bar's name, for example `Run 3`. */
+            label: string;
+            /** @description The value, 0 to `max`. */
+            value: number;
+            /** @description `true` for the run that was accepted. */
+            accepted?: boolean;
+        };
+        ChartThreshold: {
+            /** @description Where the line is drawn, 0 to `max`. */
+            value: number;
+            /** @description The line's name, for example `Pass mark`. */
+            label: string;
+        };
+        ChartGate: {
+            /** @description What is checked. */
+            label: string;
+            /** @description What passing means, for example `all pass`. */
+            threshold: string;
+            /** @description Whether the gate is met. */
+            met: boolean;
+        };
+        ChartBlockProps: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
+            /**
+             * @description Bars; the chart always has a table view too.
+             * @constant
+             */
+            kind: "bar";
+            /** @description The unit of the values, for example `%` or `cases`. */
+            unit?: string;
+            /** @description The top of the scale. */
+            max: number;
+            /** @description One to twenty-four bars, in their order. */
+            series: components["schemas"]["ChartBar"][];
+            threshold?: components["schemas"]["ChartThreshold"];
+            /** @description One to twelve gates, shown as a checklist. */
+            gates?: components["schemas"]["ChartGate"][];
+            /** @description A visible note under the chart. */
+            note?: string;
         };
         CaseStudyUpdate: {
             /** @description The person's own role in the project or exploration, as plain text, for example `Lead engineer`. */
@@ -4524,7 +4615,7 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
-        ContentBlockOutput: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlockOutput"] | components["schemas"]["DiagramBlockOutput"] | components["schemas"]["MetricsBlockOutput"] | components["schemas"]["PipelineBlockOutput"] | components["schemas"]["ArchitectureBlockOutput"] | components["schemas"]["ChartBlockOutput"] | components["schemas"]["ComparisonBlockOutput"] | components["schemas"]["CalloutBlockOutput"] | components["schemas"]["CodeBlockOutput"];
+        ContentBlockOutput: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlockOutput"] | components["schemas"]["DiagramBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"] | components["schemas"]["MetricsBlock"] | components["schemas"]["ComparisonBlock"] | components["schemas"]["PipelineBlock"] | components["schemas"]["ArchitectureBlock"] | components["schemas"]["ChartBlock"];
         /** @description An uploaded image with alt text and a caption. */
         FigureBlockOutput: {
             /**
@@ -4535,6 +4626,12 @@ export interface components {
             props: components["schemas"]["FigureBlockPropsOutput"];
         };
         FigureBlockPropsOutput: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
             /**
              * Format: uuid
              * @description The identifier of the uploaded image.
@@ -4547,235 +4644,8 @@ export interface components {
             imageDarkId: string | null;
             /** @description What the image shows, for readers who cannot see it. */
             alt: string;
-            /** @description The visible caption under the image. Plain text. */
+            /** @description The visible caption under the image. */
             caption: string;
-        };
-        /** @description A Mermaid diagram with a text alternative. */
-        DiagramBlockOutput: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "diagram";
-            props: components["schemas"]["DiagramBlockPropsOutput"];
-        };
-        DiagramBlockPropsOutput: {
-            /** @description Mermaid source; the first line names the diagram type, for example `flowchart LR`. Allowed types: flowchart, graph, sequenceDiagram, classDiagram, stateDiagram, stateDiagram-v2, erDiagram, journey, gantt, pie, mindmap, timeline, quadrantChart, gitGraph. No directives, interactions, addresses, node metadata or HTML. */
-            source: string;
-            /** @description The text alternative: what the diagram shows, for readers who cannot see it. */
-            description: string;
-            /**
-             * @description A visible caption under the block, or `null`.
-             * @default null
-             */
-            caption: string | null;
-        };
-        /** @description A row of headline figures. */
-        MetricsBlockOutput: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "metrics";
-            props: components["schemas"]["MetricsBlockPropsOutput"];
-        };
-        MetricsBlockPropsOutput: {
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title: string | null;
-            /** @description One to eight figures. */
-            items: components["schemas"]["MetricItemOutput"][];
-        };
-        MetricItemOutput: {
-            /** @description What is measured, for example `Planning time`. */
-            label: string;
-            /** @description The figure as shown, for example `4 min`, `−38 %` or `120`. */
-            value: string;
-            /**
-             * @description A short qualifier under the value, or `null`.
-             * @default null
-             */
-            note: string | null;
-        };
-        /** @description Ordered steps of a process. */
-        PipelineBlockOutput: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "pipeline";
-            props: components["schemas"]["PipelineBlockPropsOutput"];
-        };
-        PipelineBlockPropsOutput: {
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title: string | null;
-            /** @description Two to twelve steps, in their order. */
-            steps: components["schemas"]["PipelineStepOutput"][];
-        };
-        PipelineStepOutput: {
-            /** @description The step's name. */
-            label: string;
-            /**
-             * @description What happens in the step, or `null`.
-             * @default null
-             */
-            description: string | null;
-        };
-        /** @description Components in tiers and their connections. */
-        ArchitectureBlockOutput: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "architecture";
-            props: components["schemas"]["ArchitectureBlockPropsOutput"];
-        };
-        ArchitectureBlockPropsOutput: {
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title: string | null;
-            /** @description Two to thirty components, each with its own `id`. */
-            nodes: components["schemas"]["ArchitectureNodeOutput"][];
-            /** @description Up to sixty connections between two different nodes. */
-            edges: components["schemas"]["ArchitectureEdgeOutput"][];
-        };
-        ArchitectureNodeOutput: {
-            /** @description The node's name within the diagram, which edges refer to, for example `api`. */
-            id: string;
-            /** @description The visible name of the component. */
-            label: string;
-            /** @description The tier the node is drawn in, 0 (the front, for example the client) to 5 (the back). */
-            layer: number;
-            /**
-             * @description What the component does, or `null`.
-             * @default null
-             */
-            description: string | null;
-        };
-        ArchitectureEdgeOutput: {
-            /** @description The `id` of the node the connection starts at. */
-            from: string;
-            /** @description The `id` of the node the connection leads to. */
-            to: string;
-            /**
-             * @description What flows along the connection, for example `HTTP`, or `null`.
-             * @default null
-             */
-            label: string | null;
-        };
-        /** @description A bar or line chart of a few series. */
-        ChartBlockOutput: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "chart";
-            props: components["schemas"]["ChartBlockPropsOutput"];
-        };
-        ChartBlockPropsOutput: {
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title: string | null;
-            /**
-             * @description Grouped bars or lines.
-             * @enum {string}
-             */
-            kind: "bar" | "line";
-            xAxis: components["schemas"]["ChartXAxis"];
-            yAxis: components["schemas"]["ChartYAxisOutput"];
-            /** @description One to six series. */
-            series: components["schemas"]["ChartSeries"][];
-            /**
-             * @description A visible caption under the block, or `null`.
-             * @default null
-             */
-            caption: string | null;
-        };
-        ChartYAxisOutput: {
-            /** @description The axis title. */
-            label: string;
-            /**
-             * @description The unit of the values, for example `ms`, or `null`.
-             * @default null
-             */
-            unit: string | null;
-        };
-        /** @description A table comparing options side by side. */
-        ComparisonBlockOutput: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "comparison";
-            props: components["schemas"]["ComparisonBlockPropsOutput"];
-        };
-        ComparisonBlockPropsOutput: {
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title: string | null;
-            /** @description Two to six headings of the options compared. */
-            columns: string[];
-            /** @description One to thirty rows. */
-            rows: components["schemas"]["ComparisonRow"][];
-            /**
-             * @description A visible caption under the block, or `null`.
-             * @default null
-             */
-            caption: string | null;
-        };
-        /** @description A highlighted note, insight or warning. */
-        CalloutBlockOutput: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "callout";
-            props: components["schemas"]["CalloutBlockPropsOutput"];
-        };
-        CalloutBlockPropsOutput: {
-            /**
-             * @description `note` for context, `insight` for a lesson learned, `warning` for a pitfall.
-             * @enum {string}
-             */
-            tone: "note" | "insight" | "warning";
-            /**
-             * @description A short heading shown above the block, or `null`.
-             * @default null
-             */
-            title: string | null;
-            /** @description Markdown without images; HTML is shown as text. */
-            text: string;
-        };
-        /** @description A code listing. */
-        CodeBlockOutput: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "code";
-            props: components["schemas"]["CodeBlockPropsOutput"];
-        };
-        CodeBlockPropsOutput: {
-            /** @default null */
-            language: string | null;
-            /** @description The code exactly as written, at most 20,000 characters. */
-            code: string;
-            /**
-             * @description A visible caption under the block, or `null`.
-             * @default null
-             */
-            caption: string | null;
         };
         ChatBlockOutput: {
             /** @constant */

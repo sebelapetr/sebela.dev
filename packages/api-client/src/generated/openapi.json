@@ -16378,7 +16378,16 @@
             "$ref": "#/components/schemas/DiagramBlock"
           },
           {
+            "$ref": "#/components/schemas/CalloutBlock"
+          },
+          {
+            "$ref": "#/components/schemas/CodeBlock"
+          },
+          {
             "$ref": "#/components/schemas/MetricsBlock"
+          },
+          {
+            "$ref": "#/components/schemas/ComparisonBlock"
           },
           {
             "$ref": "#/components/schemas/PipelineBlock"
@@ -16388,15 +16397,6 @@
           },
           {
             "$ref": "#/components/schemas/ChartBlock"
-          },
-          {
-            "$ref": "#/components/schemas/ComparisonBlock"
-          },
-          {
-            "$ref": "#/components/schemas/CalloutBlock"
-          },
-          {
-            "$ref": "#/components/schemas/CodeBlock"
           }
         ],
         "type": "object",
@@ -16406,13 +16406,13 @@
             "markdown": "#/components/schemas/MarkdownBlock",
             "figure": "#/components/schemas/FigureBlock",
             "diagram": "#/components/schemas/DiagramBlock",
+            "callout": "#/components/schemas/CalloutBlock",
+            "code": "#/components/schemas/CodeBlock",
             "metrics": "#/components/schemas/MetricsBlock",
+            "comparison": "#/components/schemas/ComparisonBlock",
             "pipeline": "#/components/schemas/PipelineBlock",
             "architecture": "#/components/schemas/ArchitectureBlock",
-            "chart": "#/components/schemas/ChartBlock",
-            "comparison": "#/components/schemas/ComparisonBlock",
-            "callout": "#/components/schemas/CalloutBlock",
-            "code": "#/components/schemas/CodeBlock"
+            "chart": "#/components/schemas/ChartBlock"
           }
         }
       },
@@ -16437,6 +16437,24 @@
       "MarkdownBlockProps": {
         "type": "object",
         "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
           "text": {
             "type": "string",
             "minLength": 1,
@@ -16470,6 +16488,24 @@
       "FigureBlockProps": {
         "type": "object",
         "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
           "imageId": {
             "type": "string",
             "format": "uuid",
@@ -16500,7 +16536,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000,
-            "description": "The visible caption under the image. Plain text."
+            "description": "The visible caption under the image."
           }
         },
         "required": [
@@ -16526,611 +16562,44 @@
           "props"
         ],
         "additionalProperties": false,
-        "description": "A Mermaid diagram with a text alternative."
+        "description": "A Mermaid diagram, drawn in both themes."
       },
       "DiagramBlockProps": {
         "type": "object",
         "properties": {
-          "source": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
+          "mermaid": {
             "type": "string",
             "minLength": 1,
             "maxLength": 10000,
-            "description": "Mermaid source; the first line names the diagram type, for example `flowchart LR`. Allowed types: flowchart, graph, sequenceDiagram, classDiagram, stateDiagram, stateDiagram-v2, erDiagram, journey, gantt, pie, mindmap, timeline, quadrantChart, gitGraph. No directives, interactions, addresses, node metadata or HTML."
-          },
-          "description": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2000,
-            "description": "The text alternative: what the diagram shows, for readers who cannot see it."
+            "description": "Mermaid source; the first line names the diagram type, for example `flowchart LR`. Allowed types: flowchart, graph, sequenceDiagram, classDiagram, stateDiagram, stateDiagram-v2, erDiagram, journey, gantt, pie, mindmap, timeline, quadrantChart, gitGraph. No directives, interactions, addresses, node metadata or HTML. The source is also offered to readers as the text alternative."
           },
           "caption": {
-            "default": null,
-            "description": "A visible caption under the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 1000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "source",
-          "description"
-        ],
-        "additionalProperties": false
-      },
-      "MetricsBlock": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "metrics"
-          },
-          "props": {
-            "$ref": "#/components/schemas/MetricsBlockProps"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "A row of headline figures."
-      },
-      "MetricsBlockProps": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "items": {
-            "minItems": 1,
-            "maxItems": 8,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MetricItem"
-            },
-            "description": "One to eight figures."
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "additionalProperties": false
-      },
-      "MetricItem": {
-        "type": "object",
-        "properties": {
-          "label": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 100,
-            "description": "What is measured, for example `Planning time`."
-          },
-          "value": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40,
-            "description": "The figure as shown, for example `4 min`, `−38 %` or `120`."
-          },
-          "note": {
-            "default": null,
-            "description": "A short qualifier under the value, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "maxLength": 1000,
+            "description": "A visible caption under the block."
           }
         },
         "required": [
-          "label",
-          "value"
-        ],
-        "additionalProperties": false
-      },
-      "PipelineBlock": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "pipeline"
-          },
-          "props": {
-            "$ref": "#/components/schemas/PipelineBlockProps"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "Ordered steps of a process."
-      },
-      "PipelineBlockProps": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "steps": {
-            "minItems": 2,
-            "maxItems": 12,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PipelineStep"
-            },
-            "description": "Two to twelve steps, in their order."
-          }
-        },
-        "required": [
-          "steps"
-        ],
-        "additionalProperties": false
-      },
-      "PipelineStep": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "The step's name."
-          },
-          "description": {
-            "default": null,
-            "description": "What happens in the step, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "label"
-        ],
-        "additionalProperties": false
-      },
-      "ArchitectureBlock": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "architecture"
-          },
-          "props": {
-            "$ref": "#/components/schemas/ArchitectureBlockProps"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "Components in tiers and their connections."
-      },
-      "ArchitectureBlockProps": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "nodes": {
-            "minItems": 2,
-            "maxItems": 30,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ArchitectureNode"
-            },
-            "description": "Two to thirty components, each with its own `id`."
-          },
-          "edges": {
-            "maxItems": 60,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ArchitectureEdge"
-            },
-            "description": "Up to sixty connections between two different nodes."
-          }
-        },
-        "required": [
-          "nodes",
-          "edges"
-        ],
-        "additionalProperties": false
-      },
-      "ArchitectureNode": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The node's name within the diagram, which edges refer to, for example `api`."
-          },
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "The visible name of the component."
-          },
-          "layer": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 5,
-            "description": "The tier the node is drawn in, 0 (the front, for example the client) to 5 (the back)."
-          },
-          "description": {
-            "default": null,
-            "description": "What the component does, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 300
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "layer"
-        ],
-        "additionalProperties": false
-      },
-      "ArchitectureEdge": {
-        "type": "object",
-        "properties": {
-          "from": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The `id` of the node the connection starts at."
-          },
-          "to": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The `id` of the node the connection leads to."
-          },
-          "label": {
-            "default": null,
-            "description": "What flows along the connection, for example `HTTP`, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "from",
-          "to"
-        ],
-        "additionalProperties": false
-      },
-      "ChartBlock": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "chart"
-          },
-          "props": {
-            "$ref": "#/components/schemas/ChartBlockProps"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "A bar or line chart of a few series."
-      },
-      "ChartBlockProps": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "bar",
-              "line"
-            ],
-            "description": "Grouped bars or lines."
-          },
-          "xAxis": {
-            "$ref": "#/components/schemas/ChartXAxis"
-          },
-          "yAxis": {
-            "$ref": "#/components/schemas/ChartYAxis"
-          },
-          "series": {
-            "minItems": 1,
-            "maxItems": 6,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChartSeries"
-            },
-            "description": "One to six series."
-          },
-          "caption": {
-            "default": null,
-            "description": "A visible caption under the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 1000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "kind",
-          "xAxis",
-          "yAxis",
-          "series"
-        ],
-        "additionalProperties": false
-      },
-      "ChartXAxis": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "The axis title."
-          },
-          "categories": {
-            "minItems": 1,
-            "maxItems": 24,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 50
-            },
-            "description": "One to twenty-four category labels, in their order."
-          }
-        },
-        "required": [
-          "label",
-          "categories"
-        ],
-        "additionalProperties": false
-      },
-      "ChartYAxis": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "The axis title."
-          },
-          "unit": {
-            "default": null,
-            "description": "The unit of the values, for example `ms`, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 20
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "label"
-        ],
-        "additionalProperties": false
-      },
-      "ChartSeries": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "The series' name in the legend."
-          },
-          "values": {
-            "type": "array",
-            "items": {
-              "type": [
-                "number",
-                "null"
-              ]
-            },
-            "description": "One value per category, in their order; `null` for a gap."
-          }
-        },
-        "required": [
-          "name",
-          "values"
-        ],
-        "additionalProperties": false
-      },
-      "ComparisonBlock": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "comparison"
-          },
-          "props": {
-            "$ref": "#/components/schemas/ComparisonBlockProps"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "A table comparing options side by side."
-      },
-      "ComparisonBlockProps": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "columns": {
-            "minItems": 2,
-            "maxItems": 6,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            },
-            "description": "Two to six headings of the options compared."
-          },
-          "rows": {
-            "minItems": 1,
-            "maxItems": 30,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ComparisonRow"
-            },
-            "description": "One to thirty rows."
-          },
-          "caption": {
-            "default": null,
-            "description": "A visible caption under the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 1000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "columns",
-          "rows"
-        ],
-        "additionalProperties": false
-      },
-      "ComparisonRow": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "What the row compares, for example `Cost`."
-          },
-          "cells": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 300
-            },
-            "description": "One plain-text cell per column."
-          }
-        },
-        "required": [
-          "label",
-          "cells"
+          "mermaid"
         ],
         "additionalProperties": false
       },
@@ -17150,33 +16619,37 @@
           "props"
         ],
         "additionalProperties": false,
-        "description": "A highlighted note, insight or warning."
+        "description": "A highlighted note, warning or result."
       },
       "CalloutBlockProps": {
         "type": "object",
         "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
           "tone": {
             "type": "string",
             "enum": [
               "note",
-              "insight",
-              "warning"
+              "warning",
+              "result"
             ],
-            "description": "`note` for context, `insight` for a lesson learned, `warning` for a pitfall."
-          },
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "description": "`note` for context, `warning` for a pitfall, `result` for an outcome or lesson."
           },
           "text": {
             "type": "string",
@@ -17207,48 +16680,886 @@
           "props"
         ],
         "additionalProperties": false,
-        "description": "A code listing."
+        "description": "A code listing, shown and never run."
       },
       "CodeBlockProps": {
         "type": "object",
         "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
           "language": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 100,
-                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-                "description": "The language for highlighting, for example `typescript`, or `null`."
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The language for highlighting, for example `typescript`."
           },
           "code": {
             "type": "string",
             "maxLength": 20000,
-            "description": "The code exactly as written, at most 20,000 characters."
+            "description": "The code exactly as written, at most 20,000 characters; never run."
           },
           "caption": {
-            "default": null,
-            "description": "A visible caption under the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 1000
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A visible caption under the block."
           }
         },
         "required": [
+          "language",
           "code"
+        ],
+        "additionalProperties": false
+      },
+      "MetricsBlock": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "metrics"
+          },
+          "props": {
+            "$ref": "#/components/schemas/MetricsBlockProps"
+          }
+        },
+        "required": [
+          "type",
+          "props"
+        ],
+        "additionalProperties": false,
+        "description": "Two to four headline figures; numbers count up."
+      },
+      "MetricsBlockProps": {
+        "type": "object",
+        "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
+          "items": {
+            "minItems": 2,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricItem"
+            },
+            "description": "Two to four figures."
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "MetricItem": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The figure as shown, for example `4`, `−38 %` or `120/120`. A number counts up."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "What is measured, for example `Minutes to plan`."
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A short qualifier, for example `down from two hours`."
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "ComparisonBlock": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "comparison"
+          },
+          "props": {
+            "$ref": "#/components/schemas/ComparisonBlockProps"
+          }
+        },
+        "required": [
+          "type",
+          "props"
+        ],
+        "additionalProperties": false,
+        "description": "Two options side by side, row by row; the visitor can highlight either side."
+      },
+      "ComparisonBlockProps": {
+        "type": "object",
+        "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
+          "left": {
+            "$ref": "#/components/schemas/ComparisonSide"
+          },
+          "right": {
+            "$ref": "#/components/schemas/ComparisonSide"
+          },
+          "rows": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparisonRow"
+            },
+            "description": "One to thirty rows."
+          }
+        },
+        "required": [
+          "left",
+          "right",
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "ComparisonSide": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The option's name, for example `By hand`."
+          },
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "A short tag beside the name, for example `before`."
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "ComparisonRow": {
+        "type": "object",
+        "properties": {
+          "aspect": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "What the row compares, for example `Time`."
+          },
+          "left": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "The left option's side."
+          },
+          "right": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "The right option's side."
+          }
+        },
+        "required": [
+          "aspect",
+          "left",
+          "right"
+        ],
+        "additionalProperties": false
+      },
+      "PipelineBlock": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "pipeline"
+          },
+          "props": {
+            "$ref": "#/components/schemas/PipelineBlockProps"
+          }
+        },
+        "required": [
+          "type",
+          "props"
+        ],
+        "additionalProperties": false,
+        "description": "Ordered steps a visitor plays, with optional scenarios that may stop early."
+      },
+      "PipelineStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The step's name within the pipeline, which scenarios refer to."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The step's visible name."
+          },
+          "does": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "What the step does."
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "What the step hands on."
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "does"
+        ],
+        "additionalProperties": false
+      },
+      "PipelineExample": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The example's name, for example `Example`."
+          },
+          "input": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sample input."
+          }
+        },
+        "required": [
+          "label",
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "PipelineScenario": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The scenario's name within the pipeline."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The scenario's visible name, for example `An injection attempt`."
+          },
+          "input": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "What enters the pipeline."
+          },
+          "steps": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineScenarioStep"
+            },
+            "description": "The steps the scenario reaches, in pipeline order. It may stop early; steps it does not reach are shown as not reached."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/PipelineOutcome"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "input",
+          "steps",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "PipelineScenarioStep": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The `id` of the step this is."
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/PipelineVerdict"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "What happened at the step."
+          }
+        },
+        "required": [
+          "stage",
+          "verdict",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "PipelineVerdict": {
+        "type": "string",
+        "enum": [
+          "pass",
+          "block",
+          "warn",
+          "info"
+        ],
+        "description": "`pass`, `block` (stops the scenario), `warn` or `info`; shown with an icon and a label."
+      },
+      "PipelineOutcome": {
+        "type": "object",
+        "properties": {
+          "verdict": {
+            "$ref": "#/components/schemas/PipelineVerdict"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "How the scenario ends."
+          }
+        },
+        "required": [
+          "verdict",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "PipelineBlockProps": {
+        "type": "object",
+        "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
+          "steps": {
+            "minItems": 2,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineStep"
+            },
+            "description": "Two to twelve steps, in their order; each with its own `id`."
+          },
+          "example": {
+            "$ref": "#/components/schemas/PipelineExample"
+          },
+          "scenarios": {
+            "description": "One to eight scenarios a visitor can play step by step.",
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineScenario"
+            }
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "A visible note, required with scenarios: say that they are illustrative, not a live trace."
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "ArchitectureBlock": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "architecture"
+          },
+          "props": {
+            "$ref": "#/components/schemas/ArchitectureBlockProps"
+          }
+        },
+        "required": [
+          "type",
+          "props"
+        ],
+        "additionalProperties": false,
+        "description": "Components on a canvas with connections, details and paths to follow."
+      },
+      "ArchitectureNode": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The node's name within the diagram, which edges and paths refer to, e.g. `api`."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The visible name of the component."
+          },
+          "sub": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short line under the name, for example the technology."
+          },
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the name."
+          },
+          "kind": {
+            "description": "What the component is; sets its style.",
+            "type": "string",
+            "enum": [
+              "surface",
+              "boundary",
+              "service",
+              "store"
+            ]
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "The left edge on a 1000-px-wide canvas, 0 to 1000."
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "The top edge, 0 to 1000."
+          },
+          "w": {
+            "description": "The width, 40 to 1000 px.",
+            "type": "number",
+            "minimum": 40,
+            "maximum": 1000
+          },
+          "planned": {
+            "description": "`true` for a component that is planned, not built; drawn dashed.",
+            "type": "boolean"
+          },
+          "details": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "What the component does; shown when the node is selected."
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      },
+      "ArchitectureEdge": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The `id` of the node the connection starts at."
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The `id` of the node the connection leads to."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "What flows along the connection, for example `HTTP`."
+          },
+          "planned": {
+            "description": "`true` for a planned connection; drawn dashed.",
+            "type": "boolean"
+          },
+          "both": {
+            "description": "`true` when it flows both ways.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "ArchitecturePath": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The path's name within the diagram."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The chip's text after `Follow:`, for example `A page view`."
+          },
+          "nodes": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "description": "The `id` of a node."
+            }
+          },
+          "edges": {
+            "maxItems": 60,
+            "type": "array",
+            "items": {
+              "minItems": 2,
+              "maxItems": 2,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "description": "A node `id`."
+              },
+              "description": "`[from, to]`."
+            },
+            "description": "The connections it follows as `[from, to]`, either direction."
+          },
+          "caption": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "What the path shows; shown while it is selected."
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "nodes",
+          "edges",
+          "caption"
+        ],
+        "additionalProperties": false
+      },
+      "ArchitectureBlockProps": {
+        "type": "object",
+        "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
+          "nodes": {
+            "minItems": 2,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchitectureNode"
+            },
+            "description": "Two to thirty components, each with its own `id`."
+          },
+          "edges": {
+            "maxItems": 60,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchitectureEdge"
+            },
+            "description": "Up to sixty connections between two different nodes."
+          },
+          "paths": {
+            "description": "One to eight paths a visitor can follow through the diagram.",
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchitecturePath"
+            }
+          }
+        },
+        "required": [
+          "nodes",
+          "edges"
+        ],
+        "additionalProperties": false
+      },
+      "ChartBlock": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "chart"
+          },
+          "props": {
+            "$ref": "#/components/schemas/ChartBlockProps"
+          }
+        },
+        "required": [
+          "type",
+          "props"
+        ],
+        "additionalProperties": false,
+        "description": "A bar chart with a table view, threshold and gates."
+      },
+      "ChartBar": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The bar's name, for example `Run 3`."
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The value, 0 to `max`."
+          },
+          "accepted": {
+            "description": "`true` for the run that was accepted.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "ChartThreshold": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Where the line is drawn, 0 to `max`."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The line's name, for example `Pass mark`."
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "ChartGate": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "What is checked."
+          },
+          "threshold": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "What passing means, for example `all pass`."
+          },
+          "met": {
+            "type": "boolean",
+            "description": "Whether the gate is met."
+          }
+        },
+        "required": [
+          "label",
+          "threshold",
+          "met"
+        ],
+        "additionalProperties": false
+      },
+      "ChartBlockProps": {
+        "type": "object",
+        "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
+          "kind": {
+            "type": "string",
+            "const": "bar",
+            "description": "Bars; the chart always has a table view too."
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "description": "The unit of the values, for example `%` or `cases`."
+          },
+          "max": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The top of the scale."
+          },
+          "series": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartBar"
+            },
+            "description": "One to twenty-four bars, in their order."
+          },
+          "threshold": {
+            "$ref": "#/components/schemas/ChartThreshold"
+          },
+          "gates": {
+            "description": "One to twelve gates, shown as a checklist.",
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartGate"
+            }
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "A visible note under the chart."
+          }
+        },
+        "required": [
+          "kind",
+          "max",
+          "series"
         ],
         "additionalProperties": false
       },
@@ -26022,28 +26333,28 @@
             "$ref": "#/components/schemas/FigureBlockOutput"
           },
           {
-            "$ref": "#/components/schemas/DiagramBlockOutput"
+            "$ref": "#/components/schemas/DiagramBlock"
           },
           {
-            "$ref": "#/components/schemas/MetricsBlockOutput"
+            "$ref": "#/components/schemas/CalloutBlock"
           },
           {
-            "$ref": "#/components/schemas/PipelineBlockOutput"
+            "$ref": "#/components/schemas/CodeBlock"
           },
           {
-            "$ref": "#/components/schemas/ArchitectureBlockOutput"
+            "$ref": "#/components/schemas/MetricsBlock"
           },
           {
-            "$ref": "#/components/schemas/ChartBlockOutput"
+            "$ref": "#/components/schemas/ComparisonBlock"
           },
           {
-            "$ref": "#/components/schemas/ComparisonBlockOutput"
+            "$ref": "#/components/schemas/PipelineBlock"
           },
           {
-            "$ref": "#/components/schemas/CalloutBlockOutput"
+            "$ref": "#/components/schemas/ArchitectureBlock"
           },
           {
-            "$ref": "#/components/schemas/CodeBlockOutput"
+            "$ref": "#/components/schemas/ChartBlock"
           }
         ],
         "type": "object",
@@ -26052,14 +26363,14 @@
           "mapping": {
             "markdown": "#/components/schemas/MarkdownBlock",
             "figure": "#/components/schemas/FigureBlockOutput",
-            "diagram": "#/components/schemas/DiagramBlockOutput",
-            "metrics": "#/components/schemas/MetricsBlockOutput",
-            "pipeline": "#/components/schemas/PipelineBlockOutput",
-            "architecture": "#/components/schemas/ArchitectureBlockOutput",
-            "chart": "#/components/schemas/ChartBlockOutput",
-            "comparison": "#/components/schemas/ComparisonBlockOutput",
-            "callout": "#/components/schemas/CalloutBlockOutput",
-            "code": "#/components/schemas/CodeBlockOutput"
+            "diagram": "#/components/schemas/DiagramBlock",
+            "callout": "#/components/schemas/CalloutBlock",
+            "code": "#/components/schemas/CodeBlock",
+            "metrics": "#/components/schemas/MetricsBlock",
+            "comparison": "#/components/schemas/ComparisonBlock",
+            "pipeline": "#/components/schemas/PipelineBlock",
+            "architecture": "#/components/schemas/ArchitectureBlock",
+            "chart": "#/components/schemas/ChartBlock"
           }
         }
       },
@@ -26084,6 +26395,24 @@
       "FigureBlockPropsOutput": {
         "type": "object",
         "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
           "imageId": {
             "type": "string",
             "format": "uuid",
@@ -26114,693 +26443,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000,
-            "description": "The visible caption under the image. Plain text."
+            "description": "The visible caption under the image."
           }
         },
         "required": [
           "imageId",
           "imageDarkId",
           "alt",
-          "caption"
-        ],
-        "additionalProperties": false
-      },
-      "DiagramBlockOutput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "diagram"
-          },
-          "props": {
-            "$ref": "#/components/schemas/DiagramBlockPropsOutput"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "A Mermaid diagram with a text alternative."
-      },
-      "DiagramBlockPropsOutput": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 10000,
-            "description": "Mermaid source; the first line names the diagram type, for example `flowchart LR`. Allowed types: flowchart, graph, sequenceDiagram, classDiagram, stateDiagram, stateDiagram-v2, erDiagram, journey, gantt, pie, mindmap, timeline, quadrantChart, gitGraph. No directives, interactions, addresses, node metadata or HTML."
-          },
-          "description": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2000,
-            "description": "The text alternative: what the diagram shows, for readers who cannot see it."
-          },
-          "caption": {
-            "default": null,
-            "description": "A visible caption under the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 1000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "source",
-          "description",
-          "caption"
-        ],
-        "additionalProperties": false
-      },
-      "MetricsBlockOutput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "metrics"
-          },
-          "props": {
-            "$ref": "#/components/schemas/MetricsBlockPropsOutput"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "A row of headline figures."
-      },
-      "MetricsBlockPropsOutput": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "items": {
-            "minItems": 1,
-            "maxItems": 8,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MetricItemOutput"
-            },
-            "description": "One to eight figures."
-          }
-        },
-        "required": [
-          "title",
-          "items"
-        ],
-        "additionalProperties": false
-      },
-      "MetricItemOutput": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "What is measured, for example `Planning time`."
-          },
-          "value": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40,
-            "description": "The figure as shown, for example `4 min`, `−38 %` or `120`."
-          },
-          "note": {
-            "default": null,
-            "description": "A short qualifier under the value, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "label",
-          "value",
-          "note"
-        ],
-        "additionalProperties": false
-      },
-      "PipelineBlockOutput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "pipeline"
-          },
-          "props": {
-            "$ref": "#/components/schemas/PipelineBlockPropsOutput"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "Ordered steps of a process."
-      },
-      "PipelineBlockPropsOutput": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "steps": {
-            "minItems": 2,
-            "maxItems": 12,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PipelineStepOutput"
-            },
-            "description": "Two to twelve steps, in their order."
-          }
-        },
-        "required": [
-          "title",
-          "steps"
-        ],
-        "additionalProperties": false
-      },
-      "PipelineStepOutput": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "The step's name."
-          },
-          "description": {
-            "default": null,
-            "description": "What happens in the step, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "label",
-          "description"
-        ],
-        "additionalProperties": false
-      },
-      "ArchitectureBlockOutput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "architecture"
-          },
-          "props": {
-            "$ref": "#/components/schemas/ArchitectureBlockPropsOutput"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "Components in tiers and their connections."
-      },
-      "ArchitectureBlockPropsOutput": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "nodes": {
-            "minItems": 2,
-            "maxItems": 30,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ArchitectureNodeOutput"
-            },
-            "description": "Two to thirty components, each with its own `id`."
-          },
-          "edges": {
-            "maxItems": 60,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ArchitectureEdgeOutput"
-            },
-            "description": "Up to sixty connections between two different nodes."
-          }
-        },
-        "required": [
-          "title",
-          "nodes",
-          "edges"
-        ],
-        "additionalProperties": false
-      },
-      "ArchitectureNodeOutput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The node's name within the diagram, which edges refer to, for example `api`."
-          },
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "The visible name of the component."
-          },
-          "layer": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 5,
-            "description": "The tier the node is drawn in, 0 (the front, for example the client) to 5 (the back)."
-          },
-          "description": {
-            "default": null,
-            "description": "What the component does, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 300
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "layer",
-          "description"
-        ],
-        "additionalProperties": false
-      },
-      "ArchitectureEdgeOutput": {
-        "type": "object",
-        "properties": {
-          "from": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The `id` of the node the connection starts at."
-          },
-          "to": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The `id` of the node the connection leads to."
-          },
-          "label": {
-            "default": null,
-            "description": "What flows along the connection, for example `HTTP`, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "from",
-          "to",
-          "label"
-        ],
-        "additionalProperties": false
-      },
-      "ChartBlockOutput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "chart"
-          },
-          "props": {
-            "$ref": "#/components/schemas/ChartBlockPropsOutput"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "A bar or line chart of a few series."
-      },
-      "ChartBlockPropsOutput": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "bar",
-              "line"
-            ],
-            "description": "Grouped bars or lines."
-          },
-          "xAxis": {
-            "$ref": "#/components/schemas/ChartXAxis"
-          },
-          "yAxis": {
-            "$ref": "#/components/schemas/ChartYAxisOutput"
-          },
-          "series": {
-            "minItems": 1,
-            "maxItems": 6,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChartSeries"
-            },
-            "description": "One to six series."
-          },
-          "caption": {
-            "default": null,
-            "description": "A visible caption under the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 1000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "title",
-          "kind",
-          "xAxis",
-          "yAxis",
-          "series",
-          "caption"
-        ],
-        "additionalProperties": false
-      },
-      "ChartYAxisOutput": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "The axis title."
-          },
-          "unit": {
-            "default": null,
-            "description": "The unit of the values, for example `ms`, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 20
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "label",
-          "unit"
-        ],
-        "additionalProperties": false
-      },
-      "ComparisonBlockOutput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "comparison"
-          },
-          "props": {
-            "$ref": "#/components/schemas/ComparisonBlockPropsOutput"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "A table comparing options side by side."
-      },
-      "ComparisonBlockPropsOutput": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "columns": {
-            "minItems": 2,
-            "maxItems": 6,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            },
-            "description": "Two to six headings of the options compared."
-          },
-          "rows": {
-            "minItems": 1,
-            "maxItems": 30,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ComparisonRow"
-            },
-            "description": "One to thirty rows."
-          },
-          "caption": {
-            "default": null,
-            "description": "A visible caption under the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 1000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "title",
-          "columns",
-          "rows",
-          "caption"
-        ],
-        "additionalProperties": false
-      },
-      "CalloutBlockOutput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "callout"
-          },
-          "props": {
-            "$ref": "#/components/schemas/CalloutBlockPropsOutput"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "A highlighted note, insight or warning."
-      },
-      "CalloutBlockPropsOutput": {
-        "type": "object",
-        "properties": {
-          "tone": {
-            "type": "string",
-            "enum": [
-              "note",
-              "insight",
-              "warning"
-            ],
-            "description": "`note` for context, `insight` for a lesson learned, `warning` for a pitfall."
-          },
-          "title": {
-            "default": null,
-            "description": "A short heading shown above the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "text": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2000,
-            "description": "Markdown without images; HTML is shown as text."
-          }
-        },
-        "required": [
-          "tone",
-          "title",
-          "text"
-        ],
-        "additionalProperties": false
-      },
-      "CodeBlockOutput": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "code"
-          },
-          "props": {
-            "$ref": "#/components/schemas/CodeBlockPropsOutput"
-          }
-        },
-        "required": [
-          "type",
-          "props"
-        ],
-        "additionalProperties": false,
-        "description": "A code listing."
-      },
-      "CodeBlockPropsOutput": {
-        "type": "object",
-        "properties": {
-          "language": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 100,
-                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-                "description": "The language for highlighting, for example `typescript`, or `null`."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "code": {
-            "type": "string",
-            "maxLength": 20000,
-            "description": "The code exactly as written, at most 20,000 characters."
-          },
-          "caption": {
-            "default": null,
-            "description": "A visible caption under the block, or `null`.",
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 1000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "language",
-          "code",
           "caption"
         ],
         "additionalProperties": false

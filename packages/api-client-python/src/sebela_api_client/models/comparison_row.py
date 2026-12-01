@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 
@@ -12,24 +12,29 @@ T = TypeVar("T", bound="ComparisonRow")
 class ComparisonRow:
     """
     Attributes:
-        label (str): What the row compares, for example `Cost`.
-        cells (list[str]): One plain-text cell per column.
+        aspect (str): What the row compares, for example `Time`.
+        left (str): The left option's side.
+        right (str): The right option's side.
     """
 
-    label: str
-    cells: list[str]
+    aspect: str
+    left: str
+    right: str
 
     def to_dict(self) -> dict[str, Any]:
-        label = self.label
+        aspect = self.aspect
 
-        cells = self.cells
+        left = self.left
+
+        right = self.right
 
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
             {
-                "label": label,
-                "cells": cells,
+                "aspect": aspect,
+                "left": left,
+                "right": right,
             }
         )
 
@@ -38,13 +43,16 @@ class ComparisonRow:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        label = d.pop("label")
+        aspect = d.pop("aspect")
 
-        cells = cast(list[str], d.pop("cells"))
+        left = d.pop("left")
+
+        right = d.pop("right")
 
         comparison_row = cls(
-            label=label,
-            cells=cells,
+            aspect=aspect,
+            left=left,
+            right=right,
         )
 
         return comparison_row

@@ -21,7 +21,7 @@ T = TypeVar("T", bound="PipelineBlock")
 
 @_attrs_define
 class PipelineBlock:
-    """Ordered steps of a process.
+    """Ordered steps a visitor plays, with optional scenarios that may stop early.
 
     Attributes:
         type_ (Literal['pipeline']):

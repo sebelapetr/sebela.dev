@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 
@@ -18,12 +18,16 @@ T = TypeVar("T", bound="MetricsBlockProps")
 class MetricsBlockProps:
     """
     Attributes:
-        items (list[MetricItem]): One to eight figures.
-        title (None | str | Unset): A short heading shown above the block, or `null`.
+        items (list[MetricItem]): Two to four figures.
+        eyebrow (str | Unset): A short label above the heading, for example `Step two`.
+        heading (str | Unset): The block's heading.
+        intro (str | Unset): A sentence or two under the heading.
     """
 
     items: list[MetricItem]
-    title: None | str | Unset = UNSET
+    eyebrow: str | Unset = UNSET
+    heading: str | Unset = UNSET
+    intro: str | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
         items = []
@@ -31,11 +35,11 @@ class MetricsBlockProps:
             items_item = items_item_data.to_dict()
             items.append(items_item)
 
-        title: None | str | Unset
-        if isinstance(self.title, Unset):
-            title = UNSET
-        else:
-            title = self.title
+        eyebrow = self.eyebrow
+
+        heading = self.heading
+
+        intro = self.intro
 
         field_dict: dict[str, Any] = {}
 
@@ -44,8 +48,12 @@ class MetricsBlockProps:
                 "items": items,
             }
         )
-        if title is not UNSET:
-            field_dict["title"] = title
+        if eyebrow is not UNSET:
+            field_dict["eyebrow"] = eyebrow
+        if heading is not UNSET:
+            field_dict["heading"] = heading
+        if intro is not UNSET:
+            field_dict["intro"] = intro
 
         return field_dict
 
@@ -61,18 +69,17 @@ class MetricsBlockProps:
 
             items.append(items_item)
 
-        def _parse_title(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+        eyebrow = d.pop("eyebrow", UNSET)
 
-        title = _parse_title(d.pop("title", UNSET))
+        heading = d.pop("heading", UNSET)
+
+        intro = d.pop("intro", UNSET)
 
         metrics_block_props = cls(
             items=items,
-            title=title,
+            eyebrow=eyebrow,
+            heading=heading,
+            intro=intro,
         )
 
         return metrics_block_props
