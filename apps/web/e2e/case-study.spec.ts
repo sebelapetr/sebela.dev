@@ -128,6 +128,7 @@ test.describe("a case study's page", () => {
     const body = main.locator('[data-slot="case-study-body"]');
     await expect(body.getByRole("heading", { level: 2 })).toHaveText([
       "Context",
+      figure.heading,
       "What changed",
       "Before and after",
       "From an order to a route",
@@ -137,8 +138,17 @@ test.describe("a case study's page", () => {
       diagram.heading,
       "Outcome",
     ]);
-    // A block with a heading is a section named by it.
+    // A block with a heading is a section named by it, a Markdown block and a figure included,
+    // opened by its eyebrow and intro.
     await expect(body.getByRole("region", { name: "Recognition tiers" })).toBeVisible();
+    const figureSection = body.getByRole("region", { name: figure.heading });
+    await expect(figureSection.getByText(figure.eyebrow, { exact: true })).toBeVisible();
+    await expect(figureSection.getByText(figure.intro, { exact: true })).toBeVisible();
+    await expect(figureSection.locator("figure")).toBeVisible();
+    const outcome = body.getByRole("region", { name: "Outcome" });
+    await expect(outcome.getByText("Result", { exact: true })).toBeVisible();
+    await expect(outcome.getByText("What the morning looks like now.")).toBeVisible();
+    await expect(outcome).toContainText("The dispatcher reviews a plan instead of drawing one.");
 
     // The figure: the site's own image with the figure's alt text and caption.
     const shown = body.locator("figure").filter({ has: page.locator("img") });
@@ -516,6 +526,34 @@ test.describe("a case study's page", () => {
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toBe("image/png");
   });
+
+  for (const scheme of schemes) {
+    for (const width of [360, 1280] as const) {
+      test(`has no violations with its controls pressed at ${String(width)} px in ${scheme} mode`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`${website.url}${PLANNER}`);
+        const body = page.locator('[data-slot="case-study-body"]');
+        const press = async (region: string, button: string) => {
+          const control = body
+            .getByRole("region", { name: region, exact: true })
+            .getByRole("button", { name: button, exact: true });
+          await control.click();
+          await expect(control).toHaveAttribute("aria-pressed", "true");
+        };
+        // A highlighted option, a scenario picked, a path followed and the chart's table shown.
+        await press("Before and after", "Highlight: Planner");
+        await press("From an order to a route", "An address off the map");
+        await press("The parts", `Follow: ${architecturePaths.plan.label}`);
+        await press("Replay runs", "Show table");
+        await page.mouse.move(0, 0);
+        await expectNoHorizontalScroll(page);
+        await expectAccessible(page);
+      });
+    }
+  }
 
   for (const motion of motions) {
     for (const scheme of schemes) {
