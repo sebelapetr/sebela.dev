@@ -5,12 +5,13 @@ import { startApi, startWebsite, type Started } from "./stack";
 
 // Fixture values (e2e/fixtures/with-experience/): a fictional career that exists only for these
 // tests. In the API's order: current roles first, then the latest start. Morrow Studio and Harbor
-// Clinic have no logo.
+// Clinic have no logo; Harbor Clinic and Pinecrest Health have no description.
 const career = [
   {
     anchor: "experience-fernway-lead-engineer",
     title: "Lead engineer",
     organization: "Fernway Logistics",
+    description: "A fictional freight company that plans routes across three regions.",
     logo: "The Fernway Logistics logo: an arrow of three grey lines.",
     period: "October 1st, 2023 – present",
     kind: "Full-time job",
@@ -20,6 +21,7 @@ const career = [
     anchor: "experience-morrow-studio-consultant",
     title: "Independent consultant",
     organization: "Morrow Studio",
+    description: "A fictional one-person studio for calm software.",
     logo: null,
     period: "July 12th, 2021 – present",
     kind: "Own business",
@@ -29,6 +31,7 @@ const career = [
     anchor: "experience-open-ledger-kit-maintainer",
     title: "Maintainer",
     organization: "Open Ledger Kit",
+    description: "An open-source, fictional bookkeeping toolkit.",
     logo: "The Open Ledger Kit logo: a grey ring around a dot.",
     period: "January 3rd, 2022 – November 22nd, 2022",
     kind: "Side project",
@@ -38,6 +41,7 @@ const career = [
     anchor: "experience-harbor-clinic-booking",
     title: "Booking system for a clinic",
     organization: "Harbor Clinic",
+    description: null,
     logo: null,
     period: "August 2nd, 2021 – February 21st, 2022",
     kind: "Own business",
@@ -47,6 +51,7 @@ const career = [
     anchor: "experience-pinecrest-senior-developer",
     title: "Senior developer",
     organization: "Pinecrest Health",
+    description: null,
     logo: "The Pinecrest Health logo: two grey peaks.",
     period: "May 11th, 2020 – September 30th, 2023",
     kind: "Full-time job",
@@ -56,6 +61,7 @@ const career = [
     anchor: "experience-pinecrest-developer",
     title: "Developer",
     organization: "Pinecrest Health",
+    description: null,
     logo: "The Pinecrest Health logo: two grey peaks.",
     period: "March 1st, 2018 – May 10th, 2020",
     kind: "Full-time job",
@@ -267,13 +273,45 @@ test.describe("experience page read from the API", () => {
     // A row without a logo starts its text where a row with one does.
     const left = (anchor: string) =>
       item(page, anchor)
-        // The title: the trigger's last direct child.
-        .locator("h2 > button > span")
+        // The title: the trigger's last direct child but the organization's description.
+        .locator('h2 > button > span:not([data-slot="organization-description"])')
         .last()
         .evaluate((element) => Math.round(element.getBoundingClientRect().left));
     expect(await left("experience-morrow-studio-consultant")).toBe(
       await left("experience-fernway-lead-engineer"),
     );
+  });
+
+  test("shows each organization's description under its name as one muted line, and nothing without one", async ({
+    page,
+  }) => {
+    await page.goto(`${website.url}/experience`);
+    for (const entry of career) {
+      const trigger = item(page, entry.anchor).locator('[data-slot="timeline-trigger"]');
+      const description = trigger.locator('[data-slot="organization-description"]');
+      if (entry.description === null) {
+        await expect(description).toHaveCount(0);
+        continue;
+      }
+      // In the heading row, so a closed row shows it too: the first paragraph as plain text.
+      await expect(description).toBeVisible();
+      await expect(description).toHaveText(entry.description, { useInnerText: true });
+      await expect(trigger.getByRole("link")).toHaveCount(0);
+      await expect(trigger).not.toContainText("second paragraph");
+
+      // Below the role and the organization, muted like the organization's name.
+      const title = trigger.locator("span.type-item");
+      const [titleBox, descriptionBox] = await Promise.all([
+        title.boundingBox(),
+        description.boundingBox(),
+      ]);
+      expect(descriptionBox?.y).toBeGreaterThanOrEqual(
+        (titleBox?.y ?? 0) + (titleBox?.height ?? 0),
+      );
+      const color = (locator: typeof description) =>
+        locator.evaluate((element) => getComputedStyle(element).color);
+      expect(await color(description)).toBe(await color(title.locator("span")));
+    }
   });
 
   test("shows an organization's only logo in both themes", async ({ page }) => {

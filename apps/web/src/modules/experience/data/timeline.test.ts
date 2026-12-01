@@ -125,6 +125,7 @@ describe("toTimelineEntries", () => {
         organization: {
           name: "Fictional Press",
           website: "https://press.example.test/",
+          description: null,
           logo: null,
           logoDark: null,
         },
@@ -139,6 +140,47 @@ describe("toTimelineEntries", () => {
         testimonials: [],
       },
     ]);
+  });
+
+  describe("the organization's description", () => {
+    const withDescription = (description: string | null, kind: Experience["kind"] = "main_job") =>
+      experience({ kind, organization: { ...experience().organization, description } });
+
+    it("gives the entry its organization's description as plain text", () => {
+      const [entry] = toTimelineEntries([
+        withDescription(
+          "A **fictional** publisher of [field guides](https://guides.example.test/).",
+        ),
+      ]);
+      expect(entry?.organization.description).toBe("A fictional publisher of field guides.");
+    });
+
+    it("keeps only the first paragraph", () => {
+      const [entry] = toTimelineEntries([
+        withDescription("A fictional publisher.\n\nFounded in a fictional year."),
+      ]);
+      expect(entry?.organization.description).toBe("A fictional publisher.");
+    });
+
+    it("has no description when the organization has none or it has no words", () => {
+      for (const description of [null, "", "  \n\n  "]) {
+        const [entry] = toTimelineEntries([withDescription(description)]);
+        expect(entry?.organization.description).toBeNull();
+      }
+    });
+
+    it("treats every kind of experience the same", () => {
+      const entries = toTimelineEntries(
+        (["main_job", "side_project", "own_business"] as const).map((kind) =>
+          withDescription("A fictional publisher.", kind),
+        ),
+      );
+      expect(entries.map((entry) => entry.organization.description)).toEqual([
+        "A fictional publisher.",
+        "A fictional publisher.",
+        "A fictional publisher.",
+      ]);
+    });
   });
 
   describe("organization logos", () => {
