@@ -153,6 +153,33 @@ describe("catalog service", () => {
       await expect(profile.getTopic("rag")).resolves.toEqual(rag);
     });
 
+    it("creates a topic without a group unless one is given", async () => {
+      const rag = await profile.createTopic({ slug: "rag", name: "RAG", position: 0 });
+      const focus = { slug: "api-design", name: "API Design", position: 1 };
+      const design = await profile.createTopic({ ...focus, group: "engineering_focus" });
+
+      expect(rag).toMatchObject({ group: null });
+      expect(design).toMatchObject({ group: "engineering_focus" });
+      await expect(profile.listTopics()).resolves.toMatchObject([
+        { slug: "rag", group: null },
+        { slug: "api-design", group: "engineering_focus" },
+      ]);
+    });
+
+    it("sets and clears the group and keeps it when other fields change", async () => {
+      await profile.createTopic({ slug: "rag", name: "RAG", position: 0 });
+
+      await expect(
+        profile.updateTopic("rag", { group: "engineering_focus" }),
+      ).resolves.toMatchObject({ group: "engineering_focus" });
+      await expect(profile.updateTopic("rag", { position: 3 })).resolves.toMatchObject({
+        group: "engineering_focus",
+      });
+      await expect(profile.updateTopic("rag", { group: null })).resolves.toMatchObject({
+        group: null,
+      });
+    });
+
     it("reports an unknown slug as not found", async () => {
       await expect(profile.getTopic("missing")).rejects.toMatchObject({ code: "not_found" });
       await expect(profile.updateTopic("missing", { name: "X" })).rejects.toMatchObject({

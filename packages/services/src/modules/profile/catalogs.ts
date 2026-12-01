@@ -93,7 +93,7 @@ export function createCatalogService(persistence: ProfilePersistence): CatalogSe
       return toTopic(record);
     },
     async createTopic(input) {
-      const result = await persistence.createTopic(input);
+      const result = await persistence.createTopic({ ...input, group: input.group ?? null });
       if (!result.ok) throw taken("topic", input.slug);
       return toTopic(result.topic);
     },
