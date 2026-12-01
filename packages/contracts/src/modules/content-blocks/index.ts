@@ -31,14 +31,34 @@ const key = (description: string) =>
     .regex(KEY_PATTERN, "Use lower-case words joined by hyphens.")
     .meta({ description });
 
-// Markdown image syntax, inline (`![alt](…)`) or by reference (`![alt][ref]`).
-const MARKDOWN_IMAGE = /!\[[^\]]*\]\s*[([]/;
+// The start of Markdown image syntax, inline (`![alt](…)`), by reference (`![alt][ref]`) or as a
+// shortcut (`![ref]`): an exclamation mark and a bracket not escaped by a backslash.
+const MARKDOWN_IMAGE = /(?:^|[^\\])(?:\\\\)*!\[/;
 const USE_FIGURE = "Show images with a figure block; Markdown images are not shown.";
 
-/** Markdown without images, which belong in a figure block. */
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const CODE_SPAN = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
+
+/** The Markdown outside fenced code blocks and inline code spans, where syntax takes effect. */
+function outsideCode(markdown: string): string {
+  const kept: string[] = [];
+  let fence: string | undefined;
+  for (const line of markdown.split("\n")) {
+    const marker = FENCE.exec(line)?.[1];
+    if (fence === undefined) {
+      if (marker === undefined) kept.push(line);
+      else fence = marker;
+    } else if (marker !== undefined && marker.startsWith(fence) && line.trim() === marker) {
+      fence = undefined;
+    }
+  }
+  return kept.join("\n").replace(CODE_SPAN, "");
+}
+
+/** Markdown without images, which belong in a figure block; image syntax in code is text. */
 const markdownText = (max: number, description: string) =>
   text(max)
-    .refine((value) => !MARKDOWN_IMAGE.test(value), { message: USE_FIGURE })
+    .refine((value) => !MARKDOWN_IMAGE.test(outsideCode(value)), { message: USE_FIGURE })
     .meta({ description });
 
 /** The optional eyebrow, heading and intro every block type may carry. */
