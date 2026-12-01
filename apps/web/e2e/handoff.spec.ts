@@ -260,7 +260,7 @@ test.describe("a client", () => {
 
     // The evidence leads to the exact project, opened inside its closed experience.
     await item(page, "service-process-automation")
-      .getByRole("link", { name: "Clinic scheduling" })
+      .getByRole("link", { name: "Clinic scheduling", exact: true })
       .click();
     await expect(page).toHaveURL(/\/experience#project-clinic-scheduling$/u);
     await expect(item(page, "project-clinic-scheduling")).toBeFocused();

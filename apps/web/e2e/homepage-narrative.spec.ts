@@ -261,7 +261,17 @@ test.describe("the homepage's narrative read from the API", () => {
       .locator("main a[href^='/']")
       .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
     const paths = [...new Set(hrefs.map((href) => href.split("#")[0] ?? ""))];
-    expect(paths.sort()).toEqual(["/ai-roadmap", "/cv", "/cv/pdf", "/experience", "/services"]);
+    // Selected work's teasers lead to each case study's own page.
+    expect(paths.sort()).toEqual([
+      "/ai-roadmap",
+      "/case-studies/explorations/chunk-comparison",
+      "/case-studies/projects/clinic-scheduling",
+      "/case-studies/projects/route-planner",
+      "/cv",
+      "/cv/pdf",
+      "/experience",
+      "/services",
+    ]);
     for (const path of paths.filter((path) => path !== "/cv/pdf")) {
       const response = await request.get(`${website.url}${path}`);
       expect(response.status(), path).toBe(200);
