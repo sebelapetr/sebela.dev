@@ -157,10 +157,10 @@ test.describe("long content", () => {
           await expect(page.getByRole("heading", { level: 1 })).toContainText(longName);
           await shot("home");
 
-          // The case study and the secondary technologies open: their content must fit too.
-          await page.goto(`${site.url()}/experience#case-study-cross-border-customs-declarations`);
+          // The project and the secondary technologies open: their content must fit too.
+          await page.goto(`${site.url()}/experience#project-cross-border-customs-declarations`);
           await hydrated(page);
-          await expect(item(page, "case-study-cross-border-customs-declarations")).toBeVisible();
+          await expect(item(page, "project-cross-border-customs-declarations")).toBeVisible();
           await item(page, "technology-group-secondary")
             .getByRole("button", { name: /other technolog/u })
             .click();
@@ -170,6 +170,11 @@ test.describe("long content", () => {
             }),
           ).toBeVisible();
           await shot("experience");
+
+          // The case study's own page, with its long headings and words.
+          await page.goto(`${site.url()}/case-studies/projects/cross-border-customs-declarations`);
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          await shot("case-study");
 
           await page.goto(`${site.url()}/services`);
           await shot("services");
@@ -308,9 +313,9 @@ test.describe("an evaluator", () => {
     await page.goto(site.url());
     await hydrated(page);
     await page.getByRole("link", { name: "Read the case study: Clinic scheduling" }).click();
-    await expect(page).toHaveURL(/\/experience#case-study-clinic-scheduling$/u);
-    await expect(item(page, "case-study-clinic-scheduling")).toBeInViewport();
-    await expect(item(page, "case-study-clinic-scheduling")).toContainText("My role");
+    await expect(page).toHaveURL(/\/case-studies\/projects\/clinic-scheduling$/u);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Clinic scheduling");
+    await expect(page.getByRole("main")).toContainText("My role");
 
     await page.goto(site.url());
     await hydrated(page);
