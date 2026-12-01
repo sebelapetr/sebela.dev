@@ -41,22 +41,40 @@ function themeVariables(tokens: ColorTokens, fontFamily: string) {
   };
 }
 
+/**
+ * Mermaid lays a diagram out by measuring its labels right after it sizes them. Under reduced
+ * motion the site gives every element a near-zero transition, so such a measurement would read
+ * the size before the change and spread the diagram far apart. Mermaid therefore draws inside a
+ * hidden host of its own, where nothing transitions.
+ */
+const measuringHost =
+  "pointer-events-none invisible fixed top-0 left-0 -z-10 [&_*]:transition-none";
+
 /** Draws a source in both themes with Mermaid's strict security level and no external resources. */
 async function draw(source: string, id: string): Promise<Drawn> {
   const { default: mermaid } = await import("mermaid");
   const fontFamily = getComputedStyle(document.body).fontFamily;
-  const drawn: Partial<Record<Theme, string>> = {};
-  for (const theme of ["light", "dark"] as const) {
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: "strict",
-      theme: "base",
-      themeVariables: themeVariables(colorTokens[theme], fontFamily),
-    });
-    const { svg } = await mermaid.render(`${id}-${theme}`, source);
-    drawn[theme] = svg;
+  const host = document.createElement("div");
+  host.className = measuringHost;
+  host.setAttribute("aria-hidden", "true");
+  document.body.append(host);
+  try {
+    const drawn: Partial<Record<Theme, string>> = {};
+    for (const theme of ["light", "dark"] as const) {
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: "base",
+        fontFamily,
+        themeVariables: themeVariables(colorTokens[theme], fontFamily),
+      });
+      const { svg } = await mermaid.render(`${id}-${theme}`, source, host);
+      drawn[theme] = svg;
+    }
+    return { light: drawn.light ?? "", dark: drawn.dark ?? "" };
+  } finally {
+    host.remove();
   }
-  return { light: drawn.light ?? "", dark: drawn.dark ?? "" };
 }
 
 /**

@@ -57,7 +57,7 @@ export function ComparisonBlock({ props }: { readonly props: ComparisonProps }) 
       ) : null}
       <div
         role="region"
-        aria-label={name}
+        aria-label={`${name}: table`}
         tabIndex={0}
         className="hidden max-w-full overflow-x-auto md:block"
       >

@@ -31,13 +31,14 @@ export function ChartBlock({ props }: { readonly props: ChartProps }) {
   return (
     <BlockFrame common={props} wide slot="case-study-chart">
       <div className="flex flex-col gap-3" data-slot="chart-bars">
-        <div className="relative flex flex-col gap-3" aria-hidden="true">
+        {/* One grid for every bar, so all tracks share a width and the threshold lines up. */}
+        <div
+          className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]"
+          aria-hidden="true"
+        >
           {bars.map((bar, index) => (
             // Bars have no identity of their own and never move.
-            <div
-              key={index}
-              className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]"
-            >
+            <div key={index} className="col-span-3 grid grid-cols-subgrid items-center">
               <span className="truncate text-sm">{bar.label}</span>
               <span className="relative h-5 rounded-sm bg-muted">
                 <span

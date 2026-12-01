@@ -86,7 +86,7 @@ export function PipelineBlock({ props }: { readonly props: PipelineProps }) {
           ? "Not reached."
           : "";
     const outcome =
-      playback.outcomeAt(shownFrame) && current >= playback.frames - 1
+      playback.outcomeAt(shownFrame) && current === playback.frames - 1
         ? ` Outcome: ${verdictLabel[scenario.outcome.verdict]}. ${scenario.outcome.text}`
         : "";
     return `${start} ${said}${outcome}`;

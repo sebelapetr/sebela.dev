@@ -97,7 +97,7 @@ export function ArchitectureBlock({ props }: { readonly props: ArchitectureProps
       ) : null}
       <div
         role="region"
-        aria-label={name}
+        aria-label={`${name}: diagram`}
         tabIndex={0}
         data-slot="architecture-canvas"
         className="hidden max-w-full overflow-x-auto md:block"
