@@ -30,6 +30,7 @@ const projectColumns = {
   endedOn: projects.endedOn,
   links: projects.links,
   selectedForHomepage: projects.selectedForHomepage,
+  homepagePosition: projects.homepagePosition,
   position: projects.position,
   coverId: projects.coverId,
   createdAt: projects.createdAt,
@@ -67,7 +68,6 @@ export async function loadProjects(db: Executor, where: SQL | undefined): Promis
     ...row,
     technologies: linked.get(row.id) ?? [],
     caseStudy: caseStudies.get(row.id) ?? null,
-    homepagePosition: null,
   }));
 }
 

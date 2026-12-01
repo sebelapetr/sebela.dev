@@ -6,6 +6,7 @@ import { technologyColumns, topicColumns } from "./catalogs.js";
 import { breaksCheck, isStillReferenced } from "./database-errors.js";
 import { type Executor, now, technologyIds, topicIds, WriteRefused } from "./relations.js";
 import {
+  EXPLORATION_DESIGNED_NOT_SELECTED,
   explorations,
   explorationTechnologies,
   explorationTopics,
@@ -14,6 +15,7 @@ import {
 } from "./schema.js";
 import type {
   ExplorationFields,
+  ExplorationHomepage,
   ExplorationPersistence,
   ExplorationRecord,
   ExplorationRelations,
@@ -32,6 +34,8 @@ const explorationColumns = {
   startedOn: explorations.startedOn,
   endedOn: explorations.endedOn,
   position: explorations.position,
+  selectedForHomepage: explorations.selectedForHomepage,
+  homepagePosition: explorations.homepagePosition,
   createdAt: explorations.createdAt,
   updatedAt: explorations.updatedAt,
 };
@@ -82,8 +86,6 @@ export async function loadExplorations(
     technologies: linkedTechnologies.get(row.id) ?? [],
     topics: linkedTopics.get(row.id) ?? [],
     caseStudy: caseStudies.get(row.id) ?? null,
-    selectedForHomepage: false,
-    homepagePosition: null,
   }));
 }
 
@@ -115,7 +117,10 @@ async function linkTopics(tx: Executor, explorationId: string, slugs: string[]) 
     .values(ids.map((topicId, position) => ({ explorationId, topicId, position })));
 }
 
-/** Runs a write; a refusal or a broken period rolls it back and becomes its failure. */
+/**
+ * Runs a write; a refusal, a broken period or a selected `designed` exploration rolls it back and
+ * becomes its failure.
+ */
 async function refusable<T>(write: () => Promise<T>): Promise<T | ExplorationWriteFailure> {
   try {
     return await write();
@@ -123,15 +128,20 @@ async function refusable<T>(write: () => Promise<T>): Promise<T | ExplorationWri
     // Every refusal thrown by the exploration writes is an `ExplorationWriteFailure`.
     if (error instanceof WriteRefused) return error.failure as ExplorationWriteFailure;
     if (breaksCheck(error, PERIOD_CHECK)) return { ok: false, reason: "invalid_period" };
+    if (breaksCheck(error, EXPLORATION_DESIGNED_NOT_SELECTED)) {
+      return { ok: false, reason: "designed_selected" };
+    }
     throw error;
   }
 }
 
 /** Scalar changes without the relations, which are written separately. */
 function scalarChanges(
-  changes: Partial<ExplorationFields & ExplorationRelations>,
-): Partial<ExplorationFields> {
-  const fields: Partial<ExplorationFields & ExplorationRelations> = { ...changes };
+  changes: Partial<ExplorationFields & ExplorationHomepage & ExplorationRelations>,
+): Partial<ExplorationFields & ExplorationHomepage> {
+  const fields: Partial<ExplorationFields & ExplorationHomepage & ExplorationRelations> = {
+    ...changes,
+  };
   delete fields.technologies;
   delete fields.topics;
   return fields;
@@ -140,7 +150,8 @@ function scalarChanges(
 /**
  * The explorations and their ordered technology and topic links. Every write runs in one
  * transaction, so an exploration and its links are stored completely or not at all. Slugs are
- * unique in the database, the status is an enum and the period rule a check constraint, an update
+ * unique in the database, the status is an enum, and the period rule and the rule that a `designed`
+ * exploration is never selected for the homepage are check constraints. An update
  * locks its exploration so concurrent replacements of the links serialize, and the links cascade
  * only with their exploration. An exploration refers to no experience and no project; a service
  * that names it as evidence keeps it from being deleted.
