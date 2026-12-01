@@ -129,6 +129,8 @@ function exploration(slug: string): Exploration {
     concepts: ["a concept"],
     startedOn: "2025-02-01",
     endedOn: null,
+    selectedForHomepage: false,
+    homepagePosition: null,
     position: 0,
     technologies: [],
     caseStudy: null,

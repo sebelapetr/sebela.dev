@@ -81,6 +81,7 @@ function project(overrides: Partial<Project> = {}): Project {
     endedOn: "2023-01-31",
     links: [],
     selectedForHomepage: false,
+    homepagePosition: null,
     position: 0,
     coverId: null,
     technologies: [
@@ -109,6 +110,7 @@ function caseStudy(overrides: Partial<CaseStudy> = {}): CaseStudy {
     project: "fictional-route-planner",
     role: "Lead engineer",
     body: "## Approach\n\nA **fictional** account.",
+    figures: [],
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,

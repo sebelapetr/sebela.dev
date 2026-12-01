@@ -51,6 +51,8 @@ function exploration(overrides: Partial<Exploration> = {}): Exploration {
     concepts: [],
     startedOn: "2026-02-01",
     endedOn: null,
+    selectedForHomepage: false,
+    homepagePosition: null,
     position: 0,
     technologies: [],
     caseStudy: null,

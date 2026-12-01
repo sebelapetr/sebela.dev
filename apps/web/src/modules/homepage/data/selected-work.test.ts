@@ -21,6 +21,7 @@ function project(overrides: Partial<Project> = {}): Project {
     endedOn: null,
     links: [],
     selectedForHomepage: true,
+    homepagePosition: null,
     position: 0,
     coverId: null,
     technologies: [
@@ -48,6 +49,7 @@ const caseStudy = {
   project: "fictional-route-planner",
   role: "Lead engineer",
   body: "A **fictional** account.",
+  figures: [],
   createdAt: STAMP,
   updatedAt: STAMP,
 };
