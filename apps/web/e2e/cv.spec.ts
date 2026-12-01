@@ -178,6 +178,8 @@ test.describe("CV and its PDF read from the API", () => {
     const experience = page.getByRole("list", { name: "Experience" }).locator("> li");
     await expect(experience.getByRole("heading", { level: 3 })).toHaveText([...cvExperiences]);
     await expect(page.locator("main")).not.toContainText("Open Ledger Kit");
+    // The CV stays tight: the organizations' descriptions are left out.
+    await expect(page.locator("main")).not.toContainText("A fictional freight company");
     await expect(experience.first()).toContainText("October 1st, 2023 – present");
     await expect(experience.first()).toContainText("Full-time job");
 

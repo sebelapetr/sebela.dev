@@ -9,7 +9,8 @@ import { ProjectList } from "./project-list";
 
 /**
  * One experience on the timeline. Its row names the period, the kind of work, the role and the
- * organization, with the organization's logo above them when it has one; opening it shows the
+ * organization, with the organization's logo above them and its one-line description below them
+ * when it has them; opening it shows the
  * summary, the responsibilities, the technologies, the projects delivered within it with their
  * case studies, and the testimonials that belong to this experience, each with its author's photo
  * beside the quote when it has one. Current experiences are open at first; a link to the experience
@@ -38,6 +39,14 @@ export function ExperienceEntry({ entry }: { readonly entry: TimelineEntry }) {
             {entry.title}
             <span className="font-normal text-muted-foreground"> · {entry.organization.name}</span>
           </span>
+          {entry.organization.description === null ? null : (
+            <span
+              data-slot="organization-description"
+              className="block text-sm text-pretty text-muted-foreground"
+            >
+              {entry.organization.description}
+            </span>
+          )}
         </TimelineTrigger>
       </h2>
       <TimelineContent>

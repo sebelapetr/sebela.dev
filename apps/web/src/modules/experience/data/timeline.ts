@@ -2,7 +2,7 @@ import type { Experience, Project } from "@sebela/api-client";
 
 import type { ImageMedia } from "../../profile";
 
-import { anchorId, experienceKindLabel, formatPeriod } from "../../_shared";
+import { anchorId, experienceKindLabel, formatPeriod, plainText } from "../../_shared";
 
 export type ExperienceKind = Experience["kind"];
 
@@ -105,7 +105,7 @@ export function toTimelineEntries(
     organization: {
       name: experience.organization.name,
       website: experience.organization.website,
-      description: null,
+      description: organizationDescription(experience.organization.description),
       ...organizationLogos(experience.organization, logos),
     },
     kind: experience.kind,
@@ -130,6 +130,12 @@ export function toTimelineEntries(
         authorPhoto: authorPhotoId === null ? null : (authorPhotos.get(authorPhotoId) ?? null),
       })),
   }));
+}
+
+/** The first paragraph of the organization's description as plain words; null without words. */
+function organizationDescription(description: string | null): string | null {
+  const words = description === null ? "" : plainText(description);
+  return words === "" ? null : words;
 }
 
 /**

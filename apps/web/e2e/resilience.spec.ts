@@ -391,10 +391,13 @@ test.describe("images whose originals are gone", () => {
       await expect(fernway).toContainText("Riley Sample");
 
       // A row whose logo is gone lines up like a row that never had one.
-      // The title is the trigger's last direct child, as in experience.spec.ts.
+      // The title is the trigger's last direct child but the organization's description, as in
+      // experience.spec.ts.
       const left = (anchor: string) =>
         page
-          .locator(`[id="${anchor}"] h2 > button > span`)
+          .locator(
+            `[id="${anchor}"] h2 > button > span:not([data-slot="organization-description"])`,
+          )
           .last()
           .evaluate((element) => Math.round(element.getBoundingClientRect().left));
       expect(await left("experience-fernway-lead-engineer")).toBe(
