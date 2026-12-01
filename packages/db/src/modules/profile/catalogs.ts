@@ -25,6 +25,7 @@ export const topicColumns = {
   slug: topics.slug,
   name: topics.name,
   position: topics.position,
+  group: topics.group,
   createdAt: topics.createdAt,
   updatedAt: topics.updatedAt,
 };
