@@ -138,7 +138,15 @@ describe("the project API", () => {
     expect(body.caseStudy).toBeNull();
     expect(body.coverId).toBeNull();
     expect(Object.keys(body).sort()).toEqual(
-      [...Object.keys(routing), "id", "coverId", "caseStudy", "createdAt", "updatedAt"].sort(),
+      [
+        ...Object.keys(routing),
+        "id",
+        "homepagePosition",
+        "coverId",
+        "caseStudy",
+        "createdAt",
+        "updatedAt",
+      ].sort(),
     );
 
     const read = await request("/v1/projects/routing-engine");
@@ -153,8 +161,30 @@ describe("the project API", () => {
       endedOn: null,
       links: [],
       selectedForHomepage: false,
+      homepagePosition: null,
       technologies: [],
     });
+  });
+
+  it("stores a homepage position, changes it alone and refuses a negative one", async () => {
+    const created = ProjectSchema.parse(
+      await (await create({ ...routing, homepagePosition: 1 })).json(),
+    );
+    expect(created.homepagePosition).toBe(1);
+
+    const moved = ProjectSchema.parse(
+      await (
+        await request("/v1/projects/routing-engine", "PATCH", json({ homepagePosition: 0 }, auth))
+      ).json(),
+    );
+    expect(moved).toMatchObject({ homepagePosition: 0, selectedForHomepage: true });
+
+    const refused = await request(
+      "/v1/projects/routing-engine",
+      "PATCH",
+      json({ homepagePosition: -1 }, auth),
+    );
+    expect(refused.status).toBe(400);
   });
 
   it("lists projects by experience order, then by position and slug", async () => {
