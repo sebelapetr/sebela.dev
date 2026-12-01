@@ -4,6 +4,9 @@
 // website starts.
 
 export const figure = {
+  eyebrow: "The map",
+  heading: "Where the trucks go",
+  intro: "One fictional month of replayed routes on a single map.",
   alt: "A fictional diagram: a ring around a dot, standing in for the route map.",
   caption: "The replayed routes of one fictional month.",
 };
@@ -218,7 +221,10 @@ export function routePlannerBlocks(images: { imageId: string; imageDarkId: strin
     {
       type: "markdown",
       props: {
-        text: "## Outcome\n\nThe dispatcher reviews a plan instead of drawing one.",
+        eyebrow: "Result",
+        heading: "Outcome",
+        intro: "What the morning looks like now.",
+        text: "The dispatcher reviews a plan instead of drawing one.",
       },
     },
   ];

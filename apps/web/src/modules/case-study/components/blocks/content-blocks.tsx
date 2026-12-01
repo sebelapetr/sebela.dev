@@ -1,6 +1,7 @@
 import type { CaseStudyBlock } from "../../../profile";
 
 import { ArchitectureBlock } from "./architecture-block";
+import { BlockFrame } from "./block-frame";
 import { BlockMarkdown } from "./block-markdown";
 import { CalloutBlock } from "./callout-block";
 import { ChartBlock } from "./chart-block";
@@ -26,7 +27,11 @@ export function ContentBlocks({ blocks }: { readonly blocks: readonly CaseStudyB
 function ContentBlock({ block }: { readonly block: CaseStudyBlock }) {
   switch (block.type) {
     case "markdown":
-      return <BlockMarkdown>{block.props.text}</BlockMarkdown>;
+      return (
+        <BlockFrame common={block.props} flow slot="case-study-markdown">
+          <BlockMarkdown>{block.props.text}</BlockMarkdown>
+        </BlockFrame>
+      );
     case "figure":
       return <FigureBlock props={block.props} />;
     case "diagram":
