@@ -17,6 +17,7 @@ export type {
 } from "./modules/media/index.js";
 export {
   CaseStudyCreateSchema,
+  CaseStudyFigureSchema,
   CaseStudySchema,
   CaseStudyUpdateSchema,
   CurrentFocusCreateSchema,
@@ -81,6 +82,7 @@ export {
 export type {
   CaseStudy,
   CaseStudyCreate,
+  CaseStudyFigure,
   CaseStudyUpdate,
   CurrentFocus,
   CurrentFocusCreate,

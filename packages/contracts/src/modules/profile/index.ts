@@ -66,6 +66,7 @@ export {
 export type { Project, ProjectCreate, ProjectLink, ProjectUpdate } from "./projects.js";
 export {
   CaseStudyCreateSchema,
+  CaseStudyFigureSchema,
   CaseStudySchema,
   CaseStudyUpdateSchema,
   ExplorationCaseStudySchema,
@@ -86,6 +87,7 @@ export type {
 export type {
   CaseStudy,
   CaseStudyCreate,
+  CaseStudyFigure,
   CaseStudyUpdate,
   ExplorationCaseStudy,
 } from "./case-studies.js";

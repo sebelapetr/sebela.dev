@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 import { ExplorationCaseStudySchema } from "./case-studies.js";
-import { PositionSchema, TechnologySchema, TopicSchema } from "./catalogs.js";
+import {
+  HomepagePositionSchema,
+  PositionSchema,
+  TechnologySchema,
+  TopicSchema,
+} from "./catalogs.js";
 import {
   DateSchema,
   endFollowsStart,
@@ -35,7 +40,31 @@ const scalarFields = {
     description: "The last day of the exploration, an ISO date; `null` marks an ongoing one.",
   }),
   position: PositionSchema,
+  selectedForHomepage: z.boolean().meta({
+    description:
+      "Whether the exploration is shown in the homepage's Selected work beside the selected " +
+      "projects. Only a `built` or `tested` exploration can be selected; a designed one is " +
+      "refused, so unselect it before or while its status becomes `designed`.",
+  }),
+  homepagePosition: HomepagePositionSchema,
 };
+
+const DESIGNED_NOT_SELECTABLE =
+  "A designed exploration cannot be selected for the homepage; only built or tested work can.";
+
+/** A body that selects the exploration does not make it designed. */
+function designedIsNotSelected(
+  value: { status?: ExplorationStatus | undefined; selectedForHomepage?: boolean | undefined },
+  context: z.core.$RefinementCtx,
+) {
+  if (value.selectedForHomepage === true && value.status === "designed") {
+    context.addIssue({
+      code: "custom",
+      path: ["selectedForHomepage"],
+      message: DESIGNED_NOT_SELECTABLE,
+    });
+  }
+}
 
 /** Relations of an exploration as written: the slugs of existing catalog records. */
 const relationFields = {
@@ -88,7 +117,9 @@ export const ExplorationListSchema = z
 
 /**
  * Body of creating an exploration together with its technology and topic links. An omitted end
- * means an ongoing exploration; omitted concepts, technologies and topics are empty.
+ * means an ongoing exploration; omitted concepts, technologies and topics are empty; an omitted
+ * homepage selection is `false` and an omitted homepage position `null`. A designed exploration
+ * cannot be selected.
  */
 export const ExplorationCreateSchema = z
   .strictObject({
@@ -97,19 +128,23 @@ export const ExplorationCreateSchema = z
     ...relationFields,
     endedOn: scalarFields.endedOn.default(null),
     concepts: scalarFields.concepts.default([]),
+    selectedForHomepage: scalarFields.selectedForHomepage.default(false),
+    homepagePosition: scalarFields.homepagePosition.default(null),
     technologies: relationFields.technologies.default([]),
     topics: relationFields.topics.default([]),
   })
   .superRefine(endFollowsStart)
   .superRefine(technologiesAreUnique)
   .superRefine(topicsAreUnique)
+  .superRefine(designedIsNotSelected)
   .meta({ id: "ExplorationCreate" });
 
 /**
  * Body of updating an exploration: at least one field; only the fields sent change and the slug
  * cannot be changed. A sent `concepts`, `technologies` or `topics` list replaces the stored one;
  * an omitted one keeps it. The period is checked against the stored start or end when only one of
- * them is sent.
+ * them is sent. Selecting a designed exploration is refused, here when both are in the body and
+ * otherwise against the stored record.
  */
 export const ExplorationUpdateSchema = z
   .strictObject({ ...scalarFields, ...relationFields })
@@ -118,6 +153,7 @@ export const ExplorationUpdateSchema = z
   .superRefine(endFollowsStart)
   .superRefine(technologiesAreUnique)
   .superRefine(topicsAreUnique)
+  .superRefine(designedIsNotSelected)
   .meta({ id: "ExplorationUpdate" });
 
 export type ExplorationStatus = (typeof explorationStatuses)[number];

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { CaseStudySchema } from "./case-studies.js";
-import { PositionSchema, TechnologySchema } from "./catalogs.js";
+import { HomepagePositionSchema, PositionSchema, TechnologySchema } from "./catalogs.js";
 import {
   DateSchema,
   endFollowsStart,
@@ -39,6 +39,7 @@ const scalarFields = {
   selectedForHomepage: z
     .boolean()
     .meta({ description: "Whether the project is selected for the homepage." }),
+  homepagePosition: HomepagePositionSchema,
   position: PositionSchema.meta({
     description: "Ascending order within the owning experience; ties are ordered by slug.",
   }),
@@ -98,7 +99,7 @@ export const ProjectListSchema = z.array(ProjectSchema).meta({
 /**
  * Body of creating a project in an existing experience together with its technology links. An
  * omitted end means an ongoing project; omitted links and technologies are empty, an omitted
- * homepage selection is `false` and an omitted cover is `null`.
+ * homepage selection is `false` and an omitted homepage position and cover are `null`.
  */
 export const ProjectCreateSchema = z
   .strictObject({
@@ -108,6 +109,7 @@ export const ProjectCreateSchema = z
     endedOn: scalarFields.endedOn.default(null),
     links: scalarFields.links.default([]),
     selectedForHomepage: scalarFields.selectedForHomepage.default(false),
+    homepagePosition: scalarFields.homepagePosition.default(null),
     coverId: scalarFields.coverId.default(null),
     technologies: relationFields.technologies.default([]),
   })
