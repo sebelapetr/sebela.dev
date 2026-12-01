@@ -8,6 +8,7 @@ import {
   type ProfilePersistence,
   type TechnologyFields,
   type TopicFields,
+  type TopicGroup,
 } from "./index.js";
 
 const typescript: TechnologyFields & { slug: string } = {
@@ -32,7 +33,7 @@ const technology = (
   ...fields,
 });
 
-const topic = (slug: string, position: number): TopicFields & { slug: string } => ({
+const topic = (slug: string, position: number): Omit<TopicFields, "group"> & { slug: string } => ({
   slug,
   name: slug.toUpperCase(),
   position,
@@ -198,7 +199,7 @@ describe("catalog persistence", () => {
       await expect(profile.createTopic(topic("mcp", 2))).resolves.toMatchObject({
         topic: { group: null },
       });
-      const focus = { ...topic("api-design", 0), group: "engineering_focus" };
+      const focus = { ...topic("api-design", 0), group: "engineering_focus" as const };
 
       await expect(profile.createTopic(focus)).resolves.toMatchObject({
         topic: { slug: "api-design", group: "engineering_focus" },
@@ -209,7 +210,8 @@ describe("catalog persistence", () => {
     });
 
     it("refuses an unknown group", async () => {
-      const unknown = { ...topic("rag", 0), group: "core" };
+      // The type refuses it too; the database is checked on its own.
+      const unknown = { ...topic("rag", 0), group: "core" as unknown as TopicGroup };
 
       await expect(profile.createTopic(unknown)).rejects.toThrow();
     });
@@ -256,7 +258,7 @@ describe("catalog persistence", () => {
 
     it("sets and clears the group", async () => {
       await profile.createTopic(topic("rag", 1));
-      const focus = { name: "Retrieval", group: "engineering_focus" };
+      const focus = { name: "Retrieval", group: "engineering_focus" as const };
       const none = { position: 1, group: null };
 
       await expect(profile.updateTopic("rag", focus)).resolves.toMatchObject({

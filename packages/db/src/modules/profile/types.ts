@@ -30,10 +30,14 @@ export type UpdateTechnologyResult =
 export type DeleteTechnologyResult =
   { ok: true } | { ok: false; reason: "not_found" | "referenced" };
 
+export type TopicGroup = "engineering_focus";
+
 /** Writable fields of a topic. The slug is fixed when it is created. */
 export interface TopicFields {
   name: string;
   position: number;
+  /** `engineering_focus` lists the topic in the profile's Engineering focus; `null` does not. */
+  group: TopicGroup | null;
 }
 
 export interface TopicRecord extends TopicFields {
@@ -70,8 +74,10 @@ export interface CatalogPersistence {
   listTopics(): Promise<TopicRecord[]>;
   /** The topic with the slug, or `null`. */
   findTopic(slug: string): Promise<TopicRecord | null>;
-  /** `conflict` when the slug is taken, also for a racing create. */
-  createTopic(fields: TopicFields & { slug: string }): Promise<CreateTopicResult>;
+  /** `conflict` when the slug is taken, also for a racing create. An omitted group is `null`. */
+  createTopic(
+    fields: Omit<TopicFields, "group"> & { slug: string; group?: TopicGroup | null },
+  ): Promise<CreateTopicResult>;
   /** Changes only the given fields; `null` when there is no such topic. */
   updateTopic(slug: string, changes: Partial<TopicFields>): Promise<TopicRecord | null>;
   /**
