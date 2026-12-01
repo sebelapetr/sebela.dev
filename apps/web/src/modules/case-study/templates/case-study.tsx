@@ -52,7 +52,7 @@ export function CaseStudyTemplate({ content }: { readonly content: CaseStudyCont
           </header>
           <div
             data-slot="case-study-body"
-            className="flex max-w-prose flex-col gap-4 text-base wrap-anywhere"
+            className="flex flex-col gap-4 text-base wrap-anywhere [&>:not([data-wide])]:max-w-prose"
           >
             <ContentBlocks blocks={page.blocks} />
           </div>

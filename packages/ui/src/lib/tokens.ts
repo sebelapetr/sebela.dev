@@ -1,6 +1,7 @@
 // The colour tokens as values, for what is rendered outside CSS (the website's Open Graph preview
-// images). They repeat the custom properties of `styles/globals.css` for the light (`:root`) and
-// dark (`:root[data-theme="dark"]`) themes; a website test keeps the two identical.
+// images and the Mermaid diagrams of case studies, drawn once per theme). They repeat the custom
+// properties of `styles/globals.css` for the light (`:root`) and dark (`:root[data-theme="dark"]`)
+// themes; a website test keeps the two identical.
 
 /** The colours an image rendered outside CSS may use, named like the custom properties. */
 export interface ColorTokens {

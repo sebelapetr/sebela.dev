@@ -1,7 +1,15 @@
 import type { CaseStudyBlock } from "../../../profile";
 
+import { ArchitectureBlock } from "./architecture-block";
 import { BlockMarkdown } from "./block-markdown";
+import { CalloutBlock } from "./callout-block";
+import { ChartBlock } from "./chart-block";
+import { CodeBlock } from "./code-block";
+import { ComparisonBlock } from "./comparison-block";
+import { DiagramBlock } from "./diagram-block";
 import { FigureBlock } from "./figure-block";
+import { MetricsBlock } from "./metrics-block";
+import { PipelineBlock } from "./pipeline-block";
 
 /**
  * The blocks a case study is composed of, in their order, each drawn by its type's component.
@@ -21,7 +29,21 @@ function ContentBlock({ block }: { readonly block: CaseStudyBlock }) {
       return <BlockMarkdown>{block.props.text}</BlockMarkdown>;
     case "figure":
       return <FigureBlock props={block.props} />;
-    default:
-      return null;
+    case "diagram":
+      return <DiagramBlock props={block.props} />;
+    case "callout":
+      return <CalloutBlock props={block.props} />;
+    case "code":
+      return <CodeBlock props={block.props} />;
+    case "metrics":
+      return <MetricsBlock props={block.props} />;
+    case "comparison":
+      return <ComparisonBlock props={block.props} />;
+    case "pipeline":
+      return <PipelineBlock props={block.props} />;
+    case "architecture":
+      return <ArchitectureBlock props={block.props} />;
+    case "chart":
+      return <ChartBlock props={block.props} />;
   }
 }

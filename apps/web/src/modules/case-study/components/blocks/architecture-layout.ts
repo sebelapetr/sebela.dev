@@ -84,10 +84,10 @@ const CANVAS_MARGIN = 40;
  * estimated height holds at every width.
  */
 export const NODE_TYPE = {
-  padding: 14,
-  eyebrow: { size: 11, line: 16 },
-  label: { size: 17, line: 22 },
-  sub: { size: 13, line: 18 },
+  padding: 18,
+  eyebrow: { size: 16, line: 22 },
+  label: { size: 22, line: 28 },
+  sub: { size: 17, line: 24 },
   /** An average character's width as a share of the font size. */
   charWidth: 0.56,
 } as const;
