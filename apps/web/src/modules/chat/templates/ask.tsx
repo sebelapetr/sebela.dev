@@ -7,11 +7,11 @@ import { ChatView } from "../components/chat-view";
 
 /**
  * The Ask page: the site header, the chat about the person (the visitor's own conversation, which
- * the API resolves from its cookie), a note below it that an AI assistant answers from the public profile and
- * stores the messages, with a link to the privacy page,
- * and the footer. The chat lives in the browser and the server renders it empty; `siteKey` is the
- * public key of the person check a new question needs, null when the website has none, and
- * `available` says whether the website has the chat at all.
+ * the API resolves from its cookie), a note below it that an AI assistant answers from the public
+ * profile and stores the messages, then a 44 px link to the privacy page, and the footer. The chat
+ * lives in the browser and the server renders it empty; `siteKey` is the public key of the person
+ * check a new question needs, null when the website has none, and `available` says whether the
+ * website has the chat at all.
  */
 export function AskTemplate({
   content,
@@ -31,18 +31,20 @@ export function AskTemplate({
           <ChatView name={name} available={available} siteKey={siteKey} />
         </Suspense>
         {/* In the page's flow below the sticky composer, so it shows once the chat is scrolled to its end. */}
-        <p className="mx-auto w-full max-w-2xl text-sm text-pretty text-muted-foreground">
-          An AI assistant answers from {name}&apos;s public profile; answers may be incomplete or
-          wrong. Your messages are stored with your conversation and sent to an AI provider, so
-          please don&apos;t enter sensitive or other people&apos;s personal data.{" "}
+        <div className="mx-auto flex w-full max-w-2xl flex-col items-start text-sm text-pretty text-muted-foreground">
+          <p>
+            An AI assistant answers from {name}&apos;s public profile; answers may be incomplete or
+            wrong. Your messages are stored with your conversation and sent to an AI provider, so
+            please don&apos;t enter sensitive or other people&apos;s personal data.
+          </p>
           <Link
             href={routes.privacy}
             prefetch={false}
-            className="text-foreground underline underline-offset-4 hover:text-muted-foreground"
+            className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             How the chat handles your data
           </Link>
-        </p>
+        </div>
       </main>
       <Footer name={name} />
     </>
