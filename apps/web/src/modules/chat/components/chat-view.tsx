@@ -118,8 +118,9 @@ function AnswerEvidence({ turn }: { readonly turn: ChatTurn }) {
       <AnswerSources sources={turn.sources} />
       {turn.related.length === 0 ? null : (
         <ul aria-label="Related pages" className="flex flex-wrap gap-x-6">
-          {turn.related.map((link) => (
-            <li key={link.href}>
+          {turn.related.map((link, index) => (
+            // Two related links may lead to one page, so their order is their identity.
+            <li key={index}>
               <Link href={link.href} prefetch={false} className={textLinkClass}>
                 {link.label}
                 <ArrowRight aria-hidden="true" className="size-4" />
