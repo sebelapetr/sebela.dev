@@ -10,8 +10,7 @@ import type { TimelineEntry } from "../data/timeline";
  * show, outermost first: an experience opens itself, a project its experience, a case study its
  * experience and itself, an exploration's case study itself, the secondary technologies their own
  * collapsed list; the independent R&D block, an exploration and the other technology groups are
- * always shown and open nothing. A plain
- * object, so it can pass from the server to the client.
+ * always shown and open nothing. A plain object, so it can pass from the server to the client.
  */
 export type DeepLinkIndex = Readonly<Record<string, readonly string[]>>;
 

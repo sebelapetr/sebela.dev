@@ -4,10 +4,10 @@ import { roadmapRoutes, routes } from "./site";
 
 /**
  * An item a link can point at. A case study is addressed by the slug of the project or the
- * exploration it explains, because each has at most one; a technology group by its group, of which there are three;
- * the independent R&D block is one section of the page. A service is on the services page; every
- * other item is on the experience page. A roadmap resource is on its module's own page, addressed by
- * the area and the module it belongs to.
+ * exploration it explains, because each has at most one; a technology group by its group, of which
+ * there are three; the independent R&D block is one section of the page. A service is on the
+ * services page; every other item is on the experience page. A roadmap resource is on its module's
+ * own page, addressed by the area and the module it belongs to.
  */
 export type AnchorTarget =
   | { readonly kind: "experience"; readonly slug: string }
@@ -30,8 +30,8 @@ export type AnchorTarget =
 
 /**
  * The item's id on its page: `experience-<slug>`, `project-<slug>`, `case-study-<project>`,
- * `exploration-<slug>`, `exploration-<slug>--case-study`, `technology-group-<group>`, `independent-rd`, `service-<slug>` or
- * `resource-<slug>`.
+ * `exploration-<slug>`, `exploration-<slug>--case-study`, `technology-group-<group>`,
+ * `independent-rd`, `service-<slug>` or `resource-<slug>`.
  */
 export function anchorId(target: AnchorTarget): string {
   switch (target.kind) {

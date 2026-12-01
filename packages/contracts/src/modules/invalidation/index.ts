@@ -64,8 +64,9 @@ const action = z.enum(contentChangeActions);
 /**
  * One changed record. The person is the only one of its kind and names no record; media are named
  * by identifier; a learning diary day by its calendar date (`YYYY-MM-DD`, Europe/Prague), also when
- * a time entry in it changed; every other record by its slug (a case study by its project's slug, an exploration case study by its exploration's slug). It names the
- * written record only, not the records it was or is related to.
+ * a time entry in it changed; every other record by its slug (a case study by its project's slug,
+ * an exploration case study by its exploration's slug). It names the written record only, not the
+ * records it was or is related to.
  */
 export const ContentChangeSchema = z
   .union([
