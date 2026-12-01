@@ -243,6 +243,7 @@ describe("the content audit", () => {
       endedOn: null,
       links: [],
       selectedForHomepage: true,
+      homepagePosition: null,
       position: 0,
       technologies: [],
     });

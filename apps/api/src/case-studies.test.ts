@@ -92,6 +92,7 @@ describe("the case-study API", () => {
         endedOn: null,
         links: [],
         selectedForHomepage: true,
+        homepagePosition: null,
         position,
         technologies: [],
       });
