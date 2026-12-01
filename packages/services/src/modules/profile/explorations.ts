@@ -45,6 +45,11 @@ function refused(failure: ExplorationWriteFailure): DomainError {
       return invalid("topics", "List each topic once.");
     case "invalid_period":
       return invalid("endedOn", "The end cannot be before the start.");
+    case "designed_selected":
+      return invalid(
+        "selectedForHomepage",
+        "A designed exploration cannot be selected for the homepage; only built or tested work can.",
+      );
   }
 }
 
