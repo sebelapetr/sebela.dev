@@ -890,6 +890,22 @@ describe("seed service", () => {
       });
     });
 
+    it("loads a topic's group and resets one the seed leaves out", async () => {
+      const topics = [
+        { slug: "agents", name: "Agents", position: 0, group: "engineering_focus" },
+        { slug: "rag", name: "RAG", position: 1 },
+      ];
+      await load({ ...fixture(), "topics.json": topics });
+      await profile.updateTopic("rag", { group: "engineering_focus" });
+
+      await load({ ...fixture(), "topics.json": topics });
+
+      await expect(profile.listTopics()).resolves.toMatchObject([
+        { slug: "agents", group: "engineering_focus" },
+        { slug: "rag", group: null },
+      ]);
+    });
+
     it("loads only the data files that exist and leaves the other kinds untouched", async () => {
       await load(fixture());
       const before = await snapshot();
