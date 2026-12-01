@@ -99,8 +99,10 @@ describe("the exploration API", () => {
     expect(body).toMatchObject(fields);
     expect(body.technologies.map((technology) => technology.slug)).toEqual(technologies);
     expect(body.topics.map((topic) => topic.slug)).toEqual(topics);
+    // A new exploration has no case study; it is written through its own route.
+    expect(body.caseStudy).toBeNull();
     expect(Object.keys(body).sort()).toEqual(
-      [...Object.keys(agentLab), "id", "createdAt", "updatedAt"].sort(),
+      [...Object.keys(agentLab), "id", "caseStudy", "createdAt", "updatedAt"].sort(),
     );
 
     const read = await request("/v1/explorations/agent-lab");

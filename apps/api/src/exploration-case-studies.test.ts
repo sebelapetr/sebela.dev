@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { ExplorationCaseStudySchema, ExplorationSchema } from "@sebela/contracts";
@@ -9,6 +12,7 @@ import {
   connection,
   json,
   openTestBackend,
+  testConfig,
   type TestBackend,
 } from "./test-support.js";
 
@@ -17,6 +21,15 @@ const narrative = {
   role: "Sole builder of a weekend prototype.",
   body: "## Question\n\nCan a **fictional** agent plan its own evaluation loop?\n\n<b>kept as written</b>",
 };
+
+/**
+ * The documented request-body limit (`.env.example`), so the longest allowed narrative is proven
+ * to fit what a deployment accepts; the shared test limit is smaller.
+ */
+const documented = parseEnv(
+  readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"),
+);
+const config = testConfig({ bodyLimitBytes: Number(documented["API_BODY_LIMIT_BYTES"]) });
 
 const ADDRESS = "/v1/explorations/agent-lab/case-study";
 const MISSING = "/v1/explorations/missing/case-study";
@@ -57,7 +70,7 @@ describe("the exploration case-study API", () => {
   });
 
   const request = async (path: string, method = "GET", init: RequestInit = {}) =>
-    backend.api().app.request(path, { method, ...init }, connection());
+    backend.api({ config }).app.request(path, { method, ...init }, connection());
   const create = (body: object, path = ADDRESS) => request(path, "POST", json(body, auth));
 
   it("creates the case study at its exploration's address and reads it publicly", async () => {
@@ -218,6 +231,7 @@ describe("the exploration case-study API", () => {
   it("deletes the case study with the key, keeps the exploration, and reports each write", async () => {
     const events: WriteEvent[] = [];
     const { app } = backend.api({
+      config,
       onWrite: (event) => {
         events.push(event);
         return Promise.resolve();
