@@ -12,8 +12,8 @@ T = TypeVar("T", bound="CaseStudyCreate")
 class CaseStudyCreate:
     """
     Attributes:
-        role (str): The person's own role in the project, as plain text, for example `Lead engineer`.
-        body (str): The long-form account of the project. Markdown, stored as written; never HTML.
+        role (str): The person's own role in the project or exploration, as plain text, for example `Lead engineer`.
+        body (str): The long-form account of the project or exploration. Markdown, stored as written; never HTML.
     """
 
     role: str

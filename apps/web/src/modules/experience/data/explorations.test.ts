@@ -22,6 +22,7 @@ function exploration(
     endedOn: null,
     position: 0,
     technologies: [],
+    caseStudy: null,
     topics: [],
     createdAt: STAMP,
     updatedAt: STAMP,

@@ -10,6 +10,7 @@ from attrs import define as _attrs_define
 from ..models.exploration_status import ExplorationStatus
 
 if TYPE_CHECKING:
+    from ..models.exploration_case_study import ExplorationCaseStudy
     from ..models.technology import Technology
     from ..models.topic import Topic
 
@@ -33,6 +34,8 @@ class Exploration:
         position (int): Ascending order in the list; ties are ordered by slug.
         technologies (list[Technology]): The linked technologies, in their intended order.
         topics (list[Topic]): The linked topics, in their intended order.
+        case_study (ExplorationCaseStudy | None): The long-form case study of the exploration, or `null` while it has
+            none. It is written at `/v1/explorations/{slug}/case-study`, never in an exploration body.
         created_at (datetime.datetime):
         updated_at (datetime.datetime):
     """
@@ -48,10 +51,13 @@ class Exploration:
     position: int
     technologies: list[Technology]
     topics: list[Topic]
+    case_study: ExplorationCaseStudy | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.exploration_case_study import ExplorationCaseStudy
+
         id = str(self.id)
 
         slug = self.slug
@@ -84,6 +90,12 @@ class Exploration:
             topics_item = topics_item_data.to_dict()
             topics.append(topics_item)
 
+        case_study: dict[str, Any] | None
+        if isinstance(self.case_study, ExplorationCaseStudy):
+            case_study = self.case_study.to_dict()
+        else:
+            case_study = self.case_study
+
         created_at = self.created_at.isoformat()
 
         updated_at = self.updated_at.isoformat()
@@ -103,6 +115,7 @@ class Exploration:
                 "position": position,
                 "technologies": technologies,
                 "topics": topics,
+                "caseStudy": case_study,
                 "createdAt": created_at,
                 "updatedAt": updated_at,
             }
@@ -112,6 +125,7 @@ class Exploration:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.exploration_case_study import ExplorationCaseStudy
         from ..models.technology import Technology
         from ..models.topic import Topic
 
@@ -161,6 +175,21 @@ class Exploration:
 
             topics.append(topics_item)
 
+        def _parse_case_study(data: object) -> ExplorationCaseStudy | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                case_study_type_0 = ExplorationCaseStudy.from_dict(data)
+
+                return case_study_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(ExplorationCaseStudy | None, data)
+
+        case_study = _parse_case_study(d.pop("caseStudy"))
+
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
         updated_at = datetime.datetime.fromisoformat(d.pop("updatedAt"))
@@ -177,6 +206,7 @@ class Exploration:
             position=position,
             technologies=technologies,
             topics=topics,
+            case_study=case_study,
             created_at=created_at,
             updated_at=updated_at,
         )
