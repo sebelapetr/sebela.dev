@@ -1186,7 +1186,7 @@
       "get": {
         "operationId": "listTopics",
         "summary": "List the topics",
-        "description": "Ordered by position and slug.",
+        "description": "Ordered by position and slug. Topics in the `engineering_focus` group form the profile's Engineering focus.",
         "security": [],
         "responses": {
           "200": {
@@ -1242,7 +1242,7 @@
       "post": {
         "operationId": "createTopic",
         "summary": "Create a topic",
-        "description": "The slug is unique and stable; a taken slug is a conflict.",
+        "description": "The slug is unique and stable; a taken slug is a conflict. An omitted group is none.",
         "security": [
           {
             "bearerAuth": []
@@ -15576,6 +15576,20 @@
             "minimum": 0,
             "maximum": 1000000,
             "description": "Ascending order in the list; ties are ordered by slug."
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "engineering_focus"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out."
           }
         },
         "required": [
@@ -15598,6 +15612,20 @@
             "minimum": 0,
             "maximum": 1000000,
             "description": "Ascending order in the list; ties are ordered by slug."
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "engineering_focus"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out."
           }
         },
         "additionalProperties": false
@@ -19796,6 +19824,20 @@
             "maximum": 1000000,
             "description": "Ascending order in the list; ties are ordered by slug."
           },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "engineering_focus"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -19812,6 +19854,7 @@
           "slug",
           "name",
           "position",
+          "group",
           "createdAt",
           "updatedAt"
         ],
