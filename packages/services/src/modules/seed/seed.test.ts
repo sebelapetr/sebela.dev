@@ -106,7 +106,10 @@ const fixture = (): SeedFiles => ({
       position: 0,
       technologies: ["typescript"],
       cover: { file: "files/cover.png", altText: "A fictional dock." },
-      caseStudy: { role: "Lead engineer", body: "A **fictional** case study." },
+      caseStudy: {
+        role: "Lead engineer",
+        blocks: [{ type: "markdown", props: { text: "A **fictional** case study." } }],
+      },
     },
     {
       slug: "rate-sheet",
@@ -131,7 +134,10 @@ const fixture = (): SeedFiles => ({
       position: 0,
       technologies: ["langgraph"],
       topics: ["agents"],
-      caseStudy: { role: "Sole builder", body: "A **fictional** exploration case study." },
+      caseStudy: {
+        role: "Sole builder",
+        blocks: [{ type: "markdown", props: { text: "A **fictional** exploration case study." } }],
+      },
     },
     {
       slug: "rag-notes",
@@ -870,13 +876,11 @@ describe("seed service", () => {
       await profile.createTopic({ slug: "evals", name: "Evals", position: 5 });
       await profile.createCaseStudy("rate-sheet", {
         role: "Analyst",
-        body: "Written by hand.",
-        figures: [],
+        blocks: [{ type: "markdown", props: { text: "Written by hand." } }],
       });
       await profile.createExplorationCaseStudy("rag-notes", {
         role: "Reader",
-        body: "Written by hand.",
-        figures: [],
+        blocks: [{ type: "markdown", props: { text: "Written by hand." } }],
       });
 
       await load(fixture());
@@ -1575,7 +1579,10 @@ describe("seed service", () => {
       const [planner, rateSheet] = files["projects.json"] as Record<string, unknown>[];
       files["projects.json"] = [{ ...planner, cover: { file: "files/missing.png" } }, rateSheet];
       const [agentLab, ragNotes] = files["explorations.json"] as Record<string, unknown>[];
-      files["explorations.json"] = [agentLab, { ...ragNotes, caseStudy: { body: "No role." } }];
+      files["explorations.json"] = [
+        agentLab,
+        { ...ragNotes, caseStudy: { blocks: [{ type: "markdown", props: { text: "No role." } }] } },
+      ];
       const [words] = files["testimonials.json"] as Record<string, unknown>[];
       files["testimonials.json"] = [{ ...words, authorPhoto: { file: "files/cv.pdf" } }];
       files["extras.json"] = [];
@@ -1602,25 +1609,26 @@ describe("seed service", () => {
       await expectEmpty();
     });
 
-    it("refuses case-study figures, which name media by identifier, before any write", async () => {
+    it("refuses case-study figure blocks, which name media by identifier, before any write", async () => {
       const files = fixture();
       const figure = {
-        key: "loop",
-        imageId: "00000000-0000-4000-8000-000000000000",
-        alt: "A fictional diagram.",
-        caption: "The fictional loop.",
+        type: "figure",
+        props: {
+          imageId: "00000000-0000-4000-8000-000000000000",
+          imageDarkId: null,
+          alt: "A fictional diagram.",
+          caption: "The fictional loop.",
+        },
       };
+      const text = { type: "markdown", props: { text: "Text." } };
       const [planner, rateSheet] = files["projects.json"] as Record<string, unknown>[];
       files["projects.json"] = [
-        { ...planner, caseStudy: { role: "Lead engineer", body: "Text.", figures: [] } },
+        { ...planner, caseStudy: { role: "Lead engineer", blocks: [text, figure] } },
         rateSheet,
       ];
       const [agentLab, ragNotes] = files["explorations.json"] as Record<string, unknown>[];
       files["explorations.json"] = [
-        {
-          ...agentLab,
-          caseStudy: { role: "Builder", body: "![](figure:loop)", figures: [figure] },
-        },
+        { ...agentLab, caseStudy: { role: "Builder", blocks: [figure] } },
         ragNotes,
       ];
 
@@ -1629,9 +1637,30 @@ describe("seed service", () => {
 
       expect(error.code).toBe("validation_failed");
       expect(error.fields?.map(({ path }) => path).sort()).toEqual([
-        "explorations.json[0].caseStudy.figures",
-        "projects.json[0].caseStudy.figures",
+        "explorations.json[0].caseStudy.blocks[0]",
+        "projects.json[0].caseStudy.blocks[1]",
       ]);
+      await expectEmpty();
+    });
+
+    it("refuses an unknown case-study block type before any write", async () => {
+      const files = fixture();
+      const [planner, rateSheet] = files["projects.json"] as Record<string, unknown>[];
+      files["projects.json"] = [
+        {
+          ...planner,
+          caseStudy: { role: "Lead engineer", blocks: [{ type: "html", props: { html: "<b>" } }] },
+        },
+        rateSheet,
+      ];
+
+      const folder = await writeSeed(await mkdtemp(join(seedFolder, "unknown-block-")), files);
+      const error = await refusal(seed().loadSeed(folder));
+
+      expect(error.code).toBe("validation_failed");
+      expect(
+        error.fields?.every(({ path }) => path.startsWith("projects.json[0].caseStudy.blocks[0]")),
+      ).toBe(true);
       await expectEmpty();
     });
 

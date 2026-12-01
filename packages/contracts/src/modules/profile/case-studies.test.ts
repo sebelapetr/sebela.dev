@@ -95,6 +95,10 @@ describe("CaseStudySchema", () => {
     expect(CaseStudySchema.safeParse({ ...caseStudy, blocks: undefined }).success).toBe(false);
   });
 
+  it("reads a stored case study without blocks, which only a migrated body can leave", () => {
+    expect(CaseStudySchema.parse({ ...caseStudy, blocks: [] })).toMatchObject({ blocks: [] });
+  });
+
   it("describes a stored case study with the slug of its project", () => {
     expect(CaseStudySchema.parse(caseStudy)).toEqual(caseStudy);
   });
@@ -164,7 +168,10 @@ describe("ExplorationCaseStudySchema", () => {
     expect(
       ExplorationCaseStudySchema.safeParse({ ...caseStudy, role: "r".repeat(501) }).success,
     ).toBe(false);
-    expect(ExplorationCaseStudySchema.safeParse({ ...caseStudy, blocks: [] }).success).toBe(false);
+    expect(
+      ExplorationCaseStudySchema.safeParse({ ...caseStudy, blocks: Array(101).fill(blocks[0]) })
+        .success,
+    ).toBe(false);
   });
 
   it("is part of the exploration it explains, or null while there is none", () => {
