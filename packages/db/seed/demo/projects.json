@@ -9,6 +9,7 @@
     "result": "Four in five test questions are answered with a correct source; the suite runs on every change.",
     "startedOn": "2024-03-01",
     "selectedForHomepage": true,
+    "homepagePosition": 0,
     "position": 0,
     "technologies": ["python", "langgraph", "pgvector", "postgresql"],
     "cover": {
@@ -31,6 +32,7 @@
     "startedOn": "2022-06-01",
     "endedOn": "2023-09-30",
     "selectedForHomepage": true,
+    "homepagePosition": 2,
     "position": 1,
     "links": [
       { "label": "Write-up", "url": "https://lumen-press.example.test/engineering/workbench" }
@@ -69,6 +71,7 @@
     "startedOn": "2019-04-01",
     "endedOn": "2021-02-28",
     "selectedForHomepage": true,
+    "homepagePosition": 3,
     "position": 0,
     "technologies": ["typescript", "nodejs", "react", "graphql", "postgresql"],
     "cover": {
