@@ -139,6 +139,7 @@ describe("the tool catalogue", () => {
         "case-study",
         "testimonial",
         "exploration",
+        "exploration-case-study",
         "service",
         "education",
         "current-focus",
@@ -231,6 +232,33 @@ describe("describe", () => {
     expect(await operations("media")).toEqual(["list", "get", "update", "delete"]);
     expect(await operations("roadmap-diary")).toEqual(["list", "get", "update", "delete"]);
     expect(await operations("roadmap-time-entry")).toEqual(["create", "update", "delete"]);
+    expect(await operations("case-study")).toEqual(["get", "create", "update", "delete"]);
+    expect(await operations("exploration-case-study")).toEqual([
+      "get",
+      "create",
+      "update",
+      "delete",
+    ]);
+  });
+
+  it("names an exploration case study by its exploration's slug, apart from a project's", async () => {
+    const { client, api } = await open();
+    const description = (await call(client, "describe", { entity: "exploration-case-study" }))
+      .json as { summary: string; id: string; notes: string[] };
+
+    expect(description.summary).toMatch(/exploration/);
+    expect(description.id).toMatch(/exploration/);
+    expect(description.notes.join(" ")).toMatch(/exploration's slug/);
+
+    const before = api.calls.length;
+    const outcome = await call(client, "get", {
+      entity: "exploration-case-study",
+      id: "agent-lab",
+    });
+    expect(errorOf(outcome)?.code).toBe("not_found");
+    expect(work(api, before).map(({ method, path }) => ({ method, path }))).toEqual([
+      { method: "GET", path: "/v1/explorations/agent-lab/case-study" },
+    ]);
   });
 });
 
@@ -307,6 +335,7 @@ describe("constrained arguments (D10)", () => {
       ["list", { entity: "roadmap-time-entry" }],
       ["save", { entity: "roadmap-diary", action: "create", id: "2026-01-02", fields: {} }],
       ["list", { entity: "case-study" }],
+      ["list", { entity: "exploration-case-study" }],
     ];
     for (const [name, args] of attempts) {
       const outcome = await call(client, name, args);
