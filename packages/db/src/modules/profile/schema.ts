@@ -276,21 +276,33 @@ export const projectTechnologies = profileSchema.table(
 );
 
 /**
- * The long-form case study of a project. The unique `project_id` keeps at most one per project,
- * also against racing creates; the foreign key has no cascade, so a project with a case study
- * cannot be deleted until the case study is removed.
+ * The long-form case study of a project or an exploration: exactly one owner per row. The unique
+ * `project_id` and `exploration_id` keep at most one per owner, also against racing creates; the
+ * foreign keys have no cascade, so an owner with a case study cannot be deleted until the case
+ * study is removed.
  */
-export const caseStudies = profileSchema.table("case_studies", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  projectId: uuid("project_id")
-    .notNull()
-    .unique()
-    .references(() => projects.id),
-  role: text("role").notNull(),
-  body: text("body").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const caseStudies = profileSchema.table(
+  "case_studies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .unique()
+      .references(() => projects.id),
+    explorationId: uuid("exploration_id")
+      .unique()
+      .references(() => explorations.id),
+    role: text("role").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "case_studies_has_one_owner",
+      sql`num_nonnulls(${table.projectId}, ${table.explorationId}) = 1`,
+    ),
+  ],
+);
 
 /** How far an exploration got; the database stores nothing else. */
 export const explorationStatus = profileSchema.enum("exploration_status", [

@@ -232,6 +232,13 @@
       "when": 1796134774599,
       "tag": "0032_organization_logo_dark",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796139744856,
+      "tag": "0033_exploration_case_studies",
+      "breakpoints": true
     }
   ]
 }
