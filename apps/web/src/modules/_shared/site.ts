@@ -15,6 +15,8 @@ export const routes = {
   contact: "/#contact",
   /** The chat; a conversation is `/ask?c=<id>` (the chat module builds it). */
   ask: "/ask",
+  /** What personal data the website processes; linked from the footer and the chat. */
+  privacy: "/privacy",
 } as const;
 
 /** The AI Engineering Roadmap's own pages below the overview, besides its areas, modules and books. */

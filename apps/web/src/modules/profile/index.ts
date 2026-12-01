@@ -15,6 +15,7 @@ import { loadAsk, type AskResult } from "./data/load-ask";
 import { loadCv, type CvResult } from "./data/load-cv";
 import { loadExperience, type ExperienceResult } from "./data/load-experience";
 import { loadHomepage, type HomepageResult } from "./data/load-homepage";
+import { loadPrivacy, type PrivacyResult } from "./data/load-privacy";
 import { loadRoadmap, type RoadmapResult } from "./data/load-roadmap";
 import {
   loadRoadmapArea,
@@ -60,6 +61,8 @@ export type { ExperienceContent, ExperienceResult } from "./data/load-experience
 export type { ImageMedia } from "./data/image";
 
 export type { HomepagePhoto, HomepageProfile, HomepageResult } from "./data/load-homepage";
+
+export type { PrivacyContent, PrivacyResult } from "./data/load-privacy";
 
 export type { RoadmapContent, RoadmapResult } from "./data/load-roadmap";
 
@@ -277,6 +280,13 @@ export const getRoadmapBookshelf = cache((): Promise<RoadmapBookshelfResult> =>
 export const getRoadmapBook = cache((slug: string): Promise<RoadmapBookResult> =>
   loadRoadmapBook(apiClient(), slug, { mediaBaseUrl: mediaBaseUrl() }),
 );
+
+/**
+ * What the privacy page reads for the current request: the controller's name and published email,
+ * read once per request (React `cache`), from the content cache. The policy's text is the site's
+ * own, so only a failed person read makes the page unavailable.
+ */
+export const getPrivacy = cache((): Promise<PrivacyResult> => loadPrivacy(apiClient()));
 
 /**
  * The Ask page's content for the current request: the person's name the assistant speaks about,

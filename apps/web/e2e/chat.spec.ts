@@ -320,19 +320,23 @@ test.describe("the Ask page", () => {
     await expectNoHorizontalScroll(page);
   });
 
-  test("keeps the profile note out of the composer, below the chat and above the footer", async ({
+  test("keeps the profile and privacy note out of the composer, below the chat and above the footer", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 640 });
     await openAsk(page, stack().url);
     const note = page.getByText(
-      `Answers are generated from ${name}'s public profile and may be incomplete.`,
+      `An AI assistant answers from ${name}'s public profile; answers may be incomplete or wrong.`,
     );
+    // The note leads to how the chat handles the visitor's data.
+    await expect(
+      page.getByRole("link", { name: "How the chat handles your data" }),
+    ).toHaveAttribute("href", "/privacy");
     const form = page.getByRole("form", { name: "Ask a question" });
     // Not part of the sticky composer: it scrolls with the page.
     expect(
       await form.evaluate(
-        (element) => element.parentElement?.textContent.includes("Answers are generated") ?? true,
+        (element) => element.parentElement?.textContent.includes("An AI assistant answers") ?? true,
       ),
     ).toBe(false);
     await send(page, question);

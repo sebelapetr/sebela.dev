@@ -95,6 +95,7 @@ test.describe("homepage read from the API", () => {
       footer.getByRole("link", { name: "Built in public with an agentic engineering workflow" }),
     ).toHaveAttribute("href", "https://github.com/sebelapetr/sebela.dev");
     await expect(footer.getByRole("link", { name: "CV" })).toHaveAttribute("href", "/cv");
+    await expect(footer.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
     // What I do closes with one line on the open-source website and its repository.
     const whatIDo = page.getByRole("region", { name: "What I do" });
     await expect(whatIDo).toContainText(

@@ -1,6 +1,6 @@
 import type { ApiClient } from "@sebela/api-client";
 
-import type { Contact } from "./contact";
+import { toContact, type Contact } from "./contact";
 
 /** What the privacy page reads from the API: who the controller is and how to reach them. */
 export interface PrivacyContent {
@@ -20,9 +20,32 @@ export interface LoadPrivacyOptions {
   readonly timeoutMs?: number;
 }
 
-export function loadPrivacy(
+const DEFAULT_TIMEOUT_MS = 5_000;
+
+/**
+ * Reads what the privacy page needs from the API's public routes: only the person, uncached and
+ * limited in time. The policy itself is the site's own text, so no other read can make it
+ * unavailable. A person that does not exist makes the page missing; any other failed read makes it
+ * unavailable.
+ */
+export async function loadPrivacy(
   client: ApiClient,
   options: LoadPrivacyOptions = {},
 ): Promise<PrivacyResult> {
-  return Promise.reject(new Error("not implemented", { cause: { client, options } }));
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  try {
+    const read = await client.GET("/v1/person", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (read.data === undefined) {
+      return read.response.status === 404 ? { status: "missing" } : { status: "unavailable" };
+    }
+    return {
+      status: "ready",
+      content: { name: read.data.name, email: toContact(read.data).email },
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
 }
