@@ -37,49 +37,6 @@ export function ExperienceItem({
 }
 
 /**
- * A project's or an exploration's case study: a heading whose button ("View technical case study
- * ↓", named with the item, "View technical case study: <name>") shows and hides the account; its
- * chevron points down while closed and up while open. Closed content stays in the page
- * (`hidden="until-found"`), so the browser's page search finds and opens it.
- */
-export function CaseStudyDisclosure({
-  anchor,
-  name,
-  children,
-}: {
-  readonly anchor: string;
-  /** The project or exploration the case study explains. */
-  readonly name: string;
-  readonly children: ReactNode;
-}) {
-  const [open, setOpen] = useDisclosure(anchor);
-  return (
-    <Collapsible
-      open={open}
-      onOpenChange={setOpen}
-      render={<div id={anchor} tabIndex={-1} />}
-      className="anchor-target flex flex-col"
-    >
-      <h4>
-        <CollapsibleTrigger
-          aria-label={`View technical case study: ${name}`}
-          className="group/case-study inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline focus-visible:underline"
-        >
-          View technical case study
-          <ChevronDown
-            aria-hidden="true"
-            className="size-4 group-data-[panel-open]/case-study:rotate-180"
-          />
-        </CollapsibleTrigger>
-      </h4>
-      <CollapsibleContent hiddenUntilFound>
-        <div className="pt-3">{children}</div>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-/**
  * The secondary technologies: a heading whose button ("+ N other technologies & tools ↓") shows and
  * hides their plain-text list, collapsed at first. Its chevron points down while closed and up
  * while open; the closed list stays findable by page search (`hidden="until-found"`).

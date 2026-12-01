@@ -2,16 +2,13 @@ import type { ReactNode } from "react";
 
 import { ProseMarkdown } from "../../_shared";
 import type { TimelineProject } from "../data/timeline";
-import { CaseStudyMarkdown } from "../../case-study";
-import { CaseStudyDisclosure } from "./disclosures";
+import { CaseStudyLink } from "../../case-study";
 
 /**
  * The projects of one experience as editorial rows, in their order. Each row names the project and
- * its period, then its context. A project without a case study shows its problem, solution and
- * result; one with a case study keeps them, with the person's own role and the long account, inside
- * the case study's disclosure. The technologies close the row. The result is the project's outcome
- * and the role the person's own contribution, never mixed. Nothing is shown in place of a missing
- * case study.
+ * its period, then its context, its problem, solution and result. A project with a case study adds
+ * the link to the case study's own page, which holds the person's role and the long account. The
+ * technologies close the row. Nothing is shown in place of a missing case study.
  */
 export function ProjectList({ projects }: { readonly projects: readonly TimelineProject[] }) {
   return (
@@ -30,14 +27,9 @@ export function ProjectList({ projects }: { readonly projects: readonly Timeline
           <div className="text-muted-foreground [&>*+*]:mt-3">
             <ProseMarkdown>{project.summary}</ProseMarkdown>
           </div>
-          {project.caseStudy === null ? (
-            <Evidence project={project} />
-          ) : (
-            <CaseStudyDisclosure anchor={project.caseStudy.anchor} name={project.name}>
-              <Evidence project={project} role={project.caseStudy.role}>
-                <CaseStudyMarkdown figures={[]}>{project.caseStudy.body}</CaseStudyMarkdown>
-              </Evidence>
-            </CaseStudyDisclosure>
+          <Evidence project={project} />
+          {project.caseStudy === null ? null : (
+            <CaseStudyLink href={project.caseStudy.href} name={project.name} />
           )}
           {project.technologies.length === 0 ? null : (
             <ul
@@ -55,36 +47,15 @@ export function ProjectList({ projects }: { readonly projects: readonly Timeline
   );
 }
 
-/** Problem, the person's role (with a case study only), solution and result, each labelled. */
-function Evidence({
-  project,
-  role,
-  children,
-}: {
-  readonly project: TimelineProject;
-  readonly role?: string;
-  /** The case study's account, after the work done. */
-  readonly children?: ReactNode;
-}) {
+/** Problem, solution and result, each labelled. */
+function Evidence({ project }: { readonly project: TimelineProject }) {
   return (
     <dl className="flex flex-col gap-4">
       <Part label="Problem">
         <ProseMarkdown>{project.problem}</ProseMarkdown>
       </Part>
-      {role === undefined ? null : (
-        <Part label="My role">
-          <p>{role}</p>
-        </Part>
-      )}
       <Part label="Solution">
         <ProseMarkdown>{project.workDone}</ProseMarkdown>
-        {children === undefined ? null : (
-          // The case study's own account belongs to the solution: one level in, behind its own rule,
-          // so its section headings read as parts of the solution, not as parts beside it.
-          <div data-slot="case-study-account" className="border-l border-border pl-4 [&>*+*]:mt-3">
-            {children}
-          </div>
-        )}
       </Part>
       <Part label="Result">
         <ProseMarkdown>{project.result}</ProseMarkdown>
