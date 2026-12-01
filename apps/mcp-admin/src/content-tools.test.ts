@@ -4,6 +4,8 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { ContentBlockSchema, contentBlocksText } from "@sebela/contracts";
+
 import { createMcpAdminApp, type McpAdminApp } from "./app.js";
 import {
   API_BASE,
@@ -282,6 +284,12 @@ describe("selected work and case-study blocks", () => {
     update: { properties: Record<string, unknown> };
     relationships: { field: string; target: string; rule: string }[];
     notes: string[];
+    blockTypes?: {
+      type: string;
+      description: string;
+      props: { type?: string; properties?: Record<string, unknown>; required?: string[] };
+      example: unknown;
+    }[];
   }
 
   const described = async (entity: string) => {
@@ -293,14 +301,48 @@ describe("selected work and case-study blocks", () => {
     "markdown",
     "figure",
     "diagram",
+    "callout",
+    "code",
     "metrics",
+    "comparison",
     "pipeline",
     "architecture",
     "chart",
-    "comparison",
-    "callout",
-    "code",
   ];
+
+  it.each(["case-study", "exploration-case-study"])(
+    "lists every block type of the %s entity with its props schema and one valid example",
+    async (entity) => {
+      const { blockTypes = [] } = await described(entity);
+
+      expect(blockTypes.map(({ type }) => type)).toEqual(BLOCK_TYPES);
+      for (const { type, description, props, example } of blockTypes) {
+        expect(description.length).toBeGreaterThan(0);
+        expect(props.type).toBe("object");
+        for (const common of ["eyebrow", "heading", "intro"]) {
+          expect(props.properties).toHaveProperty(common);
+        }
+        expect(props.required?.length).toBeGreaterThan(0);
+        const parsed = ContentBlockSchema.safeParse(example);
+        expect(parsed.success, `${type}: ${JSON.stringify(parsed.error?.issues)}`).toBe(true);
+        expect(parsed.data?.type).toBe(type);
+        expect(contentBlocksText(parsed.success ? [parsed.data] : []).length).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  it("gives examples that show the interactive parts and an honest simulation note", async () => {
+    const { blockTypes = [] } = await described("case-study");
+    const example = (type: string) =>
+      JSON.stringify(blockTypes.find((entry) => entry.type === type)?.example);
+
+    expect(example("pipeline")).toContain('"scenarios"');
+    expect(example("pipeline")).toContain('"note"');
+    expect(example("architecture")).toContain('"paths"');
+    expect(example("architecture")).toContain('"planned":true');
+    expect(example("chart")).toContain('"gates"');
+    expect(JSON.stringify(blockTypes)).not.toMatch(/https?:|<script/i);
+  });
 
   it.each(["case-study", "exploration-case-study"])(
     "describes a %s as composed of typed blocks, each type, the figure media and the size cap",
@@ -331,7 +373,7 @@ describe("selected work and case-study blocks", () => {
       [
         {
           type: "diagram",
-          props: { source: "flowchart LR\n  a[<img src=x>] --> b", description: "Two steps." },
+          props: { mermaid: "flowchart LR\n  a[<img src=x>] --> b", caption: "Two steps." },
         },
       ],
     ]) {

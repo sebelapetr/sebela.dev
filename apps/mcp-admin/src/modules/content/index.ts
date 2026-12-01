@@ -30,6 +30,8 @@ import {
   RecentChangesSchema,
   recentChangesLimit,
   type AuditChange,
+  type ContentBlock,
+  type ContentBlockType,
   type RecentChanges,
 } from "@sebela/contracts";
 import { z } from "zod";
@@ -157,6 +159,18 @@ export interface EntityDescription {
   readonly update?: Record<string, unknown>;
   readonly relationships: readonly Relationship[];
   readonly notes?: readonly string[];
+  /** For a case study: every block type with the JSON Schema of its props and one valid example. */
+  readonly blockTypes?: readonly BlockTypeDescription[];
+}
+
+/** One content-block type as `describe` shows it. */
+export interface BlockTypeDescription {
+  readonly type: ContentBlockType;
+  readonly description: string;
+  /** The input JSON Schema of the block's `props`. */
+  readonly props: Record<string, unknown>;
+  /** One complete, valid block of this type with fictional content. */
+  readonly example: ContentBlock;
 }
 
 /** The description of `entity`, derived from the registry and the shared contracts. */
