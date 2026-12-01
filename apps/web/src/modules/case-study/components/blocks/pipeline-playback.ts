@@ -32,7 +32,24 @@ export function scenarioPlayback(
   steps: readonly { readonly id: string }[],
   scenario: { readonly steps: readonly ScenarioStep[] },
 ): ScenarioPlayback {
-  throw new Error(`not implemented: ${String([steps.length, scenario.steps.length])}`);
+  const reached = new Map(scenario.steps.map((step) => [step.stage, step]));
+  const frames = steps.reduce((last, step, index) => (reached.has(step.id) ? index : last), -1) + 1;
+  const clamp = (frame: number) => Math.min(Math.max(frame, 0), frames);
+
+  return {
+    frames,
+    stagesAt: (frame) => {
+      const at = clamp(frame);
+      return steps.map((step, index): StageView => {
+        if (index >= at && at < frames) return { kind: "pending" };
+        const trace = reached.get(step.id);
+        return trace === undefined
+          ? { kind: "not-reached" }
+          : { kind: "reached", verdict: trace.verdict, text: trace.text };
+      });
+    },
+    outcomeAt: (frame) => clamp(frame) === frames,
+  };
 }
 
 /** A verdict in words, with the icon's name that goes with it; never colour alone. */

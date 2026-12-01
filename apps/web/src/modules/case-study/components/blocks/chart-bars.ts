@@ -30,5 +30,30 @@ export function chartBars(chart: ChartInput): {
     readonly share: number;
   } | null;
 } {
-  throw new Error(`not implemented: ${String([JSON.stringify(chart)])}`);
+  const inWords = (value: number) => {
+    const number = VALUE_FORMAT.format(value);
+    return chart.unit === undefined ? number : `${number} ${chart.unit}`;
+  };
+  const share = (value: number) => Math.min(Math.max(value / chart.max, 0), 1);
+  const { threshold } = chart;
+
+  return {
+    bars: chart.series.map((bar) => ({
+      label: bar.label,
+      value: inWords(bar.value),
+      share: share(bar.value),
+      accepted: bar.accepted ?? false,
+      meetsThreshold: threshold === undefined ? null : bar.value >= threshold.value,
+    })),
+    threshold:
+      threshold === undefined
+        ? null
+        : {
+            label: threshold.label,
+            value: inWords(threshold.value),
+            share: share(threshold.value),
+          },
+  };
 }
+
+const VALUE_FORMAT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
