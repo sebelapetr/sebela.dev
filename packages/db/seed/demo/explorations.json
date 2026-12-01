@@ -9,7 +9,11 @@
     "endedOn": "2025-01-31",
     "position": 0,
     "technologies": ["python", "langgraph"],
-    "topics": ["retrieval", "guardrails"]
+    "topics": ["retrieval", "guardrails"],
+    "caseStudy": {
+      "role": "Sole builder",
+      "body": "## Question\n\nCan a second model pass catch answers whose citations do not support them, in a **fictional** question set?\n\n## Approach\n\nA checker reads each answer with its cited passages and refuses the answer when a claim has no supporting passage.\n\n## What came out\n\nThe checker was built and runs against the fictional question set; it is a prototype, not a deployed system."
+    }
   },
   {
     "slug": "chunking-benchmark",

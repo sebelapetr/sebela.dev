@@ -138,10 +138,14 @@ export interface Located<T, MediaField extends string = never> {
   readonly files: Readonly<Record<MediaField, string | null>>;
 }
 
+/** A record with the case study the seed declares for it, if any. */
+export type WithCaseStudy<T> = T & { readonly caseStudy: CaseStudyCreate | undefined };
+
 /** A project with the case study the seed declares for it, if any. */
-export interface SeedProject extends Located<ProjectCreate, "coverId"> {
-  readonly caseStudy: CaseStudyCreate | undefined;
-}
+export type SeedProject = WithCaseStudy<Located<ProjectCreate, "coverId">>;
+
+/** An exploration with the case study the seed declares for it, if any. */
+export type SeedExploration = WithCaseStudy<Located<ExplorationCreate>>;
 
 /** A file the seed attaches, ready to upload. */
 export interface SeedFile {
@@ -158,7 +162,7 @@ export interface SeedData {
   readonly organizations: readonly Located<OrganizationCreate, "logoId">[];
   readonly experiences: readonly Located<ExperienceCreate>[];
   readonly projects: readonly SeedProject[];
-  readonly explorations: readonly Located<ExplorationCreate>[];
+  readonly explorations: readonly SeedExploration[];
   readonly services: readonly Located<ServiceCreate>[];
   readonly education: readonly Located<EducationCreate>[];
   readonly testimonials: readonly Located<TestimonialCreate, "authorPhotoId">[];
@@ -402,26 +406,37 @@ export async function readSeedFolder(folder: string | URL, limits: MediaLimits):
     ]),
   );
   const experiences = located(await parseList(dataFiles.experiences, ExperienceCreateSchema));
-  const projects: SeedProject[] = [];
-  for (const { located: project, extras } of await parseList(
-    dataFiles.projects,
-    ProjectCreateSchema,
-    [{ key: "cover", field: "coverId", expects: "image" }],
-    ["caseStudy"],
-  )) {
-    const caseStudy = OptionalCaseStudySchema.safeParse(extras["caseStudy"]);
-    if (caseStudy.success) {
-      projects.push({ ...project, caseStudy: caseStudy.data });
-    } else {
-      for (const issue of caseStudy.error.issues) {
-        issues.push({
-          path: below(`${project.location}.caseStudy`, issue.path),
-          message: issue.message,
-        });
+  /** The records with the case study each declares under `caseStudy`; a broken one is an issue. */
+  const withCaseStudies = <T extends { location: string }>(
+    records: readonly { located: T; extras: Record<string, unknown> }[],
+  ): WithCaseStudy<T>[] => {
+    const parsed: WithCaseStudy<T>[] = [];
+    for (const { located: record, extras } of records) {
+      const caseStudy = OptionalCaseStudySchema.safeParse(extras["caseStudy"]);
+      if (caseStudy.success) {
+        parsed.push({ ...record, caseStudy: caseStudy.data });
+      } else {
+        for (const issue of caseStudy.error.issues) {
+          issues.push({
+            path: below(`${record.location}.caseStudy`, issue.path),
+            message: issue.message,
+          });
+        }
       }
     }
-  }
-  const explorations = located(await parseList(dataFiles.explorations, ExplorationCreateSchema));
+    return parsed;
+  };
+  const projects: SeedProject[] = withCaseStudies(
+    await parseList(
+      dataFiles.projects,
+      ProjectCreateSchema,
+      [{ key: "cover", field: "coverId", expects: "image" }],
+      ["caseStudy"],
+    ),
+  );
+  const explorations: SeedExploration[] = withCaseStudies(
+    await parseList(dataFiles.explorations, ExplorationCreateSchema, [], ["caseStudy"]),
+  );
   const services = located(await parseList(dataFiles.services, ServiceCreateSchema));
   const education = located(await parseList(dataFiles.education, EducationCreateSchema));
   const testimonials = located(

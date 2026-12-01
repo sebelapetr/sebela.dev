@@ -98,7 +98,8 @@ const snapshots: Record<Exclude<AuditEntity, "person">, Snapshot> = {
   "case-study": ({ profile }, project) => profile.getCaseStudy(project),
   testimonial: ({ profile }, slug) => profile.getTestimonial(slug),
   exploration: ({ profile }, slug) => profile.getExploration(slug),
-  "exploration-case-study": () => Promise.reject(new Error("Not implemented")),
+  "exploration-case-study": ({ profile }, exploration) =>
+    profile.getExplorationCaseStudy(exploration),
   service: ({ profile }, slug) => profile.getService(slug),
   education: ({ profile }, slug) => profile.getEducation(slug),
   "current-focus": ({ profile }, slug) => profile.getCurrentFocus(slug),

@@ -1,3 +1,4 @@
+import type { CaseStudyCreate } from "@sebela/contracts";
 import type { Persistence } from "@sebela/db";
 
 import { DomainError, type DomainErrorField } from "../../errors.js";
@@ -14,7 +15,7 @@ import {
 } from "../profile/index.js";
 import { createRoadmapService, type RoadmapService } from "../roadmap/index.js";
 import type { OpenedStorage } from "../storage/index.js";
-import { readSeedFolder, type Located, type SeedData } from "./folder.js";
+import { readSeedFolder, type Located, type SeedData, type WithCaseStudy } from "./folder.js";
 
 /** The kinds of record a seed folder holds, each in its own data file. */
 export type SeedKind =
@@ -420,6 +421,34 @@ export function createSeedService(
           }
         };
 
+        /** Creates or overwrites the case study each record declares, under its owner's slug. */
+        const upsertCaseStudies = async (
+          kind: "caseStudies" | "explorationCaseStudies",
+          records: readonly WithCaseStudy<{ location: string; value: { slug: string } }>[],
+          owner: {
+            get: (slug: string) => Promise<unknown>;
+            create: (slug: string, input: CaseStudyCreate) => Promise<unknown>;
+            update: (slug: string, changes: CaseStudyCreate) => Promise<unknown>;
+          },
+        ) => {
+          for (const { location, value, caseStudy } of records) {
+            if (caseStudy === undefined) continue;
+            await at(`${location}.caseStudy`, async () => {
+              const existing = await owner.get(value.slug).catch((error: unknown) => {
+                if (isRefusal(error, "not_found")) return null;
+                throw error;
+              });
+              if (existing === null) {
+                await owner.create(value.slug, caseStudy);
+                counts[kind].created += 1;
+              } else {
+                await owner.update(value.slug, caseStudy);
+                counts[kind].updated += 1;
+              }
+            });
+          }
+        };
+
         await upsert(
           "technologies",
           data.technologies,
@@ -488,24 +517,11 @@ export function createSeedService(
           },
           ({ value, files }) => ({ ...value, coverId: mediaId(files.coverId) }),
         );
-        for (const project of data.projects) {
-          const { caseStudy } = project;
-          if (caseStudy === undefined) continue;
-          const slug = project.value.slug;
-          await at(`${project.location}.caseStudy`, async () => {
-            const existing = await profile.getCaseStudy(slug).catch((error: unknown) => {
-              if (isRefusal(error, "not_found")) return null;
-              throw error;
-            });
-            if (existing === null) {
-              await profile.createCaseStudy(slug, caseStudy);
-              counts.caseStudies.created += 1;
-            } else {
-              await profile.updateCaseStudy(slug, caseStudy);
-              counts.caseStudies.updated += 1;
-            }
-          });
-        }
+        await upsertCaseStudies("caseStudies", data.projects, {
+          get: (slug) => profile.getCaseStudy(slug),
+          create: (slug, input) => profile.createCaseStudy(slug, input),
+          update: (slug, changes) => profile.updateCaseStudy(slug, changes),
+        });
         await upsert(
           "explorations",
           data.explorations,
@@ -513,6 +529,11 @@ export function createSeedService(
           (value) => profile.createExploration(value),
           (slug, changes) => profile.updateExploration(slug, changes),
         );
+        await upsertCaseStudies("explorationCaseStudies", data.explorations, {
+          get: (slug) => profile.getExplorationCaseStudy(slug),
+          create: (slug, input) => profile.createExplorationCaseStudy(slug, input),
+          update: (slug, changes) => profile.updateExplorationCaseStudy(slug, changes),
+        });
         await upsert(
           "education",
           data.education,
