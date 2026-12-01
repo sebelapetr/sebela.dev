@@ -55,8 +55,8 @@ Each record has exactly the fields of the API's create request for its kind (the
 `@sebela/contracts`, documented in the OpenAPI document), with three differences:
 
 - **Media are declared as files, not identifiers.** Instead of `photoId` and `cvPdfId` (person),
-  `logoId` (organization), `coverId` (project and book) and `authorPhotoId` (testimonial), a record declares
-  `photo`, `cvPdf`, `logo`, `cover` or `authorPhoto` as `{ "file": "files/portrait.jpg", "altText": "…" }` or `null`. `altText` is optional. An absent key behaves exactly like `null`: the record has no such attachment, so loading it clears one that is set (see superseded media below).
+  `logoId` and `logoDarkId` (organization), `coverId` (project and book) and `authorPhotoId` (testimonial), a record declares
+  `photo`, `cvPdf`, `logo`, `logoDark`, `cover` or `authorPhoto` as `{ "file": "files/portrait.jpg", "altText": "…" }` or `null`. `altText` is optional. An absent key behaves exactly like `null`: the record has no such attachment, so loading it clears one that is set (see superseded media below).
   A media identifier in a seed record is refused.
 - **A project may carry its case study** as `caseStudy: { "role": "…", "body": "…" }`.
 - **References are slugs**, as in the API: an experience names its `organization` and
@@ -122,7 +122,7 @@ A slug is unique within its file.
   links are resolved it must still lie inside the folder.
 - Each file passes the same checks as an upload through the API: its content must be PNG, JPEG,
   WebP or PDF, within the configured size limit, and match its field (an image for `photo`, `logo`,
-  `cover` (project and book) and `authorPhoto`, a PDF for `cvPdf`).
+  `logoDark`, `cover` (project and book) and `authorPhoto`, a PDF for `cvPdf`).
 - Files are recognised by content (SHA-256). A file already stored with identical content is
   reused instead of stored again, so a rerun uploads nothing. Two declarations of the same content
   must give the same alt text.
@@ -155,7 +155,7 @@ A slug is unique within its file.
   another one, `null` or omits the key), the media it referred to before are deleted after the
   load, together with their stored files, unless anything still refers to them. This also applies
   to media attached by hand to a record the seed names: a rerun clears a photo, CV PDF, logo,
-  cover (project or book) or author photo the seed does not declare and deletes that media if nothing else uses it.
+  dark logo variant, cover (project or book) or author photo the seed does not declare and deletes that media if nothing else uses it.
 - **Reuse ignores the storage prefix.** A file is reused when any media record has identical
   content, even one stored under another environment or worktree prefix; such a record keeps its
   key, so its public address stays `null` in this environment.
