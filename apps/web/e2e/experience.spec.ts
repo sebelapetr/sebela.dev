@@ -452,7 +452,7 @@ test.describe("experience page read from the API", () => {
     await expect(item(page, "experience-pinecrest-developer")).toBeInViewport();
   });
 
-  test("shows the timeline, independent R&D, technologies and education in this order", async ({
+  test("shows the timeline, independent R&D, engineering focus, technologies and education in this order", async ({
     page,
   }) => {
     await page.goto(`${website.url}/experience`);
@@ -464,7 +464,25 @@ test.describe("experience page read from the API", () => {
           element.matches('[data-slot="timeline"]') ? "timeline" : element.textContent,
         ),
       );
-    expect(order).toEqual(["timeline", "Independent R&D", "Technologies", "Education"]);
+    expect(order).toEqual([
+      "timeline",
+      "Independent R&D",
+      "Engineering focus",
+      "Technologies",
+      "Education",
+    ]);
+  });
+
+  test("lists the engineering focus topics as plain text in their stored order", async ({
+    page,
+  }) => {
+    await page.goto(`${website.url}/experience`);
+    const section = page.getByRole("region", { name: "Engineering focus" });
+    // Routing is a topic, but not marked for the engineering focus.
+    await expect(
+      section.getByRole("list", { name: "Engineering focus topics" }).getByRole("listitem"),
+    ).toHaveText(["Evaluation", "System integration"]);
+    await expect(section.getByRole("link")).toHaveCount(0);
   });
 
   test("shows each exploration's stored status as text, apart from the career timeline", async ({
@@ -720,6 +738,7 @@ test.describe("experience page read from the API", () => {
         // The sections below the timeline at their real size, for review.
         for (const [name, section] of [
           ["independent-rd", page.locator("#independent-rd")],
+          ["engineering-focus", page.getByRole("region", { name: "Engineering focus" })],
           ["technologies", page.getByRole("region", { name: "Technologies" })],
           ["education", page.getByRole("region", { name: "Education" })],
         ] as const) {
@@ -740,7 +759,7 @@ test.describe("experience page without experiences", () => {
     await expect(page.locator("main")).toContainText("No experience is published yet.");
     await expect(page.locator('[data-slot="timeline"]')).toHaveCount(0);
     // Nor is there an empty section or a placeholder for what is not published.
-    for (const name of ["Independent R&D", "Technologies", "Education"]) {
+    for (const name of ["Independent R&D", "Engineering focus", "Technologies", "Education"]) {
       await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);
     }
     await expect(page.locator("main section")).toHaveCount(0);

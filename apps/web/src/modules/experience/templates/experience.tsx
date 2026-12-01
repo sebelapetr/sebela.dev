@@ -10,6 +10,7 @@ import {
 } from "../../_shared";
 import type { ExperienceContent } from "../../profile";
 import { EducationList } from "../components/education";
+import { EngineeringFocus } from "../components/engineering-focus";
 import { ExperienceEntry } from "../components/experience-entry";
 import { IndependentRd } from "../components/independent-rd";
 import { Technologies } from "../components/technologies";
@@ -25,8 +26,9 @@ import { ExperienceStructuredData } from "../../seo";
  * The experience page: the person's headline and length of career, the CV's actions (the PDF's
  * download and its date when there is one, and the live CV), every published experience on one
  * timeline in the API's order with its projects and case studies, then the independent R&D, the
- * technologies and the education, each left out when there is nothing to show. A link to an experience, a project, a case study, an exploration or a technology group
- * opens what encloses it. Without experiences the page says so.
+ * engineering focus topics, the technologies and the education, each left out when there is
+ * nothing to show. A link to an experience, a project, a case study, an exploration or a
+ * technology group opens what encloses it. Without experiences the page says so.
  */
 export function ExperienceTemplate({ content }: { readonly content: ExperienceContent }) {
   const entries = toTimelineEntries(content.experiences, content.logos, content.authorPhotos);
@@ -71,6 +73,9 @@ export function ExperienceTemplate({ content }: { readonly content: ExperienceCo
             </Timeline>
           )}
           {explorations.length === 0 ? null : <IndependentRd explorations={explorations} />}
+          {content.engineeringFocus.length === 0 ? null : (
+            <EngineeringFocus topics={content.engineeringFocus} />
+          )}
           {technologies.length === 0 ? null : <Technologies groups={technologies} />}
         </DisclosuresProvider>
         {education.length === 0 ? null : <EducationList rows={education} />}
