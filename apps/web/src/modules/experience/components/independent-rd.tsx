@@ -1,6 +1,6 @@
 import { ProseMarkdown, anchorId } from "../../_shared";
 import type { ExplorationRow } from "../data/explorations";
-import { CaseStudyMarkdown } from "./case-study-markdown";
+import { CaseStudyMarkdown } from "../../case-study";
 import { CaseStudyDisclosure } from "./disclosures";
 
 /**
@@ -73,7 +73,7 @@ export function IndependentRd({
                   data-slot="case-study-account"
                   className="mt-4 border-l border-border pl-4 [&>*+*]:mt-3"
                 >
-                  <CaseStudyMarkdown>{exploration.caseStudy.body}</CaseStudyMarkdown>
+                  <CaseStudyMarkdown figures={[]}>{exploration.caseStudy.body}</CaseStudyMarkdown>
                 </div>
               </CaseStudyDisclosure>
             )}
