@@ -394,6 +394,47 @@ export interface CaseStudyPersistence {
   deleteCaseStudy(project: string): Promise<DeleteCaseStudyResult>;
 }
 
+/** The case study of an exploration, which names its exploration by slug. */
+export interface ExplorationCaseStudyRecord extends CaseStudyFields {
+  id: string;
+  /** The slug of the exploration the case study explains. */
+  exploration: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type CreateExplorationCaseStudyResult =
+  | { ok: true; caseStudy: ExplorationCaseStudyRecord }
+  | { ok: false; reason: "unknown_exploration" | "conflict" };
+
+export type UpdateExplorationCaseStudyResult =
+  { ok: true; caseStudy: ExplorationCaseStudyRecord } | { ok: false; reason: "not_found" };
+
+/**
+ * Persistence operations of the exploration case studies, addressed by the slug of their
+ * exploration. They share one table and one shape with the project case studies; an exploration
+ * has at most one, and an exploration with one cannot be deleted.
+ */
+export interface ExplorationCaseStudyPersistence {
+  /** The case study of the exploration, or `null` when it has none or does not exist. */
+  findExplorationCaseStudy(exploration: string): Promise<ExplorationCaseStudyRecord | null>;
+  /**
+   * Creates the case study of the exploration; `unknown_exploration` when no exploration has the
+   * slug, `conflict` when it already has one, also for a racing create.
+   */
+  createExplorationCaseStudy(
+    exploration: string,
+    fields: CaseStudyFields,
+  ): Promise<CreateExplorationCaseStudyResult>;
+  /** Changes only the given fields; `not_found` when the exploration or its case study is missing. */
+  updateExplorationCaseStudy(
+    exploration: string,
+    changes: Partial<CaseStudyFields>,
+  ): Promise<UpdateExplorationCaseStudyResult>;
+  /** Deletes only the case study, never its exploration; `not_found` when there is none. */
+  deleteExplorationCaseStudy(exploration: string): Promise<DeleteCaseStudyResult>;
+}
+
 /** How far an exploration got, from the strongest claim to the weakest. */
 export type ExplorationStatus = "built" | "tested" | "designed";
 
@@ -431,6 +472,8 @@ export interface ExplorationRecord extends ExplorationFields {
   slug: string;
   technologies: TechnologyRecord[];
   topics: TopicRecord[];
+  /** The exploration's case study, or `null` when it has none. */
+  caseStudy: ExplorationCaseStudyRecord | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -486,7 +529,8 @@ export interface ExplorationPersistence {
   ): Promise<UpdateExplorationResult>;
   /**
    * Deletes the exploration and its links, never the technologies or topics; `not_found` when
-   * there is none, `referenced` (and nothing deleted) while a service names it as evidence.
+   * there is none, `referenced` (and nothing deleted) while a case study or a service naming it as
+   * evidence still refers to it.
    */
   deleteExploration(slug: string): Promise<DeleteExplorationResult>;
 }

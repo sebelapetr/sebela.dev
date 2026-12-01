@@ -13,6 +13,22 @@ describe("anchorId", () => {
     );
   });
 
+  it("names an exploration's case study by the exploration's slug, apart from any other item", () => {
+    expect(anchorId({ kind: "exploration-case-study", exploration: "local-agent" })).toBe(
+      "exploration-local-agent--case-study",
+    );
+    // Slugs never hold "--", so no exploration's own anchor and no project's case study can match.
+    expect(anchorId({ kind: "exploration-case-study", exploration: "local" })).not.toBe(
+      anchorId({ kind: "exploration", slug: "local-case-study" }),
+    );
+    expect(anchorId({ kind: "exploration-case-study", exploration: "local-agent" })).not.toBe(
+      anchorId({ kind: "case-study", project: "exploration-local-agent" }),
+    );
+    expect(anchorHref({ kind: "exploration-case-study", exploration: "local-agent" })).toBe(
+      "/experience#exploration-local-agent--case-study",
+    );
+  });
+
   it("names an exploration by its slug and a technology group by its group", () => {
     expect(anchorId({ kind: "exploration", slug: "local-agent" })).toBe("exploration-local-agent");
     expect(anchorId({ kind: "technology-group", group: "core" })).toBe("technology-group-core");

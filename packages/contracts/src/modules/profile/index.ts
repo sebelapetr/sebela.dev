@@ -64,7 +64,12 @@ export {
   ProjectUpdateSchema,
 } from "./projects.js";
 export type { Project, ProjectCreate, ProjectLink, ProjectUpdate } from "./projects.js";
-export { CaseStudyCreateSchema, CaseStudySchema, CaseStudyUpdateSchema } from "./case-studies.js";
+export {
+  CaseStudyCreateSchema,
+  CaseStudySchema,
+  CaseStudyUpdateSchema,
+  ExplorationCaseStudySchema,
+} from "./case-studies.js";
 export {
   ExplorationCreateSchema,
   ExplorationListSchema,
@@ -78,7 +83,12 @@ export type {
   ExplorationStatus,
   ExplorationUpdate,
 } from "./explorations.js";
-export type { CaseStudy, CaseStudyCreate, CaseStudyUpdate } from "./case-studies.js";
+export type {
+  CaseStudy,
+  CaseStudyCreate,
+  CaseStudyUpdate,
+  ExplorationCaseStudy,
+} from "./case-studies.js";
 export {
   EducationCreateSchema,
   EducationListSchema,

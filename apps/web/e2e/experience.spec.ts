@@ -190,6 +190,13 @@ async function expectImagesLoaded(page: Page) {
   });
 }
 
+/** Waits until the page is hydrated: Next's router then marks its history entry. */
+async function hydrated(page: Page) {
+  await page.waitForFunction(
+    () => (window.history.state as { __NA?: boolean } | null)?.__NA === true,
+  );
+}
+
 function item(page: Page, anchor: string) {
   return page.locator(`[id="${anchor}"]`);
 }
@@ -486,6 +493,83 @@ test.describe("experience page read from the API", () => {
     await expect(page.locator('[data-slot="timeline"]')).not.toContainText("Answer checker");
   });
 
+  test("puts an exploration's case study behind a closed disclosure, and none on the others", async ({
+    page,
+  }) => {
+    await page.goto(`${website.url}/experience`);
+    const block = page.getByRole("region", { name: "Independent R&D" });
+    // Only Tool scopes has a case study in the fixture.
+    await expect(block.getByRole("button", { name: /^View technical case study/u })).toHaveCount(1);
+    for (const anchor of ["exploration-answer-checker", "exploration-chunk-comparison"]) {
+      await expect(item(page, anchor).getByRole("button")).toHaveCount(0);
+    }
+    const designed = item(page, "exploration-tool-scopes");
+    const trigger = designed.getByRole("button", {
+      name: "View technical case study: Tool scopes",
+      exact: true,
+    });
+    await expect(trigger).toHaveText("View technical case study");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    const account = item(page, "exploration-tool-scopes--case-study").locator(
+      '[data-slot="case-study-account"]',
+    );
+    await expect(account).toBeHidden();
+    // Closed content stays findable by the browser's page search, which opens it.
+    await expect(account.locator("xpath=ancestor::*[@hidden][1]")).toHaveAttribute(
+      "hidden",
+      "until-found",
+    );
+    await hydrated(page);
+    await account
+      .locator("xpath=ancestor::*[@hidden][1]")
+      .evaluate((element) => element.dispatchEvent(new Event("beforematch", { bubbles: true })));
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(account).toBeVisible();
+    await expect(account.getByRole("heading", { level: 5 })).toHaveText([
+      "Threat model",
+      "Approval",
+    ]);
+    const panel = item(page, "exploration-tool-scopes--case-study");
+    await expect(panel).toContainText("My role");
+    await expect(panel).toContainText("Sole designer");
+    // The case study never makes designed work read as built, tried or delivered.
+    await expect(panel).toContainText("Designed");
+    await expect(panel).toContainText("Unimplemented design, planned or architected only");
+    await expect(designed).not.toContainText(/Implemented and working|Tried hands-on|delivered/u);
+  });
+
+  test("opens and closes an exploration's case study by keyboard", async ({ page }) => {
+    await page.goto(`${website.url}/experience`);
+    await hydrated(page);
+    const trigger = page.getByRole("button", { name: "View technical case study: Tool scopes" });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const panel = item(page, "exploration-tool-scopes--case-study");
+    await expect(panel.locator('[data-slot="case-study-account"]')).toBeVisible();
+    await page.keyboard.press("Space");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(panel.locator('[data-slot="case-study-account"]')).toBeHidden();
+  });
+
+  test("opens an exploration's case study from a link to it", async ({ page }) => {
+    await page.goto(`${website.url}/experience#exploration-tool-scopes--case-study`);
+    const panel = item(page, "exploration-tool-scopes--case-study");
+    await expect(
+      panel.getByRole("button", { name: "View technical case study: Tool scopes" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(panel.locator('[data-slot="case-study-account"]')).toBeVisible();
+    await expect(panel).toBeInViewport();
+    await expect(panel).toBeFocused();
+    // A link to the exploration itself leaves its case study closed.
+    await page.goto("about:blank");
+    await page.goto(`${website.url}/experience#exploration-tool-scopes`);
+    await expect(item(page, "exploration-tool-scopes")).toBeFocused();
+    await expect(
+      page.getByRole("button", { name: "View technical case study: Tool scopes" }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
   test("shows core logos where the website has them, the AI focus as text and the rest collapsed", async ({
     page,
   }) => {
@@ -608,6 +692,9 @@ test.describe("experience page read from the API", () => {
           .getByRole("button", { name: "View technical case study: Clinic scheduling" })
           .click();
         await expect(item(page, "case-study-clinic-scheduling")).toContainText("My role");
+        // And an exploration's case study.
+        await page.getByRole("button", { name: "View technical case study: Tool scopes" }).click();
+        await expect(item(page, "exploration-tool-scopes--case-study")).toContainText("My role");
         // And the other technologies.
         await page.getByRole("button", { name: /other technologies/u }).click();
         await expect(page.getByRole("list", { name: "Other technologies & tools" })).toBeVisible();

@@ -7,6 +7,7 @@ class AuditChangeEntity(StrEnum):
     EDUCATION = "education"
     EXPERIENCE = "experience"
     EXPLORATION = "exploration"
+    EXPLORATION_CASE_STUDY = "exploration-case-study"
     MEDIA = "media"
     ORGANIZATION = "organization"
     PERSON = "person"

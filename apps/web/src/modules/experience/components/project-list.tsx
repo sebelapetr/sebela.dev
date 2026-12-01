@@ -33,7 +33,7 @@ export function ProjectList({ projects }: { readonly projects: readonly Timeline
           {project.caseStudy === null ? (
             <Evidence project={project} />
           ) : (
-            <CaseStudyDisclosure anchor={project.caseStudy.anchor} projectName={project.name}>
+            <CaseStudyDisclosure anchor={project.caseStudy.anchor} name={project.name}>
               <Evidence project={project} role={project.caseStudy.role}>
                 <CaseStudyMarkdown>{project.caseStudy.body}</CaseStudyMarkdown>
               </Evidence>

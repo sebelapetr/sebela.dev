@@ -1,6 +1,7 @@
 import { asc, eq, inArray, type SQL } from "drizzle-orm";
 
 import type { Database } from "../../database.js";
+import { loadExplorationCaseStudies } from "./case-studies.js";
 import { technologyColumns, topicColumns } from "./catalogs.js";
 import { breaksCheck, isStillReferenced } from "./database-errors.js";
 import { type Executor, now, technologyIds, topicIds, WriteRefused } from "./relations.js";
@@ -72,12 +73,15 @@ export async function loadExplorations(
     .where(inArray(explorationTopics.explorationId, ids))
     .orderBy(asc(explorationTopics.explorationId), asc(explorationTopics.position));
 
+  const caseStudies = await loadExplorationCaseStudies(db, ids);
+
   const linkedTechnologies = byExploration<TechnologyRecord>(technologyLinks);
   const linkedTopics = byExploration<TopicRecord>(topicLinks);
   return rows.map((row) => ({
     ...row,
     technologies: linkedTechnologies.get(row.id) ?? [],
     topics: linkedTopics.get(row.id) ?? [],
+    caseStudy: caseStudies.get(row.id) ?? null,
   }));
 }
 

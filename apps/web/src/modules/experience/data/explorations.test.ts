@@ -22,6 +22,7 @@ function exploration(
     endedOn: null,
     position: 0,
     technologies: [],
+    caseStudy: null,
     topics: [],
     createdAt: STAMP,
     updatedAt: STAMP,
@@ -80,6 +81,53 @@ describe("toExplorationRows", () => {
       summary: "An agent that runs **offline**.",
       concepts: ["tool calling", "RAG", "evals"],
     });
+  });
+
+  it("has no case study for an exploration without one", () => {
+    const [row] = toExplorationRows([exploration("local-agent", "built")]);
+
+    expect(row?.caseStudy).toBeNull();
+  });
+
+  it("carries the case study's role and Markdown body under its own anchor", () => {
+    const [row] = toExplorationRows([
+      exploration("local-agent", "built", {
+        caseStudy: {
+          id: "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
+          exploration: "local-agent",
+          role: "Sole engineer",
+          body: "## Approach\n\nA fictional account.",
+          createdAt: STAMP,
+          updatedAt: STAMP,
+        },
+      }),
+    ]);
+
+    expect(row?.caseStudy).toEqual({
+      anchor: "exploration-local-agent--case-study",
+      role: "Sole engineer",
+      body: "## Approach\n\nA fictional account.",
+    });
+  });
+
+  it("keeps the stored status of a designed or tested exploration with a case study", () => {
+    const caseStudy = {
+      id: "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
+      exploration: "x",
+      role: "Sole engineer",
+      body: "Shipped to production for a client.",
+      createdAt: STAMP,
+      updatedAt: STAMP,
+    };
+    const rows = toExplorationRows([
+      exploration("designed-one", "designed", { caseStudy }),
+      exploration("tested-one", "tested", { caseStudy }),
+    ]);
+
+    expect(rows.map((row) => [row.status, row.statusLabel])).toEqual([
+      ["designed", "Designed"],
+      ["tested", "Tested"],
+    ]);
   });
 
   it("is empty without explorations", () => {

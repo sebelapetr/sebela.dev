@@ -4,6 +4,8 @@ import {
   CaseStudyCreateSchema,
   CaseStudySchema,
   CaseStudyUpdateSchema,
+  ExplorationCaseStudySchema,
+  ExplorationSchema,
   ProjectSchema,
 } from "./index.js";
 
@@ -114,5 +116,59 @@ describe("CaseStudySchema", () => {
       caseStudy: null,
     });
     expect(ProjectSchema.safeParse({ ...project, caseStudy: undefined }).success).toBe(false);
+  });
+});
+
+describe("ExplorationCaseStudySchema", () => {
+  const caseStudy = { ...stored, exploration: "agent-lab", ...narrative };
+  const exploration = {
+    ...stored,
+    slug: "agent-lab",
+    name: "Agent lab",
+    summary: "A fictional playground for tool-calling agents.",
+    status: "tested",
+    concepts: [],
+    startedOn: "2025-02-01",
+    endedOn: null,
+    position: 0,
+    technologies: [],
+    topics: [],
+    caseStudy,
+  };
+
+  it("describes a stored case study with the slug of its exploration", () => {
+    expect(ExplorationCaseStudySchema.parse(caseStudy)).toEqual(caseStudy);
+  });
+
+  it("rejects a case study without its exploration", () => {
+    expect(
+      ExplorationCaseStudySchema.safeParse({ ...caseStudy, exploration: undefined }).success,
+    ).toBe(false);
+  });
+
+  it("shares the narrative limits of a project case study", () => {
+    expect(
+      ExplorationCaseStudySchema.safeParse({ ...caseStudy, role: "r".repeat(501) }).success,
+    ).toBe(false);
+    expect(
+      ExplorationCaseStudySchema.safeParse({ ...caseStudy, body: "b".repeat(50001) }).success,
+    ).toBe(false);
+  });
+
+  it("is part of the exploration it explains, or null while there is none", () => {
+    expect(ExplorationSchema.parse(exploration)).toEqual(exploration);
+    expect(ExplorationSchema.parse({ ...exploration, caseStudy: null })).toMatchObject({
+      caseStudy: null,
+    });
+    expect(ExplorationSchema.safeParse({ ...exploration, caseStudy: undefined }).success).toBe(
+      false,
+    );
+  });
+
+  it("does not take the case study of a project", () => {
+    const projectCaseStudy = { ...stored, project: "routing-engine", ...narrative };
+    expect(
+      ExplorationSchema.safeParse({ ...exploration, caseStudy: projectCaseStudy }).success,
+    ).toBe(false);
   });
 });

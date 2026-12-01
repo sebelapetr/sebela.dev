@@ -52,6 +52,7 @@ function exploration(overrides: Partial<Exploration> = {}): Exploration {
     endedOn: null,
     position: 0,
     technologies: [],
+    caseStudy: null,
     topics: [],
     createdAt: STAMP,
     updatedAt: STAMP,

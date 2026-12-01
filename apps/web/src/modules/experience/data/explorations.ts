@@ -2,6 +2,16 @@ import type { Exploration, ExplorationStatus } from "@sebela/api-client";
 
 import { anchorId, explorationStatusText } from "../../_shared";
 
+/** An exploration's case study: the person's own role and the long-form account. */
+export interface ExplorationCaseStudyRow {
+  /** The stable anchor of the case study, `exploration-<slug>--case-study`. */
+  readonly anchor: string;
+  /** Plain text: the person's own contribution, for example `Sole engineer`. */
+  readonly role: string;
+  /** Markdown: the long-form account. */
+  readonly body: string;
+}
+
 /** One exploration as the independent R&D block shows it. */
 export interface ExplorationRow {
   readonly slug: string;
@@ -18,11 +28,14 @@ export interface ExplorationRow {
   readonly summary: string;
   /** The concepts involved, in their stored order. */
   readonly concepts: readonly string[];
+  /** Null when the exploration has none: nothing is shown in its place. */
+  readonly caseStudy: ExplorationCaseStudyRow | null;
 }
 
 /**
  * The explorations as the independent R&D block shows them, in the API's order (by position, then
- * slug), each with its stored status as visible text. Kept apart from the career timeline.
+ * slug), each with its stored status as visible text and its case study or null. A case study
+ * never changes the status shown. Kept apart from the career timeline.
  */
 export function toExplorationRows(explorations: readonly Exploration[]): ExplorationRow[] {
   return explorations.map((exploration) => {
@@ -36,6 +49,14 @@ export function toExplorationRows(explorations: readonly Exploration[]): Explora
       statusMeaning: status.meaning,
       summary: exploration.summary,
       concepts: exploration.concepts,
+      caseStudy:
+        exploration.caseStudy === null
+          ? null
+          : {
+              anchor: anchorId({ kind: "exploration-case-study", exploration: exploration.slug }),
+              role: exploration.caseStudy.role,
+              body: exploration.caseStudy.body,
+            },
     };
   });
 }

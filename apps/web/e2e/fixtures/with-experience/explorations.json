@@ -28,6 +28,10 @@
     "status": "designed",
     "concepts": ["Least privilege", "Human approval", "Audit trail"],
     "startedOn": "2025-03-01",
-    "position": 2
+    "position": 2,
+    "caseStudy": {
+      "role": "Sole designer",
+      "body": "## Threat model\n\nEach fictional tool gets a scope, and a scope never grants more than one kind of action.\n\n## Approval\n\nA scoped call that writes waits for a person's approval, recorded in an append-only trail."
+    }
   }
 ]
