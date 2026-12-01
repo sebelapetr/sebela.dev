@@ -77,8 +77,9 @@ def sync_detailed(
 ) -> Response[CaseStudy | ErrorResponse]:
     """Read the case study of a project
 
-     The long-form narrative of the project and the person's role in it; the body is Markdown as written,
-    never HTML. The project's own read carries the same case study.
+     The long-form narrative of the project and the person's role in it, as typed content blocks in
+    reading order; Markdown text is returned as written, never as HTML. The project's own read carries
+    the same case study.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -109,8 +110,9 @@ def sync(
 ) -> CaseStudy | ErrorResponse | None:
     """Read the case study of a project
 
-     The long-form narrative of the project and the person's role in it; the body is Markdown as written,
-    never HTML. The project's own read carries the same case study.
+     The long-form narrative of the project and the person's role in it, as typed content blocks in
+    reading order; Markdown text is returned as written, never as HTML. The project's own read carries
+    the same case study.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -136,8 +138,9 @@ async def asyncio_detailed(
 ) -> Response[CaseStudy | ErrorResponse]:
     """Read the case study of a project
 
-     The long-form narrative of the project and the person's role in it; the body is Markdown as written,
-    never HTML. The project's own read carries the same case study.
+     The long-form narrative of the project and the person's role in it, as typed content blocks in
+    reading order; Markdown text is returned as written, never as HTML. The project's own read carries
+    the same case study.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -166,8 +169,9 @@ async def asyncio(
 ) -> CaseStudy | ErrorResponse | None:
     """Read the case study of a project
 
-     The long-form narrative of the project and the person's role in it; the body is Markdown as written,
-    never HTML. The project's own read carries the same case study.
+     The long-form narrative of the project and the person's role in it, as typed content blocks in
+    reading order; Markdown text is returned as written, never as HTML. The project's own read carries
+    the same case study.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.

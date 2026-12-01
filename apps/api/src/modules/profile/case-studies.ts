@@ -28,7 +28,7 @@ export function caseStudyRoutes(profile: ProfileService): RouteDefinition[] {
       access: "public",
       summary: "Read the case study of a project",
       description:
-        "The long-form narrative of the project and the person's role in it; the body is Markdown as written, never HTML. The project's own read carries the same case study.",
+        "The long-form narrative of the project and the person's role in it, as typed content blocks in reading order; Markdown text is returned as written, never as HTML. The project's own read carries the same case study.",
       params: SlugParamsSchema,
       response: { status: 200, description: "The case study.", schema: CaseStudySchema },
       errors: ["not_found"],
@@ -42,7 +42,7 @@ export function caseStudyRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Create the case study of a project",
       description:
-        "Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt text and a caption.",
+        "Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in Markdown or an outside address is refused, and a figure block names uploaded images with alt text and a caption.",
       params: SlugParamsSchema,
       body: CaseStudyCreateSchema,
       response: {
@@ -62,7 +62,7 @@ export function caseStudyRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Update the case study of a project",
       description:
-        "Changes only the fields sent; the project it belongs to cannot change. A sent `figures` list replaces every figure; the figure references of the body are checked against the stored case study merged with the changes.",
+        "Changes only the fields sent; the project it belongs to cannot change. A sent `blocks` list replaces every block; omitted, the blocks are kept.",
       params: SlugParamsSchema,
       body: CaseStudyUpdateSchema,
       response: { status: 200, description: "The updated case study.", schema: CaseStudySchema },
@@ -108,7 +108,7 @@ export function explorationCaseStudyRoutes(profile: ProfileService): RouteDefini
       access: "public",
       summary: "Read the case study of an exploration",
       description:
-        "The long-form narrative of the exploration and the person's role in it; the body is Markdown as written, never HTML. The exploration's own read carries the same case study.",
+        "The long-form narrative of the exploration and the person's role in it, as typed content blocks in reading order; Markdown text is returned as written, never as HTML. The exploration's own read carries the same case study.",
       params: SlugParamsSchema,
       response: {
         status: 200,
@@ -126,7 +126,7 @@ export function explorationCaseStudyRoutes(profile: ProfileService): RouteDefini
       access: "private",
       summary: "Create the case study of an exploration",
       description:
-        "Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt text and a caption.",
+        "Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in Markdown or an outside address is refused, and a figure block names uploaded images with alt text and a caption.",
       params: SlugParamsSchema,
       body: CaseStudyCreateSchema,
       response: {
@@ -146,7 +146,7 @@ export function explorationCaseStudyRoutes(profile: ProfileService): RouteDefini
       access: "private",
       summary: "Update the case study of an exploration",
       description:
-        "Changes only the fields sent; the exploration it belongs to cannot change. A sent `figures` list replaces every figure; the figure references of the body are checked against the stored case study merged with the changes.",
+        "Changes only the fields sent; the exploration it belongs to cannot change. A sent `blocks` list replaces every block; omitted, the blocks are kept.",
       params: SlugParamsSchema,
       body: CaseStudyUpdateSchema,
       response: {

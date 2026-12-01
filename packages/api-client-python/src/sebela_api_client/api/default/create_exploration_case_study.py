@@ -112,8 +112,9 @@ def sync_detailed(
     """Create the case study of an exploration
 
      Stores the case study of the existing exploration named in the path. An exploration has at most one
-    case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored
-    as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with
+    case study; a second one, also from a competing create, is a conflict. The narrative is one to 100
+    typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an
+    image in Markdown or an outside address is refused, and a figure block names uploaded images with
     alt text and a caption.
 
     Args:
@@ -155,8 +156,9 @@ def sync(
     """Create the case study of an exploration
 
      Stores the case study of the existing exploration named in the path. An exploration has at most one
-    case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored
-    as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with
+    case study; a second one, also from a competing create, is a conflict. The narrative is one to 100
+    typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an
+    image in Markdown or an outside address is refused, and a figure block names uploaded images with
     alt text and a caption.
 
     Args:
@@ -193,8 +195,9 @@ async def asyncio_detailed(
     """Create the case study of an exploration
 
      Stores the case study of the existing exploration named in the path. An exploration has at most one
-    case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored
-    as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with
+    case study; a second one, also from a competing create, is a conflict. The narrative is one to 100
+    typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an
+    image in Markdown or an outside address is refused, and a figure block names uploaded images with
     alt text and a caption.
 
     Args:
@@ -234,8 +237,9 @@ async def asyncio(
     """Create the case study of an exploration
 
      Stores the case study of the existing exploration named in the path. An exploration has at most one
-    case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored
-    as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with
+    case study; a second one, also from a competing create, is a conflict. The narrative is one to 100
+    typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an
+    image in Markdown or an outside address is refused, and a figure block names uploaded images with
     alt text and a caption.
 
     Args:

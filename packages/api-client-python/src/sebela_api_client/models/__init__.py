@@ -1,5 +1,13 @@
 """Contains all the data models used in inputs/outputs"""
 
+from .architecture_block import ArchitectureBlock
+from .architecture_block_output import ArchitectureBlockOutput
+from .architecture_block_props import ArchitectureBlockProps
+from .architecture_block_props_output import ArchitectureBlockPropsOutput
+from .architecture_edge import ArchitectureEdge
+from .architecture_edge_output import ArchitectureEdgeOutput
+from .architecture_node import ArchitectureNode
+from .architecture_node_output import ArchitectureNodeOutput
 from .audit_change import AuditChange
 from .audit_change_action import AuditChangeAction
 from .audit_change_actor import AuditChangeActor
@@ -9,11 +17,25 @@ from .audit_change_entity import AuditChangeEntity
 from .audit_change_operation import AuditChangeOperation
 from .audit_change_operation_method import AuditChangeOperationMethod
 from .authentication_check import AuthenticationCheck
+from .callout_block import CalloutBlock
+from .callout_block_output import CalloutBlockOutput
+from .callout_block_props import CalloutBlockProps
+from .callout_block_props_output import CalloutBlockPropsOutput
+from .callout_block_props_output_tone import CalloutBlockPropsOutputTone
+from .callout_block_props_tone import CalloutBlockPropsTone
 from .case_study import CaseStudy
 from .case_study_create import CaseStudyCreate
-from .case_study_figure import CaseStudyFigure
-from .case_study_figure_output import CaseStudyFigureOutput
 from .case_study_update import CaseStudyUpdate
+from .chart_block import ChartBlock
+from .chart_block_output import ChartBlockOutput
+from .chart_block_props import ChartBlockProps
+from .chart_block_props_kind import ChartBlockPropsKind
+from .chart_block_props_output import ChartBlockPropsOutput
+from .chart_block_props_output_kind import ChartBlockPropsOutputKind
+from .chart_series import ChartSeries
+from .chart_x_axis import ChartXAxis
+from .chart_y_axis import ChartYAxis
+from .chart_y_axis_output import ChartYAxisOutput
 from .chat_assistant_message import ChatAssistantMessage
 from .chat_assistant_message_error_type_0 import ChatAssistantMessageErrorType0
 from .chat_assistant_message_error_type_0_code import ChatAssistantMessageErrorType0Code
@@ -88,7 +110,16 @@ from .chat_usage_restriction_type_0_reason import ChatUsageRestrictionType0Reaso
 from .chat_usage_rolling_two_hours import ChatUsageRollingTwoHours
 from .chat_usage_utc_day import ChatUsageUtcDay
 from .chat_user_message import ChatUserMessage
+from .code_block import CodeBlock
+from .code_block_output import CodeBlockOutput
+from .code_block_props import CodeBlockProps
+from .code_block_props_output import CodeBlockPropsOutput
 from .collaboration_step import CollaborationStep
+from .comparison_block import ComparisonBlock
+from .comparison_block_output import ComparisonBlockOutput
+from .comparison_block_props import ComparisonBlockProps
+from .comparison_block_props_output import ComparisonBlockPropsOutput
+from .comparison_row import ComparisonRow
 from .current_focus import CurrentFocus
 from .current_focus_create import CurrentFocusCreate
 from .current_focus_project import CurrentFocusProject
@@ -98,6 +129,10 @@ from .cv_exploration import CvExploration
 from .cv_exploration_status import CvExplorationStatus
 from .cv_technologies import CvTechnologies
 from .cv_technologies_primary import CvTechnologiesPrimary
+from .diagram_block import DiagramBlock
+from .diagram_block_output import DiagramBlockOutput
+from .diagram_block_props import DiagramBlockProps
+from .diagram_block_props_output import DiagramBlockPropsOutput
 from .diary import Diary
 from .diary_day import DiaryDay
 from .diary_event import DiaryEvent
@@ -128,6 +163,10 @@ from .exploration_create_status import ExplorationCreateStatus
 from .exploration_status import ExplorationStatus
 from .exploration_update import ExplorationUpdate
 from .exploration_update_status import ExplorationUpdateStatus
+from .figure_block import FigureBlock
+from .figure_block_output import FigureBlockOutput
+from .figure_block_props import FigureBlockProps
+from .figure_block_props_output import FigureBlockPropsOutput
 from .health import Health
 from .learning_time_area import LearningTimeArea
 from .learning_time_day import LearningTimeDay
@@ -143,10 +182,18 @@ from .learning_time_resource_module import LearningTimeResourceModule
 from .learning_time_resource_type import LearningTimeResourceType
 from .learning_time_totals import LearningTimeTotals
 from .learning_time_week import LearningTimeWeek
+from .markdown_block import MarkdownBlock
+from .markdown_block_props import MarkdownBlockProps
 from .media import Media
 from .media_media_type import MediaMediaType
 from .media_update import MediaUpdate
 from .media_upload import MediaUpload
+from .metric_item import MetricItem
+from .metric_item_output import MetricItemOutput
+from .metrics_block import MetricsBlock
+from .metrics_block_output import MetricsBlockOutput
+from .metrics_block_props import MetricsBlockProps
+from .metrics_block_props_output import MetricsBlockPropsOutput
 from .organization import Organization
 from .organization_create import OrganizationCreate
 from .organization_update import OrganizationUpdate
@@ -154,6 +201,12 @@ from .person import Person
 from .person_create import PersonCreate
 from .person_link import PersonLink
 from .person_update import PersonUpdate
+from .pipeline_block import PipelineBlock
+from .pipeline_block_output import PipelineBlockOutput
+from .pipeline_block_props import PipelineBlockProps
+from .pipeline_block_props_output import PipelineBlockPropsOutput
+from .pipeline_step import PipelineStep
+from .pipeline_step_output import PipelineStepOutput
 from .portfolio_passage import PortfolioPassage
 from .portfolio_passage_provenance import PortfolioPassageProvenance
 from .portfolio_passage_provenance_content_kind import (
@@ -259,6 +312,14 @@ from .topic_update import TopicUpdate
 from .topic_update_group_type_0 import TopicUpdateGroupType0
 
 __all__ = (
+    "ArchitectureBlock",
+    "ArchitectureBlockOutput",
+    "ArchitectureBlockProps",
+    "ArchitectureBlockPropsOutput",
+    "ArchitectureEdge",
+    "ArchitectureEdgeOutput",
+    "ArchitectureNode",
+    "ArchitectureNodeOutput",
     "AuditChange",
     "AuditChangeAction",
     "AuditChangeActor",
@@ -268,11 +329,25 @@ __all__ = (
     "AuditChangeOperation",
     "AuditChangeOperationMethod",
     "AuthenticationCheck",
+    "CalloutBlock",
+    "CalloutBlockOutput",
+    "CalloutBlockProps",
+    "CalloutBlockPropsOutput",
+    "CalloutBlockPropsOutputTone",
+    "CalloutBlockPropsTone",
     "CaseStudy",
     "CaseStudyCreate",
-    "CaseStudyFigure",
-    "CaseStudyFigureOutput",
     "CaseStudyUpdate",
+    "ChartBlock",
+    "ChartBlockOutput",
+    "ChartBlockProps",
+    "ChartBlockPropsKind",
+    "ChartBlockPropsOutput",
+    "ChartBlockPropsOutputKind",
+    "ChartSeries",
+    "ChartXAxis",
+    "ChartYAxis",
+    "ChartYAxisOutput",
     "ChatAssistantMessage",
     "ChatAssistantMessageErrorType0",
     "ChatAssistantMessageErrorType0Code",
@@ -345,7 +420,16 @@ __all__ = (
     "ChatUsageRollingTwoHours",
     "ChatUsageUtcDay",
     "ChatUserMessage",
+    "CodeBlock",
+    "CodeBlockOutput",
+    "CodeBlockProps",
+    "CodeBlockPropsOutput",
     "CollaborationStep",
+    "ComparisonBlock",
+    "ComparisonBlockOutput",
+    "ComparisonBlockProps",
+    "ComparisonBlockPropsOutput",
+    "ComparisonRow",
     "CurrentFocus",
     "CurrentFocusCreate",
     "CurrentFocusProject",
@@ -355,6 +439,10 @@ __all__ = (
     "CvExplorationStatus",
     "CvTechnologies",
     "CvTechnologiesPrimary",
+    "DiagramBlock",
+    "DiagramBlockOutput",
+    "DiagramBlockProps",
+    "DiagramBlockPropsOutput",
     "Diary",
     "DiaryDay",
     "DiaryEvent",
@@ -385,6 +473,10 @@ __all__ = (
     "ExplorationStatus",
     "ExplorationUpdate",
     "ExplorationUpdateStatus",
+    "FigureBlock",
+    "FigureBlockOutput",
+    "FigureBlockProps",
+    "FigureBlockPropsOutput",
     "Health",
     "LearningTimeArea",
     "LearningTimeDay",
@@ -400,10 +492,18 @@ __all__ = (
     "LearningTimeResourceType",
     "LearningTimeTotals",
     "LearningTimeWeek",
+    "MarkdownBlock",
+    "MarkdownBlockProps",
     "Media",
     "MediaMediaType",
     "MediaUpdate",
     "MediaUpload",
+    "MetricItem",
+    "MetricItemOutput",
+    "MetricsBlock",
+    "MetricsBlockOutput",
+    "MetricsBlockProps",
+    "MetricsBlockPropsOutput",
     "Organization",
     "OrganizationCreate",
     "OrganizationUpdate",
@@ -411,6 +511,12 @@ __all__ = (
     "PersonCreate",
     "PersonLink",
     "PersonUpdate",
+    "PipelineBlock",
+    "PipelineBlockOutput",
+    "PipelineBlockProps",
+    "PipelineBlockPropsOutput",
+    "PipelineStep",
+    "PipelineStepOutput",
     "PortfolioPassage",
     "PortfolioPassageProvenance",
     "PortfolioPassageProvenanceContentKind",

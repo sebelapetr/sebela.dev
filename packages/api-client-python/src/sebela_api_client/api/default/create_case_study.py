@@ -112,9 +112,10 @@ def sync_detailed(
     """Create the case study of a project
 
      Stores the case study of the existing project named in the path. A project has at most one case
-    study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as
-    written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt
-    text and a caption.
+    study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed
+    content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in
+    Markdown or an outside address is refused, and a figure block names uploaded images with alt text
+    and a caption.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -155,9 +156,10 @@ def sync(
     """Create the case study of a project
 
      Stores the case study of the existing project named in the path. A project has at most one case
-    study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as
-    written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt
-    text and a caption.
+    study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed
+    content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in
+    Markdown or an outside address is refused, and a figure block names uploaded images with alt text
+    and a caption.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -193,9 +195,10 @@ async def asyncio_detailed(
     """Create the case study of a project
 
      Stores the case study of the existing project named in the path. A project has at most one case
-    study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as
-    written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt
-    text and a caption.
+    study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed
+    content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in
+    Markdown or an outside address is refused, and a figure block names uploaded images with alt text
+    and a caption.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -234,9 +237,10 @@ async def asyncio(
     """Create the case study of a project
 
      Stores the case study of the existing project named in the path. A project has at most one case
-    study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as
-    written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt
-    text and a caption.
+    study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed
+    content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in
+    Markdown or an outside address is refused, and a figure block names uploaded images with alt text
+    and a caption.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.

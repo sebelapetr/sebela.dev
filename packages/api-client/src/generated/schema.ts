@@ -393,13 +393,13 @@ export interface paths {
         };
         /**
          * Read the case study of a project
-         * @description The long-form narrative of the project and the person's role in it; the body is Markdown as written, never HTML. The project's own read carries the same case study.
+         * @description The long-form narrative of the project and the person's role in it, as typed content blocks in reading order; Markdown text is returned as written, never as HTML. The project's own read carries the same case study.
          */
         get: operations["getCaseStudy"];
         put?: never;
         /**
          * Create the case study of a project
-         * @description Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt text and a caption.
+         * @description Stores the case study of the existing project named in the path. A project has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in Markdown or an outside address is refused, and a figure block names uploaded images with alt text and a caption.
          */
         post: operations["createCaseStudy"];
         /**
@@ -411,7 +411,7 @@ export interface paths {
         head?: never;
         /**
          * Update the case study of a project
-         * @description Changes only the fields sent; the project it belongs to cannot change. A sent `figures` list replaces every figure; the figure references of the body are checked against the stored case study merged with the changes.
+         * @description Changes only the fields sent; the project it belongs to cannot change. A sent `blocks` list replaces every block; omitted, the blocks are kept.
          */
         patch: operations["updateCaseStudy"];
         trace?: never;
@@ -474,13 +474,13 @@ export interface paths {
         };
         /**
          * Read the case study of an exploration
-         * @description The long-form narrative of the exploration and the person's role in it; the body is Markdown as written, never HTML. The exploration's own read carries the same case study.
+         * @description The long-form narrative of the exploration and the person's role in it, as typed content blocks in reading order; Markdown text is returned as written, never as HTML. The exploration's own read carries the same case study.
          */
         get: operations["getExplorationCaseStudy"];
         put?: never;
         /**
          * Create the case study of an exploration
-         * @description Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written; a `![](figure:<key>)` it shows must name one of `figures`, each an uploaded image with alt text and a caption.
+         * @description Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The narrative is one to 100 typed content blocks (`{ type, props }`), each validated by its type; an unknown type or prop, an image in Markdown or an outside address is refused, and a figure block names uploaded images with alt text and a caption.
          */
         post: operations["createExplorationCaseStudy"];
         /**
@@ -492,7 +492,7 @@ export interface paths {
         head?: never;
         /**
          * Update the case study of an exploration
-         * @description Changes only the fields sent; the exploration it belongs to cannot change. A sent `figures` list replaces every figure; the figure references of the body are checked against the stored case study merged with the changes.
+         * @description Changes only the fields sent; the exploration it belongs to cannot change. A sent `blocks` list replaces every block; omitted, the blocks are kept.
          */
         patch: operations["updateExplorationCaseStudy"];
         trace?: never;
@@ -2000,20 +2000,36 @@ export interface components {
         CaseStudyCreate: {
             /** @description The person's own role in the project or exploration, as plain text, for example `Lead engineer`. */
             role: string;
-            /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
-            body: string;
-            /**
-             * @description The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown.
-             * @default []
-             */
-            figures?: components["schemas"]["CaseStudyFigure"][];
+            /** @description The page's content: one to 100 typed blocks in reading order. Each is `{ type, props }`; unknown types and props are refused. Together the blocks are at most 64000 characters long, counted as their JSON. */
+            blocks: components["schemas"]["ContentBlock"][];
         };
-        CaseStudyFigure: {
-            /** @description The figure's name within its case study, for example `route-map`; the body refers to it as `![](figure:route-map)` on a line of its own. */
-            key: string;
+        ContentBlock: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlock"] | components["schemas"]["DiagramBlock"] | components["schemas"]["MetricsBlock"] | components["schemas"]["PipelineBlock"] | components["schemas"]["ArchitectureBlock"] | components["schemas"]["ChartBlock"] | components["schemas"]["ComparisonBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"];
+        /** @description Prose in Markdown. */
+        MarkdownBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "markdown";
+            props: components["schemas"]["MarkdownBlockProps"];
+        };
+        MarkdownBlockProps: {
+            /** @description Markdown (GitHub flavoured: headings, lists, tables, links, inline code). HTML is shown as text, never rendered, and images are not allowed: use a figure block. */
+            text: string;
+        };
+        /** @description An uploaded image with alt text and a caption. */
+        FigureBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "figure";
+            props: components["schemas"]["FigureBlockProps"];
+        };
+        FigureBlockProps: {
             /**
              * Format: uuid
-             * @description The identifier of the figure, an uploaded image.
+             * @description The identifier of the uploaded image.
              */
             imageId: string;
             /**
@@ -2026,13 +2042,256 @@ export interface components {
             /** @description The visible caption under the image. Plain text. */
             caption: string;
         };
+        /** @description A Mermaid diagram with a text alternative. */
+        DiagramBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "diagram";
+            props: components["schemas"]["DiagramBlockProps"];
+        };
+        DiagramBlockProps: {
+            /** @description Mermaid source; the first line names the diagram type, for example `flowchart LR`. Allowed types: flowchart, graph, sequenceDiagram, classDiagram, stateDiagram, stateDiagram-v2, erDiagram, journey, gantt, pie, mindmap, timeline, quadrantChart, gitGraph. No directives, interactions, addresses, node metadata or HTML. */
+            source: string;
+            /** @description The text alternative: what the diagram shows, for readers who cannot see it. */
+            description: string;
+            /**
+             * @description A visible caption under the block, or `null`.
+             * @default null
+             */
+            caption?: string | null;
+        };
+        /** @description A row of headline figures. */
+        MetricsBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "metrics";
+            props: components["schemas"]["MetricsBlockProps"];
+        };
+        MetricsBlockProps: {
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title?: string | null;
+            /** @description One to eight figures. */
+            items: components["schemas"]["MetricItem"][];
+        };
+        MetricItem: {
+            /** @description What is measured, for example `Planning time`. */
+            label: string;
+            /** @description The figure as shown, for example `4 min`, `−38 %` or `120`. */
+            value: string;
+            /**
+             * @description A short qualifier under the value, or `null`.
+             * @default null
+             */
+            note?: string | null;
+        };
+        /** @description Ordered steps of a process. */
+        PipelineBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pipeline";
+            props: components["schemas"]["PipelineBlockProps"];
+        };
+        PipelineBlockProps: {
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title?: string | null;
+            /** @description Two to twelve steps, in their order. */
+            steps: components["schemas"]["PipelineStep"][];
+        };
+        PipelineStep: {
+            /** @description The step's name. */
+            label: string;
+            /**
+             * @description What happens in the step, or `null`.
+             * @default null
+             */
+            description?: string | null;
+        };
+        /** @description Components in tiers and their connections. */
+        ArchitectureBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "architecture";
+            props: components["schemas"]["ArchitectureBlockProps"];
+        };
+        ArchitectureBlockProps: {
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title?: string | null;
+            /** @description Two to thirty components, each with its own `id`. */
+            nodes: components["schemas"]["ArchitectureNode"][];
+            /** @description Up to sixty connections between two different nodes. */
+            edges: components["schemas"]["ArchitectureEdge"][];
+        };
+        ArchitectureNode: {
+            /** @description The node's name within the diagram, which edges refer to, for example `api`. */
+            id: string;
+            /** @description The visible name of the component. */
+            label: string;
+            /** @description The tier the node is drawn in, 0 (the front, for example the client) to 5 (the back). */
+            layer: number;
+            /**
+             * @description What the component does, or `null`.
+             * @default null
+             */
+            description?: string | null;
+        };
+        ArchitectureEdge: {
+            /** @description The `id` of the node the connection starts at. */
+            from: string;
+            /** @description The `id` of the node the connection leads to. */
+            to: string;
+            /**
+             * @description What flows along the connection, for example `HTTP`, or `null`.
+             * @default null
+             */
+            label?: string | null;
+        };
+        /** @description A bar or line chart of a few series. */
+        ChartBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chart";
+            props: components["schemas"]["ChartBlockProps"];
+        };
+        ChartBlockProps: {
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title?: string | null;
+            /**
+             * @description Grouped bars or lines.
+             * @enum {string}
+             */
+            kind: "bar" | "line";
+            xAxis: components["schemas"]["ChartXAxis"];
+            yAxis: components["schemas"]["ChartYAxis"];
+            /** @description One to six series. */
+            series: components["schemas"]["ChartSeries"][];
+            /**
+             * @description A visible caption under the block, or `null`.
+             * @default null
+             */
+            caption?: string | null;
+        };
+        ChartXAxis: {
+            /** @description The axis title. */
+            label: string;
+            /** @description One to twenty-four category labels, in their order. */
+            categories: string[];
+        };
+        ChartYAxis: {
+            /** @description The axis title. */
+            label: string;
+            /**
+             * @description The unit of the values, for example `ms`, or `null`.
+             * @default null
+             */
+            unit?: string | null;
+        };
+        ChartSeries: {
+            /** @description The series' name in the legend. */
+            name: string;
+            /** @description One value per category, in their order; `null` for a gap. */
+            values: (number | null)[];
+        };
+        /** @description A table comparing options side by side. */
+        ComparisonBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "comparison";
+            props: components["schemas"]["ComparisonBlockProps"];
+        };
+        ComparisonBlockProps: {
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title?: string | null;
+            /** @description Two to six headings of the options compared. */
+            columns: string[];
+            /** @description One to thirty rows. */
+            rows: components["schemas"]["ComparisonRow"][];
+            /**
+             * @description A visible caption under the block, or `null`.
+             * @default null
+             */
+            caption?: string | null;
+        };
+        ComparisonRow: {
+            /** @description What the row compares, for example `Cost`. */
+            label: string;
+            /** @description One plain-text cell per column. */
+            cells: string[];
+        };
+        /** @description A highlighted note, insight or warning. */
+        CalloutBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "callout";
+            props: components["schemas"]["CalloutBlockProps"];
+        };
+        CalloutBlockProps: {
+            /**
+             * @description `note` for context, `insight` for a lesson learned, `warning` for a pitfall.
+             * @enum {string}
+             */
+            tone: "note" | "insight" | "warning";
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title?: string | null;
+            /** @description Markdown without images; HTML is shown as text. */
+            text: string;
+        };
+        /** @description A code listing. */
+        CodeBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "code";
+            props: components["schemas"]["CodeBlockProps"];
+        };
+        CodeBlockProps: {
+            /** @default null */
+            language?: string | null;
+            /** @description The code exactly as written, at most 20,000 characters. */
+            code: string;
+            /**
+             * @description A visible caption under the block, or `null`.
+             * @default null
+             */
+            caption?: string | null;
+        };
         CaseStudyUpdate: {
             /** @description The person's own role in the project or exploration, as plain text, for example `Lead engineer`. */
             role?: string;
-            /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
-            body?: string;
-            /** @description The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown. */
-            figures?: components["schemas"]["CaseStudyFigure"][];
+            /** @description The page's content: one to 100 typed blocks in reading order. Each is `{ type, props }`; unknown types and props are refused. Together the blocks are at most 64000 characters long, counted as their JSON. */
+            blocks?: components["schemas"]["ContentBlock"][];
         };
         ExplorationCreate: {
             /** @description The stable, unique address of the record, for example `northwind-freight`. */
@@ -3079,10 +3338,8 @@ export interface components {
             project: string;
             /** @description The person's own role in the project or exploration, as plain text, for example `Lead engineer`. */
             role: string;
-            /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
-            body: string;
-            /** @description The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown. */
-            figures: components["schemas"]["CaseStudyFigureOutput"][];
+            /** @description The page's content: up to 100 typed blocks in reading order, each `{ type, props }`. Empty only for a page migrated from a Markdown body without visible text. */
+            blocks: components["schemas"]["ContentBlockOutput"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -3162,10 +3419,8 @@ export interface components {
             exploration: string;
             /** @description The person's own role in the project or exploration, as plain text, for example `Lead engineer`. */
             role: string;
-            /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
-            body: string;
-            /** @description The figures the body can show, in their intended order. A sent list replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of them; a figure the body does not name is kept but not shown. */
-            figures: components["schemas"]["CaseStudyFigureOutput"][];
+            /** @description The page's content: up to 100 typed blocks in reading order, each `{ type, props }`. Empty only for a page migrated from a Markdown body without visible text. */
+            blocks: components["schemas"]["ContentBlockOutput"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -4269,12 +4524,20 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
-        CaseStudyFigureOutput: {
-            /** @description The figure's name within its case study, for example `route-map`; the body refers to it as `![](figure:route-map)` on a line of its own. */
-            key: string;
+        ContentBlockOutput: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlockOutput"] | components["schemas"]["DiagramBlockOutput"] | components["schemas"]["MetricsBlockOutput"] | components["schemas"]["PipelineBlockOutput"] | components["schemas"]["ArchitectureBlockOutput"] | components["schemas"]["ChartBlockOutput"] | components["schemas"]["ComparisonBlockOutput"] | components["schemas"]["CalloutBlockOutput"] | components["schemas"]["CodeBlockOutput"];
+        /** @description An uploaded image with alt text and a caption. */
+        FigureBlockOutput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "figure";
+            props: components["schemas"]["FigureBlockPropsOutput"];
+        };
+        FigureBlockPropsOutput: {
             /**
              * Format: uuid
-             * @description The identifier of the figure, an uploaded image.
+             * @description The identifier of the uploaded image.
              */
             imageId: string;
             /**
@@ -4286,6 +4549,233 @@ export interface components {
             alt: string;
             /** @description The visible caption under the image. Plain text. */
             caption: string;
+        };
+        /** @description A Mermaid diagram with a text alternative. */
+        DiagramBlockOutput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "diagram";
+            props: components["schemas"]["DiagramBlockPropsOutput"];
+        };
+        DiagramBlockPropsOutput: {
+            /** @description Mermaid source; the first line names the diagram type, for example `flowchart LR`. Allowed types: flowchart, graph, sequenceDiagram, classDiagram, stateDiagram, stateDiagram-v2, erDiagram, journey, gantt, pie, mindmap, timeline, quadrantChart, gitGraph. No directives, interactions, addresses, node metadata or HTML. */
+            source: string;
+            /** @description The text alternative: what the diagram shows, for readers who cannot see it. */
+            description: string;
+            /**
+             * @description A visible caption under the block, or `null`.
+             * @default null
+             */
+            caption: string | null;
+        };
+        /** @description A row of headline figures. */
+        MetricsBlockOutput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "metrics";
+            props: components["schemas"]["MetricsBlockPropsOutput"];
+        };
+        MetricsBlockPropsOutput: {
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title: string | null;
+            /** @description One to eight figures. */
+            items: components["schemas"]["MetricItemOutput"][];
+        };
+        MetricItemOutput: {
+            /** @description What is measured, for example `Planning time`. */
+            label: string;
+            /** @description The figure as shown, for example `4 min`, `−38 %` or `120`. */
+            value: string;
+            /**
+             * @description A short qualifier under the value, or `null`.
+             * @default null
+             */
+            note: string | null;
+        };
+        /** @description Ordered steps of a process. */
+        PipelineBlockOutput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pipeline";
+            props: components["schemas"]["PipelineBlockPropsOutput"];
+        };
+        PipelineBlockPropsOutput: {
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title: string | null;
+            /** @description Two to twelve steps, in their order. */
+            steps: components["schemas"]["PipelineStepOutput"][];
+        };
+        PipelineStepOutput: {
+            /** @description The step's name. */
+            label: string;
+            /**
+             * @description What happens in the step, or `null`.
+             * @default null
+             */
+            description: string | null;
+        };
+        /** @description Components in tiers and their connections. */
+        ArchitectureBlockOutput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "architecture";
+            props: components["schemas"]["ArchitectureBlockPropsOutput"];
+        };
+        ArchitectureBlockPropsOutput: {
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title: string | null;
+            /** @description Two to thirty components, each with its own `id`. */
+            nodes: components["schemas"]["ArchitectureNodeOutput"][];
+            /** @description Up to sixty connections between two different nodes. */
+            edges: components["schemas"]["ArchitectureEdgeOutput"][];
+        };
+        ArchitectureNodeOutput: {
+            /** @description The node's name within the diagram, which edges refer to, for example `api`. */
+            id: string;
+            /** @description The visible name of the component. */
+            label: string;
+            /** @description The tier the node is drawn in, 0 (the front, for example the client) to 5 (the back). */
+            layer: number;
+            /**
+             * @description What the component does, or `null`.
+             * @default null
+             */
+            description: string | null;
+        };
+        ArchitectureEdgeOutput: {
+            /** @description The `id` of the node the connection starts at. */
+            from: string;
+            /** @description The `id` of the node the connection leads to. */
+            to: string;
+            /**
+             * @description What flows along the connection, for example `HTTP`, or `null`.
+             * @default null
+             */
+            label: string | null;
+        };
+        /** @description A bar or line chart of a few series. */
+        ChartBlockOutput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chart";
+            props: components["schemas"]["ChartBlockPropsOutput"];
+        };
+        ChartBlockPropsOutput: {
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title: string | null;
+            /**
+             * @description Grouped bars or lines.
+             * @enum {string}
+             */
+            kind: "bar" | "line";
+            xAxis: components["schemas"]["ChartXAxis"];
+            yAxis: components["schemas"]["ChartYAxisOutput"];
+            /** @description One to six series. */
+            series: components["schemas"]["ChartSeries"][];
+            /**
+             * @description A visible caption under the block, or `null`.
+             * @default null
+             */
+            caption: string | null;
+        };
+        ChartYAxisOutput: {
+            /** @description The axis title. */
+            label: string;
+            /**
+             * @description The unit of the values, for example `ms`, or `null`.
+             * @default null
+             */
+            unit: string | null;
+        };
+        /** @description A table comparing options side by side. */
+        ComparisonBlockOutput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "comparison";
+            props: components["schemas"]["ComparisonBlockPropsOutput"];
+        };
+        ComparisonBlockPropsOutput: {
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title: string | null;
+            /** @description Two to six headings of the options compared. */
+            columns: string[];
+            /** @description One to thirty rows. */
+            rows: components["schemas"]["ComparisonRow"][];
+            /**
+             * @description A visible caption under the block, or `null`.
+             * @default null
+             */
+            caption: string | null;
+        };
+        /** @description A highlighted note, insight or warning. */
+        CalloutBlockOutput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "callout";
+            props: components["schemas"]["CalloutBlockPropsOutput"];
+        };
+        CalloutBlockPropsOutput: {
+            /**
+             * @description `note` for context, `insight` for a lesson learned, `warning` for a pitfall.
+             * @enum {string}
+             */
+            tone: "note" | "insight" | "warning";
+            /**
+             * @description A short heading shown above the block, or `null`.
+             * @default null
+             */
+            title: string | null;
+            /** @description Markdown without images; HTML is shown as text. */
+            text: string;
+        };
+        /** @description A code listing. */
+        CodeBlockOutput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "code";
+            props: components["schemas"]["CodeBlockPropsOutput"];
+        };
+        CodeBlockPropsOutput: {
+            /** @default null */
+            language: string | null;
+            /** @description The code exactly as written, at most 20,000 characters. */
+            code: string;
+            /**
+             * @description A visible caption under the block, or `null`.
+             * @default null
+             */
+            caption: string | null;
         };
         ChatBlockOutput: {
             /** @constant */
