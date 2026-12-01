@@ -26,6 +26,7 @@ import { randomBytes } from "node:crypto";
 import { createApiClient, type ApiClient } from "@sebela/api-client";
 import {
   auditProvenanceHeader,
+  ContentBlockSchema,
   RoadmapSessionCreateSchema,
   RecentChangesSchema,
   recentChangesLimit,
@@ -36,6 +37,7 @@ import {
 } from "@sebela/contracts";
 import { z } from "zod";
 
+import { blockExamples } from "./block-examples.js";
 import {
   definitionOf,
   operationsOf,
@@ -185,7 +187,24 @@ export function describeEntity(entity: Entity): EntityDescription {
     ...(definition.update ? { update: inputSchema(definition.update.schema) } : {}),
     relationships: definition.relationships,
     ...(definition.notes ? { notes: definition.notes } : {}),
+    ...(definition.blocks ? { blockTypes: blockTypeDescriptions() } : {}),
   };
+}
+
+/** Every block type in the contracts' order, with its props' input JSON Schema and its example. */
+function blockTypeDescriptions(): BlockTypeDescription[] {
+  return ContentBlockSchema.options.map((option) => {
+    const type = option.shape.type.value;
+    // The dialect is stated once on `create` and `update`; a nested schema leaves it out.
+    const props = inputSchema(option.shape.props);
+    delete props["$schema"];
+    return {
+      type,
+      description: option.description ?? "",
+      props,
+      example: blockExamples[type],
+    };
+  });
 }
 
 /**

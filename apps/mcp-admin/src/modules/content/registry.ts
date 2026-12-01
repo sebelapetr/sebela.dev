@@ -12,6 +12,7 @@
 import type { ApiRoute } from "@sebela/api-client";
 import {
   contentBlocksMaxCount,
+  contentBlockTypes,
   contentBlocksMaxLength,
   CaseStudyCreateSchema,
   CaseStudyUpdateSchema,
@@ -138,6 +139,8 @@ export interface EntityDefinition {
   readonly delete?: DeleteRoute;
   readonly relationships: readonly Relationship[];
   readonly notes?: readonly string[];
+  /** `true` for a case study: `describe` lists every block type with its schema and example. */
+  readonly blocks?: true;
 }
 
 const slugId: RecordId = {
@@ -191,8 +194,10 @@ const homepageOrderNote =
 /** How a case study is composed of blocks; the same for projects and explorations. */
 const caseStudyBlockNotes: readonly string[] = [
   `The narrative is \`blocks\`: an ordered list of one to ${String(contentBlocksMaxCount)} blocks, each \`{ "type", "props" }\`, at most ${String(contentBlocksMaxLength)} characters as JSON. A sent list replaces every block; an omitted one keeps them. An unknown type, an unknown or missing prop, raw HTML, a script or an address is refused on \`blocks.<n>...\`. The JSON Schema above gives every prop.`,
-  "Block types: `markdown` (`text`: GitHub-flavoured Markdown; HTML shows as text; no images), `figure` (`imageId`, `imageDarkId`, `alt`, `caption`: an uploaded image), `diagram` (`source`: Mermaid starting with its type such as `flowchart LR`, without directives, `click`, node metadata, addresses or HTML; `description`: the text alternative; `caption`), `metrics` (`title`, `items` of `label`, `value`, `note`: one to eight headline figures), `pipeline` (`title`, `steps` of `label`, `description`: two to twelve ordered steps), `architecture` (`title`, `nodes` of `id`, `label`, `layer` 0-5, `description`; `edges` of `from`, `to`, `label` naming node ids), `chart` (`title`, `kind` `bar` or `line`, `xAxis` `label` and `categories`, `yAxis` `label` and `unit`, `series` of `name` and one `values` entry per category; `caption`), `comparison` (`title`, `columns` two to six headings, `rows` of `label` and one `cells` entry per column; `caption`), `callout` (`tone` `note`, `insight` or `warning`; `title`; `text` Markdown), `code` (`language`, `code` exactly as written, `caption`). Optional texts take null.",
-  'Example: `[{ "type": "markdown", "props": { "text": "## Context\\n\\nA fictional dispatcher." } }, { "type": "metrics", "props": { "title": null, "items": [{ "label": "Late deliveries", "value": "-38 %", "note": "after a month" }] } }, { "type": "callout", "props": { "tone": "insight", "title": null, "text": "Small loops beat big plans." } }]`.',
+  `Block types: ${contentBlockTypes.map((type) => `\`${type}\``).join(", ")}.`,
+  "`blockTypes` below lists each with the JSON Schema of its `props` and one complete example; copy an example's shape. Every block may carry the plain-text `eyebrow`, `heading` and `intro`; plain-text props refuse HTML, while Markdown (`markdown` and `callout` text) shows HTML as text and allows no images. Leave an optional prop out rather than sending null; only `figure.imageDarkId` takes null.",
+  "Ids inside a block (`pipeline` steps and scenarios, `architecture` nodes and paths) are lower-case words joined by hyphens, unique within the block. A scenario's `steps` name pipeline steps by `stage`, in the pipeline's order, and may stop early; the stages it does not reach show as not reached. An `architecture` edge and path name node ids, and a path follows declared edges in either direction. Chart values and the threshold stay at most `max`.",
+  "Honesty: a `pipeline` with `scenarios` needs its visible `note` saying the scenarios are illustrative; mark a part that does not exist yet `planned` (drawn dashed, labelled planned); never describe something as more finished than the project's or exploration's stored status.",
 ];
 const slugsOf = (field: string, target: Entity): Relationship => ({
   field,
@@ -338,6 +343,7 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     delete: "/v1/projects/{slug}/case-study",
     relationships: figureBlockMedia,
     notes: ["Give the project's slug as `id`, also when creating.", ...caseStudyBlockNotes],
+    blocks: true,
   },
   collection(
     "testimonial",
@@ -383,6 +389,7 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     delete: "/v1/explorations/{slug}/case-study",
     relationships: figureBlockMedia,
     notes: ["Give the exploration's slug as `id`, also when creating.", ...caseStudyBlockNotes],
+    blocks: true,
   },
   collection(
     "service",
