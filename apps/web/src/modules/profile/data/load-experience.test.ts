@@ -63,6 +63,7 @@ function experience(
       website: null,
       description: null,
       logoId,
+      logoDarkId: null,
       createdAt: STAMP,
       updatedAt: STAMP,
     },

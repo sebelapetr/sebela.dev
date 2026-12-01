@@ -25,6 +25,7 @@ function experience(overrides: Partial<Experience> = {}): Experience {
       website: "https://press.example.test/",
       description: null,
       logoId: null,
+      logoDarkId: null,
       createdAt: STAMP,
       updatedAt: STAMP,
     },

@@ -203,7 +203,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organization
-         * @description The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media; a PDF or unknown media is refused.
+         * @description The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.
          */
         post: operations["createOrganization"];
         delete?: never;
@@ -1760,6 +1760,11 @@ export interface components {
              * @default null
              */
             logoId?: string | null;
+            /**
+             * @description The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes.
+             * @default null
+             */
+            logoDarkId?: string | null;
         };
         OrganizationUpdate: {
             name?: string;
@@ -1769,6 +1774,8 @@ export interface components {
             description?: string | null;
             /** @description The identifier of the organization's logo, an uploaded image. */
             logoId?: string | null;
+            /** @description The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes. */
+            logoDarkId?: string | null;
         };
         ExperienceCreate: {
             /** @description The stable, unique address of the record, for example `northwind-freight`. */
@@ -2894,6 +2901,8 @@ export interface components {
             description: string | null;
             /** @description The identifier of the organization's logo, an uploaded image. */
             logoId: string | null;
+            /** @description The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes. */
+            logoDarkId: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

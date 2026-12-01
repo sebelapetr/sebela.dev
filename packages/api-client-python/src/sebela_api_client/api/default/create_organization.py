@@ -101,8 +101,8 @@ def sync_detailed(
 ) -> Response[ErrorResponse | Organization]:
     """Create an organization
 
-     The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media; a
-    PDF or unknown media is refused.
+     The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media,
+    and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -139,8 +139,8 @@ def sync(
 ) -> ErrorResponse | Organization | None:
     """Create an organization
 
-     The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media; a
-    PDF or unknown media is refused.
+     The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media,
+    and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -172,8 +172,8 @@ async def asyncio_detailed(
 ) -> Response[ErrorResponse | Organization]:
     """Create an organization
 
-     The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media; a
-    PDF or unknown media is refused.
+     The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media,
+    and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -208,8 +208,8 @@ async def asyncio(
 ) -> ErrorResponse | Organization | None:
     """Create an organization
 
-     The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media; a
-    PDF or unknown media is refused.
+     The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media,
+    and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,

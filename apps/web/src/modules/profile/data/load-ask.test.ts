@@ -55,6 +55,7 @@ function experience(slug: string): Experience {
       website: null,
       description: null,
       logoId: null,
+      logoDarkId: null,
       createdAt: STAMP,
       updatedAt: STAMP,
     },

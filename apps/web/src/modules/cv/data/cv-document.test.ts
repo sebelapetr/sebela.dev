@@ -26,6 +26,7 @@ function experience(slug: string, overrides: Partial<Experience> = {}): Experien
       website: null,
       description: null,
       logoId: null,
+      logoDarkId: null,
       createdAt: STAMP,
       updatedAt: STAMP,
     },

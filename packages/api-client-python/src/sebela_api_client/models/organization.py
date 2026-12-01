@@ -20,6 +20,8 @@ class Organization:
         website (None | str): The organization's own website.
         description (None | str): Markdown.
         logo_id (None | UUID): The identifier of the organization's logo, an uploaded image.
+        logo_dark_id (None | UUID): The identifier of an optional variant of the logo for the dark theme, an uploaded
+            image. Set only when the logo does not work on a dark background; without it the logo shows in both themes.
         created_at (datetime.datetime):
         updated_at (datetime.datetime):
     """
@@ -30,6 +32,7 @@ class Organization:
     website: None | str
     description: None | str
     logo_id: None | UUID
+    logo_dark_id: None | UUID
     created_at: datetime.datetime
     updated_at: datetime.datetime
 
@@ -52,6 +55,12 @@ class Organization:
         else:
             logo_id = self.logo_id
 
+        logo_dark_id: None | str
+        if isinstance(self.logo_dark_id, UUID):
+            logo_dark_id = str(self.logo_dark_id)
+        else:
+            logo_dark_id = self.logo_dark_id
+
         created_at = self.created_at.isoformat()
 
         updated_at = self.updated_at.isoformat()
@@ -66,6 +75,7 @@ class Organization:
                 "website": website,
                 "description": description,
                 "logoId": logo_id,
+                "logoDarkId": logo_dark_id,
                 "createdAt": created_at,
                 "updatedAt": updated_at,
             }
@@ -111,6 +121,21 @@ class Organization:
 
         logo_id = _parse_logo_id(d.pop("logoId"))
 
+        def _parse_logo_dark_id(data: object) -> None | UUID:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                logo_dark_id_type_0 = UUID(data)
+
+                return logo_dark_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
+
+        logo_dark_id = _parse_logo_dark_id(d.pop("logoDarkId"))
+
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
         updated_at = datetime.datetime.fromisoformat(d.pop("updatedAt"))
@@ -122,6 +147,7 @@ class Organization:
             website=website,
             description=description,
             logo_id=logo_id,
+            logo_dark_id=logo_dark_id,
             created_at=created_at,
             updated_at=updated_at,
         )

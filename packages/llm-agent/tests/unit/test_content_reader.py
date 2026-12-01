@@ -144,6 +144,7 @@ EXPERIENCE_JSON: dict[str, Any] = {
         "website": "https://brindle.example.test/",
         "description": None,
         "logoId": None,
+        "logoDarkId": None,
         **STAMPS,
     },
     "technologies": [technology("python", "Python"), technology("pgvector", "pgvector")],
