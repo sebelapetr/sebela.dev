@@ -7,7 +7,7 @@ import type { Topic } from "@sebela/api-client";
  */
 export function EngineeringFocus({ topics }: { readonly topics: readonly Topic[] }) {
   return (
-    <section aria-labelledby="engineering-focus-heading" className="flex max-w-3xl flex-col gap-6">
+    <section aria-labelledby="engineering-focus-heading" className="flex max-w-3xl flex-col gap-10">
       <div className="flex flex-col gap-3">
         <h2 id="engineering-focus-heading" className="type-heading">
           Engineering focus
