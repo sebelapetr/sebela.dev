@@ -14,8 +14,10 @@ T = TypeVar("T", bound="CaseStudyUpdate")
 class CaseStudyUpdate:
     """
     Attributes:
-        role (str | Unset): The person's own role in the project, as plain text, for example `Lead engineer`.
-        body (str | Unset): The long-form account of the project. Markdown, stored as written; never HTML.
+        role (str | Unset): The person's own role in the project or exploration, as plain text, for example `Lead
+            engineer`.
+        body (str | Unset): The long-form account of the project or exploration. Markdown, stored as written; never
+            HTML.
     """
 
     role: str | Unset = UNSET

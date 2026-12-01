@@ -33,6 +33,7 @@ export type ProjectLink = Schemas["ProjectLink"];
 export type CaseStudy = Schemas["CaseStudy"];
 export type CaseStudyCreate = Schemas["CaseStudyCreate"];
 export type CaseStudyUpdate = Schemas["CaseStudyUpdate"];
+export type ExplorationCaseStudy = Schemas["ExplorationCaseStudy"];
 export type Exploration = Schemas["Exploration"];
 export type ExplorationList = Schemas["ExplorationList"];
 export type ExplorationCreate = Schemas["ExplorationCreate"];

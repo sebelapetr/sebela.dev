@@ -25,6 +25,7 @@ export const dependencyMap: Readonly<Record<ContentDomain, readonly CacheScope[]
   "case-study": ["profile"],
   testimonial: ["profile"],
   exploration: ["profile"],
+  "exploration-case-study": ["profile"],
   service: ["profile"],
   education: ["profile"],
   "current-focus": ["profile"],

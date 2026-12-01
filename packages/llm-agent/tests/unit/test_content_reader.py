@@ -162,6 +162,7 @@ EXPLORATION_JSON: dict[str, Any] = {
     "startedOn": "2024-01-01",
     "endedOn": None,
     "position": 0,
+    "caseStudy": None,
     "technologies": [technology("python", "Python")],
     "topics": [
         {

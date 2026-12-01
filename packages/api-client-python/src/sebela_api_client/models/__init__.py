@@ -120,6 +120,7 @@ from .experience_kind import ExperienceKind
 from .experience_update import ExperienceUpdate
 from .experience_update_kind import ExperienceUpdateKind
 from .exploration import Exploration
+from .exploration_case_study import ExplorationCaseStudy
 from .exploration_create import ExplorationCreate
 from .exploration_create_status import ExplorationCreateStatus
 from .exploration_status import ExplorationStatus
@@ -371,6 +372,7 @@ __all__ = (
     "ExperienceUpdate",
     "ExperienceUpdateKind",
     "Exploration",
+    "ExplorationCaseStudy",
     "ExplorationCreate",
     "ExplorationCreateStatus",
     "ExplorationStatus",

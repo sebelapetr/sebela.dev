@@ -93,6 +93,7 @@ function exploration(slug: string): Exploration {
     endedOn: null,
     position: 0,
     technologies: [],
+    caseStudy: null,
     topics: [],
     createdAt: STAMP,
     updatedAt: STAMP,

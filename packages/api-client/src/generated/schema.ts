@@ -465,6 +465,38 @@ export interface paths {
         patch: operations["updateExploration"];
         trace?: never;
     };
+    "/v1/explorations/{slug}/case-study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the case study of an exploration
+         * @description The long-form narrative of the exploration and the person's role in it; the body is Markdown as written, never HTML. The exploration's own read carries the same case study.
+         */
+        get: operations["getExplorationCaseStudy"];
+        put?: never;
+        /**
+         * Create the case study of an exploration
+         * @description Stores the case study of the existing exploration named in the path. An exploration has at most one case study; a second one, also from a competing create, is a conflict. The body is Markdown, stored as written.
+         */
+        post: operations["createExplorationCaseStudy"];
+        /**
+         * Delete the case study of an exploration
+         * @description Removes the case study and leaves the exploration. An exploration with a case study cannot be deleted until its case study is.
+         */
+        delete: operations["deleteExplorationCaseStudy"];
+        options?: never;
+        head?: never;
+        /**
+         * Update the case study of an exploration
+         * @description Changes only the fields sent; the exploration it belongs to cannot change.
+         */
+        patch: operations["updateExplorationCaseStudy"];
+        trace?: never;
+    };
     "/v1/services": {
         parameters: {
             query?: never;
@@ -1948,15 +1980,15 @@ export interface components {
             authorPhotoId?: string | null;
         };
         CaseStudyCreate: {
-            /** @description The person's own role in the project, as plain text, for example `Lead engineer`. */
+            /** @description The person's own role in the project or exploration, as plain text, for example `Lead engineer`. */
             role: string;
-            /** @description The long-form account of the project. Markdown, stored as written; never HTML. */
+            /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
             body: string;
         };
         CaseStudyUpdate: {
-            /** @description The person's own role in the project, as plain text, for example `Lead engineer`. */
+            /** @description The person's own role in the project or exploration, as plain text, for example `Lead engineer`. */
             role?: string;
-            /** @description The long-form account of the project. Markdown, stored as written; never HTML. */
+            /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
             body?: string;
         };
         ExplorationCreate: {
@@ -2982,9 +3014,9 @@ export interface components {
             id: string;
             /** @description The slug of the project the case study explains. */
             project: string;
-            /** @description The person's own role in the project, as plain text, for example `Lead engineer`. */
+            /** @description The person's own role in the project or exploration, as plain text, for example `Lead engineer`. */
             role: string;
-            /** @description The long-form account of the project. Markdown, stored as written; never HTML. */
+            /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
             body: string;
             /** Format: date-time */
             createdAt: string;
@@ -3047,6 +3079,22 @@ export interface components {
             technologies: components["schemas"]["Technology"][];
             /** @description The linked topics, in their intended order. */
             topics: components["schemas"]["Topic"][];
+            /** @description The long-form case study of the exploration, or `null` while it has none. It is written at `/v1/explorations/{slug}/case-study`, never in an exploration body. */
+            caseStudy: components["schemas"]["ExplorationCaseStudy"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ExplorationCaseStudy: {
+            /** Format: uuid */
+            id: string;
+            /** @description The slug of the exploration the case study explains. */
+            exploration: string;
+            /** @description The person's own role in the project or exploration, as plain text, for example `Lead engineer`. */
+            role: string;
+            /** @description The long-form account of the project or exploration. Markdown, stored as written; never HTML. */
+            body: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -3874,7 +3922,7 @@ export interface components {
             };
             provenance: string | null;
             /** @enum {string} */
-            entity: "person" | "technology" | "topic" | "organization" | "experience" | "project" | "case-study" | "testimonial" | "exploration" | "service" | "education" | "current-focus" | "roadmap-area" | "roadmap-module" | "roadmap-resource" | "roadmap-book" | "roadmap-event" | "roadmap-project-idea" | "roadmap-followed-source" | "roadmap-glossary-term" | "roadmap-diary" | "media" | "roadmap-time-entry";
+            entity: "person" | "technology" | "topic" | "organization" | "experience" | "project" | "case-study" | "testimonial" | "exploration" | "exploration-case-study" | "service" | "education" | "current-focus" | "roadmap-area" | "roadmap-module" | "roadmap-resource" | "roadmap-book" | "roadmap-event" | "roadmap-project-idea" | "roadmap-followed-source" | "roadmap-glossary-term" | "roadmap-diary" | "media" | "roadmap-time-entry";
             record: string | null;
             /** @enum {string} */
             action: "created" | "updated" | "deleted";
@@ -7661,6 +7709,345 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Exploration"];
+                };
+            };
+            /** @description `malformed_json`, `validation_failed` (a malformed path parameter or an invalid body or a broken domain rule or an invalid `sebela-provenance` header, with `fields`), `credentials_in_url` (a credential was sent in the query string) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unauthorized`: the API key is missing, malformed, unknown or revoked. */
+            401: {
+                headers: {
+                    /** @description `Bearer`. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `not_found`: the record does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `payload_too_large`: the body exceeds the configured limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unsupported_media_type`: the body is not `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `rate_limited`: a rate-limit budget is exhausted. */
+            429: {
+                headers: {
+                    /** @description Seconds until the budget is renewed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `internal_error`: an unexpected failure, without details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getExplorationCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case study. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorationCaseStudy"];
+                };
+            };
+            /** @description `validation_failed` (a malformed path parameter, with `fields`), `credentials_in_url` (a credential was sent in the query string) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `not_found`: the record does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `rate_limited`: a rate-limit budget is exhausted. */
+            429: {
+                headers: {
+                    /** @description Seconds until the budget is renewed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `internal_error`: an unexpected failure, without details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createExplorationCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A short label of the tool or client making the write, such as `mcp-admin/update_content`, stored with its audit. Stated by the caller: never proof of who acted or that a human approved. A label outside the pattern is refused with `validation_failed` on `provenance`. */
+                "sebela-provenance"?: string;
+            };
+            path: {
+                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseStudyCreate"];
+            };
+        };
+        responses: {
+            /** @description The created case study. */
+            201: {
+                headers: {
+                    /** @description The address of the record. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorationCaseStudy"];
+                };
+            };
+            /** @description `malformed_json`, `validation_failed` (a malformed path parameter or an invalid body or a broken domain rule or an invalid `sebela-provenance` header, with `fields`), `credentials_in_url` (a credential was sent in the query string) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unauthorized`: the API key is missing, malformed, unknown or revoked. */
+            401: {
+                headers: {
+                    /** @description `Bearer`. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `not_found`: the record does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `conflict`: the write contradicts existing content. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `payload_too_large`: the body exceeds the configured limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unsupported_media_type`: the body is not `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `rate_limited`: a rate-limit budget is exhausted. */
+            429: {
+                headers: {
+                    /** @description Seconds until the budget is renewed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `internal_error`: an unexpected failure, without details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteExplorationCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A short label of the tool or client making the write, such as `mcp-admin/update_content`, stored with its audit. Stated by the caller: never proof of who acted or that a human approved. A label outside the pattern is refused with `validation_failed` on `provenance`. */
+                "sebela-provenance"?: string;
+            };
+            path: {
+                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case study was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `validation_failed` (a malformed path parameter or an invalid `sebela-provenance` header, with `fields`), `credentials_in_url` (a credential was sent in the query string) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unauthorized`: the API key is missing, malformed, unknown or revoked. */
+            401: {
+                headers: {
+                    /** @description `Bearer`. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `not_found`: the record does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `rate_limited`: a rate-limit budget is exhausted. */
+            429: {
+                headers: {
+                    /** @description Seconds until the budget is renewed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `internal_error`: an unexpected failure, without details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateExplorationCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A short label of the tool or client making the write, such as `mcp-admin/update_content`, stored with its audit. Stated by the caller: never proof of who acted or that a human approved. A label outside the pattern is refused with `validation_failed` on `provenance`. */
+                "sebela-provenance"?: string;
+            };
+            path: {
+                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseStudyUpdate"];
+            };
+        };
+        responses: {
+            /** @description The updated case study. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorationCaseStudy"];
                 };
             };
             /** @description `malformed_json`, `validation_failed` (a malformed path parameter or an invalid body or a broken domain rule or an invalid `sebela-provenance` header, with `fields`), `credentials_in_url` (a credential was sent in the query string) */

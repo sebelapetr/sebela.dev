@@ -734,6 +734,74 @@ describe("the generated API client", () => {
     ]);
   });
 
+  it("manages the case study of an exploration: one per exploration, read with it, protected and removed", async () => {
+    const { client, authorizations } = consumer(key);
+    const at = (slug: string) => ({ params: { path: { slug } } });
+    await client.POST("/v1/explorations", {
+      body: {
+        slug: "fictional-explored",
+        name: "Explored",
+        summary: "A fictional exploration.",
+        status: "built",
+        concepts: [],
+        startedOn: "2025-01-01",
+        position: 1,
+        technologies: [],
+        topics: [],
+      },
+    });
+    const narrative = { role: "Sole builder", body: "## Question\n\nA **fictional** probe." };
+
+    const absent = await client.GET("/v1/explorations/{slug}/case-study", at("fictional-explored"));
+    expect(absent.error?.error.code).toBe("not_found");
+    const created = await client.POST("/v1/explorations/{slug}/case-study", {
+      ...at("fictional-explored"),
+      body: narrative,
+    });
+    expect(created.response.status).toBe(201);
+    expect(created.data).toMatchObject({ exploration: "fictional-explored", ...narrative });
+    const exploration = await client.GET("/v1/explorations/{slug}", at("fictional-explored"));
+    expect(exploration.data?.caseStudy).toEqual(created.data);
+    const second = await client.POST("/v1/explorations/{slug}/case-study", {
+      ...at("fictional-explored"),
+      body: narrative,
+    });
+    expect(second.error?.error.code).toBe("conflict");
+
+    const updated = await client.PATCH("/v1/explorations/{slug}/case-study", {
+      ...at("fictional-explored"),
+      body: { role: "Researcher" },
+    });
+    expect(updated.data).toMatchObject({ role: "Researcher", body: narrative.body });
+    const protectedExploration = await client.DELETE(
+      "/v1/explorations/{slug}",
+      at("fictional-explored"),
+    );
+    expect(protectedExploration.error?.error.code).toBe("conflict");
+
+    const removed = await client.DELETE(
+      "/v1/explorations/{slug}/case-study",
+      at("fictional-explored"),
+    );
+    expect(removed.response.status).toBe(204);
+    expect(
+      (await client.DELETE("/v1/explorations/{slug}", at("fictional-explored"))).response.status,
+    ).toBe(204);
+
+    const bearer = `Bearer ${key}`;
+    expect(authorizations).toEqual([
+      bearer,
+      null,
+      bearer,
+      null,
+      bearer,
+      bearer,
+      bearer,
+      bearer,
+      bearer,
+    ]);
+  });
+
   it("manages services: typed evidence in order, replaced, invalid refused, targets protected and deleted", async () => {
     const { client, authorizations } = consumer(key);
     const at = (slug: string) => ({ params: { path: { slug } } });
