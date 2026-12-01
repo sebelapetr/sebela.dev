@@ -26,6 +26,7 @@ const logo = samplePng({ width: 16, height: 16 });
 const cover = samplePng({ width: 60, height: 30 });
 const otherCover = samplePng({ width: 61, height: 30 });
 const avatar = samplePng({ width: 20, height: 20 });
+const darkLogo = samplePng({ width: 17, height: 16 });
 const otherAvatar = samplePng({ width: 21, height: 21 });
 const bookCover = samplePng({ width: 50, height: 75 });
 const otherBookCover = samplePng({ width: 51, height: 75 });
@@ -796,6 +797,37 @@ describe("seed service", () => {
         status: "planned",
         estimatedMinutes: null,
       });
+    });
+
+    it("attaches a dark-theme logo variant beside the logo and clears a removed one", async () => {
+      await load(fixture());
+      const changed = fixture();
+      const [northwind] = changed["organizations.json"] as Record<string, unknown>[];
+      changed["organizations.json"] = [
+        {
+          ...northwind,
+          logoDark: { file: "files/northwind-dark.png", altText: "The fictional dark logo." },
+        },
+      ];
+      changed["files/northwind-dark.png"] = darkLogo;
+
+      await expect(load(changed)).resolves.toMatchObject({
+        media: { uploaded: 1, reused: 5, removed: 0 },
+      });
+      const after = await snapshot();
+      const dark = after.media.find(({ width }) => width === 17);
+      expect(dark).toMatchObject({ altText: "The fictional dark logo." });
+      expect(after.organizations[0]).toMatchObject({
+        logoId: after.media.find(({ width }) => width === 16)?.id,
+        logoDarkId: dark?.id,
+      });
+
+      changed["organizations.json"] = [{ ...northwind, logoDark: null }];
+      await expect(load(changed)).resolves.toMatchObject({
+        media: { uploaded: 0, reused: 5, removed: 1 },
+      });
+      expect((await snapshot()).organizations[0]).toMatchObject({ logoDarkId: null });
+      expect(await filesBelow(storageFolder)).toHaveLength(5);
     });
 
     it("replaces a changed author photo and clears a removed one", async () => {
