@@ -571,6 +571,7 @@ describe("the media API", () => {
         website: null,
         description: null,
         logoId: null,
+        logoDarkId: null,
       });
       await backend.services.profile.createExperience({
         slug: "fabrikam-engineer",
@@ -629,6 +630,7 @@ describe("the media API", () => {
         website: null,
         description: null,
         logoId: null,
+        logoDarkId: null,
       });
       await backend.services.profile.createExperience({
         slug: "fabrikam-engineer",

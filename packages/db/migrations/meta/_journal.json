@@ -225,6 +225,13 @@
       "when": 1795443931765,
       "tag": "0031_telemetry_deletion_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796134774599,
+      "tag": "0032_organization_logo_dark",
+      "breakpoints": true
     }
   ]
 }

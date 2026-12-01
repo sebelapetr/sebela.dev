@@ -155,7 +155,7 @@ export interface SeedData {
   readonly person: Located<PersonCreate, "photoId" | "cvPdfId"> | null;
   readonly technologies: readonly Located<TechnologyCreate>[];
   readonly topics: readonly Located<TopicCreate>[];
-  readonly organizations: readonly Located<OrganizationCreate, "logoId">[];
+  readonly organizations: readonly Located<OrganizationCreate, "logoId" | "logoDarkId">[];
   readonly experiences: readonly Located<ExperienceCreate>[];
   readonly projects: readonly SeedProject[];
   readonly explorations: readonly Located<ExplorationCreate>[];
@@ -399,6 +399,7 @@ export async function readSeedFolder(folder: string | URL, limits: MediaLimits):
   const organizations = located(
     await parseList(dataFiles.organizations, OrganizationCreateSchema, [
       { key: "logo", field: "logoId", expects: "image" },
+      { key: "logoDark", field: "logoDarkId", expects: "image" },
     ]),
   );
   const experiences = located(await parseList(dataFiles.experiences, ExperienceCreateSchema));

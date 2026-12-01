@@ -111,6 +111,7 @@ describe("profile records referring to media", () => {
       website: null,
       description: null,
       logoId: null,
+      logoDarkId: null,
     });
     await profile.createExperience({
       slug: "northwind-lead",
@@ -192,6 +193,7 @@ describe("profile records referring to media", () => {
           website: null,
           description: null,
           logoId: unknown,
+          logoDarkId: null,
         }),
       ),
     ).resolves.toEqual({ code: "validation_failed", paths: ["logoId"] });

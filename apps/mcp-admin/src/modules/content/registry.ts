@@ -259,7 +259,13 @@ const DEFINITIONS: readonly EntityDefinition[] = [
       delete: "/v1/organizations/{slug}",
     },
     { create: OrganizationCreateSchema, update: OrganizationUpdateSchema },
-    [media("logoId", "the logo")],
+    [
+      media("logoId", "the logo"),
+      media(
+        "logoDarkId",
+        "the logo's variant for the dark theme, set only when the logo does not work on a dark background (without it the logo shows in both themes)",
+      ),
+    ],
   ),
   collection(
     "experience",

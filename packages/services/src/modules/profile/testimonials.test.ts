@@ -49,6 +49,7 @@ describe("testimonial service", () => {
         website: null,
         description: null,
         logoId: null,
+        logoDarkId: null,
       });
     }
     const experience = {

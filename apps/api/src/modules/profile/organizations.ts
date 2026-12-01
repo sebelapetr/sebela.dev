@@ -53,7 +53,7 @@ export function organizationRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Create an organization",
       description:
-        "The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media; a PDF or unknown media is refused.",
+        "The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.",
       body: OrganizationCreateSchema,
       response: {
         status: 201,

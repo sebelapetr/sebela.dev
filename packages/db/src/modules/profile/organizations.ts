@@ -14,13 +14,15 @@ export const organizationColumns = {
   website: organizations.website,
   description: organizations.description,
   logoId: organizations.logoId,
+  logoDarkId: organizations.logoDarkId,
   createdAt: organizations.createdAt,
   updatedAt: organizations.updatedAt,
 };
 
-/** The logo must be an image. */
+/** Both logo variants must be images. */
 const logo = (fields: Partial<OrganizationMedia>): MediaReference[] => [
   { field: "logoId", id: fields.logoId, kind: "image" },
+  { field: "logoDarkId", id: fields.logoDarkId, kind: "image" },
 ];
 
 /** `clock_timestamp()`, not `now()`: it advances also within one transaction. */
@@ -29,7 +31,7 @@ const now = sql`clock_timestamp()`;
 /**
  * The organizations. Slugs are unique in the database, so concurrent creates of one slug leave
  * exactly one row; referencing tables hold foreign keys, so a referenced row is never deleted. A
- * write that sets a logo checks it and locks it in the same transaction.
+ * write that sets a logo variant checks it and locks it in the same transaction.
  */
 export function createOrganizationPersistence(db: Database): OrganizationPersistence {
   return {

@@ -740,6 +740,7 @@ describe("the generated API client", () => {
     const { profile } = backend.services;
     await profile.createOrganization({
       logoId: null,
+      logoDarkId: null,
       slug: "fictional-harbor",
       name: "Harbor",
       website: null,
@@ -946,6 +947,7 @@ describe("the generated API client", () => {
     const { profile } = backend.services;
     await profile.createOrganization({
       logoId: null,
+      logoDarkId: null,
       slug: "quarry-works",
       name: "Quarry Works",
       website: null,
@@ -1029,6 +1031,7 @@ describe("the generated API client", () => {
     const { profile } = backend.services;
     await profile.createOrganization({
       logoId: null,
+      logoDarkId: null,
       slug: "lumen-labs",
       name: "Lumen Labs",
       website: null,
@@ -1190,6 +1193,7 @@ describe("the generated API client", () => {
 
     await backend.services.profile.createOrganization({
       logoId: null,
+      logoDarkId: null,
       slug: "avatar-works",
       name: "Avatar Works",
       website: null,

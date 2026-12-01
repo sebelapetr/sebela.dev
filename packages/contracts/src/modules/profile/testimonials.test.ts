@@ -174,6 +174,7 @@ describe("TestimonialSchema and TestimonialListSchema", () => {
         website: null,
         description: null,
         logoId: null,
+        logoDarkId: null,
       },
       technologies: [],
       projects: [],

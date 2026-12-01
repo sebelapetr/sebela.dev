@@ -152,6 +152,8 @@ export const organizations = profileSchema.table("organizations", {
   website: text("website"),
   description: text("description"),
   logoId: uuid("logo_id").references(() => media.id),
+  /** An optional variant of the logo for the dark theme; without it the logo serves both themes. */
+  logoDarkId: uuid("logo_dark_id").references(() => media.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

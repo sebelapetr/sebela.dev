@@ -17,6 +17,7 @@ const northwind: OrganizationCreate = {
   website: "https://northwind.example.com/",
   description: "A fictional logistics company.",
   logoId: null,
+  logoDarkId: null,
 };
 
 const acme: OrganizationCreate = {
@@ -25,6 +26,7 @@ const acme: OrganizationCreate = {
   website: null,
   description: null,
   logoId: null,
+  logoDarkId: null,
 };
 
 describe("organization service", () => {

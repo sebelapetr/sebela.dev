@@ -232,6 +232,7 @@ describe("ProjectSchema and ProjectListSchema", () => {
         website: null,
         description: null,
         logoId: null,
+        logoDarkId: null,
       },
       technologies: [],
       projects: [project, { ...project, slug: "fleet", selectedForHomepage: false }],

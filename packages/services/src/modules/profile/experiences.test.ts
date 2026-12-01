@@ -52,6 +52,7 @@ describe("experience service", () => {
         website: null,
         description: null,
         logoId: null,
+        logoDarkId: null,
       });
     }
     for (const [position, slug] of ["typescript", "postgres", "rust"].entries()) {

@@ -61,6 +61,7 @@ describe("the project API", () => {
     for (const slug of ["northwind", "acme"]) {
       await profile.createOrganization({
         logoId: null,
+        logoDarkId: null,
         slug,
         name: slug,
         website: null,

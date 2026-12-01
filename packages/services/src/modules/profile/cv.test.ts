@@ -106,6 +106,7 @@ describe("CV service", () => {
       website: null,
       description: null,
       logoId: null,
+      logoDarkId: null,
     });
     await profile.createTechnology(technology("typescript", "primary", "core", 0));
   }

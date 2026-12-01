@@ -50,6 +50,7 @@ describe("the experience API", () => {
     const { profile } = backend.services;
     await profile.createOrganization({
       logoId: null,
+      logoDarkId: null,
       slug: "northwind",
       name: "Northwind Example",
       website: null,
@@ -57,6 +58,7 @@ describe("the experience API", () => {
     });
     await profile.createOrganization({
       logoId: null,
+      logoDarkId: null,
       slug: "acme",
       name: "Acme",
       website: null,
