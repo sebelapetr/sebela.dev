@@ -72,3 +72,24 @@ describe("npm in the runtime stage", () => {
     }
   });
 });
+
+describe("pip in the runtime stage", () => {
+  // uv builds the virtual environment of a Python image and nothing runs pip, so the pip the Python
+  // base image bundles (and the packages it vendors) is no part of what runs and is scanned
+  // (docs/release-workflow.md, Image scan).
+  it("is removed in every Python image's runtime stage", () => {
+    const pythonImages = dockerfiles.filter((file) =>
+      /^FROM python:\S+ AS base$/m.test(readFileSync(path.join(root, file), "utf8")),
+    );
+    assert.ok(pythonImages.length > 0, "no Python image found");
+    for (const file of pythonImages) {
+      const runtime = readFileSync(path.join(root, file), "utf8").split(/^FROM .* AS runtime$/m)[1];
+      assert.ok(runtime, `${file} has no runtime stage`);
+      assert.match(
+        runtime,
+        /^RUN rm -rf \/usr\/local\/bin\/pip \/usr\/local\/bin\/pip3 \/usr\/local\/bin\/pip3\.\* \/usr\/local\/lib\/python3\.\*\/site-packages\/pip \/usr\/local\/lib\/python3\.\*\/site-packages\/pip-\*\.dist-info && ! python -c "import pip" 2>\/dev\/null$/m,
+        `${file}: the runtime stage must remove the bundled pip`,
+      );
+    }
+  });
+});

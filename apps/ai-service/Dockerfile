@@ -64,6 +64,10 @@ RUN uv sync --locked --no-dev --no-editable --package ai-service
 
 # Runtime stage: the virtual environment only, owned by root and run by an unprivileged user.
 FROM base AS runtime
+# uv builds the virtual environment, which has no pip of its own, so nothing here runs pip: remove the
+# pip the Python base image bundles, so its vendored packages are not part of the image, and fail if
+# pip is still importable (docs/release-workflow.md, "Image scan").
+RUN rm -rf /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.* /usr/local/lib/python3.*/site-packages/pip /usr/local/lib/python3.*/site-packages/pip-*.dist-info && ! python -c "import pip" 2>/dev/null
 RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
