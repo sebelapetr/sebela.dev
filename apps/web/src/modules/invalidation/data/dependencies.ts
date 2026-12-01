@@ -22,6 +22,8 @@ export const dependencyMap: Readonly<Record<ContentDomain, readonly CacheScope[]
   organization: ["profile"],
   experience: ["profile"],
   project: ["profile"],
+  // A case study's own page reads its project or exploration (and the figures' media) through
+  // the same cache, so a change of the case study, its record or a figure's image refreshes it.
   "case-study": ["profile"],
   testimonial: ["profile"],
   exploration: ["profile"],
