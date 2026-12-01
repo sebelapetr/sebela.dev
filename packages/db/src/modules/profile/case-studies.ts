@@ -3,7 +3,11 @@ import { eq, inArray } from "drizzle-orm";
 import type { Database } from "../../database.js";
 import { type Executor, now } from "./relations.js";
 import { caseStudies, projects } from "./schema.js";
-import type { CaseStudyPersistence, CaseStudyRecord } from "./types.js";
+import type {
+  CaseStudyPersistence,
+  CaseStudyRecord,
+  ExplorationCaseStudyPersistence,
+} from "./types.js";
 
 const columns = {
   id: caseStudies.id,
@@ -78,3 +82,15 @@ export function createCaseStudyPersistence(db: Database): CaseStudyPersistence {
     },
   };
 }
+
+const notImplemented = () => Promise.reject(new Error("Not implemented"));
+
+/** The case studies of the explorations, addressed by the exploration's slug. */
+export const createExplorationCaseStudyPersistence: (
+  db: Database,
+) => ExplorationCaseStudyPersistence = () => ({
+  findExplorationCaseStudy: notImplemented,
+  createExplorationCaseStudy: notImplemented,
+  updateExplorationCaseStudy: notImplemented,
+  deleteExplorationCaseStudy: notImplemented,
+});
