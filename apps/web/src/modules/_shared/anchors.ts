@@ -120,5 +120,6 @@ export interface CaseStudyTarget {
  * `/case-studies/explorations/<slug>`. The slug stays inside its own path segment.
  */
 export function caseStudyHref(target: CaseStudyTarget): string {
-  throw new Error("not implemented", { cause: target });
+  const kind = target.kind === "project" ? "projects" : "explorations";
+  return `${routes.caseStudies}/${kind}/${encodeURIComponent(target.slug)}`;
 }

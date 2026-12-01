@@ -3,13 +3,19 @@ import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ProseMarkdown, routes } from "../../_shared";
-import type { SelectedWorkItem } from "../data/selected-work";
+import type {
+  SelectedExplorationItem,
+  SelectedProjectItem,
+  SelectedWorkItem,
+} from "../data/selected-work";
 
 /**
- * The homepage's most prominent block: the selected projects as numbered editorial rows, each with
- * its period, technologies, problem, the person's role (only with a case study) and result, and a
- * link to the exact case study or project on the experience page. The caller leaves the block out
- * when nothing is selected.
+ * The homepage's most prominent block: the selected projects and explorations as numbered editorial
+ * rows in their shared order. A project shows its period, problem, the person's role (only with a
+ * case study), result and technologies; an exploration its period, its stored status as a bordered
+ * tag marked as independent R&D, its summary and topics, so it never reads as delivered work. Each
+ * row links to its case study's page, else to its place on the experience page. The caller leaves
+ * the block out when nothing is selected.
  */
 export function SelectedWork({ items }: { readonly items: readonly SelectedWorkItem[] }) {
   return (
@@ -20,7 +26,7 @@ export function SelectedWork({ items }: { readonly items: readonly SelectedWorkI
       <ol className="flex flex-col gap-12">
         {items.map((item) => (
           <li
-            key={item.slug}
+            key={`${item.kind}-${item.slug}`}
             className="grid gap-4 border-t border-border pt-6 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-8"
           >
             <span aria-hidden="true" className="type-label text-foreground">
@@ -30,38 +36,30 @@ export function SelectedWork({ items }: { readonly items: readonly SelectedWorkI
               <div className="flex flex-col gap-1">
                 <h3 className="type-item">{item.name}</h3>
                 <p className="type-label text-balance">{item.period}</p>
+                {item.kind === "exploration" ? (
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+                    <span className="type-tag rounded-sm border border-border px-1.5">
+                      {item.statusLabel}
+                    </span>
+                    <span className="type-label text-balance">
+                      Independent R&amp;D · {item.statusMeaning}
+                    </span>
+                  </p>
+                ) : null}
               </div>
-              <dl className="grid max-w-prose gap-4 text-pretty">
-                <Part label="Problem">
-                  <ProseMarkdown>{item.problem}</ProseMarkdown>
-                </Part>
-                {item.role === null ? null : (
-                  <Part label="My role">
-                    <p>{item.role}</p>
-                  </Part>
-                )}
-                <Part label="Result">
-                  <ProseMarkdown>{item.result}</ProseMarkdown>
-                </Part>
-              </dl>
-              {item.technologies.length === 0 ? null : (
-                <ul
-                  aria-label={`${item.name} technologies`}
-                  className="type-label flex flex-wrap gap-x-3 gap-y-1"
-                >
-                  {item.technologies.map((technology) => (
-                    <li key={technology.slug}>{technology.name}</li>
-                  ))}
-                </ul>
+              {item.kind === "project" ? (
+                <ProjectParts item={item} />
+              ) : (
+                <ExplorationParts item={item} />
               )}
               <p>
                 <Link
                   href={item.href}
                   prefetch={false}
-                  aria-label={`${linkLabel(item)}: ${item.name}`}
+                  aria-label={`${item.linkLabel}: ${item.name}`}
                   className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline focus-visible:underline"
                 >
-                  {linkLabel(item)}
+                  {item.linkLabel}
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
               </p>
@@ -92,7 +90,53 @@ function Part({ label, children }: { readonly label: string; readonly children: 
   );
 }
 
-/** What the row's link leads to: the case study when there is one (and so a role), else the project. */
-function linkLabel(item: SelectedWorkItem): string {
-  return item.role === null ? "View the project" : "Read the case study";
+/** A project's problem, the person's role (only with a case study), result and technologies. */
+function ProjectParts({ item }: { readonly item: SelectedProjectItem }) {
+  return (
+    <>
+      <dl className="grid max-w-prose gap-4 text-pretty">
+        <Part label="Problem">
+          <ProseMarkdown>{item.problem}</ProseMarkdown>
+        </Part>
+        {item.role === null ? null : (
+          <Part label="My role">
+            <p>{item.role}</p>
+          </Part>
+        )}
+        <Part label="Result">
+          <ProseMarkdown>{item.result}</ProseMarkdown>
+        </Part>
+      </dl>
+      <Labels label={`${item.name} technologies`} items={item.technologies} />
+    </>
+  );
+}
+
+/** An exploration's one-sentence summary and its topics; its status sits under its name. */
+function ExplorationParts({ item }: { readonly item: SelectedExplorationItem }) {
+  return (
+    <>
+      <div className="max-w-prose text-pretty [&>*+*]:mt-3">
+        <ProseMarkdown>{item.summary}</ProseMarkdown>
+      </div>
+      <Labels label={`${item.name} topics`} items={item.topics} />
+    </>
+  );
+}
+
+function Labels({
+  label,
+  items,
+}: {
+  readonly label: string;
+  readonly items: readonly { readonly slug: string; readonly name: string }[];
+}) {
+  if (items.length === 0) return null;
+  return (
+    <ul aria-label={label} className="type-label flex flex-wrap gap-x-3 gap-y-1">
+      {items.map((item) => (
+        <li key={item.slug}>{item.name}</li>
+      ))}
+    </ul>
+  );
 }
