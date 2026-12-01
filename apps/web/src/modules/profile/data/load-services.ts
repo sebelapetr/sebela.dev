@@ -1,5 +1,7 @@
 import type { ApiClient, Person, Service } from "@sebela/api-client";
 
+import type { CaseStudyTarget } from "../../_shared";
+
 /** The content of the services page, all of it from the API. */
 export interface ServicesContent {
   readonly name: string;
@@ -15,6 +17,8 @@ export interface ServicesContent {
    * the profile has none.
    */
   readonly note: string | null;
+  /** The projects, then the explorations, that have a case study; possibly none. */
+  readonly caseStudies: readonly CaseStudyTarget[];
 }
 
 /**
@@ -64,6 +68,7 @@ export async function loadServices(
         services: servicesRead.data,
         collaborationSteps: person.collaborationSteps,
         note: person.servicesNote,
+        caseStudies: [],
       },
     };
   } catch {
