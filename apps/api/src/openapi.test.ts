@@ -324,6 +324,41 @@ describe("the OpenAPI document and the reference", () => {
     expect(document.components.schemas["Project"]?.properties).toHaveProperty("caseStudy");
   });
 
+  it("documents the case study of an exploration from its contract schemas", () => {
+    const address = "/v1/explorations/:slug/case-study";
+    expect(operation("GET", address).responses["200"]?.content).toEqual({
+      "application/json": { schema: { $ref: "#/components/schemas/ExplorationCaseStudy" } },
+    });
+    expect(operation("GET", address).security).toEqual([]);
+    // The narrative fields are the project case study's; only the owner differs.
+    expect(operation("POST", address).requestBody?.content).toEqual({
+      "application/json": { schema: { $ref: "#/components/schemas/CaseStudyCreate" } },
+    });
+    expect(operation("PATCH", address).requestBody?.content).toEqual({
+      "application/json": { schema: { $ref: "#/components/schemas/CaseStudyUpdate" } },
+    });
+    expect(operation("POST", address).responses["201"]?.headers).toHaveProperty("Location");
+    expect(Object.keys(operation("POST", address).responses)).toEqual(
+      expect.arrayContaining(["201", "400", "401", "404", "409"]),
+    );
+    expect(Object.keys(operation("PATCH", address).responses)).toEqual(
+      expect.arrayContaining(["200", "400", "401", "404"]),
+    );
+    expect(Object.keys(operation("DELETE", address).responses)).toEqual(
+      expect.arrayContaining(["204", "400", "401", "404"]),
+    );
+    for (const method of ["POST", "PATCH", "DELETE"]) {
+      expect(operation(method, address).security).toEqual([{ bearerAuth: [] }]);
+    }
+    expect(operation("GET", address).parameters).toEqual([
+      expect.objectContaining({ name: "slug", in: "path", required: true }),
+    ]);
+    // An exploration carries its case study, or null.
+    expect(document.components.schemas["Exploration"]?.properties).toHaveProperty("caseStudy");
+    // An exploration with a case study cannot be deleted until its case study is.
+    expect(Object.keys(operation("DELETE", "/v1/explorations/:slug").responses)).toContain("409");
+  });
+
   it("documents the explorations from their contract schemas", () => {
     expect(operation("GET", "/v1/explorations").responses["200"]?.content).toEqual({
       "application/json": { schema: { $ref: "#/components/schemas/ExplorationList" } },
