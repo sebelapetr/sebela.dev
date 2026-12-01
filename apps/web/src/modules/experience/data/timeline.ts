@@ -22,7 +22,7 @@ export interface TimelineTestimonial {
   readonly authorPhoto: ImageMedia | null;
 }
 
-/** A project's case study: the person's own role and the long-form account. */
+/** A project's case study, read on its own page; the timeline shows only the teaser link. */
 export interface TimelineCaseStudy {
   /** The case study's own page, `/case-studies/projects/<project slug>`. */
   readonly href: string;

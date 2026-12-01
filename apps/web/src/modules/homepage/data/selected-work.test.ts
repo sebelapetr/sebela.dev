@@ -198,17 +198,17 @@ describe("toSelectedWork", () => {
 
   it("orders projects and explorations by their shared position, lowest first, numbered from 01", () => {
     const items = toSelectedWork(
-      [project({ slug: "gear-force", homepagePosition: 2 })],
+      [project({ slug: "harbor-tide", homepagePosition: 2 })],
       [
-        exploration({ slug: "booky", homepagePosition: 1 }),
-        exploration({ slug: "sebela-dev", homepagePosition: 0 }),
+        exploration({ slug: "page-turner", homepagePosition: 1 }),
+        exploration({ slug: "quiet-studio", homepagePosition: 0 }),
       ],
     );
 
     expect(items.map((item) => [item.number, item.kind, item.slug])).toEqual([
-      ["01", "exploration", "sebela-dev"],
-      ["02", "exploration", "booky"],
-      ["03", "project", "gear-force"],
+      ["01", "exploration", "quiet-studio"],
+      ["02", "exploration", "page-turner"],
+      ["03", "project", "harbor-tide"],
     ]);
   });
 
