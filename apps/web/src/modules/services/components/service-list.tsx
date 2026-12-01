@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ProseMarkdown } from "../../_shared";
+import { CaseStudyLink } from "../../case-study";
 import type {
   ExplorationEvidenceItem,
   LinkEvidenceItem,
@@ -17,8 +18,9 @@ const linkClass =
  * The offers as numbered editorial rows in their stored order, each at its stable anchor: the
  * name, the summary, who it is for and what the client gets, then its evidence by kind — projects
  * (career work), independent R&D with its stored status, and pages of the site — each linking to
- * the exact item. Designed R&D is listed apart as planned work, never as evidence. A part without
- * anything to show is left out.
+ * the exact item. A project or exploration with a case study links to its case-study page as well.
+ * Designed R&D is listed apart as planned work, never as evidence. A part without anything to show
+ * is left out.
  */
 export function ServiceList({ rows }: { readonly rows: readonly ServiceRow[] }) {
   return (
@@ -59,8 +61,11 @@ export function ServiceList({ rows }: { readonly rows: readonly ServiceRow[] }) 
                   <Part label="Projects">
                     <ul aria-label={`${row.name}: projects`} className="flex flex-col">
                       {projects.map((item) => (
-                        <li key={item.key}>
+                        <li key={item.key} className="flex flex-col">
                           <EvidenceLink href={item.href}>{item.name}</EvidenceLink>
+                          {item.caseStudyHref === null ? null : (
+                            <CaseStudyLink href={item.caseStudyHref} name={item.name} />
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -133,6 +138,9 @@ function Explorations({
             </span>
             <span className="type-label text-balance">{item.statusMeaning}</span>
           </p>
+          {item.caseStudyHref === null ? null : (
+            <CaseStudyLink href={item.caseStudyHref} name={item.name} />
+          )}
         </li>
       ))}
     </ul>
