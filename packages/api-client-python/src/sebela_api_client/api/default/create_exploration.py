@@ -103,6 +103,9 @@ def sync_detailed(
 
      Stores the exploration and its technology and topic links together or not at all. The technologies
     and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
+    A `built` or `tested` exploration may be selected for the homepage's Selected work at a
+    `homepagePosition` shared with the projects; a selected `designed` one is refused on
+    `selectedForHomepage`.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -141,6 +144,9 @@ def sync(
 
      Stores the exploration and its technology and topic links together or not at all. The technologies
     and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
+    A `built` or `tested` exploration may be selected for the homepage's Selected work at a
+    `homepagePosition` shared with the projects; a selected `designed` one is refused on
+    `selectedForHomepage`.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -174,6 +180,9 @@ async def asyncio_detailed(
 
      Stores the exploration and its technology and topic links together or not at all. The technologies
     and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
+    A `built` or `tested` exploration may be selected for the homepage's Selected work at a
+    `homepagePosition` shared with the projects; a selected `designed` one is refused on
+    `selectedForHomepage`.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -210,6 +219,9 @@ async def asyncio(
 
      Stores the exploration and its technology and topic links together or not at all. The technologies
     and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
+    A `built` or `tested` exploration may be selected for the homepage's Selected work at a
+    `homepagePosition` shared with the projects; a selected `designed` one is refused on
+    `selectedForHomepage`.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,

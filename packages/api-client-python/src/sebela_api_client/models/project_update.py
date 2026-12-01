@@ -30,6 +30,9 @@ class ProjectUpdate:
             project.
         links (list[ProjectLink] | Unset): Outside links, in their intended order.
         selected_for_homepage (bool | Unset): Whether the project is selected for the homepage.
+        homepage_position (int | None | Unset): Ascending place in the homepage's Selected work, shared by projects and
+            explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in
+            theirs. Ignored while the record is not selected for the homepage.
         position (int | Unset): Ascending order within the owning experience; ties are ordered by slug.
         cover_id (None | Unset | UUID): The identifier of the project's cover, an uploaded image.
         experience (str | Unset): The slug of the existing experience the project belongs to. On an update it moves the
@@ -47,6 +50,7 @@ class ProjectUpdate:
     ended_on: datetime.date | None | Unset = UNSET
     links: list[ProjectLink] | Unset = UNSET
     selected_for_homepage: bool | Unset = UNSET
+    homepage_position: int | None | Unset = UNSET
     position: int | Unset = UNSET
     cover_id: None | Unset | UUID = UNSET
     experience: str | Unset = UNSET
@@ -83,6 +87,12 @@ class ProjectUpdate:
                 links.append(links_item)
 
         selected_for_homepage = self.selected_for_homepage
+
+        homepage_position: int | None | Unset
+        if isinstance(self.homepage_position, Unset):
+            homepage_position = UNSET
+        else:
+            homepage_position = self.homepage_position
 
         position = self.position
 
@@ -121,6 +131,8 @@ class ProjectUpdate:
             field_dict["links"] = links
         if selected_for_homepage is not UNSET:
             field_dict["selectedForHomepage"] = selected_for_homepage
+        if homepage_position is not UNSET:
+            field_dict["homepagePosition"] = homepage_position
         if position is not UNSET:
             field_dict["position"] = position
         if cover_id is not UNSET:
@@ -182,6 +194,15 @@ class ProjectUpdate:
 
         selected_for_homepage = d.pop("selectedForHomepage", UNSET)
 
+        def _parse_homepage_position(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        homepage_position = _parse_homepage_position(d.pop("homepagePosition", UNSET))
+
         position = d.pop("position", UNSET)
 
         def _parse_cover_id(data: object) -> None | Unset | UUID:
@@ -215,6 +236,7 @@ class ProjectUpdate:
             ended_on=ended_on,
             links=links,
             selected_for_homepage=selected_for_homepage,
+            homepage_position=homepage_position,
             position=position,
             cover_id=cover_id,
             experience=experience,

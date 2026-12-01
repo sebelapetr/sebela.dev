@@ -32,6 +32,12 @@ class Exploration:
         started_on (datetime.date): The first day of the exploration, an ISO date.
         ended_on (datetime.date | None): The last day of the exploration, an ISO date; `null` marks an ongoing one.
         position (int): Ascending order in the list; ties are ordered by slug.
+        selected_for_homepage (bool): Whether the exploration is shown in the homepage's Selected work beside the
+            selected projects. Only a `built` or `tested` exploration can be selected; a designed one is refused, so
+            unselect it before or while its status becomes `designed`.
+        homepage_position (int | None): Ascending place in the homepage's Selected work, shared by projects and
+            explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in
+            theirs. Ignored while the record is not selected for the homepage.
         technologies (list[Technology]): The linked technologies, in their intended order.
         topics (list[Topic]): The linked topics, in their intended order.
         case_study (ExplorationCaseStudy | None): The long-form case study of the exploration, or `null` while it has
@@ -49,6 +55,8 @@ class Exploration:
     started_on: datetime.date
     ended_on: datetime.date | None
     position: int
+    selected_for_homepage: bool
+    homepage_position: int | None
     technologies: list[Technology]
     topics: list[Topic]
     case_study: ExplorationCaseStudy | None
@@ -79,6 +87,11 @@ class Exploration:
             ended_on = self.ended_on
 
         position = self.position
+
+        selected_for_homepage = self.selected_for_homepage
+
+        homepage_position: int | None
+        homepage_position = self.homepage_position
 
         technologies = []
         for technologies_item_data in self.technologies:
@@ -113,6 +126,8 @@ class Exploration:
                 "startedOn": started_on,
                 "endedOn": ended_on,
                 "position": position,
+                "selectedForHomepage": selected_for_homepage,
+                "homepagePosition": homepage_position,
                 "technologies": technologies,
                 "topics": topics,
                 "caseStudy": case_study,
@@ -161,6 +176,15 @@ class Exploration:
 
         position = d.pop("position")
 
+        selected_for_homepage = d.pop("selectedForHomepage")
+
+        def _parse_homepage_position(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        homepage_position = _parse_homepage_position(d.pop("homepagePosition"))
+
         technologies = []
         _technologies = d.pop("technologies")
         for technologies_item_data in _technologies:
@@ -204,6 +228,8 @@ class Exploration:
             started_on=started_on,
             ended_on=ended_on,
             position=position,
+            selected_for_homepage=selected_for_homepage,
+            homepage_position=homepage_position,
             technologies=technologies,
             topics=topics,
             case_study=case_study,

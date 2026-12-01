@@ -32,6 +32,9 @@ class Project:
         ended_on (datetime.date | None): The last day of the project, an ISO date; `null` marks an ongoing project.
         links (list[ProjectLink]): Outside links, in their intended order.
         selected_for_homepage (bool): Whether the project is selected for the homepage.
+        homepage_position (int | None): Ascending place in the homepage's Selected work, shared by projects and
+            explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in
+            theirs. Ignored while the record is not selected for the homepage.
         position (int): Ascending order within the owning experience; ties are ordered by slug.
         cover_id (None | UUID): The identifier of the project's cover, an uploaded image.
         technologies (list[Technology]): The linked technologies, in their intended order.
@@ -53,6 +56,7 @@ class Project:
     ended_on: datetime.date | None
     links: list[ProjectLink]
     selected_for_homepage: bool
+    homepage_position: int | None
     position: int
     cover_id: None | UUID
     technologies: list[Technology]
@@ -94,6 +98,9 @@ class Project:
 
         selected_for_homepage = self.selected_for_homepage
 
+        homepage_position: int | None
+        homepage_position = self.homepage_position
+
         position = self.position
 
         cover_id: None | str
@@ -133,6 +140,7 @@ class Project:
                 "endedOn": ended_on,
                 "links": links,
                 "selectedForHomepage": selected_for_homepage,
+                "homepagePosition": homepage_position,
                 "position": position,
                 "coverId": cover_id,
                 "technologies": technologies,
@@ -193,6 +201,13 @@ class Project:
 
         selected_for_homepage = d.pop("selectedForHomepage")
 
+        def _parse_homepage_position(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        homepage_position = _parse_homepage_position(d.pop("homepagePosition"))
+
         position = d.pop("position")
 
         def _parse_cover_id(data: object) -> None | UUID:
@@ -249,6 +264,7 @@ class Project:
             ended_on=ended_on,
             links=links,
             selected_for_homepage=selected_for_homepage,
+            homepage_position=homepage_position,
             position=position,
             cover_id=cover_id,
             technologies=technologies,

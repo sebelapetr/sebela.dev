@@ -11,6 +11,8 @@ from .audit_change_operation_method import AuditChangeOperationMethod
 from .authentication_check import AuthenticationCheck
 from .case_study import CaseStudy
 from .case_study_create import CaseStudyCreate
+from .case_study_figure import CaseStudyFigure
+from .case_study_figure_output import CaseStudyFigureOutput
 from .case_study_update import CaseStudyUpdate
 from .chat_assistant_message import ChatAssistantMessage
 from .chat_assistant_message_error_type_0 import ChatAssistantMessageErrorType0
@@ -265,6 +267,8 @@ __all__ = (
     "AuthenticationCheck",
     "CaseStudy",
     "CaseStudyCreate",
+    "CaseStudyFigure",
+    "CaseStudyFigureOutput",
     "CaseStudyUpdate",
     "ChatAssistantMessage",
     "ChatAssistantMessageErrorType0",
