@@ -413,7 +413,16 @@ export async function readSeedFolder(folder: string | URL, limits: MediaLimits):
   ): WithCaseStudy<T>[] => {
     const parsed: WithCaseStudy<T>[] = [];
     for (const { located: record, extras } of records) {
-      const caseStudy = OptionalCaseStudySchema.safeParse(extras["caseStudy"]);
+      const raw = extras["caseStudy"];
+      // Figures name media by identifier, which a seed never does; they are attached over the API.
+      if (isRecord(raw) && "figures" in raw) {
+        issues.push({
+          path: `${record.location}.caseStudy.figures`,
+          message: "A seed case study declares no figures; attach them over the API.",
+        });
+        continue;
+      }
+      const caseStudy = OptionalCaseStudySchema.safeParse(raw);
       if (caseStudy.success) {
         parsed.push({ ...record, caseStudy: caseStudy.data });
       } else {
