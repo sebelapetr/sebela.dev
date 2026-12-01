@@ -11,6 +11,22 @@ export const PositionSchema = z
   .max(1_000_000)
   .meta({ description: "Ascending order in the list; ties are ordered by slug." });
 
+/**
+ * The place of a selected project or exploration in the homepage's Selected work, shared by both
+ * kinds; `null` leaves it after the ordered ones in the default order.
+ */
+export const HomepagePositionSchema = z
+  .int()
+  .min(0)
+  .max(1_000_000)
+  .nullable()
+  .meta({
+    description:
+      "Ascending place in the homepage's Selected work, shared by projects and explorations. " +
+      "`null` puts the record after the ordered ones: projects in their list order, then " +
+      "explorations in theirs. Ignored while the record is not selected for the homepage.",
+  });
+
 /** Path parameters of a route that addresses one record by its slug. */
 export const SlugParamsSchema = z.strictObject({ slug: SlugSchema });
 
