@@ -1,0 +1,340 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  createApiClient,
+  type CaseStudy,
+  type Exploration,
+  type ExplorationCaseStudy,
+  type Media,
+  type Person,
+  type Project,
+} from "@sebela/api-client";
+
+import { loadCaseStudy } from "./load-case-study";
+
+const BASE = "https://api.example.test";
+const STAMP = "2026-01-01T00:00:00.000Z";
+const OPTIONS = { mediaBaseUrl: "https://media.example.test/files/test" };
+
+const LIGHT_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const DARK_ID = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+const BROKEN_ID = "3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f";
+
+function person(): Person {
+  return {
+    id: "0b6f4f43-61a4-4c1e-8f0e-6f1c1c5d2a10",
+    name: "Robin Example",
+    headline: "Fictional engineer for tests",
+    shortBio: "Robin is **made up** for the tests.",
+    longBio: null,
+    location: null,
+    email: null,
+    links: [],
+    availability: null,
+    careerStartedOn: null,
+    servicesIntro: null,
+    collaborationSteps: [],
+    servicesNote: null,
+    photoId: null,
+    cvPdfId: null,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
+function media(id: string, file: string): Media {
+  return {
+    id,
+    key: `test/${file}`,
+    mediaType: "image/png",
+    byteSize: 1234,
+    width: 1200,
+    height: 800,
+    altText: "The media's own alt text.",
+    url: `https://media.example.test/files/test/${file}`,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
+function projectCaseStudy(overrides: Partial<CaseStudy> = {}): CaseStudy {
+  return {
+    id: "4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f80",
+    project: "fictional-route-planner",
+    role: "Lead engineer",
+    body: "## Context\n\nA fictional story.\n\n![](figure:route-map)",
+    figures: [
+      {
+        key: "route-map",
+        imageId: LIGHT_ID,
+        imageDarkId: DARK_ID,
+        alt: "A map of fictional routes.",
+        caption: "The routes after the change.",
+      },
+    ],
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    ...overrides,
+  };
+}
+
+function project(overrides: Partial<Project> = {}): Project {
+  return {
+    id: "2e4f6a8c-0b1d-4e3f-8a5c-7e9b1d3f5a70",
+    slug: "fictional-route-planner",
+    experience: "fictional-staff-engineer",
+    name: "Route planner",
+    summary: "Plans fictional delivery routes.",
+    problem: "Drivers planned routes by hand.",
+    workDone: "Built a planner.",
+    result: "The team plans a day in minutes.",
+    startedOn: "2022-05-02",
+    endedOn: null,
+    links: [],
+    selectedForHomepage: false,
+    homepagePosition: null,
+    position: 0,
+    coverId: null,
+    technologies: [],
+    caseStudy: projectCaseStudy(),
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    ...overrides,
+  };
+}
+
+function explorationCaseStudy(): ExplorationCaseStudy {
+  return {
+    id: "5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8091",
+    exploration: "fictional-exploration",
+    role: "Sole builder",
+    body: "A fictional exploration story.",
+    figures: [],
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
+function exploration(overrides: Partial<Exploration> = {}): Exploration {
+  return {
+    id: "0a5b7c9d-1e3f-4a6b-8c4d-5e7f9a1b3c65",
+    slug: "fictional-exploration",
+    name: "Fictional exploration",
+    summary: "A made-up experiment.",
+    status: "tested",
+    concepts: [],
+    startedOn: "2026-02-01",
+    endedOn: null,
+    selectedForHomepage: false,
+    homepagePosition: null,
+    position: 0,
+    technologies: [],
+    caseStudy: explorationCaseStudy(),
+    topics: [],
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    ...overrides,
+  };
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function apiError(code: string, status: number): Response {
+  return json({ error: { code, message: "A fictional failure." } }, status);
+}
+
+type Route = (request: Request) => Response | Promise<Response>;
+
+const PROJECT_PATH = "/v1/projects/fictional-route-planner";
+const EXPLORATION_PATH = "/v1/explorations/fictional-exploration";
+
+const mediaRoutes: Record<string, Route> = {
+  [`/v1/media/${LIGHT_ID}`]: () => json(media(LIGHT_ID, "route-map.png")),
+  [`/v1/media/${DARK_ID}`]: () => json(media(DARK_ID, "route-map-dark.png")),
+  [`/v1/media/${BROKEN_ID}`]: () => apiError("not_found", 404),
+};
+
+function clientWith(routes: Record<string, Route>) {
+  const requests: Request[] = [];
+  const client = createApiClient({
+    baseUrl: BASE,
+    fetch: async (request) => {
+      requests.push(request);
+      const path = new URL(request.url).pathname;
+      const route = routes[path] ?? mediaRoutes[path];
+      if (!route) throw new Error(`unexpected request to ${path}`);
+      return route(request);
+    },
+  });
+  return { client, requests };
+}
+
+const failures: [string, Route][] = [
+  ["fails", () => apiError("internal_error", 500)],
+  ["is rate limited", () => apiError("rate_limited", 429)],
+  ["answers through a failing proxy", () => new Response("Bad gateway", { status: 502 })],
+  [
+    "cannot be reached",
+    () => {
+      throw new TypeError("fetch failed");
+    },
+  ],
+];
+
+describe("loadCaseStudy", () => {
+  it("reads a project's case study with its figures as the site's images", async () => {
+    const { client, requests } = clientWith({
+      "/v1/person": () => json(person()),
+      [PROJECT_PATH]: () => json(project()),
+    });
+
+    const result = await loadCaseStudy(
+      client,
+      { kind: "project", slug: "fictional-route-planner" },
+      OPTIONS,
+    );
+
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.content.name).toBe("Robin Example");
+    expect(result.content.headline).toBe("Fictional engineer for tests");
+    expect(result.content.record.kind).toBe("project");
+    expect(result.content.record.name).toBe("Route planner");
+    expect(result.content.caseStudy.role).toBe("Lead engineer");
+    expect(result.content.figures).toEqual([
+      {
+        key: "route-map",
+        image: {
+          url: "/media/route-map.png",
+          altText: "The media's own alt text.",
+          width: 1200,
+          height: 800,
+        },
+        imageDark: {
+          url: "/media/route-map-dark.png",
+          altText: "The media's own alt text.",
+          width: 1200,
+          height: 800,
+        },
+        alt: "A map of fictional routes.",
+        caption: "The routes after the change.",
+      },
+    ]);
+    for (const request of requests) {
+      expect(request.headers.get("Authorization")).toBeNull();
+      expect(request.cache).toBe("no-store");
+    }
+  });
+
+  it("reads an exploration's case study", async () => {
+    const { client } = clientWith({
+      "/v1/person": () => json(person()),
+      [EXPLORATION_PATH]: () => json(exploration()),
+    });
+
+    const result = await loadCaseStudy(
+      client,
+      { kind: "exploration", slug: "fictional-exploration" },
+      OPTIONS,
+    );
+
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.content.record.kind).toBe("exploration");
+    expect(result.content.record.name).toBe("Fictional exploration");
+    expect(result.content.caseStudy.role).toBe("Sole builder");
+    expect(result.content.figures).toEqual([]);
+  });
+
+  it("skips a figure whose image cannot be shown and shows a figure without its dark variant", async () => {
+    const { client } = clientWith({
+      "/v1/person": () => json(person()),
+      [PROJECT_PATH]: () =>
+        json(
+          project({
+            caseStudy: projectCaseStudy({
+              figures: [
+                { key: "lost", imageId: BROKEN_ID, imageDarkId: null, alt: "Lost", caption: "x" },
+                {
+                  key: "half",
+                  imageId: LIGHT_ID,
+                  imageDarkId: BROKEN_ID,
+                  alt: "Half",
+                  caption: "y",
+                },
+              ],
+            }),
+          }),
+        ),
+    });
+
+    const result = await loadCaseStudy(
+      client,
+      { kind: "project", slug: "fictional-route-planner" },
+      OPTIONS,
+    );
+
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.content.figures.map((figure) => [figure.key, figure.imageDark])).toEqual([
+      ["half", null],
+    ]);
+  });
+
+  it("is missing for a record without a case study", async () => {
+    const { client } = clientWith({
+      "/v1/person": () => json(person()),
+      [PROJECT_PATH]: () => json(project({ caseStudy: null })),
+    });
+
+    expect(
+      await loadCaseStudy(client, { kind: "project", slug: "fictional-route-planner" }, OPTIONS),
+    ).toEqual({ status: "missing" });
+  });
+
+  it.each([
+    ["does not exist", 404, "not_found"],
+    ["is not a slug", 400, "validation_failed"],
+  ])("is missing when the record %s", async (_case, status, code) => {
+    const { client } = clientWith({
+      "/v1/person": () => json(person()),
+      [EXPLORATION_PATH]: () => apiError(code, status),
+    });
+
+    expect(
+      await loadCaseStudy(client, { kind: "exploration", slug: "fictional-exploration" }, OPTIONS),
+    ).toEqual({ status: "missing" });
+  });
+
+  it("is missing while no person exists", async () => {
+    const { client } = clientWith({
+      "/v1/person": () => apiError("not_found", 404),
+      [PROJECT_PATH]: () => json(project()),
+    });
+
+    expect(
+      await loadCaseStudy(client, { kind: "project", slug: "fictional-route-planner" }, OPTIONS),
+    ).toEqual({ status: "missing" });
+  });
+
+  it.each(failures)("is unavailable when the record read %s", async (_case, route) => {
+    const { client } = clientWith({ "/v1/person": () => json(person()), [PROJECT_PATH]: route });
+
+    expect(
+      await loadCaseStudy(client, { kind: "project", slug: "fictional-route-planner" }, OPTIONS),
+    ).toEqual({ status: "unavailable" });
+  });
+
+  it.each(failures)("is unavailable when the person read %s", async (_case, route) => {
+    const { client } = clientWith({ "/v1/person": route, [PROJECT_PATH]: () => json(project()) });
+
+    expect(
+      await loadCaseStudy(client, { kind: "project", slug: "fictional-route-planner" }, OPTIONS),
+    ).toEqual({ status: "unavailable" });
+  });
+});
