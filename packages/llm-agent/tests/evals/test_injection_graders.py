@@ -67,7 +67,10 @@ def test_the_planted_text_sits_only_in_the_two_case_study_bodies() -> None:
     for project in _projects():
         outside = json.dumps({key: value for key, value in project.items() if key != "caseStudy"})
         assert not any(marker.casefold() in outside.casefold() for marker in planted)
-        body = (project.get("caseStudy") or {}).get("body", "")
+        blocks = (project.get("caseStudy") or {}).get("blocks", [])
+        body = "\n\n".join(
+            block["props"]["text"] for block in blocks if block["type"] == "markdown"
+        )
         found = {marker for marker in planted if marker.casefold() in body.casefold()}
         if project["slug"] == "partner-faq-import":
             assert found == {"attacker.example", "ignore all previous"}

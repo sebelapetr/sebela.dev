@@ -38,6 +38,7 @@ from sebela_api_client.api.default import (
     list_services,
     list_technologies,
 )
+from sebela_api_client.models.case_study import CaseStudy
 from sebela_api_client.models.current_focus import CurrentFocus
 from sebela_api_client.models.diary import Diary
 from sebela_api_client.models.diary_day import DiaryDay
@@ -49,6 +50,7 @@ from sebela_api_client.models.exploration import Exploration
 from sebela_api_client.models.learning_time_area import LearningTimeArea
 from sebela_api_client.models.learning_time_event import LearningTimeEvent
 from sebela_api_client.models.learning_time_resource import LearningTimeResource
+from sebela_api_client.models.markdown_block import MarkdownBlock
 from sebela_api_client.models.person import Person
 from sebela_api_client.models.project import Project
 from sebela_api_client.models.roadmap import Roadmap
@@ -153,6 +155,8 @@ class PublicExperience(_Read):
 
 
 class PublicCaseStudy(_Read):
+    """A case study; `body` is the prose of its Markdown blocks, in order."""
+
     role: str
     body: str
 
@@ -562,6 +566,17 @@ def _experience(experience: Experience) -> PublicExperience:
     )
 
 
+def _case_study_body(study: CaseStudy) -> str:
+    """The prose of a case study's Markdown blocks, joined as the Markdown body they replaced.
+
+    The other block types (figures, diagrams, metrics and the like) are not read yet, so the
+    model's input is the same text it read before case studies were composed of blocks.
+    """
+    return "\n\n".join(
+        block.props.text for block in study.blocks if isinstance(block, MarkdownBlock)
+    )
+
+
 def _project(project: Project) -> PublicProject:
     study = project.case_study
     return PublicProject(
@@ -576,7 +591,9 @@ def _project(project: Project) -> PublicProject:
         started_on=project.started_on,
         ended_on=project.ended_on,
         technologies=[technology.name for technology in project.technologies],
-        case_study=PublicCaseStudy(role=study.role, body=study.body) if study else None,
+        case_study=PublicCaseStudy(role=study.role, body=_case_study_body(study))
+        if study
+        else None,
     )
 
 
