@@ -23,6 +23,10 @@ ignoredOptionalDependencies:
 # API, which is unchanged. Remove it once drizzle-kit no longer depends on @esbuild-kit.
 overrides:
   "@esbuild-kit/core-utils>esbuild": ^0.25.12
+  # @opencode-ai/sdk (promptfoo's, development only; 1.19.6 is its latest release) pins cross-spawn
+  # exactly to 7.0.6, affected by CVE-2026-137199 (fixed in 7.1.0). Every other dependent accepts
+  # ^7.0.6 and is locked to the fixed release. Remove it once @opencode-ai/sdk allows ^7.1.0.
+  "@opencode-ai/sdk>cross-spawn": ^7.1.0
 
 # One version of each shared tool for the whole workspace. Packages refer to it with `catalog:`.
 catalog:
