@@ -9,16 +9,16 @@ FROM python:3.13.18-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d
 # BEGIN debian-package-fixes (identical in every Dockerfile; scripts/checks/image-debian-packages.test.mjs)
 # Debian packages upgraded past the base image to at least the version that fixes a finding, from
 # the suites the base already lists: zlib1g from trixie-security (its floor version is also in
-# trixie main), libc6 and libc-bin from trixie (a point release). The floors are minimums, not pins:
-# apt installs the newest version those suites offer, so a Debian point release cannot break the
-# build, and the build fails if the newest version the suites offer for a package is below its
-# floor. Dependabot does not see these floors. Remove a package from the list, and its entry in
-# scripts/release/image-scan-exceptions.json, when the base image already has its floor (the build
-# fails here as soon as it does, so the step cannot rot); remove the whole block when none is left
-# (docs/release-workflow.md, "Image scan"). Only the listed packages change; the apt lists are
-# removed in the same layer.
+# trixie main), libzstd1 from trixie-security, libc6 and libc-bin from trixie (a point release). The
+# floors are minimums, not pins: apt installs the newest version those suites offer, so a Debian
+# point release cannot break the build, and the build fails if the newest version the suites offer
+# for a package is below its floor. Dependabot does not see these floors. Remove a package from the
+# list, and its entry in scripts/release/image-scan-exceptions.json, when the base image already has
+# its floor (the build fails here as soon as it does, so the step cannot rot); remove the whole
+# block when none is left (docs/release-workflow.md, "Image scan"). Only the listed packages change;
+# the apt lists are removed in the same layer.
 RUN set -eu; export DEBIAN_FRONTEND=noninteractive; \
-  floors="zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 libc6=2.41-12+deb13u5 libc-bin=2.41-12+deb13u5"; \
+  floors="zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 libzstd1=1.5.7+dfsg-1+deb13u1 libc6=2.41-12+deb13u5 libc-bin=2.41-12+deb13u5"; \
   covered=""; needed=""; \
   for floor in $floors; do \
     package="${floor%%=*}"; \
