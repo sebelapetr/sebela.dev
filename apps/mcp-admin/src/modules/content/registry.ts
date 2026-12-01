@@ -11,6 +11,8 @@
  */
 import type { ApiRoute } from "@sebela/api-client";
 import {
+  contentBlocksMaxCount,
+  contentBlocksMaxLength,
   CaseStudyCreateSchema,
   CaseStudyUpdateSchema,
   CurrentFocusCreateSchema,
@@ -175,20 +177,23 @@ const media = (field: string, what: string): Relationship => ({
   target: "media",
   rule: `The UUID of existing media to use as ${what}, or null to remove it. A new photo, logo or PDF is stored first by the owner with the API's command \`pnpm --silent --filter @sebela/api media upload <file>\`, which prints its media ID; use only a media ID the owner returned or a successful upload gave.`,
 });
-/** The media of a case study's figures, shown where the body reads `![](figure:<key>)`. */
-const figureMedia: readonly Relationship[] = [
+/** The media a case study's figure blocks show. */
+const figureBlockMedia: readonly Relationship[] = [
   {
-    field: "figures",
+    field: "blocks",
     target: "media",
-    rule: "Each figure's `imageId` is the UUID of an existing uploaded image (PNG, JPEG or WebP); its `imageDarkId` is another one shown instead in the dark theme, or null to show `imageId` in both. A new image is stored first by the owner with `pnpm --silent --filter @sebela/api media upload <file> --alt <text>`, which prints its media ID; use only a media ID the owner returned or a successful upload gave. Missing media or a PDF is refused on `figures.<n>.imageId` or `figures.<n>.imageDarkId`.",
+    rule: "A `figure` block's `props.imageId` is the UUID of an existing uploaded image (PNG, JPEG or WebP); its `props.imageDarkId` is another one shown instead in the dark theme, or null to show `imageId` in both. A new image is stored first by the owner with `pnpm --silent --filter @sebela/api media upload <file> --alt <text>`, which prints its media ID; use only a media ID the owner returned or a successful upload gave. Missing media or a PDF is refused on `blocks.<n>.props.imageId` or `blocks.<n>.props.imageDarkId`.",
   },
 ];
 /** The shared order of the homepage's Selected work. */
 const homepageOrderNote =
   "`homepagePosition` orders the homepage's Selected work, shared by selected projects and explorations: ascending, records without one last; at equal positions projects come before explorations. It does not change any other listing.";
-/** How a case-study body shows its figures and tables; the same for projects and explorations. */
-const caseStudyBodyNote =
-  "The body is Markdown with GFM tables. It shows a figure on a line of its own as `![](figure:<key>)`, naming the `key` of one of `figures`; every such reference must name a figure or the write is refused on `body`. Images from anywhere else and raw HTML are never shown. `figures` carries each figure's `key`, `imageId`, optional `imageDarkId`, required `alt` text and `caption`; a sent list replaces every figure, an omitted one keeps them.";
+/** How a case study is composed of blocks; the same for projects and explorations. */
+const caseStudyBlockNotes: readonly string[] = [
+  `The narrative is \`blocks\`: an ordered list of one to ${String(contentBlocksMaxCount)} blocks, each \`{ "type", "props" }\`, at most ${String(contentBlocksMaxLength)} characters as JSON. A sent list replaces every block; an omitted one keeps them. An unknown type, an unknown or missing prop, raw HTML, a script or an address is refused on \`blocks.<n>...\`. The JSON Schema above gives every prop.`,
+  "Block types: `markdown` (`text`: GitHub-flavoured Markdown; HTML shows as text; no images), `figure` (`imageId`, `imageDarkId`, `alt`, `caption`: an uploaded image), `diagram` (`source`: Mermaid starting with its type such as `flowchart LR`, without directives, `click`, node metadata, addresses or HTML; `description`: the text alternative; `caption`), `metrics` (`title`, `items` of `label`, `value`, `note`: one to eight headline figures), `pipeline` (`title`, `steps` of `label`, `description`: two to twelve ordered steps), `architecture` (`title`, `nodes` of `id`, `label`, `layer` 0-5, `description`; `edges` of `from`, `to`, `label` naming node ids), `chart` (`title`, `kind` `bar` or `line`, `xAxis` `label` and `categories`, `yAxis` `label` and `unit`, `series` of `name` and one `values` entry per category; `caption`), `comparison` (`title`, `columns` two to six headings, `rows` of `label` and one `cells` entry per column; `caption`), `callout` (`tone` `note`, `insight` or `warning`; `title`; `text` Markdown), `code` (`language`, `code` exactly as written, `caption`). Optional texts take null.",
+  'Example: `[{ "type": "markdown", "props": { "text": "## Context\\n\\nA fictional dispatcher." } }, { "type": "metrics", "props": { "title": null, "items": [{ "label": "Late deliveries", "value": "-38 %", "note": "after a month" }] } }, { "type": "callout", "props": { "tone": "insight", "title": null, "text": "Small loops beat big plans." } }]`.',
+];
 const slugsOf = (field: string, target: Entity): Relationship => ({
   field,
   target,
@@ -331,8 +336,8 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     },
     update: { route: "/v1/projects/{slug}/case-study", schema: CaseStudyUpdateSchema },
     delete: "/v1/projects/{slug}/case-study",
-    relationships: figureMedia,
-    notes: ["Give the project's slug as `id`, also when creating.", caseStudyBodyNote],
+    relationships: figureBlockMedia,
+    notes: ["Give the project's slug as `id`, also when creating.", ...caseStudyBlockNotes],
   },
   collection(
     "testimonial",
@@ -376,8 +381,8 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     },
     update: { route: "/v1/explorations/{slug}/case-study", schema: CaseStudyUpdateSchema },
     delete: "/v1/explorations/{slug}/case-study",
-    relationships: figureMedia,
-    notes: ["Give the exploration's slug as `id`, also when creating.", caseStudyBodyNote],
+    relationships: figureBlockMedia,
+    notes: ["Give the exploration's slug as `id`, also when creating.", ...caseStudyBlockNotes],
   },
   collection(
     "service",
