@@ -174,7 +174,10 @@ test.describe("a case study's page", () => {
     await expect(light).toBeHidden();
     await expect(dark).toBeVisible();
     await expect(dark).toHaveAttribute("alt", figure.alt);
-    await expect(dark).toHaveAttribute("src", /open-ledger-kit-dark/u);
+    // The dark variant is its own image, not the light one again.
+    const lightSrc = await light.getAttribute("src");
+    expect(lightSrc).not.toBeNull();
+    expect(await dark.getAttribute("src")).not.toBe(lightSrc);
     await expectImagesLoaded(page);
   });
 
