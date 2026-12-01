@@ -1,15 +1,11 @@
 import type { Exploration, ExplorationStatus } from "@sebela/api-client";
 
-import { anchorId, explorationStatusText } from "../../_shared";
+import { anchorId, caseStudyHref, explorationStatusText } from "../../_shared";
 
-/** An exploration's case study: the person's own role and the long-form account. */
+/** An exploration's case study, which has its own page. */
 export interface ExplorationCaseStudyRow {
-  /** The stable anchor of the case study, `exploration-<slug>--case-study`. */
-  readonly anchor: string;
-  /** Plain text: the person's own contribution, for example `Sole engineer`. */
-  readonly role: string;
-  /** Markdown: the long-form account. */
-  readonly body: string;
+  /** The case study's own page, `/case-studies/explorations/<slug>`. */
+  readonly href: string;
 }
 
 /** One exploration as the independent R&D block shows it. */
@@ -52,11 +48,7 @@ export function toExplorationRows(explorations: readonly Exploration[]): Explora
       caseStudy:
         exploration.caseStudy === null
           ? null
-          : {
-              anchor: anchorId({ kind: "exploration-case-study", exploration: exploration.slug }),
-              role: exploration.caseStudy.role,
-              body: exploration.caseStudy.body,
-            },
+          : { href: caseStudyHref({ kind: "exploration", slug: exploration.slug }) },
     };
   });
 }

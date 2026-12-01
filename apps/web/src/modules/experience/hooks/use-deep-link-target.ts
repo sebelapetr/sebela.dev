@@ -8,7 +8,9 @@ import {
   deepLinkScrollBehavior,
   inPageHash,
   resolveDeepLink,
+  resolveMovedLink,
   type DeepLinkIndex,
+  type MovedLinks,
   type DeepLinkTrigger,
 } from "../stores/deep-link";
 
@@ -22,10 +24,13 @@ import {
  * over from the browser, which would otherwise jump before the hash changes: the hash goes into
  * the address as a new history entry, as the browser would add it. A hash that names nothing on
  * the page does nothing: the page stays as it is and no unrelated detail opens, and the browser
- * handles links to it (the skip link among them) as usual.
+ * handles links to it (the skip link among them) as usual. A hash that names a case study's old
+ * anchor (`moved`) replaces the address with the case study's own page, so the old link keeps
+ * working and the browser's back does not return to it.
  */
 export function useDeepLinkTarget(
   index: DeepLinkIndex,
+  moved: MovedLinks,
   open: (anchors: readonly string[]) => void,
 ): void {
   // Bumped for every followed link, so the same anchor twice still scrolls twice.
@@ -34,12 +39,16 @@ export function useDeepLinkTarget(
     readonly behavior: "instant" | "smooth";
   } | null>(null);
 
-  // An effect event reads the latest `index` and `open` without being a dependency: a new index
+  // An effect event reads the latest `index`, `moved` and `open` without being a dependency: a new index
   // (for example after the server re-renders the page) must not follow the current hash again and
   // pull the reader back to it; only a load, a hash change, back and forward or a click do.
   const follow = useEffectEvent((trigger: DeepLinkTrigger) => {
     const link = resolveDeepLink(window.location.hash, index);
-    if (link === null) return;
+    if (link === null) {
+      const page = resolveMovedLink(window.location.hash, moved);
+      if (page !== null) window.location.replace(page);
+      return;
+    }
     open(link.open);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setTarget({ anchor: link.anchor, behavior: deepLinkScrollBehavior(trigger, reducedMotion) });
