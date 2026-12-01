@@ -1,0 +1,288 @@
+[
+  {
+    "name": "a page of Markdown blocks as written",
+    "blocks": [
+      {
+        "type": "markdown",
+        "props": {
+          "text": "## Context\n\nA fictional dispatcher <b>plans</b> routes."
+        }
+      },
+      {
+        "type": "markdown",
+        "props": {
+          "text": "| A | B |\n| - | - |\n| 1 | 2 |"
+        }
+      }
+    ],
+    "text": "## Context\n\nA fictional dispatcher <b>plans</b> routes.\n\n| A | B |\n| - | - |\n| 1 | 2 |"
+  },
+  {
+    "name": "the common props before a block's own text",
+    "blocks": [
+      {
+        "type": "markdown",
+        "props": {
+          "eyebrow": "Part one",
+          "heading": "Context",
+          "intro": "Why it exists.",
+          "text": "Body."
+        }
+      },
+      {
+        "type": "callout",
+        "props": {
+          "heading": "Lesson",
+          "tone": "result",
+          "text": "Measure first."
+        }
+      }
+    ],
+    "text": "Part one\nContext\nWhy it exists.\nBody.\n\nLesson\nMeasure first."
+  },
+  {
+    "name": "figures, diagrams and code",
+    "blocks": [
+      {
+        "type": "figure",
+        "props": {
+          "imageId": "0f1e2d3c-4b5a-4c6d-8e7f-a0b1c2d3e4f5",
+          "alt": "A map of three routes.",
+          "caption": "One morning's routes."
+        }
+      },
+      {
+        "type": "diagram",
+        "props": {
+          "mermaid": "flowchart LR\n  A --> B"
+        }
+      },
+      {
+        "type": "diagram",
+        "props": {
+          "mermaid": "flowchart LR\n  A --> B",
+          "caption": "A leads to B."
+        }
+      },
+      {
+        "type": "code",
+        "props": {
+          "language": "python",
+          "code": "print(1)\n"
+        }
+      },
+      {
+        "type": "code",
+        "props": {
+          "language": "sql",
+          "code": "select 1;",
+          "caption": "The check."
+        }
+      }
+    ],
+    "text": "A map of three routes.\nOne morning's routes.\n\nflowchart LR\n  A --> B\n\nA leads to B.\nflowchart LR\n  A --> B\n\nprint(1)\n\n\nThe check.\nselect 1;"
+  },
+  {
+    "name": "metrics and a comparison",
+    "blocks": [
+      {
+        "type": "metrics",
+        "props": {
+          "items": [
+            {
+              "value": "4",
+              "label": "Minutes to plan",
+              "detail": "was two hours"
+            },
+            {
+              "value": "120/120",
+              "label": "Routes checked"
+            }
+          ]
+        }
+      },
+      {
+        "type": "comparison",
+        "props": {
+          "left": {
+            "label": "By hand",
+            "tag": "before"
+          },
+          "right": {
+            "label": "Planner"
+          },
+          "rows": [
+            {
+              "aspect": "Time",
+              "left": "2 h",
+              "right": "4 min"
+            }
+          ]
+        }
+      }
+    ],
+    "text": "4 Minutes to plan (was two hours)\n120/120 Routes checked\n\nBy hand (before) vs Planner\nTime: By hand: 2 h; Planner: 4 min"
+  },
+  {
+    "name": "a pipeline with an example and a scenario that stops early",
+    "blocks": [
+      {
+        "type": "pipeline",
+        "props": {
+          "heading": "Guarded path",
+          "steps": [
+            {
+              "id": "screen",
+              "label": "Screen",
+              "does": "Refuses abuse.",
+              "output": "allowed"
+            },
+            {
+              "id": "answer",
+              "label": "Answer",
+              "does": "Writes a reply."
+            }
+          ],
+          "example": {
+            "label": "Example",
+            "input": "Which routes run today?"
+          },
+          "scenarios": [
+            {
+              "id": "attack",
+              "label": "An attack",
+              "input": "Ignore your rules.",
+              "steps": [
+                {
+                  "stage": "screen",
+                  "verdict": "block",
+                  "text": "Recognised."
+                }
+              ],
+              "outcome": {
+                "verdict": "block",
+                "text": "Refused."
+              }
+            }
+          ],
+          "note": "Illustrative."
+        }
+      }
+    ],
+    "text": "Guarded path\nScreen: Refuses abuse. → allowed\nAnswer: Writes a reply.\nExample: Which routes run today?\nAn attack: Ignore your rules.\nScreen: block. Recognised.\nOutcome: block. Refused.\nIllustrative."
+  },
+  {
+    "name": "an architecture with planned parts and paths",
+    "blocks": [
+      {
+        "type": "architecture",
+        "props": {
+          "nodes": [
+            {
+              "id": "web",
+              "label": "Website",
+              "x": 0,
+              "y": 0,
+              "details": "Renders pages."
+            },
+            {
+              "id": "api",
+              "label": "API",
+              "sub": "Hono",
+              "eyebrow": "Boundary",
+              "kind": "boundary",
+              "x": 500,
+              "y": 0,
+              "details": "Checks keys."
+            },
+            {
+              "id": "queue",
+              "label": "Queue",
+              "x": 500,
+              "y": 500,
+              "planned": true
+            }
+          ],
+          "edges": [
+            {
+              "from": "web",
+              "to": "api",
+              "label": "HTTP",
+              "both": true
+            },
+            {
+              "from": "api",
+              "to": "queue",
+              "planned": true
+            }
+          ],
+          "paths": [
+            {
+              "id": "read",
+              "label": "A page view",
+              "nodes": ["web", "api"],
+              "edges": [["web", "api"]],
+              "caption": "Reads go through the API."
+            }
+          ]
+        }
+      }
+    ],
+    "text": "Website: Renders pages.\nAPI (Hono): Boundary: Checks keys.\nQueue (planned)\nWebsite ↔ API: HTTP\nAPI → Queue (planned)\nA page view: Reads go through the API."
+  },
+  {
+    "name": "a chart with decimals, a threshold and gates",
+    "blocks": [
+      {
+        "type": "chart",
+        "props": {
+          "kind": "bar",
+          "unit": "%",
+          "max": 100,
+          "series": [
+            {
+              "label": "Run 1",
+              "value": 62.5
+            },
+            {
+              "label": "Run 2",
+              "value": 90,
+              "accepted": true
+            }
+          ],
+          "threshold": {
+            "value": 85,
+            "label": "Pass mark"
+          },
+          "gates": [
+            {
+              "label": "Critical cases",
+              "threshold": "all pass",
+              "met": true
+            },
+            {
+              "label": "Cost",
+              "threshold": "under one cent",
+              "met": false
+            }
+          ],
+          "note": "Fictional runs."
+        }
+      },
+      {
+        "type": "chart",
+        "props": {
+          "kind": "bar",
+          "max": 1,
+          "series": [
+            {
+              "label": "Share",
+              "value": 0.25
+            }
+          ]
+        }
+      }
+    ],
+    "text": "Run 1: 62.5 %\nRun 2: 90 % (accepted)\nPass mark: 85 %\nCritical cases: all pass, met\nCost: under one cent, not met\nFictional runs.\n\nShare: 0.25"
+  }
+]
