@@ -13,6 +13,7 @@ const PROFILE: HomepageProfile = {
   experiences: [],
   projects: [],
   technologies: [],
+  engineeringFocus: [],
   currentFocus: [],
   explorations: [],
   currentLearning: [],

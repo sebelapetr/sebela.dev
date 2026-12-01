@@ -5,9 +5,11 @@ import type {
   Exploration,
   Person,
   Technology,
+  Topic,
 } from "@sebela/api-client";
 
 import { readCvPdf, type CvPdf } from "./cv-pdf";
+import { engineeringFocusOf } from "./engineering-focus";
 import { readImage, type ImageMedia, type ReadInit } from "./image";
 
 /** The content of the experience page, all of it from the API. */
@@ -24,6 +26,8 @@ export interface ExperienceContent {
   readonly technologies: readonly Technology[];
   /** The education records in the API's order: by position, then slug. */
   readonly education: readonly Education[];
+  /** The topics in the engineering focus, in the API's order: by position, then slug. */
+  readonly engineeringFocus: readonly Topic[];
   /**
    * The organizations' logos and their dark-theme variants that can be shown, by media id
    * (`organization.logoId`, `organization.logoDarkId`; a variant is read only beside a logo). A
@@ -81,10 +85,11 @@ async function readImages(
 
 /**
  * Reads the experience page's content from the API's public routes: the person, the experiences,
- * the explorations, the technologies and the education, then each organization's logo (and its
+ * the explorations, the technologies, the education and the topics (kept are those in the
+ * engineering focus), then each organization's logo (and its
  * dark-theme variant), each
  * testimonial author's photo and the CV PDF once, uncached and limited in time. A person that does not exist
- * makes the page missing; a failed read of any of the five lists or of the person makes the whole
+ * makes the page missing; a failed read of any of the six lists or of the person makes the whole
  * content unavailable (never a page with a section silently left out), while a logo, photo or PDF
  * that cannot be read, shown or offered is only left out.
  */
@@ -100,15 +105,23 @@ export async function loadExperience(
   let explorations: readonly Exploration[];
   let technologies: readonly Technology[];
   let education: readonly Education[];
+  let topics: readonly Topic[];
   try {
-    const [personRead, experiencesRead, explorationsRead, technologiesRead, educationRead] =
-      await Promise.all([
-        client.GET("/v1/person", init()),
-        client.GET("/v1/experiences", init()),
-        client.GET("/v1/explorations", init()),
-        client.GET("/v1/technologies", init()),
-        client.GET("/v1/education", init()),
-      ]);
+    const [
+      personRead,
+      experiencesRead,
+      explorationsRead,
+      technologiesRead,
+      educationRead,
+      topicsRead,
+    ] = await Promise.all([
+      client.GET("/v1/person", init()),
+      client.GET("/v1/experiences", init()),
+      client.GET("/v1/explorations", init()),
+      client.GET("/v1/technologies", init()),
+      client.GET("/v1/education", init()),
+      client.GET("/v1/topics", init()),
+    ]);
     if (personRead.data === undefined) {
       return personRead.response.status === 404 ? { status: "missing" } : { status: "unavailable" };
     }
@@ -116,7 +129,8 @@ export async function loadExperience(
       experiencesRead.data === undefined ||
       explorationsRead.data === undefined ||
       technologiesRead.data === undefined ||
-      educationRead.data === undefined
+      educationRead.data === undefined ||
+      topicsRead.data === undefined
     ) {
       return { status: "unavailable" };
     }
@@ -125,6 +139,7 @@ export async function loadExperience(
     explorations = explorationsRead.data;
     technologies = technologiesRead.data;
     education = educationRead.data;
+    topics = topicsRead.data;
   } catch {
     return { status: "unavailable" };
   }
@@ -152,6 +167,7 @@ export async function loadExperience(
       explorations,
       technologies,
       education,
+      engineeringFocus: engineeringFocusOf(topics),
       logos,
       authorPhotos,
       cvPdf,
