@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import {
   ContentBlockSchema,
@@ -720,5 +721,32 @@ describe("contentBlocksText", () => {
     ]) {
       expect(text).toContain(visible);
     }
+  });
+});
+
+describe("the published schema of the content blocks", () => {
+  it("has no boolean subschema", () => {
+    // The generated Python content client reads the OpenAPI document with a generator that accepts
+    // only object schemas; a tuple such as a path's `[from, to]` would publish `items: false`.
+    const booleanSchemas: string[] = [];
+    const walk = (node: unknown, at: string): void => {
+      if (Array.isArray(node)) {
+        node.forEach((entry, index) => {
+          walk(entry, `${at}/${String(index)}`);
+        });
+      } else if (node !== null && typeof node === "object") {
+        for (const [key, value] of Object.entries(node)) {
+          if (
+            ["items", "additionalItems", "contains", "not"].includes(key) &&
+            typeof value === "boolean"
+          ) {
+            booleanSchemas.push(`${at}/${key}`);
+          }
+          walk(value, `${at}/${key}`);
+        }
+      }
+    };
+    walk(z.toJSONSchema(ContentBlocksSchema), "#");
+    expect(booleanSchemas).toEqual([]);
   });
 });
