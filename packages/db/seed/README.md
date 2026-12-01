@@ -31,7 +31,7 @@ file in the folder is refused, so a misspelt name does not silently load nothing
 | ------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------- |
 | `person.json`                   | one object: the person                                               | the single person                                 |
 | `technologies.json`             | an array of technologies                                             | `slug`                                            |
-| `topics.json`                   | an array of topics                                                   | `slug`                                            |
+| `topics.json`                   | an array of topics, each with an optional `group`                    | `slug`                                            |
 | `organizations.json`            | an array of organizations                                            | `slug`                                            |
 | `experiences.json`              | an array of experiences                                              | `slug`                                            |
 | `projects.json`                 | an array of projects, each with an optional `caseStudy`              | `slug`; the case study by its project             |
