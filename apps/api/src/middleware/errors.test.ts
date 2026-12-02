@@ -203,4 +203,6 @@ const emptyOptional = {
   servicesIntro: null,
   collaborationSteps: [],
   servicesNote: null,
+  experienceSummary: null,
+  assistantEvidence: null,
 };

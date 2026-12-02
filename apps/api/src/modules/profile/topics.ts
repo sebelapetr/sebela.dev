@@ -26,7 +26,8 @@ export function topicRoutes(profile: ProfileService): RouteDefinition[] {
       summary: "List the topics",
       description:
         "Ordered by position and slug. Topics in the `engineering_focus` group form the " +
-        "profile's Engineering focus.",
+        "profile's software engineering focus, those in `ai_engineering_focus` its AI " +
+        "engineering focus.",
       response: {
         status: 200,
         description: "Every topic, in catalog order.",
