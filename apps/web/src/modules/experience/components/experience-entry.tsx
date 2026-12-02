@@ -1,8 +1,7 @@
 import { TimelineContent, TimelineTrigger } from "@sebela/ui/components/timeline";
 
-import { ProseMarkdown } from "../../_shared";
+import { ProseMarkdown, TestimonialFigure } from "../../_shared";
 import type { TimelineEntry } from "../data/timeline";
-import { AuthorPhoto } from "./author-photo";
 import { ExperienceItem } from "./disclosures";
 import { OrganizationLogo } from "./organization-logo";
 import { ProjectList } from "./project-list";
@@ -13,7 +12,7 @@ import { ProjectList } from "./project-list";
  * when it has them; opening it shows the
  * summary, the responsibilities, the technologies, the projects delivered within it with their
  * case studies, and the testimonials that belong to this experience, each with its author's photo
- * beside the quote when it has one. Current experiences are open at first; a link to the experience
+ * beside the quote when it has one and a translated quote's original one click away. Current experiences are open at first; a link to the experience
  * or anything inside it opens it.
  */
 export function ExperienceEntry({ entry }: { readonly entry: TimelineEntry }) {
@@ -80,22 +79,7 @@ export function ExperienceEntry({ entry }: { readonly entry: TimelineEntry }) {
             </p>
           )}
           {entry.testimonials.map((testimonial) => (
-            <figure
-              key={testimonial.slug}
-              className="flex flex-col gap-2 border-l-2 border-foreground pl-4"
-            >
-              <div className="flex items-start gap-4">
-                <blockquote className="min-w-0 flex-1 text-foreground italic">
-                  <p>“{testimonial.quote}”</p>
-                </blockquote>
-                {testimonial.authorPhoto === null ? null : (
-                  <AuthorPhoto photo={testimonial.authorPhoto} />
-                )}
-              </div>
-              <figcaption className="text-sm text-muted-foreground">
-                {testimonial.authorName}, {testimonial.authorRole}
-              </figcaption>
-            </figure>
+            <TestimonialFigure key={testimonial.slug} variant="entry" testimonial={testimonial} />
           ))}
         </div>
       </TimelineContent>

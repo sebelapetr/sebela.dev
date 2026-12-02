@@ -86,8 +86,9 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
  * Reads the homepage's content from the API's public routes: the person, the experiences (with
- * their projects), the technologies, the topics (kept are those in the engineering focus), the current focus, the explorations, the services, the AI Roadmap's current learning and, if the
- * person has them, its photo and its CV PDF. Every request is uncached and limited in time. A photo
+ * their projects and testimonials), the technologies, the topics (kept are those in the engineering focus), the current focus, the explorations, the services, the AI Roadmap's current learning and, if the
+ * person has them, its photo and its CV PDF, and the photo of the author of the testimonial selected
+ * for the homepage. Every request is uncached and limited in time. A photo
  * or PDF that cannot be shown or offered leaves the profile without one; a person or a list that
  * cannot be read makes the whole content unavailable, so a failed read never looks like a section
  * with nothing to show.
@@ -135,11 +136,16 @@ export async function loadHomepage(
       return { status: "unavailable" };
     }
 
-    const [photo, cvPdf] = await Promise.all([
+    const selected = selectedTestimonialOf(experiences.data);
+    const authorPhotoId = selected?.testimonial.authorPhotoId ?? null;
+    const [photo, cvPdf, authorPhoto] = await Promise.all([
       person.photoId === null
         ? null
         : readImage(client, person.photoId, init(), options.mediaBaseUrl),
       person.cvPdfId === null ? null : readCvPdf(client, person.cvPdfId, init()),
+      authorPhotoId === null
+        ? null
+        : readImage(client, authorPhotoId, init(), options.mediaBaseUrl),
     ]);
     return {
       status: "ready",
@@ -159,10 +165,28 @@ export async function loadHomepage(
         services: services.data,
         currentLearning: currentLearning.data.areas,
         cvPdf,
-        selectedTestimonial: null,
+        selectedTestimonial: selected === null ? null : { ...selected, authorPhoto },
       },
     };
   } catch {
     return { status: "unavailable" };
   }
+}
+
+/**
+ * The testimonial selected for the homepage, with the start of the experience it belongs to. The
+ * API keeps at most one selected; a testimonial embedded beside another experience is not taken.
+ */
+function selectedTestimonialOf(
+  experiences: readonly Experience[],
+): Omit<SelectedTestimonial, "authorPhoto"> | null {
+  for (const experience of experiences) {
+    const testimonial = experience.testimonials.find(
+      (candidate) => candidate.selectedForHomepage && candidate.experience === experience.slug,
+    );
+    if (testimonial !== undefined) {
+      return { testimonial, experienceStartedOn: experience.startedOn };
+    }
+  }
+  return null;
 }

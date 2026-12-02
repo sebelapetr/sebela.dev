@@ -1,6 +1,6 @@
 import type { ImageMedia, SelectedTestimonial } from "../../profile";
 
-import type { TestimonialQuote } from "../../_shared";
+import { testimonialQuote, type TestimonialQuote } from "../../_shared";
 
 /** The testimonial the homepage shows between Experience and Services. */
 export interface HomepageTestimonial {
@@ -18,5 +18,14 @@ export interface HomepageTestimonial {
 export function toHomepageTestimonial(
   selected: SelectedTestimonial | null,
 ): HomepageTestimonial | null {
-  throw new Error("not implemented", { cause: selected });
+  if (selected === null) return null;
+  const { testimonial, experienceStartedOn, authorPhoto } = selected;
+  return {
+    slug: testimonial.slug,
+    quote: testimonialQuote(testimonial),
+    authorName: testimonial.authorName,
+    authorRole: testimonial.authorRole,
+    authorPhoto,
+    clientSince: experienceStartedOn.slice(0, 4),
+  };
 }

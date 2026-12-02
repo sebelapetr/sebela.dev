@@ -26,10 +26,24 @@ export interface TestimonialQuote {
 export function testimonialQuote(
   testimonial: Pick<Testimonial, "quote" | "quoteLanguage" | "translation">,
 ): TestimonialQuote {
-  throw new Error("not implemented", { cause: testimonial });
+  const { quote, quoteLanguage, translation } = testimonial;
+  // The API refuses a translation of an English quote; one left behind is never shown as one.
+  if (quoteLanguage === "en" || translation === null || translation.trim() === "") {
+    return { text: quote, lang: quoteLanguage, original: null };
+  }
+  return {
+    text: translation,
+    lang: "en",
+    original: { text: quote, lang: quoteLanguage, languageName: languageName(quoteLanguage) },
+  };
 }
 
 /** A language's English name, for example `Czech` for `cs`; the code itself when it has none. */
 export function languageName(code: string): string {
-  throw new Error("not implemented", { cause: code });
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+  } catch {
+    // Not a well-formed language code: the code itself rather than nothing.
+    return code;
+  }
 }
