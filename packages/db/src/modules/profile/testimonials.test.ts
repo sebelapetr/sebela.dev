@@ -21,7 +21,21 @@ const kindWords: TestimonialInput = {
   authorName: "Dana Placeholder",
   authorRole: "Head of Operations",
   position: 1,
+  quoteLanguage: "en",
+  translation: null,
+  selectedForHomepage: false,
 };
+
+/** A fictional Czech quote with its approved English translation, chosen for the homepage. */
+const translated = (slug: string, overrides: Partial<TestimonialInput> = {}): TestimonialInput => ({
+  ...kindWords,
+  slug,
+  quote: "Fiktivní fakturace teď běží sama a já mám čas na zákazníky.",
+  quoteLanguage: "cs",
+  translation: "Our fictional invoicing now runs itself, and I have time for customers.",
+  selectedForHomepage: true,
+  ...overrides,
+});
 
 const testimonial = (
   slug: string,
@@ -189,6 +203,46 @@ describe("testimonial persistence", () => {
     expect(await count("testimonials")).toBe(1);
   });
 
+  it("keeps the original quote, its language and the approved translation", async () => {
+    const created = await profile.createTestimonial(translated("jana"));
+
+    expect(created).toMatchObject({ ok: true, testimonial: translated("jana") });
+    await expect(profile.findTestimonial("jana")).resolves.toMatchObject(translated("jana"));
+  });
+
+  it("refuses a translation of an English quote and writes nothing", async () => {
+    await expect(
+      profile.createTestimonial(translated("jana", { quoteLanguage: "en" })),
+    ).resolves.toEqual({ ok: false, reason: "english_translation" });
+    expect(await count("testimonials")).toBe(0);
+  });
+
+  it("refuses a second testimonial for the homepage, naming the selected one", async () => {
+    await profile.createTestimonial(translated("jana"));
+
+    await expect(
+      profile.createTestimonial(
+        testimonial("pat", "acme-founder", 0, { selectedForHomepage: true }),
+      ),
+    ).resolves.toEqual({ ok: false, reason: "homepage_taken", selected: "jana" });
+    expect(await count("testimonials")).toBe(1);
+  });
+
+  it("selects only one testimonial for the homepage, also for concurrent creates", async () => {
+    const results = await Promise.all(
+      ["ana", "kim", "lee", "pat"].map((slug) => profile.createTestimonial(translated(slug))),
+    );
+
+    const written = results.filter((result) => result.ok);
+    expect(written).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toEqual(
+      Array.from({ length: 3 }, (): unknown =>
+        expect.objectContaining({ reason: "homepage_taken" }),
+      ),
+    );
+    expect(await count("testimonials")).toBe(1);
+  });
+
   describe("updates", () => {
     it("changes given fields, keeps the slug, id and createdAt and advances updatedAt", async () => {
       const created = await profile.createTestimonial(kindWords);
@@ -240,6 +294,45 @@ describe("testimonial persistence", () => {
       await profile.updateTestimonial("kim", { position: 3 });
 
       await expect(testimonialSlugsOf("northwind-lead")).resolves.toEqual(["pat", "kim"]);
+    });
+
+    it("selects another testimonial only once the first is unselected", async () => {
+      await profile.createTestimonial(translated("jana"));
+      await profile.createTestimonial(kindWords);
+
+      await expect(
+        profile.updateTestimonial("dana-on-routing", { selectedForHomepage: true }),
+      ).resolves.toEqual({ ok: false, reason: "homepage_taken", selected: "jana" });
+      await expect(profile.findTestimonial("dana-on-routing")).resolves.toMatchObject({
+        selectedForHomepage: false,
+      });
+      // Saving the selected one again is not a second selection.
+      await expect(
+        profile.updateTestimonial("jana", { selectedForHomepage: true, position: 4 }),
+      ).resolves.toMatchObject({ ok: true });
+
+      await profile.updateTestimonial("jana", { selectedForHomepage: false });
+      await expect(
+        profile.updateTestimonial("dana-on-routing", { selectedForHomepage: true }),
+      ).resolves.toMatchObject({ ok: true, testimonial: { selectedForHomepage: true } });
+    });
+
+    it("refuses English as the language of a translated quote and changes nothing", async () => {
+      const created = await profile.createTestimonial(translated("jana"));
+      if (!created.ok) throw new Error("expected a testimonial");
+
+      await expect(profile.updateTestimonial("jana", { quoteLanguage: "en" })).resolves.toEqual({
+        ok: false,
+        reason: "english_translation",
+      });
+      await expect(profile.findTestimonial("jana")).resolves.toEqual(created.testimonial);
+      // Clearing the translation in the same write makes the quote English.
+      await expect(
+        profile.updateTestimonial("jana", { quoteLanguage: "en", translation: null }),
+      ).resolves.toMatchObject({
+        ok: true,
+        testimonial: { quoteLanguage: "en", translation: null },
+      });
     });
 
     it("updates nothing for an unknown slug", async () => {

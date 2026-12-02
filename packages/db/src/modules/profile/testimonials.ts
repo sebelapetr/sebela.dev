@@ -20,6 +20,9 @@ const testimonialColumns = {
   authorRole: testimonials.authorRole,
   position: testimonials.position,
   authorPhotoId: testimonials.authorPhotoId,
+  quoteLanguage: testimonials.quoteLanguage,
+  translation: testimonials.translation,
+  selectedForHomepage: testimonials.selectedForHomepage,
   createdAt: testimonials.createdAt,
   updatedAt: testimonials.updatedAt,
 };

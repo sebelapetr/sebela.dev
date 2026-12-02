@@ -418,6 +418,9 @@ describe("media persistence", () => {
       authorName: "Dana Placeholder",
       authorRole: "Head of Operations",
       position: 0,
+      quoteLanguage: "en",
+      translation: null,
+      selectedForHomepage: false,
     };
 
     beforeEach(async () => {

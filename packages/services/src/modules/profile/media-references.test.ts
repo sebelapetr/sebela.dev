@@ -77,6 +77,9 @@ const testimonial: TestimonialCreate = {
   authorRole: "Head of Operations",
   position: 0,
   authorPhotoId: null,
+  quoteLanguage: "en",
+  translation: null,
+  selectedForHomepage: false,
 };
 
 async function refusal(operation: Promise<unknown>): Promise<DomainError> {
