@@ -397,7 +397,9 @@ async def test_an_oversized_list_result_is_rejected_not_truncated() -> None:
 
 
 async def test_results_beyond_the_total_context_allowance_are_withheld() -> None:
-    big = "word " * 1_600  # 8000 bytes, so about 4000 tokens per list
+    # About 3500 tokens per list: two lists fit the tool context allowance and, with the chat
+    # prompt, the main stage's input cap; the third exceeds the tool context allowance.
+    big = "word " * 1_375
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
@@ -613,11 +615,13 @@ async def test_the_profile_carries_the_engineering_focus_topics_when_some_are_ma
         [tools("get_profile"), draft("Ilsa works on retrieval and evaluation.")],
         content=FakeContent(person),
     )
-    [record] = tool_results(models)[0]["records"]
+    record = tool_results(models)[0]
+    assert record["kind"] == "profile"
     assert record["data"]["engineering_focus"] == ["Retrieval", "Evaluation"]
 
 
 async def test_with_no_marked_topic_the_profile_is_unchanged() -> None:
     _, models = await run([tools("get_profile"), draft("Ilsa builds evaluated assistants.")])
-    [record] = tool_results(models)[0]["records"]
+    record = tool_results(models)[0]
+    assert record["kind"] == "profile"
     assert "engineering_focus" not in record["data"]

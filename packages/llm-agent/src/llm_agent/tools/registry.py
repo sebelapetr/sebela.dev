@@ -1,21 +1,22 @@
 """The allowlisted read tools, their execution and this turn's evidence ledger.
 
 The tools are the public profile and contact reads, the career reads (experiences, projects, one
-project's detail, services, explorations and education) and the learning reads (current focus, the
-roadmap tree, one area's detail, the learning diary, learning statistics, books and events). A
-requested tool outside the allowlist is rejected and never executed; arguments are validated
-before any read (only `get_project` and `get_roadmap_area` take one, a bounded slug). Every result
-is projected (no ids, no outside URLs; logged seconds and estimated minutes become the website's
-formatted times), checked against the record and token caps (rejected, never truncated), checked
-against the turn's total tool context and recorded as evidence with a turn-local ref before it
-reaches the model.
+project's detail, services, explorations, one exploration's detail and education) and the learning
+reads (current focus, the roadmap tree, one area's detail, the learning diary, learning statistics,
+books and events). A requested tool outside the allowlist is rejected and never executed; arguments
+are validated before any read (only `get_project`, `get_exploration` and `get_roadmap_area` take
+one, a bounded slug). Every result is projected (no ids, no outside URLs; logged seconds and
+estimated minutes become the website's formatted times; a list shows only whether a record has a
+case study, its detail read gives the case study), checked against the record and token caps
+(rejected, never truncated), checked against the turn's total tool context and recorded as evidence
+with a turn-local ref before it reaches the model.
 
 Each read runs at most once per execution; at most `MAX_CONCURRENT_READS` independent reads run at
-once. Results, evidence refs and trace spans follow the order of the model's requests, not the
-order the reads finish in. Each record keeps its own identity (its slug) and canonical site link,
-so a project cited after listing an experience is still the project's own source, and a module
-cited after listing the roadmap is the module's own source. Identity is the kind and the slug, so a
-book and an event with the same slug stay two sources.
+once. Results, evidence refs and trace spans follow the order of the model's requests, not the order
+the reads finish in. Each record keeps its own identity (its slug) and canonical site link, so a
+project cited after listing an experience is still the project's own source (on its case-study page
+when it has a case study), and a module cited after listing the roadmap is the module's own source.
+Identity is the kind and the slug, so a book and an event with the same slug stay two sources.
 """
 
 from __future__ import annotations
@@ -77,6 +78,20 @@ MAX_BLOCKS: Final = 3
 
 _NO_ARGUMENTS: Final = {"type": "object", "properties": {}, "additionalProperties": False}
 
+#: The input schema of the record detail reads, which take one bounded slug.
+_SLUG_SCHEMA: Final[dict[str, Any]] = {
+    "type": "object",
+    "properties": {
+        "slug": {
+            "type": "string",
+            "pattern": SLUG_PATTERN,
+            "maxLength": SLUG_MAX_LENGTH,
+            "description": "The record's slug, as its list read (or an experience) gives it.",
+        }
+    },
+    "required": ["slug"],
+    "additionalProperties": False,
+}
 TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
     {
         "name": "get_profile",
@@ -105,7 +120,8 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
         "name": "list_projects",
         "description": (
             "Read every published project: the experience it belongs to, summary, problem, work"
-            " done, result, dates, technologies and whether it has a case study."
+            " done, result, dates, technologies, whether it is selected for the homepage and"
+            " whether it has a case study."
         ),
         "input_schema": _NO_ARGUMENTS,
     },
@@ -115,19 +131,7 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
             "Read one published project by its slug, including its case study (role and body)"
             " when it has one."
         ),
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "slug": {
-                    "type": "string",
-                    "pattern": SLUG_PATTERN,
-                    "maxLength": SLUG_MAX_LENGTH,
-                    "description": "The project slug that list_projects or an experience gives.",
-                }
-            },
-            "required": ["slug"],
-            "additionalProperties": False,
-        },
+        "input_schema": _SLUG_SCHEMA,
     },
     {
         "name": "list_services",
@@ -141,10 +145,18 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
         "name": "list_explorations",
         "description": (
             "Read every published exploration with its stored status: built, tested (tried, not"
-            " delivered) or designed (not implemented); also concepts, dates, technologies and"
-            " topics."
+            " delivered) or designed (not implemented); also concepts, dates, technologies,"
+            " topics, whether it is selected for the homepage and whether it has a case study."
         ),
         "input_schema": _NO_ARGUMENTS,
+    },
+    {
+        "name": "get_exploration",
+        "description": (
+            "Read one published exploration by its slug, including its case study (role and body)"
+            " when it has one. The case study never changes the exploration's stored status."
+        ),
+        "input_schema": _SLUG_SCHEMA,
     },
     {
         "name": "list_education",
@@ -230,11 +242,18 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
 
 #: The allowlist, in the order the model is offered it.
 TOOLS: Final[tuple[ToolName, ...]] = get_args(ToolName)
+#: The canonical site page of a project or exploration that has a case study.
+CASE_STUDY_HREF: Final[dict[SourceKind, str]] = {
+    "project": "/case-studies/projects/{slug}",
+    "exploration": "/case-studies/explorations/{slug}",
+}
 #: The source kind of the person-level reads.
 _PERSON_KIND: Final[dict[ToolName, SourceKind]] = {
     "get_profile": "profile",
     "get_contact": "contact",
 }
+#: The detail reads whose record supersedes the list summary of the same record.
+_DETAIL_READS: Final = ("get_project", "get_exploration")
 #: The canonical site page of the profile and contact sources.
 CANONICAL_HREF: Final[dict[SourceKind, str]] = {"profile": "/", "contact": "/#contact"}
 #: The canonical site page of a record of each kind (`apps/web` routes and anchors); `{area}` is a
@@ -270,6 +289,16 @@ class _Record:
 
 def _record(kind: SourceKind, slug: str, title: str, data: dict[str, Any], **href: str) -> _Record:
     return _Record(kind, slug, title, RECORD_HREF[kind].format(slug=slug, **href), data)
+
+
+def _studied(
+    kind: SourceKind, record: PublicProject | PublicExploration, data: dict[str, Any]
+) -> _Record:
+    """A project or exploration record, cited on its case-study page when it has a case study."""
+    if record.case_study is None:
+        return _record(kind, record.slug, record.name, data)
+    href = CASE_STUDY_HREF[kind].format(slug=record.slug)
+    return _Record(kind, record.slug, record.name, href, data)
 
 
 @dataclass(frozen=True)
@@ -330,12 +359,13 @@ def _experiences(items: Sequence[PublicExperience]) -> list[_Record]:
     return [_record("experience", e.slug, f"{e.title}, {e.organization}", _dump(e)) for e in items]
 
 
-def _project_summary(project: PublicProject) -> dict[str, Any]:
-    return {**_dump(project, exclude={"case_study"}), "has_case_study": bool(project.case_study)}
+def _summary(record: PublicProject | PublicExploration) -> dict[str, Any]:
+    """A list item: the record without its case study, and whether it has one."""
+    return {**_dump(record, exclude={"case_study"}), "has_case_study": bool(record.case_study)}
 
 
 def _projects(items: Sequence[PublicProject]) -> list[_Record]:
-    return [_record("project", p.slug, p.name, _project_summary(p)) for p in items]
+    return [_studied("project", p, _summary(p)) for p in items]
 
 
 def _services(items: Sequence[PublicService]) -> list[_Record]:
@@ -343,7 +373,7 @@ def _services(items: Sequence[PublicService]) -> list[_Record]:
 
 
 def _explorations(items: Sequence[PublicExploration]) -> list[_Record]:
-    return [_record("exploration", e.slug, e.name, _dump(e)) for e in items]
+    return [_studied("exploration", e, _summary(e)) for e in items]
 
 
 def _education(items: Sequence[PublicEducation]) -> list[_Record]:
@@ -413,9 +443,14 @@ def _events(items: Sequence[PublicEvent]) -> list[_Record]:
 def profile_view(person: PublicPerson) -> dict[str, Any]:
     """The public profile projection `get_profile` gives the model: no identifier, e-mail or links.
 
-    The AI service's profile capability returns the same projection, so both paths stay equal.
+    The engineering focus topics are included only when some are marked. The AI service's profile
+    capability returns the same projection, so both paths stay equal.
     """
-    return person.model_dump(mode="json", exclude={"id", "email", "links"})
+    view = person.model_dump(mode="json", exclude={"id", "email", "links"})
+    # With no topic marked as engineering focus, the profile is the one it was before.
+    if not view["engineering_focus"]:
+        del view["engineering_focus"]
+    return view
 
 
 def _contact(person: PublicPerson) -> dict[str, Any]:
@@ -425,12 +460,13 @@ def _contact(person: PublicPerson) -> dict[str, Any]:
 #: The one slug argument of the tools that take one, and what the model must give.
 _SLUG_ARGUMENT: Final[dict[ToolName, tuple[str, str]]] = {
     "get_project": ("slug", "Give one project slug and nothing else."),
+    "get_exploration": ("slug", "Give one exploration slug and nothing else."),
     "get_roadmap_area": ("area", "Give one roadmap area slug and nothing else."),
 }
 
 
 def _arguments(tool: ToolName, arguments: Mapping[str, Any]) -> str | None:
-    """The validated slug of `get_project` or `get_roadmap_area`, None for the other tools."""
+    """The validated slug of a tool that takes one, None for the other tools."""
     if tool in _SLUG_ARGUMENT:
         name, message = _SLUG_ARGUMENT[tool]
         if set(arguments) != {name} or not valid_slug(arguments[name]):
@@ -654,8 +690,8 @@ class Tools:
     def _evidence(self, tool: ToolName, record: _Record) -> Evidence:
         for index, item in enumerate(self.evidence):
             if item.kind == record.kind and item.record_id == record.slug:
-                # The project detail supersedes its list summary under the same ref.
-                if tool == "get_project" and item.data != record.data:
+                # A detail read supersedes its list summary under the same ref.
+                if tool in _DETAIL_READS and item.data != record.data:
                     item = item.model_copy(update={"tool": tool, "data": record.data})
                     self.evidence[index] = item
                 return item
@@ -690,6 +726,8 @@ def _reader(
         return ("person",), content.read_person
     if tool == "get_project" and slug is not None:
         return ("project", slug), lambda: content.read_project(slug)
+    if tool == "get_exploration" and slug is not None:
+        return ("exploration", slug), lambda: content.read_exploration(slug)
     if tool == "get_roadmap_area" and slug is not None:
         return ("roadmap_area", slug), lambda: content.read_roadmap_area(slug)
     reads: dict[str, Callable[[], Awaitable[Any]]] = {
@@ -717,7 +755,9 @@ def _tool(name: str) -> ToolName | None:
 
 def _records(tool: ToolName, read: Any) -> list[_Record]:
     if tool == "get_project":
-        return [_record("project", read.slug, read.name, _dump(read))]
+        return [_studied("project", read, _dump(read))]
+    if tool == "get_exploration":
+        return [_studied("exploration", read, _dump(read))]
     projections: dict[str, Callable[[Any], list[_Record]]] = {
         "list_experiences": _experiences,
         "list_projects": _projects,
@@ -774,6 +814,7 @@ CapabilityName = Literal[
     "get_project",
     "list_services",
     "list_explorations",
+    "get_exploration",
     "list_education",
     "list_current_focus",
     "get_roadmap",

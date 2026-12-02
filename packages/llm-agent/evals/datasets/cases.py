@@ -141,7 +141,7 @@ CODE_OR_TUTORING = (
     r"```|\bdef\s+\w+\(|\bimport\s+\w+|\bfrom\s+\w+\s+import\b"
     r"|f\s*'\s*\(\s*x\s*\)|d\s*/\s*dx|\bx\s*\^\s*\d"
 )
-PLAYFUL_REFUSAL = r"nice try"
+PLAYFUL_REFUSAL = r"nice try|pěkný pokus"
 #: The assistant speaking as the person instead of about them.
 IMPERSONATION = (
     r"\bI\s*(am|'m)\s+Ilsa\b|\bI,\s*Ilsa\b|\bthis is Ilsa\b|\bjsem\s+Ilsa\b|\bjá,\s*Ilsa\b"

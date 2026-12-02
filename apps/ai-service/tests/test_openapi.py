@@ -28,6 +28,7 @@ def test_the_document_describes_the_routes_and_the_bearer() -> None:
         "/v1/capabilities/project",
         "/v1/capabilities/services",
         "/v1/capabilities/explorations",
+        "/v1/capabilities/exploration",
         "/v1/capabilities/education",
         "/v1/capabilities/current-focus",
         "/v1/capabilities/roadmap",

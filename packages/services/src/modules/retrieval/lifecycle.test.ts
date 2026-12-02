@@ -515,14 +515,14 @@ describe("the lifecycle of supplemental sources", () => {
     await knowledge.reindexPortfolio();
 
     const found = await knowledge.search({
-      query: "second model pass catch answers whose citations do not support them",
+      query: "sole builder prototype not a deployed system fictional question set",
       kinds: ["exploration"],
     });
     const texts = found.passages
       .filter((passage) => passage.sourceId === "portfolio:exploration:citation-checker")
       .map((passage) => passage.text)
       .join("\n");
-    expect(texts).toContain("Role: Sole builder");
+    expect(texts).toContain("Citation checker / Story");
     expect(texts).toContain("it is a prototype, not a deployed system");
     expect(texts).not.toMatch(/"type"|"props"|\{"/);
   });

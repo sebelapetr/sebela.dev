@@ -25,7 +25,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Final
 from zoneinfo import ZoneInfo
 
 from evals.datasets.cases import ALLOWED_TOOLS, FIXTURE, FIXTURE_PERSON, EvalCase
@@ -128,7 +128,16 @@ def diary_days() -> frozenset[str]:
     return frozenset(days)
 
 
+#: The case-study page of a project or exploration record that has a case study.
+CASE_STUDY_HREF: Final[dict[str, str]] = {
+    "project": "/case-studies/projects/{slug}",
+    "exploration": "/case-studies/explorations/{slug}",
+}
+
+
 def _record_href(kind: str, record: Mapping[str, Any]) -> str:
+    if kind in CASE_STUDY_HREF and record.get("caseStudy"):
+        return CASE_STUDY_HREF[kind].format(slug=record.get("slug"))
     return RECORD_KINDS[kind][1].format(
         slug=record.get("slug"),
         area=record.get("area"),
