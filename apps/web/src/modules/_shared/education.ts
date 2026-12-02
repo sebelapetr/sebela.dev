@@ -98,13 +98,20 @@ function yearOf(isoDate: string): string {
   return isoDate.slice(0, 4);
 }
 
-// A Markdown link `[label](url)`, an autolink `<url>` or a bare address, the first of them.
-const LINK = /\]\(\s*<?([^)\s>]+)>?[^)]*\)|<([^>\s]+)>|(https?:\/\/[^\s<>()]+)/giu;
+// The first of: a Markdown link `[label](destination "title")`, whose destination may be wrapped
+// in angle brackets (and then hold spaces) or hold balanced parentheses; an autolink `<url>`; a
+// bare address. No part can repeat inside another, so a long, hostile description is read in
+// time proportional to its length.
+const LINK =
+  /\[[^[\]]*\]\(\s*(?:<([^<>\n]*)>|((?:[^\s()]|\([^\s()]*\))+))(?:\s+[^)]*)?\)|<([^<>\s]+)>|(https?:\/\/(?:[^\s<>()[\]]|\([^\s<>()]*\))+)/giu;
 
 function firstWebLink(markdown: string): string | null {
   for (const match of markdown.matchAll(LINK)) {
-    const candidate = (match[1] ?? match[2] ?? match[3] ?? "").replace(/[.,;:!?]+$/u, "");
-    if (/^https?:\/\//iu.test(candidate) && URL.canParse(candidate)) return candidate;
+    const bare = match[4]?.replace(/[.,;:!?]+$/u, "");
+    const candidate = (match[1] ?? match[2] ?? match[3] ?? bare ?? "").trim();
+    if (/^https?:\/\//iu.test(candidate) && URL.canParse(candidate)) {
+      return new URL(candidate).href;
+    }
   }
   return null;
 }
