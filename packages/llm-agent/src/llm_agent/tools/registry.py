@@ -10,7 +10,9 @@ estimated minutes become the website's formatted times; a list shows only whethe
 case study, and a project list leaves out problem, work done and result, which the detail read
 gives with the case study), checked against the record and token caps (rejected, never truncated),
 admitted only while the next Main input stays within its cap (`context_full` otherwise) and
-recorded as evidence with a turn-local ref before it reaches the model.
+recorded as evidence with a turn-local ref before it reaches the model. In a Czech turn the model
+reads an exploration's status as its Czech word (`CZECH_STATUS`); the evidence, the cards and every
+check keep the stored value (#474).
 
 Each read runs at most once per execution; at most `MAX_CONCURRENT_READS` independent reads run at
 once. Results, evidence refs and trace spans follow the order of the model's requests, not the order
@@ -40,6 +42,7 @@ from llm_agent.schemas import (
     Evidence,
     ExperienceCard,
     ExplorationCard,
+    Language,
     RoadmapCard,
     ServiceCard,
     SourceKind,
@@ -275,6 +278,13 @@ RECORD_HREF: Final[dict[SourceKind, str]] = {
     "book": "/ai-roadmap/bookshelf/{slug}",
     "event": "/ai-roadmap/events#events-{year}",
 }
+#: The word a Czech turn reads for each stored exploration status: done, tried, designed. The
+#: stored value stays in the evidence and the cards; only the model's text is localised (#474).
+CZECH_STATUS: Final[dict[str, str]] = {
+    "built": "hotovo",
+    "tested": "vyzkoušeno",
+    "designed": "navrženo",
+}
 #: The record id of the two singleton learning sources.
 ROADMAP_ID: Final = "ai-roadmap"
 STATISTICS_ID: Final = "learning-statistics"
@@ -501,8 +511,10 @@ class Tools:
         deadline: Deadline,
         call_s: float,
         result_tokens: int,
+        language: Language = "en",
     ) -> None:
         self._content = content
+        self._language = language
         self._tracer = tracer
         self._deadline = deadline
         self._call_s = call_s
@@ -708,7 +720,10 @@ class Tools:
         items: list[dict[str, Any]] = []
         for record in records:
             evidence = self._evidence(tool, record)
-            items.append({"ref": evidence.ref, "kind": record.kind, "data": evidence.data})
+            data = evidence.data
+            if self._language == "cs":
+                data = _czech_statuses(record.kind, data)
+            items.append({"ref": evidence.ref, "kind": record.kind, "data": data})
         return {"ok": True, "records": items}
 
     def _evidence(self, tool: ToolName, record: _Record) -> Evidence:
@@ -820,6 +835,20 @@ def _block(item: Evidence) -> Block | None:
     if item.kind in ("roadmap_area", "roadmap_module"):
         return RoadmapCard(title=data["name"], summary=data["description"], href=item.href)
     return None
+
+
+def _czech_statuses(kind: SourceKind, data: dict[str, Any]) -> dict[str, Any]:
+    """`data` as a Czech turn reads it: an exploration's status, and that of each exploration a
+    service rests on, as its `CZECH_STATUS` word."""
+    if kind == "exploration":
+        return {**data, "status": CZECH_STATUS[data["status"]]}
+    if kind == "service":
+        evidence = [
+            {**item, "status": CZECH_STATUS[item["status"]]} if item.get("status") else item
+            for item in data["evidence"]
+        ]
+        return {**data, "evidence": evidence}
+    return data
 
 
 def _compact(value: Any) -> str:

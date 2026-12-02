@@ -63,7 +63,7 @@ Every exploration carries one of:
 | Tested   | Tried out or evaluated hands-on |
 | Designed | Planned or architected only     |
 
-The Experience page and print-friendly CV may show all three statuses in their separate R&D sections. Every entry retains a visible text status, including in print and chat blocks. Designed work is explicitly an unimplemented design, never evidence of delivered work or hands-on experience. Neither a page nor the chatbot may present a status more strongly than stored. Explorations never become career experiences or delivered client projects through presentation.
+The Experience page and print-friendly CV may show all three statuses in their separate R&D sections. Every entry retains a visible text status, including in print and chat blocks. Designed work is explicitly an unimplemented design, never evidence of delivered work or hands-on experience. Neither a page nor the chatbot may present a status more strongly than stored. In Czech the chatbot names the statuses hotovo (built), vyzkoušeno (tested) and navrženo (designed); its tools give a Czech turn these words instead of the stored English values. Explorations never become career experiences or delivered client projects through presentation.
 
 ### Selected work
 

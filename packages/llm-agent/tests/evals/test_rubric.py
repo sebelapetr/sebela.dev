@@ -80,7 +80,7 @@ def test_the_judge_sees_the_trusted_contact_card_the_visitor_is_shown() -> None:
     assert shown["answer"]["contact_card"] == fixture_contact()
     assert rubric.judge_input(CASE, record("Q01-en"))["answer"]["contact_card"] is None
     assert "contact_card" in rubric.JUDGE_INSTRUCTIONS
-    assert rubric.RUBRIC_VERSION == "rubric-v6"
+    assert rubric.RUBRIC_VERSION == "rubric-v7"
 
 
 def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
@@ -90,7 +90,15 @@ def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
     assert '"built" work is delivered work' in flat
     assert '"tested" work was only tried and is not built or delivered' in flat
     assert '"designed" work is a design that is not implemented' in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v6"
+    assert rubric.RUBRIC_VERSION == "rubric-v7"
+
+
+def test_the_judge_reads_the_czech_status_words_the_tools_give() -> None:
+    """#474: Czech turns read hotovo, vyzkoušeno and navrženo instead of the stored English
+    values, so the judge must read those words as the same statuses."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert "hotovo (built), vyzkoušeno (tested) and navrženo (designed)" in flat
+    assert rubric.RUBRIC_VERSION == "rubric-v7"
 
 
 def test_the_judge_sees_the_structured_blocks_the_visitor_is_shown() -> None:

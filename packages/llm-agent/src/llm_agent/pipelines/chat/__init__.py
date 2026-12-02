@@ -236,14 +236,15 @@ class ChatAgent:
         tracer = Tracer()
         budget = Budget(limits)
         deadline = Deadline(limits.deadline_s - request.admission_elapsed_s)
+        language = select_language(
+            request.question,
+            request.history,
+            request.summary.language if request.summary else None,
+        )
         return Execution(
             request=request,
             limits=limits,
-            language=select_language(
-                request.question,
-                request.history,
-                request.summary.language if request.summary else None,
-            ),
+            language=language,
             budget=budget,
             deadline=deadline,
             gateway=Gateway(self._models, budget, deadline, tracer),
@@ -253,6 +254,7 @@ class ChatAgent:
                 deadline=deadline,
                 call_s=limits.tool_call_s,
                 result_tokens=limits.tool_result_tokens,
+                language=language,
             ),
             tracer=tracer,
         )
