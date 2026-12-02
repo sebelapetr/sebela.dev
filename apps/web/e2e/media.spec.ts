@@ -350,7 +350,14 @@ test.describe("optimized images in every width and mode", () => {
             await image.scrollIntoViewIfNeeded();
             const source = await chosenSource(image);
             expect(source.src).toContain("/_next/image?url=");
-            expect(await image.getAttribute("alt")).not.toBe("");
+            // An education logo is decorative beside the institution's name, so it is not
+            // announced; every other image is.
+            const alt = await image.getAttribute("alt");
+            if ((await image.getAttribute("data-slot"))?.startsWith("education-logo") === true) {
+              expect(alt).toBe("");
+            } else {
+              expect(alt).not.toBe("");
+            }
           }
           await expectNoHorizontalScroll(page);
           await page.screenshot({
