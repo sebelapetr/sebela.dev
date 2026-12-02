@@ -21,6 +21,8 @@ function education(
     endedOn: "2014-06-30",
     description: null,
     position: 0,
+    logoId: null,
+    logoDarkId: null,
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,

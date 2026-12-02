@@ -36,6 +36,7 @@ function person(overrides: Partial<Person> = {}): Person {
     servicesNote: null,
     photoId: null,
     cvPdfId: null,
+    cvShowLogos: false,
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,
@@ -152,6 +153,8 @@ function education(slug: string): Education {
     endedOn: "2020-06-30",
     description: null,
     position: 0,
+    logoId: null,
+    logoDarkId: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };

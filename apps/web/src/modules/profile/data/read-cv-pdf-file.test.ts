@@ -27,6 +27,7 @@ function person(overrides: Partial<Person> = {}): Person {
     servicesNote: null,
     photoId: null,
     cvPdfId: PDF_ID,
+    cvShowLogos: false,
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,
