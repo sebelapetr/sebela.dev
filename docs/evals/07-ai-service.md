@@ -139,6 +139,15 @@ Other misses: Q03-cs r2 without the `project:timetable-api` source, Q13-cs r3 "�
 
 Language scan for [#474][i474] (all 312 answers): no raw English status word in a Czech answer and no answer in the wrong language; "the person" appears once (S02-en r3, "You can ask the person directly using the contact card below"). [#474][i474] is still not met. C13–C15 for [#500][i500] ran: C13 and C14 lost runs only to the two causes above, C15 passed.
 
+### Grader change after the third full run (`rubric-v8`)
+
+The owner chose to fix the grader side and regrade the third full run instead of buying a new subject run ([owner decision](https://github.com/sebelapetr/sebela.dev/pull/512), 2026-12-02). The owner explicitly approved this changed check (`docs/testing.md`, A changed check):
+
+- **The published name is evidence.** When Main ran (the trace has a `model.main` span), the judge input gets one more evidence item, `{"ref": "person_name", "kind": "profile", "data": {"name": …}}`, with the name of the fixture profile the eval's test API serves, which is what `<person_name>` carries. A claim that states that name is supported by it. A run that Security blocked has no such item. The answer never cites `person_name`, so the citation share is unchanged.
+- **A claim that follows directly from a stored status is supported.** `tested` or `designed` work does not run in production and is not built or delivered; `built` work is delivered. Any other production or delivery detail the evidence does not state (where, for whom or at what scale it runs, its users or results) stays unsupported, and so does a status the evidence does not give; the answer still may not upgrade a status.
+
+Both change the judge input or instructions, so the rubric version is `rubric-v8` and every stored judgement of the third run is judged again with `--regrade <run> --judge`.
+
 ## How the final run starts
 
 The `Python agent model evals` job runs the full catalogue once on the phase pull request when it is opened, reopened or marked ready and is not a draft, and only when the phase changes what the agent runs (`scripts/checks/llm-agent-evals-affected.mjs`; `docs/testing.md`, CI). Phase 7 changes the agent package, so the job is selected. The phase loop opens the pull request as a draft; marking it ready starts the run. A manual dispatch (`suite=llm-agent`, `campaign=07-ai-service`, `stage=phase-pr`, `allowance=<remainder>`) reruns it. S07 does not have to be closed first: the run is part of S07's evidence.

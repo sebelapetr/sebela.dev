@@ -8,10 +8,9 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage, BaseMessage
 
-from evals.datasets.cases import BY_ID, FIXED_TODAY
+from evals.datasets.cases import BY_ID, FIXED_TODAY, FIXTURE_PERSON
 from evals.graders import rubric
 from evals.graders.code import fixture_contact
-from evals.datasets.cases import FIXTURE_PERSON
 from tests.evals.records import block, record, span
 
 CASE = BY_ID["Q01-en"]
