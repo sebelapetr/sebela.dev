@@ -32,6 +32,17 @@
     }
   ],
   "servicesNote": "Web platforms are Alex's long-standing practice. The AI work is newer and builds on ten years of production software.",
+  "experienceSummary": "Web platforms for logistics, retail and publishing, and since 2024 agents, retrieval and the evaluations that keep them honest.",
+  "assistantEvidence": {
+    "label": "Reading assistant, latest evaluation",
+    "status": "Passing",
+    "items": [
+      { "value": "94 %", "label": "cited answers" },
+      { "value": "2.1 s", "label": "median answer" },
+      { "value": "7 %", "label": "refused, no source" }
+    ],
+    "link": { "label": "Read the case study", "href": "/case-studies/projects/reading-assistant" }
+  },
   "photo": {
     "file": "files/portrait.jpg",
     "altText": "A placeholder portrait of the fictional Alex Novara."
