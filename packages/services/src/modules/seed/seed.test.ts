@@ -882,7 +882,7 @@ describe("seed service", () => {
         { ...words, selectedForHomepage: false },
       ];
       await expect(load(files)).resolves.toMatchObject({
-        testimonials: { created: 0, updated: 2 },
+        records: { testimonials: { created: 0, updated: 2 } },
       });
       const selected = (await snapshot()).testimonials
         .filter(({ selectedForHomepage }) => selectedForHomepage)
