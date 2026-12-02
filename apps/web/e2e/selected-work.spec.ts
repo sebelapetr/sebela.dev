@@ -8,52 +8,49 @@ import { startApi, startWebsite, type Started } from "./stack";
 // answer checker (a built exploration without one), the ledger importer (a project without one),
 // clinic scheduling (an older, closed experience's project with a case study) and the chunk
 // comparison (a tested exploration with a case study). The records export is not selected, and
-// tool scopes is only designed, so it never reaches the homepage.
+// tool scopes is only designed, so it never reaches the homepage. None of them has a homepage card
+// or a cover, so every card shows the fallback: the first sentence as the teaser, no category, no
+// facts, no external link and no image (selected-work-cards.spec.ts has the full cards).
 const selected = [
   {
-    number: "01",
     name: "Route planner",
-    period: "February 1st, 2024 – present",
-    kind: "project",
-    role: "Lead engineer",
+    activity: "Active",
+    statusLine: "Feb 2024 – present",
+    teaser: "Dispatchers planned every route by hand from a shared spreadsheet.",
     href: "/case-studies/projects/route-planner",
-    link: "Read the case study: Route planner",
+    link: "Explore case study: Route planner",
   },
   {
-    number: "02",
     name: "Answer checker",
-    period: "October 1st, 2024 – January 31st, 2025",
-    kind: "exploration",
-    status: "Built",
+    activity: "Archived",
+    statusLine: "Built · Oct 2024 – Jan 2025",
+    teaser: "A second pass that refuses answers its fictional sources do not support.",
     href: "/experience#exploration-answer-checker",
     link: "View the exploration: Answer checker",
   },
   {
-    number: "03",
     name: "Ledger importer",
-    period: "January 10th, 2022 – November 22nd, 2022",
-    kind: "project",
-    role: null,
+    activity: "Archived",
+    statusLine: "Jan – Nov 2022",
+    teaser: "Every bank's statement format needed its own script.",
     href: "/experience#project-ledger-importer",
     link: "View the project: Ledger importer",
   },
   {
-    number: "04",
     name: "Clinic scheduling",
-    period: "March 1st, 2021 – June 30th, 2022",
-    kind: "project",
-    role: "Senior developer responsible for the booking flow",
+    activity: "Archived",
+    statusLine: "Mar 2021 – Jun 2022",
+    teaser: "Patients waited on the phone to book and clinics double-booked rooms.",
     href: "/case-studies/projects/clinic-scheduling",
-    link: "Read the case study: Clinic scheduling",
+    link: "Explore case study: Clinic scheduling",
   },
   {
-    number: "05",
     name: "Chunk comparison",
-    period: "May 1st, 2024 – June 30th, 2024",
-    kind: "exploration",
-    status: "Tested",
+    activity: "Archived",
+    statusLine: "Tested · May – Jun 2024",
+    teaser: "Two chunking strategies compared on the same fictional question set.",
     href: "/case-studies/explorations/chunk-comparison",
-    link: "Read the case study: Chunk comparison",
+    link: "Explore case study: Chunk comparison",
   },
 ] as const;
 
@@ -170,39 +167,31 @@ test.describe("selected work and deep links into the experience page", () => {
     await api.stop();
   });
 
-  test("shows the selected projects and explorations as numbered rows that link to their work", async ({
+  test("shows every selected record as a card, with a fallback for the ones without card or cover", async ({
     page,
   }) => {
     await page.goto(website.url);
     const section = page.getByRole("region", { name: "Selected work" });
     await expect(section.getByRole("heading", { level: 2 })).toHaveText("Selected work");
 
-    const rows = section.getByRole("listitem").filter({ has: page.getByRole("heading") });
-    await expect(rows.getByRole("heading", { level: 3 })).toHaveText(
+    const cards = section.locator('[data-slot="selected-work-item"]');
+    await expect(cards.getByRole("heading", { level: 3 })).toHaveText(
       selected.map((work) => work.name),
     );
     for (const [index, work] of selected.entries()) {
-      const row = rows.nth(index);
-      await expect(row).toContainText(work.number);
-      await expect(row).toContainText(work.period);
-      if (work.kind === "project") {
-        await expect(row).toContainText("Problem");
-        await expect(row).toContainText("Result");
-        await expect(row).not.toContainText("Independent R&D");
-        if (work.role === null) {
-          // No role is invented for a project without a case study.
-          await expect(row).not.toContainText("My role");
-        } else {
-          await expect(row).toContainText(work.role);
-        }
-      } else {
-        // An exploration carries its stored status as text and never reads as delivered work.
-        await expect(row.locator(".type-tag")).toHaveText(work.status);
-        await expect(row).toContainText("Independent R&D");
-        await expect(row).not.toContainText("Problem");
-        await expect(row).not.toContainText("My role");
+      const card = cards.nth(index);
+      await expect(card.locator('[data-slot="selected-work-activity"]')).toHaveText(work.activity);
+      await expect(card.getByText(work.statusLine, { exact: true })).toBeVisible();
+      await expect(card.getByText(work.teaser, { exact: true })).toBeVisible();
+      // The old rows' parts are gone; nothing the record lacks is invented.
+      for (const gone of ["Problem", "My role", "Result", "Independent R&D"]) {
+        await expect(card).not.toContainText(gone);
       }
-      await expect(row.getByRole("link", { name: work.link })).toHaveAttribute("href", work.href);
+      await expect(card.locator("dl")).toHaveCount(0);
+      await expect(card.locator("img")).toHaveCount(0);
+      await expect(card.locator('[data-slot="selected-work-cover"]')).toHaveCount(0);
+      await expect(card.getByRole("link")).toHaveCount(1);
+      await expect(card.getByRole("link", { name: work.link })).toHaveAttribute("href", work.href);
     }
     // Not selected, or only designed: not on the homepage.
     await expect(section).not.toContainText("Records export");
@@ -315,7 +304,7 @@ test.describe("selected work and deep links into the experience page", () => {
     await page.evaluate(() => {
       (window as unknown as { marker: boolean }).marker = true;
     });
-    await page.getByRole("link", { name: "Read the case study: Chunk comparison" }).click();
+    await page.getByRole("link", { name: "Explore case study: Chunk comparison" }).click();
     await expect(page).toHaveURL(`${website.url}/case-studies/explorations/chunk-comparison`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chunk comparison");
     expect(await page.evaluate(() => (window as unknown as { marker?: boolean }).marker)).toBe(

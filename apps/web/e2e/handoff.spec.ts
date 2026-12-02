@@ -312,7 +312,7 @@ test.describe("an evaluator", () => {
   test("follows the selected work, the independent R&D and the AI Roadmap", async ({ page }) => {
     await page.goto(site.url());
     await hydrated(page);
-    await page.getByRole("link", { name: "Read the case study: Clinic scheduling" }).click();
+    await page.getByRole("link", { name: "Explore case study: Clinic scheduling" }).click();
     await expect(page).toHaveURL(/\/case-studies\/projects\/clinic-scheduling$/u);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Clinic scheduling");
     await expect(page.getByRole("main")).toContainText("My role");
