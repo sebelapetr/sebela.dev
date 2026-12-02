@@ -119,20 +119,46 @@ export function CvIndependentRd({
   );
 }
 
-/** The skills: each group's label, then its technologies as one plain line. */
+/**
+ * The skills: each discipline's heading, then its focus topics, its stack and its other
+ * technologies, each as one labelled plain line; an empty line is left out.
+ */
 export function CvSkills({ groups }: { readonly groups: readonly CvSkillGroup[] }) {
   return (
-    <dl className="flex flex-col gap-4 print:gap-2">
+    <div className="flex flex-col gap-6 print:gap-3">
       {groups.map((group) => (
-        <div
+        <section
           key={group.key}
-          className="flex break-inside-avoid flex-col gap-1 sm:flex-row sm:gap-6 print:flex-row print:gap-6"
+          aria-labelledby={`cv-skills-${group.key}`}
+          className="flex break-inside-avoid flex-col gap-2 print:gap-1"
         >
-          <dt className="type-label shrink-0 sm:w-48 print:w-48">{group.label}</dt>
-          <dd className="text-pretty">{group.technologies.join(", ")}</dd>
-        </div>
+          <h3 id={`cv-skills-${group.key}`} className="font-semibold">
+            {group.label}
+          </h3>
+          <dl className="flex flex-col gap-2 print:gap-1">
+            <SkillLine label="Focus" names={group.focus} />
+            <SkillLine label="Stack" names={group.stack} />
+            <SkillLine label="Other" names={group.other} />
+          </dl>
+        </section>
       ))}
-    </dl>
+    </div>
+  );
+}
+
+function SkillLine({
+  label,
+  names,
+}: {
+  readonly label: string;
+  readonly names: readonly string[];
+}) {
+  if (names.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 sm:flex-row sm:gap-6 print:flex-row print:gap-6">
+      <dt className="type-label shrink-0 sm:w-24 print:w-24">{label}</dt>
+      <dd className="text-pretty">{names.join(", ")}</dd>
+    </div>
   );
 }
 

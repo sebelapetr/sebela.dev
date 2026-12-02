@@ -73,26 +73,29 @@ export interface CvDocument {
 /**
  * The CV document from the content the profile module read. It keeps the API's selection and
  * order as they are: every experience the API selected for the CV, nothing else; the explorations
- * as independent R&D of their own with their stored status, never as experiences; the skill groups
- * as core, AI engineering focus and other, an empty group left out.
+ * as independent R&D of their own with their stored status, never as experiences; the skills as
+ * Software engineering (the engineering focus, the core and the other technologies) and AI
+ * engineering (the AI engineering focus and its technologies), a discipline without any left out.
  */
 export function toCvDocument(content: CvContent): CvDocument {
   const { primary, secondary } = content.technologies;
+  const names = (records: readonly { readonly name: string }[]) => records.map(({ name }) => name);
   const skills: CvSkillGroup[] = [
-    { key: "core" as const, label: "Core", technologies: primary.core },
     {
-      key: "ai-engineering-focus" as const,
-      label: "AI engineering focus",
-      technologies: primary.aiEngineeringFocus,
+      key: "software" as const,
+      label: "Software engineering",
+      focus: names(content.engineeringFocus),
+      stack: names(primary.core),
+      other: names(secondary),
     },
-    { key: "secondary" as const, label: "Other technologies & tools", technologies: secondary },
-  ]
-    .filter(({ technologies }) => technologies.length > 0)
-    .map(({ key, label, technologies }) => ({
-      key,
-      label,
-      technologies: technologies.map(({ name }) => name),
-    }));
+    {
+      key: "ai" as const,
+      label: "AI engineering",
+      focus: names(content.aiEngineeringFocus),
+      stack: names(primary.aiEngineeringFocus),
+      other: [],
+    },
+  ].filter((group) => group.focus.length + group.stack.length + group.other.length > 0);
 
   return {
     header: {

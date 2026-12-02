@@ -88,7 +88,7 @@ async function readImages(
 /**
  * Reads the experience page's content from the API's public routes: the person, the experiences,
  * the explorations, the technologies, the education and the topics (kept are those in the
- * engineering focus), then each organization's logo (and its
+ * engineering and the AI engineering focus), then each organization's logo (and its
  * dark-theme variant), each
  * testimonial author's photo and the CV PDF once, uncached and limited in time. A person that does not exist
  * makes the page missing; a failed read of any of the six lists or of the person makes the whole

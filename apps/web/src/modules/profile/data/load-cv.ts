@@ -2,10 +2,11 @@ import type { ApiClient, Cv, Topic } from "@sebela/api-client";
 
 import { toContact, type Contact } from "./contact";
 import { toCvPdf, type CvPdf } from "./cv-pdf";
+import { aiEngineeringFocusOf, engineeringFocusOf } from "./engineering-focus";
 
 /**
  * The content of the CV page: the API's assembled CV, unchanged in its selection and order, with
- * the person's header facts and contacts ready for links and the PDF's upload day.
+ * the person's header facts and contacts ready for links, the focus topics and the PDF's upload day.
  */
 export interface CvContent {
   readonly name: string;
@@ -47,22 +48,27 @@ export interface LoadCvOptions {
 const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
- * Reads the CV from the API's public CV route, uncached and limited in time. The API assembles
- * the CV (which experiences it holds, in what order); nothing here selects or reorders it. A
- * person that does not exist makes the page missing; any other failed read makes it unavailable.
+ * Reads the CV from the API's public CV route and the focus topics from the topics route, uncached
+ * and limited in time. The API assembles the CV (which experiences it holds, in what order);
+ * nothing here selects or reorders it. A person that does not exist makes the page missing; any
+ * other failed read, of either route, makes it unavailable.
  */
 export async function loadCv(client: ApiClient, options: LoadCvOptions = {}): Promise<CvResult> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const init = () => ({ cache: "no-store" as const, signal: AbortSignal.timeout(timeoutMs) });
   let cv: Cv;
+  let topics: readonly Topic[];
   try {
-    const { data, response } = await client.GET("/v1/cv", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (data === undefined) {
-      return response.status === 404 ? { status: "missing" } : { status: "unavailable" };
+    const [cvRead, topicsRead] = await Promise.all([
+      client.GET("/v1/cv", init()),
+      client.GET("/v1/topics", init()),
+    ]);
+    if (cvRead.data === undefined) {
+      return cvRead.response.status === 404 ? { status: "missing" } : { status: "unavailable" };
     }
-    cv = data;
+    if (topicsRead.data === undefined) return { status: "unavailable" };
+    cv = cvRead.data;
+    topics = topicsRead.data;
   } catch {
     return { status: "unavailable" };
   }
@@ -80,8 +86,8 @@ export async function loadCv(client: ApiClient, options: LoadCvOptions = {}): Pr
       technologies: cv.technologies,
       education: cv.education,
       explorations: cv.explorations,
-      engineeringFocus: [],
-      aiEngineeringFocus: [],
+      engineeringFocus: engineeringFocusOf(topics),
+      aiEngineeringFocus: aiEngineeringFocusOf(topics),
       cvPdf: toCvPdf(cv.cvPdf),
     },
   };
