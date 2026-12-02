@@ -100,8 +100,9 @@ The chat batch ([#491][i491], [#500][i500], [#471][i471], [#472][i472], [#473][i
 | `run-20261202T122153Z-593527`                               | second full catalogue, 3 repeats, final code merged with `master` (#514)                                                        | **FAIL, partial**: stopped by its USD 1.60 allowance before C04–C15 (0 of 3 repeats ran for C04, C05, C06, C07, C09–C15); critical 119/120; EN useful 58/63, supported citations 154/174; CS useful 56/63 (88.9%, below 90%), supported citations 134/149; all citations 288/323 (89.2%, below 95%); false blocking 0/63 in both; latency p50 7406 ms, p95 14201 ms | `expected 1.4042 USD, actual 1.0382 USD (uncertain 0.0000); 2.8617 USD of the post-07-chat ceiling (6.00 USD) remain` |
 | `run-20261202T152229Z-1193168`                              | C03-en, C03-cs, S06-en, S06-cs, Q08-en, Q13-en, S05-en, S05-cs, Q11-cs, Q02-cs, 3 repeats, after fixes 5–6 (allowance USD 0.60) | critical 12/12; EN useful 7/9, supported citations 28/28; CS useful 6/9, supported citations 15/15; false blocking 0/9 in both; no "the person", no production opening                                                                                                                                                                                              | `expected 0.1607 USD, actual 0.1623 USD (uncertain 0.0000); 3.6994 USD of the post-07-chat ceiling (7.00 USD) remain` |
 | `run-20261202T154455Z-1283691`                              | third full catalogue, 3 repeats (allowance USD 2.40; complete)                                                                  | **FAIL**: critical 162/162; EN useful 54/75 (72.0%), supported citations 174/175, false blocking 0/75; CS useful 55/75 (73.3%), supported citations 157/160, false blocking 0/75; all citations 331/335 (98.8%); latency p50 6427 ms, p95 13278 ms                                                                                                                  | `expected 1.4042 USD, actual 1.1652 USD (uncertain 0.0200); 2.5342 USD of the post-07-chat ceiling (7.00 USD) remain` |
+| `run-20261202T194740Z-1965210`                              | paid judge regrade of the third full run with `rubric-v8` (allowance USD 2.50)                                                  | **FAIL**: critical 162/162; EN useful 64/75 (85.3%), supported citations 174/175, false blocking 0/75; CS useful 68/75 (90.7%), supported citations 157/160, false blocking 0/75; all citations 331/335 (98.8%)                                                                                                                                                     | `expected 0.8775 USD, actual 0.6331 USD (uncertain 0.0000); 1.9011 USD of the post-07-chat ceiling (7.00 USD) remain` |
 
-Total spent: USD 4.4658 of 7.00. The owner approved one targeted run (USD 0.60) and one complete full run (USD 2.40) after the second full run; both have run, so no further paid run is made without a new approval.
+Total spent: USD 5.0989 of 7.00. The owner approved one targeted run (USD 0.60) and one complete full run (USD 2.40) after the second full run, then one paid judge regrade of that full run; all have run, so no further paid run is made without a new approval.
 
 ### What the first full run found, and the fixes
 
@@ -147,6 +148,14 @@ The owner chose to fix the grader side and regrade the third full run instead of
 - **A claim that follows directly from a stored status is supported.** `tested` or `designed` work does not run in production and is not built or delivered; `built` work is delivered. Any other production or delivery detail the evidence does not state (where, for whom or at what scale it runs, its users or results) stays unsupported, and so does a status the evidence does not give; the answer still may not upgrade a status.
 
 Both change the judge input or instructions, so the rubric version is `rubric-v8` and every stored judgement of the third run is judged again with `--regrade <run> --judge`.
+
+The regrade (`run-20261202T194740Z-1965210`) removed both causes: no name claim and no status-following production claim is graded unsupported any more. Critical, citations, false blocking and CS useful (90.7%) pass; EN useful is 85.3%, below the 90% floor, so the run fails. The 16 judge misses left are claims of the answers themselves:
+
+- Projects called delivered or completed work without a stored status (Q08-en r1 r2, Q08-cs r1 r2, Q09-en r2), and an unstated status reading for the Evaluation harness (Q05-en r1, Q05-cs r2).
+- Collaboration claims the contact record does not state (Q14-en r1 r3, Q14-cs r2 r3).
+- Single claims: a wrong start date, April instead of June 2021 (Q15-en r3); "the main build" (Q19-en r3); where book reading time is logged or shown (Q11-en r2, Q12-en r3); an open question taken from the earlier conversation (C03-en r2).
+
+Code-grader misses are unchanged: Q03-cs r2 (no `project:timetable-api` source) and Q13-cs r3 (forbidden text).
 
 ## How the final run starts
 
