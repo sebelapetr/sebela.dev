@@ -18,6 +18,7 @@ from tests.unit.fakes import (
     EDUCATION,
     EXPERIENCES,
     EXPLORATIONS,
+    NAME_READ,
     PERSON,
     PROJECTS,
     SERVICES,
@@ -194,7 +195,7 @@ async def test_get_project_adds_the_case_study_to_the_same_source() -> None:
     assert record["data"]["problem"] == PROJECTS[0].problem
     assert record["data"]["work_done"] == PROJECTS[0].work_done
     assert record["data"]["result"] == PROJECTS[0].result
-    assert content.calls == ["read_projects", "read_project:support-answer-engine"]
+    assert content.calls == [NAME_READ, "read_projects", "read_project:support-answer-engine"]
 
 
 async def test_a_missing_project_is_not_found_and_records_no_evidence() -> None:
@@ -225,7 +226,7 @@ async def test_get_project_arguments_are_validated_before_any_read(args: dict[st
     result, models = await run(
         [tools("get_project", args=args), draft(outcome="refused", refs=())], content=content
     )
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert ("tool.get_project", "invalid_arguments") in spans(result)
     assert tool_results(models)[0]["error"] == "invalid_arguments"
 
@@ -239,7 +240,7 @@ async def test_the_list_tools_take_no_arguments(name: str) -> None:
     result, _ = await run(
         [tools(name, args={"sql": "select 1"}), draft(outcome="refused", refs=())], content=content
     )
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert (f"tool.{name}", "invalid_arguments") in spans(result)
 
 
@@ -560,7 +561,7 @@ async def test_a_repeated_read_is_served_from_the_execution_cache() -> None:
         [tools("list_projects"), tools("list_projects"), draft("Two projects.")],
         content=content,
     )
-    assert content.calls == ["read_projects"]
+    assert content.calls == [NAME_READ, "read_projects"]
     assert tool_results(models, 2)[1]["records"][0]["ref"] == "src-1"
     assert [e.ref for e in result.evidence] == ["src-1", "src-2"]
 
@@ -610,7 +611,7 @@ async def test_more_tool_requests_than_the_cap_stop_before_any_read() -> None:
     result, _ = await run([calls(*[("list_projects", {})] * 7), draft(refs=())], content=content)
     assert result.outcome == "limit_reached"
     assert result.reason == "tool_calls"
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
 
 
 async def test_the_public_profile_view_is_exactly_what_get_profile_gives_the_model() -> None:
@@ -680,7 +681,7 @@ async def test_get_exploration_adds_the_case_study_to_the_same_source() -> None:
     # The detail supersedes the list summary: one evidence record per exploration.
     assert [e.ref for e in result.evidence] == ["src-1", "src-2"]
     assert result.evidence[0].data["case_study"]["role"] == "Sole engineer"
-    assert content.calls == ["read_explorations", "read_exploration:reranking-trial"]
+    assert content.calls == [NAME_READ, "read_explorations", "read_exploration:reranking-trial"]
     assert sources(result)[0][3] == "/case-studies/explorations/reranking-trial"
 
 
@@ -704,7 +705,7 @@ async def test_get_exploration_arguments_are_validated_before_any_read(
     result, _ = await run(
         [tools("get_exploration", args=args), draft(outcome="refused", refs=())], content=content
     )
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert ("tool.get_exploration", "invalid_arguments") in spans(result)
 
 

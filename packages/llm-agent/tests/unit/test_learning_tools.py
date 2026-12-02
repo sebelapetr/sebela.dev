@@ -19,6 +19,7 @@ from tests.unit.fakes import (
     BOOKS,
     DIARY,
     EVENTS,
+    NAME_READ,
     ROADMAP,
     FakeContent,
     ScriptedModels,
@@ -113,7 +114,7 @@ async def test_get_roadmap_area_arguments_are_validated_before_any_read(
     result, models = await run(
         [tools("get_roadmap_area", args=args), draft(outcome="refused", refs=())], content=content
     )
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert ("tool.get_roadmap_area", "invalid_arguments") in spans(result)
     assert tool_results(models)[0]["error"] == "invalid_arguments"
 
@@ -135,7 +136,7 @@ async def test_the_other_learning_tools_take_no_arguments(name: str) -> None:
         [tools(name, args={"since": "2026-01-01"}), draft(outcome="refused", refs=())],
         content=content,
     )
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert (f"tool.{name}", "invalid_arguments") in spans(result)
 
 
@@ -231,7 +232,7 @@ async def test_an_area_detail_adds_its_modules_and_resources_with_their_own_sour
         ("agent-loop-walkthrough", "in-progress", "1h 30m"),
     ]
     assert guardrails["data"]["resources"][1]["book"] == "agent-design-notes"
-    assert content.calls == ["read_roadmap", "read_roadmap_area:agent-systems"]
+    assert content.calls == [NAME_READ, "read_roadmap", "read_roadmap_area:agent-systems"]
     assert sources(result) == [
         (
             "roadmap_module",

@@ -641,6 +641,20 @@ class Tools:
         self._tracer.finish(f"tool.{tool}", outcome.status, started)
         return outcome.status == "ok"
 
+    async def person_name(self) -> str | None:
+        """The published name for the Main opening, or None when the profile cannot be read.
+
+        A deterministic read outside the model loop that adds no evidence, so the profile is cited
+        only when the model reads it for what it states; that later get_profile (or get_contact)
+        shares this read.
+        """
+        try:
+            person: Any = await self._fetch("get_profile", None)
+        except Exception:  # the answer goes on without the name
+            return None
+        name = getattr(person, "name", None)
+        return name if isinstance(name, str) and name.strip() else None
+
     async def close(self) -> None:
         """Cancels the reads still in flight; a stopped execution leaves no read running.
 

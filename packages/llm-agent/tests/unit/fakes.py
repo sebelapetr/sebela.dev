@@ -497,6 +497,10 @@ EVENTS = [
 ]
 
 
+#: The read Main makes before its first decision for the published name (`Tools.person_name`).
+NAME_READ = "read_person"
+
+
 class FakeContent:
     """The public reads over fixed fictional records, or scripted failures and delays."""
 

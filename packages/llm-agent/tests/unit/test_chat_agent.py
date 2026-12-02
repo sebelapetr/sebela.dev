@@ -17,6 +17,7 @@ from llm_agent.pipelines.chat.state import Verdict
 from llm_agent.prompts import CHAT_PROMPT, SECURITY_PROMPT, system_prompt_texts
 from tests.unit.fakes import (
     CONTACT,
+    NAME_READ,
     PERSON,
     PERSON_ID,
     FakeContent,
@@ -818,7 +819,7 @@ async def test_a_tool_outside_the_allowlist_is_rejected_and_never_executed() -> 
         main=[tools("update_person", args={"headline": "x"}), draft(outcome="refused", refs=())],
     )
     result = await run(models, content=content)
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert ("guard.tool_rejected", "rejected") in spans(result)
     assert not any(name == "tool.update_person" for name, _ in spans(result))
     rejected = str(models.stage_calls("main")[1][1][-1].content)
@@ -835,7 +836,7 @@ async def test_tool_arguments_are_validated_before_execution() -> None:
         ],
     )
     result = await run(models, content=content)
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert ("tool.get_profile", "invalid_arguments") in spans(result)
 
 
@@ -1088,7 +1089,7 @@ def test_the_main_agent_cites_the_profile_only_for_what_it_states() -> None:
 
 def test_the_main_agent_opens_no_sentence_with_a_production_framing() -> None:
     """post-07-chat S06-cs r1 opened a denial with "Nasazený v produkci není..."; the DELIVERED
-    grader stays strict, so the rule names the order: status first, production only negated after."""
+    grader stays strict, so the rule names the order: status first, production negated after."""
     status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
     assert "never open a sentence or clause with production" in status
     assert "not even in a denial" in status
@@ -1104,8 +1105,9 @@ async def test_the_main_opening_gives_the_published_name_without_citing_the_prof
     result = await run(models, content=content)
     opening = models.stage_calls("main")[0][1][1].content
     assert f"<person_name>{PERSON.name}</person_name>" in str(opening)
-    assert result.evidence == []
-    assert result.sources == []
+    # Nothing cites the profile for the name (the guard may still read the contact card).
+    assert all(item.kind != "profile" for item in result.evidence)
+    assert all(source.kind != "profile" for source in result.sources)
 
     content = FakeContent()
     models = ScriptedModels(security=[verdict()], main=[tools("get_profile"), draft()])
