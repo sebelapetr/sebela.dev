@@ -29,13 +29,13 @@ def test_every_phase_campaign_has_the_ceiling_and_stops_the_owner_approved() -> 
         "07-ai-service": 4.0,
         "07.1-jev-gateway": 2.0,
         "08-mcp-public": 2.3,
-        "post-07-chat": 6.0,
+        "post-07-chat": 7.0,
     }
     assert (P7.issue_stop_usd, P7.run_stop_usd) == (1.5, 1.0)
     assert budget.campaign("07.1-jev-gateway").run_stop_usd == 1.0
     assert budget.campaign("08-mcp-public").run_stop_usd == 1.0
-    # The chat batch after phase 7 (owner decision 2026-12-02).
-    assert budget.campaign("post-07-chat").run_stop_usd == 2.0
+    # The chat batch after phase 7 (owner decisions 2026-12-02: 6.00, then 7.00 with a 2.40 run stop).
+    assert budget.campaign("post-07-chat").run_stop_usd == 2.4
     # The finished phase-6 campaign keeps the rules it ran under.
     assert (P6.issue_stop_usd, P6.run_stop_usd) == (None, None)
 
