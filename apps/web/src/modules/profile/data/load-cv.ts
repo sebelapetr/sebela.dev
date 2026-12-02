@@ -2,7 +2,7 @@ import type { ApiClient, Cv } from "@sebela/api-client";
 
 import { toContact, type Contact } from "./contact";
 import { toCvPdf, type CvPdf } from "./cv-pdf";
-import type { ImageMedia } from "./image";
+import { readImages, type ImageMedia } from "./image";
 
 /**
  * The content of the CV page: the API's assembled CV, unchanged in its selection and order, with
@@ -54,6 +54,9 @@ const DEFAULT_TIMEOUT_MS = 5_000;
  * Reads the CV from the API's public CV route, uncached and limited in time. The API assembles
  * the CV (which experiences it holds, in what order); nothing here selects or reorders it. A
  * person that does not exist makes the page missing; any other failed read makes it unavailable.
+ * With the person's `cvShowLogos` on, it then reads each organization's and education record's
+ * own logo once (never a dark-theme variant: the CV is a print document); a logo that cannot be
+ * read or shown is only left out. With it off, nothing else is read.
  */
 export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise<CvResult> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -72,6 +75,18 @@ export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise
   }
 
   const { person } = cv;
+  // A printed CV shows the light logo only, so a dark-theme variant is never read.
+  const logoIds = person.cvShowLogos
+    ? [...cv.experiences.map(({ organization }) => organization), ...cv.education].flatMap(
+        ({ logoId }) => (logoId === null ? [] : [logoId]),
+      )
+    : [];
+  const logos = await readImages(
+    client,
+    logoIds,
+    () => ({ cache: "no-store", signal: AbortSignal.timeout(timeoutMs) }),
+    options.mediaBaseUrl,
+  );
   return {
     status: "ready",
     content: {
@@ -85,7 +100,7 @@ export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise
       education: cv.education,
       explorations: cv.explorations,
       cvPdf: toCvPdf(cv.cvPdf),
-      logos: new Map(),
+      logos,
     },
   };
 }

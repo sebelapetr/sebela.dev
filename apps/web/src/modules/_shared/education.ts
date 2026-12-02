@@ -2,6 +2,7 @@ import type { Education, EducationKind } from "@sebela/api-client";
 
 import type { MediaImageSource } from "./components/media-image";
 import { formatDate, formatMonth, formatPeriod } from "./period";
+import { themeLogos } from "./theme-logos";
 
 /** One education record as its section shows it. */
 export interface EducationRow {
@@ -56,20 +57,23 @@ const SECTIONS: readonly {
 /**
  * The education records grouped as Education (schools), Certifications, Courses and Milestones, in
  * this order, each in the API's order (by position, then slug); a kind without records is left
- * out. The website's `/experience` and the CV both show these sections.
+ * out. The website's `/experience` and the CV both show these sections. `logos` holds the logos and
+ * their dark-theme variants that can be shown, by media id (`themeLogos`); without it no row has a
+ * logo.
  */
 export function toEducationSections(
   education: readonly Education[],
   logos: ReadonlyMap<string, MediaImageSource> = new Map(),
 ): EducationSection[] {
-  if (logos.size < 0) throw new Error("not implemented", { cause: logos });
   return SECTIONS.flatMap((section) => {
-    const rows = education.filter((record) => record.kind === section.kind).map(toRow);
+    const rows = education
+      .filter((record) => record.kind === section.kind)
+      .map((record) => toRow(record, logos));
     return rows.length === 0 ? [] : [{ ...section, rows }];
   });
 }
 
-function toRow(record: Education): EducationRow {
+function toRow(record: Education, logos: ReadonlyMap<string, MediaImageSource>): EducationRow {
   const milestone = record.kind === "milestone";
   return {
     slug: record.slug,
@@ -83,8 +87,7 @@ function toRow(record: Education): EducationRow {
       record.kind === "certification" && record.description !== null
         ? firstWebLink(record.description)
         : null,
-    logo: null,
-    logoDark: null,
+    ...themeLogos(record, logos),
   };
 }
 

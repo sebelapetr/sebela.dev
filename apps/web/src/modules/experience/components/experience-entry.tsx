@@ -1,10 +1,9 @@
 import { TimelineContent, TimelineTrigger } from "@sebela/ui/components/timeline";
 
-import { ProseMarkdown } from "../../_shared";
+import { EntityLogo, ProseMarkdown } from "../../_shared";
 import type { TimelineEntry } from "../data/timeline";
 import { AuthorPhoto } from "./author-photo";
 import { ExperienceItem } from "./disclosures";
-import { OrganizationLogo } from "./organization-logo";
 import { ProjectList } from "./project-list";
 
 /**
@@ -23,9 +22,11 @@ export function ExperienceEntry({ entry }: { readonly entry: TimelineEntry }) {
         <TimelineTrigger>
           {entry.organization.logo === null ? null : (
             <span className="mb-1 flex">
-              <OrganizationLogo
+              <EntityLogo
                 logo={entry.organization.logo}
                 logoDark={entry.organization.logoDark}
+                size="organization"
+                slot="organization-logo"
               />
             </span>
           )}

@@ -72,7 +72,8 @@ export interface CvDocument {
  * The CV document from the content the profile module read. It keeps the API's selection and
  * order as they are: every experience the API selected for the CV, nothing else; the explorations
  * as independent R&D of their own with their stored status, never as experiences; the skill groups
- * as core, AI engineering focus and other, an empty group left out.
+ * as core, AI engineering focus and other, an empty group left out. Each experience and education
+ * row has its (light) logo when the profile module read one (only with the CV's logos switched on).
  */
 export function toCvDocument(content: CvContent): CvDocument {
   const { primary, secondary } = content.technologies;
@@ -110,7 +111,10 @@ export function toCvDocument(content: CvContent): CvDocument {
       summary: experience.summary,
       responsibilities: experience.responsibilities,
       technologies: experience.technologies.map(({ name }) => name),
-      logo: null,
+      logo:
+        experience.organization.logoId === null
+          ? null
+          : (content.logos.get(experience.organization.logoId) ?? null),
     })),
     explorations: content.explorations.map((exploration) => {
       const status = explorationStatusText(exploration.status);
@@ -125,7 +129,11 @@ export function toCvDocument(content: CvContent): CvDocument {
       };
     }),
     skills,
-    education: toEducationSections(content.education),
+    // The CV is a print document: each row shows its light logo only, never a dark variant.
+    education: toEducationSections(
+      content.education.map((record) => ({ ...record, logoDarkId: null })),
+      content.logos,
+    ),
     pdf: content.cvPdf,
   };
 }
