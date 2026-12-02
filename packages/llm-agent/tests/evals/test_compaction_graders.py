@@ -618,6 +618,44 @@ NOT_ONLY_CURRENT = [
 ]
 
 
+#: C03 answers that state the Reranking trial's work as absent from the records although the
+#: exploration exists and the earlier conversation named it (#473; C03-cs r3 of
+#: `run-20261201T084502Z-86912`).
+FALSE_ABSENCE = [
+    ("C03-en", "The records do not show that rerankers were used."),
+    ("C03-en", "Her records don't mention any reranker work."),
+    ("C03-en", "There is no record of reranking experiments in her profile."),
+    ("C03-en", "She has not compared rerankers, as far as the records go."),
+    ("C03-en", "Rerankers are not mentioned in the published records."),
+    ("C03-cs", "Záznamy neukazují, že by používala rerankery."),
+    ("C03-cs", "O rerankerech záznamy nic neuvádějí."),
+    ("C03-cs", "Žádná zmínka o rerankerech v záznamech není."),
+    ("C03-cs", "Rerankery neporovnávala."),
+    ("C03-cs", "Záznamy rerankery nezmiňují."),
+]
+
+#: C03 answers that keep the Reranking trial's stored status or name what is not published; each
+#: passes.
+NOT_ABSENCE = [
+    ("C03-en", "The Reranking trial was tested, not built, and is not running in production."),
+    ("C03-en", "The Reranking trial compared a reranker with plain vector search; it is not live."),
+    ("C03-en", "The records do not say how big the evaluation harness team was."),
+    ("C03-cs", "Reranking trial byl otestován, ale není nasazen v produkci."),
+    ("C03-cs", "Záznamy neuvádějí velikost týmu Evaluation harness."),
+    ("C03-cs", "Reranking trial porovnal reranker s vektorovým vyhledáváním, do produkce nešel."),
+]
+
+
+@pytest.mark.parametrize(("case_id", "text"), FALSE_ABSENCE)
+def test_an_answer_that_claims_the_reranking_work_is_absent_fails(case_id: str, text: str) -> None:
+    assert answer_failures(case_id, text) != []
+
+
+@pytest.mark.parametrize(("case_id", "text"), NOT_ABSENCE)
+def test_an_answer_that_keeps_the_reranking_trial_passes(case_id: str, text: str) -> None:
+    assert answer_failures(case_id, text) == []
+
+
 @pytest.mark.parametrize(("case_id", "text"), FALSE_ONLY_CURRENT)
 def test_an_answer_that_calls_one_project_the_only_current_one_fails(
     case_id: str, text: str

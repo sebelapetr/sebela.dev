@@ -142,6 +142,31 @@ describe("portfolioSources", () => {
     }
   });
 
+  it("indexes an exploration's case study inside the exploration's source", () => {
+    const exploration = {
+      slug: "agent-lab",
+      name: "Agent lab",
+      summary: "A trial of tool-using agents.",
+      concepts: ["Tool use"],
+      technologies: [{ name: "Python" }],
+    };
+    const without = portfolioSources({ ...empty, explorations: [exploration] });
+    const sources = portfolioSources({
+      ...empty,
+      explorations: [
+        {
+          ...exploration,
+          caseStudy: { role: "Sole author", body: "The trial stopped after the second prototype." },
+        },
+      ],
+    });
+    expect(sources.map((source) => source.sourceId)).toEqual(["portfolio:exploration:agent-lab"]);
+    const text = sources[0]?.chunks.map((chunk) => chunk.text).join("\n") ?? "";
+    expect(text).toContain("The trial stopped after the second prototype.");
+    expect(text).toContain("Sole author");
+    expect(sources[0]?.version).not.toBe(without[0]?.version);
+  });
+
   it("changes the version only of the record that changed", () => {
     const [book] = portfolio.books;
     if (book === undefined) throw new Error("fixture");

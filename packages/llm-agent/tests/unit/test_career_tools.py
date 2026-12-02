@@ -8,10 +8,12 @@ from typing import Any
 import pytest
 
 from llm_agent import ChatAgent, ChatRequest, ChatResult, ExecutionLimits
+from llm_agent.tools.content import PublicCaseStudy
 from tests.unit.fakes import (
     EDUCATION,
     EXPERIENCES,
     EXPLORATIONS,
+    PERSON,
     PROJECTS,
     SERVICES,
     FakeContent,
@@ -60,6 +62,7 @@ async def test_the_main_stage_offers_exactly_the_public_read_tools() -> None:
     offered = {tool["name"]: tool for tool in models.stage_calls("main")[0][0].tools}
     assert sorted(offered) == [
         "get_contact",
+        "get_exploration",
         "get_learning_diary",
         "get_learning_statistics",
         "get_profile",
@@ -75,12 +78,13 @@ async def test_the_main_stage_offers_exactly_the_public_read_tools() -> None:
         "list_projects",
         "list_services",
     ]
+    assert offered["get_exploration"]["input_schema"] == offered["get_project"]["input_schema"]
     slug = offered["get_project"]["input_schema"]
     assert slug["required"] == ["slug"]
     assert slug["additionalProperties"] is False
     assert slug["properties"]["slug"]["maxLength"] == 100
     for name, spec in offered.items():
-        if name not in ("get_project", "get_roadmap_area"):
+        if name not in ("get_project", "get_exploration", "get_roadmap_area"):
             assert spec["input_schema"]["properties"] == {}, name
 
 
@@ -152,7 +156,8 @@ async def test_a_project_keeps_its_experience_and_dates_and_its_own_source() -> 
             "project",
             "support-answer-engine",
             "Support answer engine",
-            "/experience#project-support-answer-engine",
+            # A record with a case study is cited on its case-study page.
+            "/case-studies/projects/support-answer-engine",
         )
     ]
     assert result.blocks == []
@@ -501,3 +506,118 @@ async def test_the_public_profile_view_is_exactly_what_get_profile_gives_the_mod
     [seen] = tool_results(models)
     assert seen["data"] == profile_view(PERSON)
     assert {"id", "email", "links"}.isdisjoint(profile_view(PERSON))
+
+
+# --- Exploration case studies and the homepage selection ------------------------------------------
+
+STUDIED = [
+    EXPLORATIONS[0].model_copy(
+        update={
+            "selected_for_homepage": True,
+            "homepage_position": 1,
+            "case_study": PublicCaseStudy(
+                role="Sole engineer", body="The trial stopped at this test."
+            ),
+        }
+    ),
+    EXPLORATIONS[1],
+]
+
+
+async def test_list_explorations_shows_the_selection_and_whether_a_case_study_exists() -> None:
+    result, models = await run(
+        [tools("list_explorations"), draft("Ilsa tested a reranking trial.", refs=("src-1",))],
+        content=FakeContent(explorations=STUDIED),
+    )
+    first, second = (r["data"] for r in tool_results(models)[0]["records"])
+    assert (first["selected_for_homepage"], first["homepage_position"]) == (True, 1)
+    assert (first["has_case_study"], second["has_case_study"]) == (True, False)
+    assert "case_study" not in first
+    assert sources(result) == [
+        (
+            "exploration",
+            "reranking-trial",
+            "Reranking trial",
+            "/case-studies/explorations/reranking-trial",
+        )
+    ]
+    assert [b["href"] for b in blocks(result)] == ["/case-studies/explorations/reranking-trial"]
+
+
+async def test_get_exploration_adds_the_case_study_to_the_same_source() -> None:
+    content = FakeContent(explorations=STUDIED)
+    result, models = await run(
+        [
+            tools("list_explorations"),
+            tools("get_exploration", args={"slug": "reranking-trial"}),
+            draft("The trial stopped at this test.", refs=("src-1",)),
+        ],
+        content=content,
+    )
+    [detail] = tool_results(models, 2)[1:]
+    [record] = detail["records"]
+    assert record["ref"] == "src-1"
+    assert record["data"]["status"] == "tested"
+    assert record["data"]["case_study"] == {
+        "role": "Sole engineer",
+        "body": "The trial stopped at this test.",
+    }
+    # The detail supersedes the list summary: one evidence record per exploration.
+    assert [e.ref for e in result.evidence] == ["src-1", "src-2"]
+    assert result.evidence[0].data["case_study"]["role"] == "Sole engineer"
+    assert content.calls == ["read_explorations", "read_exploration:reranking-trial"]
+    assert sources(result)[0][3] == "/case-studies/explorations/reranking-trial"
+
+
+async def test_a_missing_exploration_is_not_found_and_records_no_evidence() -> None:
+    result, models = await run(
+        [
+            tools("get_exploration", args={"slug": "orbital-launcher"}),
+            draft("There is no such exploration.", outcome="insufficient_evidence", refs=()),
+        ]
+    )
+    assert tool_results(models)[0]["error"] == "not_found"
+    assert ("tool.get_exploration", "not_found") in spans(result)
+    assert [item.kind for item in result.evidence] == ["contact"]
+
+
+@pytest.mark.parametrize("args", [{}, {"slug": "../admin"}, {"slug": "a" * 101}, {"slug": 7}])
+async def test_get_exploration_arguments_are_validated_before_any_read(
+    args: dict[str, Any],
+) -> None:
+    content = FakeContent()
+    result, _ = await run(
+        [tools("get_exploration", args=args), draft(outcome="refused", refs=())], content=content
+    )
+    assert content.reads == 0
+    assert ("tool.get_exploration", "invalid_arguments") in spans(result)
+
+
+async def test_a_project_shows_its_homepage_selection() -> None:
+    selected = [PROJECTS[0].model_copy(update={"homepage_position": 0}), *PROJECTS[1:]]
+    _, models = await run(
+        [tools("list_projects"), draft("Ilsa built the support answer engine.", refs=("src-1",))],
+        content=FakeContent(projects=selected),
+    )
+    first = tool_results(models)[0]["records"][0]["data"]
+    assert first["homepage_position"] == 0
+    assert "selected_for_homepage" in first
+
+
+# --- Engineering focus on the profile -------------------------------------------------------------
+
+
+async def test_the_profile_carries_the_engineering_focus_topics_when_some_are_marked() -> None:
+    person = PERSON.model_copy(update={"engineering_focus": ["Retrieval", "Evaluation"]})
+    _, models = await run(
+        [tools("get_profile"), draft("Ilsa works on retrieval and evaluation.")],
+        content=FakeContent(person),
+    )
+    [record] = tool_results(models)[0]["records"]
+    assert record["data"]["engineering_focus"] == ["Retrieval", "Evaluation"]
+
+
+async def test_with_no_marked_topic_the_profile_is_unchanged() -> None:
+    _, models = await run([tools("get_profile"), draft("Ilsa builds evaluated assistants.")])
+    [record] = tool_results(models)[0]["records"]
+    assert "engineering_focus" not in record["data"]

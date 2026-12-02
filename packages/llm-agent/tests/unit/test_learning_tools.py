@@ -292,8 +292,9 @@ async def test_diary_days_are_cited_on_their_own_day_page_with_formatted_times()
                 "slug": "agent-loop-walkthrough",
                 "name": "Agent loop walkthrough",
                 "type": "link",
-                "module": "tool-use-basics",
-                "area": "agent-systems",
+                # #472: names, not slugs, so no module or area identifier reaches the answer.
+                "module_name": "Tool use basics",
+                "area_name": "Agent systems",
             },
             "event": None,
             "time": "1h 30m",
@@ -302,6 +303,7 @@ async def test_diary_days_are_cited_on_their_own_day_page_with_formatted_times()
     assert conference["data"]["sessions"][0]["event"]["slug"] == "port-wren-agents-conference"
     assert conference["data"]["sessions"][0]["time"] == "5h 30m"
     assert "seconds" not in json.dumps(tool_results(models))
+    assert "agent-systems" not in json.dumps(tool_results(models))
     assert sources(result) == [
         (
             "diary_day",
