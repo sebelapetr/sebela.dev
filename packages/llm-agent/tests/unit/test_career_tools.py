@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 import pytest
+from langchain_core.messages import AIMessage
 
 from llm_agent import ChatAgent, ChatExchange, ChatRequest, ChatResult, ExecutionLimits
 from llm_agent.context.tokens import request_tokens
@@ -446,6 +447,37 @@ async def test_tool_results_never_push_the_main_input_over_its_cap() -> None:
     assert [e.kind for e in result.evidence] == ["experience", "exploration", "service"]
     cap = ExecutionLimits().main_input_tokens
     assert all(tokens <= cap for tokens in main_inputs(models))
+
+
+def thinking(*requests: tuple[str, dict[str, Any]]) -> AIMessage:
+    """A tool decision with the signed adaptive-thinking block the provider returns with it."""
+    block = {"type": "thinking", "thinking": "plan " * 260, "signature": "A" * 1_600}
+    return AIMessage(content=[block], tool_calls=calls(*requests).tool_calls)
+
+
+async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
+    # The first decision's results leave room for the next decision's own reply and its results,
+    # so a second round of reads cannot push the answer-only decision over the cap.
+    big = _big(860)
+    content = FakeContent(
+        experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
+        explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
+        services=[SERVICES[0].model_copy(update={"summary": big})],
+        projects=[PROJECTS[0].model_copy(update={"summary": big})],
+    )
+    result, models = await run(
+        [
+            thinking(("list_experiences", {}), ("list_explorations", {}), ("list_services", {})),
+            thinking(("list_projects", {})),
+            draft(refs=("src-1",)),
+        ],
+        content=content,
+    )
+    assert result.outcome == "answered"
+    cap = ExecutionLimits().main_input_tokens
+    inputs = main_inputs(models)
+    assert len(inputs) == 3
+    assert all(tokens <= cap for tokens in inputs)
 
 
 async def test_history_gives_way_to_tool_results_within_the_main_input_cap() -> None:
