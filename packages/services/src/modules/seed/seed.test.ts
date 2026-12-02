@@ -870,6 +870,26 @@ describe("seed service", () => {
       expect(await filesBelow(storageFolder)).toHaveLength(4);
     });
 
+    it("moves the homepage testimonial, whichever of the two the file names first", async () => {
+      const files = fixture();
+      const [words] = files["testimonials.json"] as Record<string, unknown>[];
+      const colleague = { ...words, slug: "dock-colleague", authorPhoto: null };
+      files["testimonials.json"] = [{ ...words, selectedForHomepage: true }, colleague];
+      await load(files);
+
+      files["testimonials.json"] = [
+        { ...colleague, selectedForHomepage: true },
+        { ...words, selectedForHomepage: false },
+      ];
+      await expect(load(files)).resolves.toMatchObject({
+        testimonials: { created: 0, updated: 2 },
+      });
+      const selected = (await snapshot()).testimonials
+        .filter(({ selectedForHomepage }) => selectedForHomepage)
+        .map(({ slug }) => slug);
+      expect(selected).toEqual(["dock-colleague"]);
+    });
+
     it("overwrites edited seed records and keeps records and case studies it does not name", async () => {
       await load(fixture());
       await profile.updatePerson({ headline: "Edited by hand" });
