@@ -246,6 +246,7 @@ test.describe("responsive sources chosen by the browser", () => {
     await expect(image).toHaveAttribute("width", "480");
     await expect(image).toHaveAttribute("height", "600");
     await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(1);
+    await expect(image).not.toHaveAttribute("loading", "lazy");
   });
 });
 
