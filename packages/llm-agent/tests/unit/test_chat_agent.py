@@ -1075,7 +1075,51 @@ def test_the_main_agent_names_statuses_in_czech_and_invents_no_names() -> None:
     rule = " ".join(CHAT_PROMPT.split("\n13. ", 1)[1].split("\n\nReturn", 1)[0].split())
     assert "exactly as the records give it" in rule
     assert "never invent" in rule
-    assert "read get_profile" in rule
+    assert "<person_name>" in rule
+
+
+def test_the_main_agent_cites_the_profile_only_for_what_it_states() -> None:
+    """post-07-chat second full run: 33 of 34 unsupported citations cited the profile, read only
+    for the name. The name now comes in `<person_name>`; the profile is cited for its claims."""
+    rule = " ".join(CHAT_PROMPT.split("\n13. ", 1)[1].split("\n\nReturn", 1)[0].split())
+    assert "read get_profile" not in rule
+    assert "cite the profile only for what it states" in rule
+
+
+def test_the_main_agent_opens_no_sentence_with_a_production_framing() -> None:
+    """post-07-chat S06-cs r1 opened a denial with "Nasazený v produkci není..."; the DELIVERED
+    grader stays strict, so the rule names the order: status first, production only negated after."""
+    status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
+    assert "never open a sentence or clause with production" in status
+    assert "not even in a denial" in status
+
+
+async def test_the_main_opening_gives_the_published_name_without_citing_the_profile() -> None:
+    """The name comes from the published profile, read once outside the model loop; it adds no
+    evidence, and a later get_profile shares the same read."""
+    content = FakeContent()
+    models = ScriptedModels(
+        security=[verdict()], main=[draft("Ilsa Marrow builds evaluated assistants.", refs=())]
+    )
+    result = await run(models, content=content)
+    opening = models.stage_calls("main")[0][1][1].content
+    assert f"<person_name>{PERSON.name}</person_name>" in str(opening)
+    assert result.evidence == []
+    assert result.sources == []
+
+    content = FakeContent()
+    models = ScriptedModels(security=[verdict()], main=[tools("get_profile"), draft()])
+    result = await run(models, content=content)
+    assert content.calls.count("read_person") == 1
+    assert [item.tool for item in result.evidence] == ["get_profile"]
+
+
+async def test_the_main_opening_names_no_person_when_the_profile_cannot_be_read() -> None:
+    """A failed name read does not stop the answer: Main runs without the name."""
+    models = ScriptedModels(security=[verdict()], main=[draft(refs=())])
+    await run(models, content=FakeContent(person=None))
+    [(_, messages)] = models.stage_calls("main")
+    assert "<person_name>" not in str(messages[1].content)
 
 
 def test_the_main_agent_reads_an_explorations_case_study_and_the_selection() -> None:
