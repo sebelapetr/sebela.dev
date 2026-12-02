@@ -31,6 +31,10 @@ The website's CV facts are the owner's structured content: the person (name, hea
 
 An education record's `kind` decides its section on the website and the CV: `school` is a formal study programme, `certification` an exam-based credential (put its verification link in the description), `course` a completed course without an exam, and `milestone` any other achievement (an award, a membership or a career first). A course completion badge is a `course`, never a `certification`.
 
+## Logos on the CV
+
+The CV shows no logos unless the person's `cvShowLogos` is `true`; then it prints the experience and education logos small. Change the switch only when the owner asks for logos on the CV or asks to remove them, as a `save` of the person with just that field. A logo itself is attached as the `update-profile` skill describes.
+
 ## Results
 
 - `field`: named fields were refused; fix only that field when the reason says how and the request still holds, otherwise explain and ask.
