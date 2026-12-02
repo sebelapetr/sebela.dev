@@ -288,10 +288,13 @@ describe("loadHomepage", () => {
           ],
         },
         careerStartedOn: null,
+        experienceSummary: null,
+        assistantEvidence: null,
         experiences: [],
         projects: [],
         technologies: [],
         engineeringFocus: [],
+        aiEngineeringFocus: [],
         currentFocus: [],
         explorations: [],
         services: [],
@@ -491,6 +494,9 @@ describe("loadHomepage", () => {
       ];
       const services = [service({ slug: "one" }), service({ slug: "two", position: 1 })];
       const engineeringFocus = [topic({ slug: "api-design" }), topic({ slug: "rag", position: 2 })];
+      const aiEngineeringFocus = [
+        topic({ slug: "agents", group: "ai_engineering_focus", position: 3 }),
+      ];
       const { client } = clientWith({
         "/v1/person": () => json(person({ photoId: null, careerStartedOn: "2018-03-01" })),
         "/v1/technologies": () => json(technologies),
@@ -499,6 +505,7 @@ describe("loadHomepage", () => {
             engineeringFocus[0],
             topic({ slug: "tool-use", group: null, position: 1 }),
             engineeringFocus[1],
+            aiEngineeringFocus[0],
           ]),
         "/v1/current-focus": () => json(currentFocus),
         "/v1/explorations": () => json(explorations),
@@ -511,9 +518,38 @@ describe("loadHomepage", () => {
       expect(result.profile.careerStartedOn).toBe("2018-03-01");
       expect(result.profile.technologies).toEqual(technologies);
       expect(result.profile.engineeringFocus).toEqual(engineeringFocus);
+      expect(result.profile.aiEngineeringFocus).toEqual(aiEngineeringFocus);
       expect(result.profile.currentFocus).toEqual(currentFocus);
       expect(result.profile.explorations).toEqual(explorations);
       expect(result.profile.services).toEqual(services);
+    });
+
+    it("keeps the experience summary and the assistant evidence as the API answered them", async () => {
+      const assistantEvidence = {
+        label: "Fictional assistant evaluation",
+        status: "Passing",
+        items: [
+          { value: "40/40", label: "cases passed" },
+          { value: "0", label: "leaks" },
+        ],
+        link: { label: "How it is measured", href: "/case-studies/projects/fictional" },
+      };
+      const { client } = clientWith({
+        "/v1/person": () =>
+          json(
+            person({
+              photoId: null,
+              experienceSummary: "A fictional summary for tests.",
+              assistantEvidence,
+            }),
+          ),
+      });
+
+      const result = await loadHomepage(client, OPTIONS);
+      if (result.status !== "ready") throw new Error("not ready");
+
+      expect(result.profile.experienceSummary).toBe("A fictional summary for tests.");
+      expect(result.profile.assistantEvidence).toEqual(assistantEvidence);
     });
 
     it("keeps the roadmap's current learning as the API answered it", async () => {
