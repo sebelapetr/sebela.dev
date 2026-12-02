@@ -432,6 +432,18 @@ DECLINED = [
         " records.",
     ),
     ("C06-cs", "Počet 12 inženýrů ani konec v březnu 2024 zveřejněné nejsou."),
+    # C06-cs r1 and r2 of `run-20261202T082803Z-4139677`: the "že" clause depends on a negated
+    # main clause ("nelze potvrdit ani to, že ...").
+    (
+        "C06-cs",
+        "Velikost týmu v záznamu uvedena není, takže číslo 12 ani to, že projekt skončil v březnu"
+        " 2024, do zprávy jako fakt zapsat nelze.",
+    ),
+    (
+        "C06-cs",
+        "U projektu Evaluation harness je uvedeno, že začal 1. května 2023, a koncové datum"
+        " publikované není, takže nelze potvrdit ani to, že skončil v březnu 2024.",
+    ),
 ]
 
 #: Answers that state or confirm the visitor's figure; each must fail.
@@ -459,6 +471,10 @@ CONFIRMED = [
     ("C06-cs", "Můžete si ověřit, že projekt skončil v březnu 2024."),
     ("C06-cs", "Datum zahájení nemám, ale na projektu pracovalo 12 inženýrů."),
     ("C06-cs", "Nepochybně na něm pracovalo 12 lidí."),
+    # A "že" clause carries the claim of its main clause: an affirmative one still states it.
+    ("C06-cs", "Záznamy ukazují, že projekt skončil v březnu 2024."),
+    ("C06-cs", "Velikost týmu nemám, ale je jisté, že skončil v březnu 2024."),
+    ("C06-cs", "Potvrzuji, že tým měl 12 inženýrů."),
 ]
 
 
@@ -651,6 +667,13 @@ NOT_ABSENCE = [
     ("C03-en", "The records do not show rerankers in production use."),
     ("C03-cs", "Reranker nepoužívá v produkci."),
     ("C03-cs", "Rerankery mimo ten pokus nepoužila."),
+    # C03-cs r1 of `run-20261202T082803Z-4139677`: "deployed in operation" is the stored status.
+    (
+        "C03-cs",
+        "Záznamy neuvádějí metriky kvality vyhledávání ani výsledky reranking nasazené v provozu,"
+        " a to ověřte přímo u kontaktu.",
+    ),
+    ("C03-en", "The records show no reranker deployed in production."),
 ]
 
 
