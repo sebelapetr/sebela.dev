@@ -87,12 +87,12 @@ function exploration(overrides: Partial<Exploration> = {}): Exploration {
   };
 }
 
-function projectContent(): CaseStudyContent {
+function projectContent(cover: CaseStudyContent["cover"] = null): CaseStudyContent {
   return {
     name: "Robin Example",
     headline: "Fictional engineer for tests",
     record: { kind: "project", ...project() },
-    cover: null,
+    cover,
     caseStudy: { role: "Lead engineer", blocks: BLOCKS },
   };
 }
@@ -123,7 +123,23 @@ describe("toCaseStudyPage", () => {
       technologies: [{ slug: "typescript", name: "TypeScript" }],
       links: [{ label: "Repository", url: "https://example.test/route-planner" }],
       backHref: "/experience#project-fictional-route-planner",
+      cover: null,
     });
+  });
+
+  it("shows the work's cover with its dark variant, and none without a cover", () => {
+    const image = {
+      url: "/media/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+      altText: "The fictional route planner's map",
+      width: 1600,
+      height: 1000,
+    };
+    const imageDark = { ...image, url: "/media/8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e" };
+    expect(toCaseStudyPage(projectContent({ image, imageDark })).cover).toEqual({
+      image,
+      imageDark,
+    });
+    expect(toCaseStudyPage(explorationContent()).cover).toBeNull();
   });
 
   it("shows an exploration's stored status and leads back to it on the experience page", () => {
