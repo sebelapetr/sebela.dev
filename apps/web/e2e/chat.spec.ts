@@ -105,28 +105,39 @@ test.describe("asking from the hero", () => {
     ).toHaveAttribute("href", "/");
   });
 
-  test("a suggested question is sent at once", async ({ page }) => {
-    await page.goto(stack().url);
-    await hydrated(page);
-    const suggestions = page.getByRole("list", { name: "Suggested questions" });
-    await expect(suggestions.getByRole("button").filter({ visible: true })).toHaveCount(3);
-    const suggestion = suggestions.getByRole("button", { name: "AI role fit?" });
-    await expect(suggestion).toHaveAccessibleDescription(
-      `Would ${name} fit an AI engineering role?`,
-    );
-    await suggestion.click();
+  const heroAsks = [
+    ["AI role fit?", `Would ${name} fit an AI engineering role?`],
+    ["How was this built?", "How was this AI assistant built and evaluated?"],
+    ["What to automate?", `What could ${name} automate for my business?`],
+    ["What's in production?", `What has ${name} actually deployed to production?`],
+  ] as const;
 
-    await expect(page).toHaveURL(askAddress);
-    await expect(turns(page).first()).toContainText(`Would ${name} fit an AI engineering role?`);
-    await answered(page);
-    await expect(turns(page).first()).toContainText(answerText);
-  });
+  for (const [label, asked] of heroAsks) {
+    test(`the suggestion "${label}" sends its whole question at once and is answered`, async ({
+      page,
+    }) => {
+      await page.goto(stack().url);
+      await hydrated(page);
+      const suggestions = page.getByRole("list", { name: "Suggested questions" });
+      await expect(suggestions.getByRole("button").filter({ visible: true })).toHaveText(
+        heroAsks.map(([text]) => text),
+      );
+      const suggestion = suggestions.getByRole("button", { name: label });
+      await expect(suggestion).toHaveAccessibleDescription(asked);
+      await suggestion.click();
 
-  test("shows two suggestions on a phone", async ({ page }) => {
+      await expect(page).toHaveURL(askAddress);
+      await expect(turns(page).first()).toContainText(asked);
+      await answered(page);
+      await expect(turns(page).first()).toContainText(answerText);
+    });
+  }
+
+  test("shows all four suggestions on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(stack().url);
     const suggestions = page.getByRole("list", { name: "Suggested questions" });
-    await expect(suggestions.getByRole("button").filter({ visible: true })).toHaveCount(2);
+    await expect(suggestions.getByRole("button").filter({ visible: true })).toHaveCount(4);
   });
 
   test("sends a question once however often it is pressed", async ({ page }) => {
@@ -143,7 +154,7 @@ test.describe("asking from the hero", () => {
   test("back, forward and reload show the conversation without asking again", async ({ page }) => {
     await page.goto(stack().url);
     await hydrated(page);
-    await page.getByRole("button", { name: "Working on now?" }).click();
+    await page.getByRole("button", { name: "What's in production?" }).click();
     await expect(page).toHaveURL(askAddress);
     await answered(page);
     const redeemed = stack().redeemed().length;
@@ -187,7 +198,7 @@ test.describe("asking from the hero", () => {
 test.describe("the Ask page", () => {
   const stack = serveChatStack();
 
-  test("an empty chat says what it is, how long it is kept, and offers four questions", async ({
+  test("an empty chat says what it is, how long it is kept, and offers six questions", async ({
     page,
   }) => {
     const response = await page.goto(`${stack().url}/ask`);
@@ -201,9 +212,11 @@ test.describe("the Ask page", () => {
     await expect(page.getByText(storageNotice)).toBeVisible();
     await expect(suggestionsRegion(page).getByRole("button")).toHaveText([
       `Would ${name} fit an AI engineering role?`,
-      `What could ${name} automate for my company?`,
-      `What are ${name}'s strongest engineering skills?`,
-      `What is ${name} working on now?`,
+      "How was this AI assistant built and evaluated?",
+      `What could ${name} automate for my business?`,
+      `What has ${name} actually deployed to production?`,
+      `Compare ${name}'s AI projects and their architectures.`,
+      `What are ${name}'s strengths and current limitations?`,
     ]);
     await expect(page.getByRole("button", { name: "New chat" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Show earlier messages" })).toHaveCount(0);
@@ -212,6 +225,19 @@ test.describe("the Ask page", () => {
     await expect(composer(page)).toHaveCount(1);
     await expect(page.getByRole("listbox")).toHaveCount(0);
   });
+
+  for (const asked of [
+    `Compare ${name}'s AI projects and their architectures.`,
+    `What are ${name}'s strengths and current limitations?`,
+  ]) {
+    test(`the Ask page's suggestion "${asked}" is sent at once and answered`, async ({ page }) => {
+      await openAsk(page, stack().url);
+      await suggestionsRegion(page).getByRole("button", { name: asked }).click();
+      await expect(turns(page).first()).toContainText(asked);
+      await answered(page);
+      await expect(turns(page).first()).toContainText(answerText);
+    });
+  }
 
   test("a question streams its answer while another cannot be sent", async ({ page }) => {
     await openAsk(page, stack().url);
@@ -298,7 +324,9 @@ test.describe("the Ask page", () => {
         if (seen.at(-1) !== text) seen.push(text);
       }).observe(region, { childList: true, subtree: true, characterData: true });
     });
-    await page.getByRole("button", { name: `What is ${name} working on now?` }).click();
+    await page
+      .getByRole("button", { name: `What has ${name} actually deployed to production?` })
+      .click();
     await answered(page);
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { announced: string[] }).announced))

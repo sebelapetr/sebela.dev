@@ -280,7 +280,9 @@ test.describe("a profile without any optional content, with the chat", () => {
     expect(response?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(sparse.name);
     await expect(
-      page.getByRole("button", { name: `What is ${sparse.name} working on now?` }),
+      page.getByRole("button", {
+        name: `What has ${sparse.name} actually deployed to production?`,
+      }),
     ).toBeVisible();
   });
 });

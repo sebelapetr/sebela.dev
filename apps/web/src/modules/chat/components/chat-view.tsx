@@ -480,7 +480,7 @@ export function ChatView({
           </h2>
           <ul className="grid gap-3 sm:grid-cols-2">
             {askSuggestions(name).map((suggestion) => (
-              <li key={suggestion.audience}>
+              <li key={suggestion.key} className="flex">
                 <Button
                   type="button"
                   variant="outline"
