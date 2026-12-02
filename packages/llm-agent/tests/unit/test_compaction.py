@@ -281,7 +281,7 @@ async def test_compaction_uses_the_main_model_without_tools_in_one_logical_call(
     assert call.model == STAGES["main"].model
     assert call.effort == STAGES["main"].effort
     assert call.tools == ()
-    assert call.response_schema == COMPACT_SCHEMA
+    assert call.response_schema["required"] == COMPACT_SCHEMA["required"]
     assert call.max_tokens <= ExecutionLimits().main_output_tokens
     assert models.stage_calls("security") == []
     assert [item.name for item in result.trace] == ["model.compact", "compaction"]
@@ -326,6 +326,47 @@ async def test_the_compaction_trace_carries_no_visitor_or_summary_text() -> None
 
 
 # --- Validation: only a valid summary is installed -----------------------------------------------
+
+
+async def test_the_schema_lets_the_model_name_only_the_inputs_references() -> None:
+    """C04-en r2 and r3 of the post-07 full run: both attempts of a compaction were invalid.
+    The model may name only a reference the inputs carry, so it cannot invent or alter one."""
+    models = ScriptedModels(main=[summary_reply()])
+    await compact(models, conversation(4), summary=PRIOR)
+    ((call, _messages),) = compact_calls(models)
+    reference = call.response_schema["properties"]["references"]["items"]
+    assert reference["properties"]["kind"]["enum"] == ["profile", "project"]
+    assert reference["properties"]["record_id"]["enum"] == sorted(
+        [PERSON_ID, "evaluation-harness", "support-answer-engine"]
+    )
+    assert set(reference["properties"]) == {"kind", "record_id"}
+
+
+async def test_without_input_references_the_schema_is_the_plain_one() -> None:
+    models = ScriptedModels(main=[summary_reply(references=[])])
+    await compact(models, tuple(exchange(number) for number in range(1, 5)))
+    ((call, _messages),) = compact_calls(models)
+    assert call.response_schema == COMPACT_SCHEMA
+
+
+@pytest.mark.parametrize(
+    ("kind", "check"),
+    [
+        ("not_json", "unparsable"),
+        ("schema", "fields"),
+        ("language", "language"),
+        ("invented_reference", "reference"),
+        ("too_long", "too_long"),
+    ],
+)
+async def test_a_failed_compaction_names_the_check_its_last_attempt_failed(
+    kind: str, check: str
+) -> None:
+    """The trace says which check failed, never the reply text, so a failure can be traced."""
+    models = ScriptedModels(main=[INVALID[kind], INVALID[kind]])
+    result = await compact(models, with_late_source(), summary=PRIOR)
+    assert result.reason == "invalid_summary"
+    assert span(result, "compaction").attributes["invalid_check"] == check
 
 
 INVALID = {
