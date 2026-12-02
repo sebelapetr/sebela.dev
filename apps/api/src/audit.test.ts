@@ -251,7 +251,10 @@ describe("the content audit", () => {
 
     expect((await send("/v1/person", "POST", json(person, auth))).status).toBe(201);
     expect((await send("/v1/person", "DELETE", { headers: auth })).status).toBe(204);
-    const study = { role: "Lead engineer.", body: "A fictional case study." };
+    const study = {
+      role: "Lead engineer.",
+      blocks: [{ type: "markdown", props: { text: "A fictional case study." } }],
+    };
     const address = "/v1/projects/routing-engine/case-study";
     expect((await send(address, "POST", json(study, auth))).status).toBe(201);
     expect((await send(address, "DELETE", { headers: auth })).status).toBe(204);

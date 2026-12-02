@@ -1,7 +1,7 @@
 // A case study's page as its template and its metadata show it: the work's name, period and (for
-// an exploration) stored status, the person's role, the summary as the lead, the body with its
-// figures, the technologies, a project's outside links and the way back to the work's place on the
-// experience page.
+// an exploration) stored status, the person's role, the summary as the lead, the blocks it is
+// composed of, the technologies, a project's outside links and the way back to the work's place
+// on the experience page.
 import {
   anchorHref,
   caseStudyHref,
@@ -9,7 +9,7 @@ import {
   formatPeriod,
   type ExplorationStatusText,
 } from "../../_shared";
-import type { CaseStudyContent, CaseStudyFigure } from "../../profile";
+import type { CaseStudyBlock, CaseStudyContent } from "../../profile";
 
 /** A case study's page as its template shows it. */
 export interface CaseStudyPage {
@@ -24,9 +24,8 @@ export interface CaseStudyPage {
   readonly role: string;
   /** Markdown: the work's summary, shown as the lead. */
   readonly lead: string;
-  /** Markdown: the case study's account. */
-  readonly body: string;
-  readonly figures: readonly CaseStudyFigure[];
+  /** The blocks the case study's account is composed of, in their order. */
+  readonly blocks: readonly CaseStudyBlock[];
   readonly technologies: readonly { readonly slug: string; readonly name: string }[];
   /** A project's outside links with a web address; an exploration has none. */
   readonly links: readonly { readonly label: string; readonly url: string }[];
@@ -49,7 +48,7 @@ export interface CaseStudyPageFacts {
 
 /** The page of a case study from its content; links that are not web addresses are left out. */
 export function toCaseStudyPage(content: CaseStudyContent): CaseStudyPage {
-  const { record, caseStudy, figures } = content;
+  const { record, caseStudy } = content;
   return {
     kind: record.kind,
     name: record.name,
@@ -57,8 +56,7 @@ export function toCaseStudyPage(content: CaseStudyContent): CaseStudyPage {
     status: record.kind === "exploration" ? explorationStatusText(record.status) : null,
     role: caseStudy.role,
     lead: record.summary,
-    body: caseStudy.body,
-    figures,
+    blocks: caseStudy.blocks,
     technologies: record.technologies.map(({ slug, name }) => ({ slug, name })),
     links:
       record.kind === "project"

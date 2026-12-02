@@ -11,6 +11,9 @@
  */
 import type { ApiRoute } from "@sebela/api-client";
 import {
+  contentBlocksMaxCount,
+  contentBlockTypes,
+  contentBlocksMaxLength,
   CaseStudyCreateSchema,
   CaseStudyUpdateSchema,
   CurrentFocusCreateSchema,
@@ -136,6 +139,8 @@ export interface EntityDefinition {
   readonly delete?: DeleteRoute;
   readonly relationships: readonly Relationship[];
   readonly notes?: readonly string[];
+  /** `true` for a case study: `describe` lists every block type with its schema and example. */
+  readonly blocks?: true;
 }
 
 const slugId: RecordId = {
@@ -175,20 +180,25 @@ const media = (field: string, what: string): Relationship => ({
   target: "media",
   rule: `The UUID of existing media to use as ${what}, or null to remove it. A new photo, logo or PDF is stored first by the owner with the API's command \`pnpm --silent --filter @sebela/api media upload <file>\`, which prints its media ID; use only a media ID the owner returned or a successful upload gave.`,
 });
-/** The media of a case study's figures, shown where the body reads `![](figure:<key>)`. */
-const figureMedia: readonly Relationship[] = [
+/** The media a case study's figure blocks show. */
+const figureBlockMedia: readonly Relationship[] = [
   {
-    field: "figures",
+    field: "blocks",
     target: "media",
-    rule: "Each figure's `imageId` is the UUID of an existing uploaded image (PNG, JPEG or WebP); its `imageDarkId` is another one shown instead in the dark theme, or null to show `imageId` in both. A new image is stored first by the owner with `pnpm --silent --filter @sebela/api media upload <file> --alt <text>`, which prints its media ID; use only a media ID the owner returned or a successful upload gave. Missing media or a PDF is refused on `figures.<n>.imageId` or `figures.<n>.imageDarkId`.",
+    rule: "A `figure` block's `props.imageId` is the UUID of an existing uploaded image (PNG, JPEG or WebP); its `props.imageDarkId` is another one shown instead in the dark theme, or null to show `imageId` in both. A new image is stored first by the owner with `pnpm --silent --filter @sebela/api media upload <file> --alt <text>`, which prints its media ID; use only a media ID the owner returned or a successful upload gave. Missing media or a PDF is refused on `blocks.<n>.props.imageId` or `blocks.<n>.props.imageDarkId`.",
   },
 ];
 /** The shared order of the homepage's Selected work. */
 const homepageOrderNote =
   "`homepagePosition` orders the homepage's Selected work, shared by selected projects and explorations: ascending, records without one last; at equal positions projects come before explorations. It does not change any other listing.";
-/** How a case-study body shows its figures and tables; the same for projects and explorations. */
-const caseStudyBodyNote =
-  "The body is Markdown with GFM tables. It shows a figure on a line of its own as `![](figure:<key>)`, naming the `key` of one of `figures`; every such reference must name a figure or the write is refused on `body`. Images from anywhere else and raw HTML are never shown. `figures` carries each figure's `key`, `imageId`, optional `imageDarkId`, required `alt` text and `caption`; a sent list replaces every figure, an omitted one keeps them.";
+/** How a case study is composed of blocks; the same for projects and explorations. */
+const caseStudyBlockNotes: readonly string[] = [
+  `The narrative is \`blocks\`: an ordered list of one to ${String(contentBlocksMaxCount)} blocks, each \`{ "type", "props" }\`, at most ${String(contentBlocksMaxLength)} characters as JSON. A sent list replaces every block; an omitted one keeps them. An unknown type, an unknown or missing prop, HTML in a plain-text prop, a Markdown image or a diagram source with a directive, interaction, address or HTML is refused on \`blocks.<n>...\`; nothing is loaded from outside the site, and Markdown links may point anywhere. The JSON Schema above gives every prop.`,
+  `Block types: ${contentBlockTypes.map((type) => `\`${type}\``).join(", ")}.`,
+  "`blockTypes` below lists each with the JSON Schema of its `props` and one complete example; copy an example's shape. Every block may carry the plain-text `eyebrow`, `heading` and `intro`; plain-text props refuse HTML, while Markdown (`markdown` and `callout` text) allows no images, drops HTML without rendering it and may link anywhere. Leave an optional prop out rather than sending null; only `figure.imageDarkId` takes null.",
+  "Ids inside a block (`pipeline` steps and scenarios, `architecture` nodes and paths) are lower-case words joined by hyphens, unique within the block. A scenario's `steps` name pipeline steps by `stage`, in the pipeline's order, and may stop early; the stages it does not reach show as not reached. An `architecture` edge and path name node ids, and a path follows declared edges in either direction. Chart values and the threshold stay at most `max`.",
+  "Honesty: a `pipeline` with `scenarios` needs its visible `note` saying the scenarios are illustrative; mark a part that does not exist yet `planned` (drawn dashed, labelled planned); never describe something as more finished than the project's or exploration's stored status.",
+];
 const slugsOf = (field: string, target: Entity): Relationship => ({
   field,
   target,
@@ -331,8 +341,9 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     },
     update: { route: "/v1/projects/{slug}/case-study", schema: CaseStudyUpdateSchema },
     delete: "/v1/projects/{slug}/case-study",
-    relationships: figureMedia,
-    notes: ["Give the project's slug as `id`, also when creating.", caseStudyBodyNote],
+    relationships: figureBlockMedia,
+    notes: ["Give the project's slug as `id`, also when creating.", ...caseStudyBlockNotes],
+    blocks: true,
   },
   collection(
     "testimonial",
@@ -376,8 +387,9 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     },
     update: { route: "/v1/explorations/{slug}/case-study", schema: CaseStudyUpdateSchema },
     delete: "/v1/explorations/{slug}/case-study",
-    relationships: figureMedia,
-    notes: ["Give the exploration's slug as `id`, also when creating.", caseStudyBodyNote],
+    relationships: figureBlockMedia,
+    notes: ["Give the exploration's slug as `id`, also when creating.", ...caseStudyBlockNotes],
+    blocks: true,
   },
   collection(
     "service",

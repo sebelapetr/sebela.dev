@@ -6,31 +6,34 @@ from uuid import UUID
 
 from attrs import define as _attrs_define
 
-T = TypeVar("T", bound="CaseStudyFigureOutput")
+from ..types import UNSET, Unset
+
+T = TypeVar("T", bound="FigureBlockPropsOutput")
 
 
 @_attrs_define
-class CaseStudyFigureOutput:
+class FigureBlockPropsOutput:
     """
     Attributes:
-        key (str): The figure's name within its case study, for example `route-map`; the body refers to it as
-            `![](figure:route-map)` on a line of its own.
-        image_id (UUID): The identifier of the figure, an uploaded image.
+        image_id (UUID): The identifier of the uploaded image.
         image_dark_id (None | UUID): The identifier of an uploaded image shown instead in the dark theme, or `null` to
             show the same image in both themes.
         alt (str): What the image shows, for readers who cannot see it.
-        caption (str): The visible caption under the image. Plain text.
+        caption (str): The visible caption under the image.
+        eyebrow (str | Unset): A short label above the heading, for example `Step two`.
+        heading (str | Unset): The block's heading.
+        intro (str | Unset): A sentence or two under the heading.
     """
 
-    key: str
     image_id: UUID
     image_dark_id: None | UUID
     alt: str
     caption: str
+    eyebrow: str | Unset = UNSET
+    heading: str | Unset = UNSET
+    intro: str | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        key = self.key
-
         image_id = str(self.image_id)
 
         image_dark_id: None | str
@@ -43,25 +46,34 @@ class CaseStudyFigureOutput:
 
         caption = self.caption
 
+        eyebrow = self.eyebrow
+
+        heading = self.heading
+
+        intro = self.intro
+
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
             {
-                "key": key,
                 "imageId": image_id,
                 "imageDarkId": image_dark_id,
                 "alt": alt,
                 "caption": caption,
             }
         )
+        if eyebrow is not UNSET:
+            field_dict["eyebrow"] = eyebrow
+        if heading is not UNSET:
+            field_dict["heading"] = heading
+        if intro is not UNSET:
+            field_dict["intro"] = intro
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        key = d.pop("key")
-
         image_id = UUID(d.pop("imageId"))
 
         def _parse_image_dark_id(data: object) -> None | UUID:
@@ -83,12 +95,20 @@ class CaseStudyFigureOutput:
 
         caption = d.pop("caption")
 
-        case_study_figure_output = cls(
-            key=key,
+        eyebrow = d.pop("eyebrow", UNSET)
+
+        heading = d.pop("heading", UNSET)
+
+        intro = d.pop("intro", UNSET)
+
+        figure_block_props_output = cls(
             image_id=image_id,
             image_dark_id=image_dark_id,
             alt=alt,
             caption=caption,
+            eyebrow=eyebrow,
+            heading=heading,
+            intro=intro,
         )
 
-        return case_study_figure_output
+        return figure_block_props_output

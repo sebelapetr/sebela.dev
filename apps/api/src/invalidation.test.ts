@@ -511,7 +511,10 @@ describe("notifying the website of committed content writes", () => {
     expect((await send("/v1/organizations", "POST", json(organization, auth))).status).toBe(201);
     expect((await send("/v1/experiences", "POST", json(experience, auth))).status).toBe(201);
     expect((await send("/v1/projects", "POST", json(project, auth))).status).toBe(201);
-    const caseStudy = { role: "Lead engineer.", body: "A fictional case study." };
+    const caseStudy = {
+      role: "Lead engineer.",
+      blocks: [{ type: "markdown", props: { text: "A fictional case study." } }],
+    };
     expect(
       (await send("/v1/projects/routing-engine/case-study", "POST", json(caseStudy, auth))).status,
     ).toBe(201);

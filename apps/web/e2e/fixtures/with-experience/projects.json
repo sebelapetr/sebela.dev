@@ -14,7 +14,14 @@
     "technologies": ["typescript", "postgresql"],
     "caseStudy": {
       "role": "Lead engineer",
-      "body": "## Context\n\nA **fictional** dispatch team with one spreadsheet.\n\n## Approach\n\nWe replayed a month of old routes against every planner change before it shipped.\n\n## Outcome\n\nThe replay suite now guards every change to the planner."
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Context\n\nA **fictional** dispatch team with one spreadsheet.\n\n## Approach\n\nWe replayed a month of old routes against every planner change before it shipped.\n\n## Outcome\n\nThe replay suite now guards every change to the planner."
+          }
+        }
+      ]
     }
   },
   {
@@ -33,7 +40,14 @@
     "technologies": ["react", "postgresql", "php"],
     "caseStudy": {
       "role": "Senior developer responsible for the booking flow",
-      "body": "## Context\n\nThree **fictional** clinics shared one calendar.\n\n## Approach\n\nWe moved one clinic at a time and kept the old calendar readable until the last one moved.\n\n## Outcome\n\nEvery clinic books online."
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Context\n\nThree **fictional** clinics shared one calendar.\n\n## Approach\n\nWe moved one clinic at a time and kept the old calendar readable until the last one moved.\n\n## Outcome\n\nEvery clinic books online."
+          }
+        }
+      ]
     }
   },
   {

@@ -8,7 +8,12 @@ import { createProfilePersistence, type ProfilePersistence } from "./index.js";
 
 const narrative = {
   role: "Lead engineer of a fictional team of four.",
-  body: "## Context\n\nA **fictional** dispatcher planned routes by hand.",
+  blocks: [
+    {
+      type: "markdown",
+      props: { text: "## Context\n\nA **fictional** dispatcher planned routes by hand." },
+    },
+  ],
 };
 
 describe("case-study persistence", () => {
@@ -99,7 +104,6 @@ describe("case-study persistence", () => {
         id: expect.any(String) as unknown,
         project: "routing-engine",
         ...narrative,
-        figures: [],
         createdAt: expect.any(Date) as unknown,
         updatedAt: expect.any(Date) as unknown,
       },

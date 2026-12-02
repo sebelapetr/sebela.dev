@@ -8,7 +8,16 @@ from uuid import UUID
 from attrs import define as _attrs_define
 
 if TYPE_CHECKING:
-    from ..models.case_study_figure_output import CaseStudyFigureOutput
+    from ..models.architecture_block import ArchitectureBlock
+    from ..models.callout_block import CalloutBlock
+    from ..models.chart_block import ChartBlock
+    from ..models.code_block import CodeBlock
+    from ..models.comparison_block import ComparisonBlock
+    from ..models.diagram_block import DiagramBlock
+    from ..models.figure_block_output import FigureBlockOutput
+    from ..models.markdown_block import MarkdownBlock
+    from ..models.metrics_block import MetricsBlock
+    from ..models.pipeline_block import PipelineBlock
 
 
 T = TypeVar("T", bound="CaseStudy")
@@ -21,10 +30,10 @@ class CaseStudy:
         id (UUID):
         project (str): The slug of the project the case study explains.
         role (str): The person's own role in the project or exploration, as plain text, for example `Lead engineer`.
-        body (str): The long-form account of the project or exploration. Markdown, stored as written; never HTML.
-        figures (list[CaseStudyFigureOutput]): The figures the body can show, in their intended order. A sent list
-            replaces every stored figure; an omitted one keeps them. Every `figure:` reference in the body must name one of
-            them; a figure the body does not name is kept but not shown.
+        blocks (list[ArchitectureBlock | CalloutBlock | ChartBlock | CodeBlock | ComparisonBlock | DiagramBlock |
+            FigureBlockOutput | MarkdownBlock | MetricsBlock | PipelineBlock]): The page's content: up to 100 typed blocks
+            in reading order, each `{ type, props }`. Empty only for a page migrated from a Markdown body without visible
+            text.
         created_at (datetime.datetime):
         updated_at (datetime.datetime):
     """
@@ -32,24 +41,57 @@ class CaseStudy:
     id: UUID
     project: str
     role: str
-    body: str
-    figures: list[CaseStudyFigureOutput]
+    blocks: list[
+        ArchitectureBlock
+        | CalloutBlock
+        | ChartBlock
+        | CodeBlock
+        | ComparisonBlock
+        | DiagramBlock
+        | FigureBlockOutput
+        | MarkdownBlock
+        | MetricsBlock
+        | PipelineBlock
+    ]
     created_at: datetime.datetime
     updated_at: datetime.datetime
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.architecture_block import ArchitectureBlock
+        from ..models.callout_block import CalloutBlock
+        from ..models.code_block import CodeBlock
+        from ..models.comparison_block import ComparisonBlock
+        from ..models.diagram_block import DiagramBlock
+        from ..models.figure_block_output import FigureBlockOutput
+        from ..models.markdown_block import MarkdownBlock
+        from ..models.metrics_block import MetricsBlock
+        from ..models.pipeline_block import PipelineBlock
+
         id = str(self.id)
 
         project = self.project
 
         role = self.role
 
-        body = self.body
+        blocks = []
+        for blocks_item_data in self.blocks:
+            blocks_item: dict[str, Any]
+            if (
+                isinstance(blocks_item_data, MarkdownBlock)
+                or isinstance(blocks_item_data, FigureBlockOutput)
+                or isinstance(blocks_item_data, DiagramBlock)
+                or isinstance(blocks_item_data, CalloutBlock)
+                or isinstance(blocks_item_data, CodeBlock)
+                or isinstance(blocks_item_data, MetricsBlock)
+                or isinstance(blocks_item_data, ComparisonBlock)
+                or isinstance(blocks_item_data, PipelineBlock)
+                or isinstance(blocks_item_data, ArchitectureBlock)
+            ):
+                blocks_item = blocks_item_data.to_dict()
+            else:
+                blocks_item = blocks_item_data.to_dict()
 
-        figures = []
-        for figures_item_data in self.figures:
-            figures_item = figures_item_data.to_dict()
-            figures.append(figures_item)
+            blocks.append(blocks_item)
 
         created_at = self.created_at.isoformat()
 
@@ -62,8 +104,7 @@ class CaseStudy:
                 "id": id,
                 "project": project,
                 "role": role,
-                "body": body,
-                "figures": figures,
+                "blocks": blocks,
                 "createdAt": created_at,
                 "updatedAt": updated_at,
             }
@@ -73,7 +114,16 @@ class CaseStudy:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
-        from ..models.case_study_figure_output import CaseStudyFigureOutput
+        from ..models.architecture_block import ArchitectureBlock
+        from ..models.callout_block import CalloutBlock
+        from ..models.chart_block import ChartBlock
+        from ..models.code_block import CodeBlock
+        from ..models.comparison_block import ComparisonBlock
+        from ..models.diagram_block import DiagramBlock
+        from ..models.figure_block_output import FigureBlockOutput
+        from ..models.markdown_block import MarkdownBlock
+        from ..models.metrics_block import MetricsBlock
+        from ..models.pipeline_block import PipelineBlock
 
         d = dict(src_dict)
         id = UUID(d.pop("id"))
@@ -82,14 +132,125 @@ class CaseStudy:
 
         role = d.pop("role")
 
-        body = d.pop("body")
+        blocks = []
+        _blocks = d.pop("blocks")
+        for blocks_item_data in _blocks:
 
-        figures = []
-        _figures = d.pop("figures")
-        for figures_item_data in _figures:
-            figures_item = CaseStudyFigureOutput.from_dict(figures_item_data)
+            def _parse_blocks_item(
+                data: object,
+            ) -> (
+                ArchitectureBlock
+                | CalloutBlock
+                | ChartBlock
+                | CodeBlock
+                | ComparisonBlock
+                | DiagramBlock
+                | FigureBlockOutput
+                | MarkdownBlock
+                | MetricsBlock
+                | PipelineBlock
+            ):
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_content_block_output_type_0 = (
+                        MarkdownBlock.from_dict(data)
+                    )
 
-            figures.append(figures_item)
+                    return componentsschemas_content_block_output_type_0
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_content_block_output_type_1 = (
+                        FigureBlockOutput.from_dict(data)
+                    )
+
+                    return componentsschemas_content_block_output_type_1
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_content_block_output_type_2 = (
+                        DiagramBlock.from_dict(data)
+                    )
+
+                    return componentsschemas_content_block_output_type_2
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_content_block_output_type_3 = (
+                        CalloutBlock.from_dict(data)
+                    )
+
+                    return componentsschemas_content_block_output_type_3
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_content_block_output_type_4 = CodeBlock.from_dict(
+                        data
+                    )
+
+                    return componentsschemas_content_block_output_type_4
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_content_block_output_type_5 = (
+                        MetricsBlock.from_dict(data)
+                    )
+
+                    return componentsschemas_content_block_output_type_5
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_content_block_output_type_6 = (
+                        ComparisonBlock.from_dict(data)
+                    )
+
+                    return componentsschemas_content_block_output_type_6
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_content_block_output_type_7 = (
+                        PipelineBlock.from_dict(data)
+                    )
+
+                    return componentsschemas_content_block_output_type_7
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_content_block_output_type_8 = (
+                        ArchitectureBlock.from_dict(data)
+                    )
+
+                    return componentsschemas_content_block_output_type_8
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                if not isinstance(data, dict):
+                    raise TypeError()
+                componentsschemas_content_block_output_type_9 = ChartBlock.from_dict(
+                    data
+                )
+
+                return componentsschemas_content_block_output_type_9
+
+            blocks_item = _parse_blocks_item(blocks_item_data)
+
+            blocks.append(blocks_item)
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
@@ -99,8 +260,7 @@ class CaseStudy:
             id=id,
             project=project,
             role=role,
-            body=body,
-            figures=figures,
+            blocks=blocks,
             created_at=created_at,
             updated_at=updated_at,
         )

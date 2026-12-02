@@ -31,9 +31,8 @@ import type {
 } from "./types.js";
 
 export type {
+  CaseStudyBlockRecord,
   CaseStudyFields,
-  CaseStudyFigureRecord,
-  CaseStudyFigures,
   CaseStudyPersistence,
   CaseStudyRecord,
   CatalogPersistence,

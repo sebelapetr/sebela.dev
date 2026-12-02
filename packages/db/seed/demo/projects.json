@@ -18,7 +18,343 @@
     },
     "caseStudy": {
       "role": "Technical lead",
-      "body": "## Context\n\nThe **fictional** Lumen Press wanted readers to find old articles by asking, not by guessing keywords.\n\n## Approach\n\nWe wrote the evaluation questions first, then tried three chunking strategies against them. The agent may only answer with a cited article and says so when it cannot.\n\n## Outcome\n\nThe assistant shipped to a test group; the evaluation suite now guards every change to prompts, chunking and models."
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Context\n\nThe **fictional** Lumen Press wanted readers to find old articles by asking, not by guessing keywords."
+          }
+        },
+        {
+          "type": "metrics",
+          "props": {
+            "eyebrow": "Outcome",
+            "heading": "After eight weeks with the test group",
+            "items": [
+              {
+                "value": "94 %",
+                "label": "Answers with a supporting citation",
+                "detail": "Fictional evaluation set of 120 questions"
+              },
+              {
+                "value": "2.1 s",
+                "label": "Median answer time"
+              },
+              {
+                "value": "7 %",
+                "label": "Questions refused for lack of a source",
+                "detail": "Instead of a guessed answer"
+              }
+            ]
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Approach\n\nWe wrote the evaluation questions first, then tried three chunking strategies against them. The agent may only answer with a cited article and says so when it cannot."
+          }
+        },
+        {
+          "type": "pipeline",
+          "props": {
+            "heading": "How a question is answered",
+            "intro": "Every question passes the same four steps. Play a scenario to see where it ends.",
+            "steps": [
+              {
+                "id": "question",
+                "label": "Question",
+                "does": "The reader asks in their own words.",
+                "output": "a question"
+              },
+              {
+                "id": "retrieve",
+                "label": "Retrieve",
+                "does": "Hybrid search finds candidate passages in the archive.",
+                "output": "candidate passages"
+              },
+              {
+                "id": "rerank",
+                "label": "Rerank",
+                "does": "A reranker keeps the passages that answer the question.",
+                "output": "kept passages"
+              },
+              {
+                "id": "answer",
+                "label": "Answer",
+                "does": "The model answers only from the kept passages and cites them."
+              }
+            ],
+            "example": {
+              "label": "Example question",
+              "input": "Which article covered the harbour bridge reopening?"
+            },
+            "scenarios": [
+              {
+                "id": "answered",
+                "label": "A question the archive answers",
+                "input": "Which article covered the harbour bridge reopening?",
+                "steps": [
+                  {
+                    "stage": "question",
+                    "verdict": "pass",
+                    "text": "A clear question about one event."
+                  },
+                  {
+                    "stage": "retrieve",
+                    "verdict": "info",
+                    "text": "Twelve candidate passages from three articles."
+                  },
+                  {
+                    "stage": "rerank",
+                    "verdict": "pass",
+                    "text": "Two passages from one article remain."
+                  },
+                  {
+                    "stage": "answer",
+                    "verdict": "pass",
+                    "text": "Answers with a citation to that article."
+                  }
+                ],
+                "outcome": {
+                  "verdict": "pass",
+                  "text": "Answered with a source."
+                }
+              },
+              {
+                "id": "no-source",
+                "label": "A question without a source",
+                "input": "What will the paper write next year?",
+                "steps": [
+                  {
+                    "stage": "question",
+                    "verdict": "pass",
+                    "text": "A question the archive cannot know."
+                  },
+                  {
+                    "stage": "retrieve",
+                    "verdict": "info",
+                    "text": "Only loosely related passages."
+                  },
+                  {
+                    "stage": "rerank",
+                    "verdict": "block",
+                    "text": "No passage answers the question."
+                  }
+                ],
+                "outcome": {
+                  "verdict": "block",
+                  "text": "Refused politely instead of guessing."
+                }
+              }
+            ],
+            "note": "Illustrative scenarios written for this demo, not a recorded trace."
+          }
+        },
+        {
+          "type": "chart",
+          "props": {
+            "heading": "Evaluation runs",
+            "intro": "Correctly cited answers on the fictional evaluation set, per run.",
+            "kind": "bar",
+            "unit": "%",
+            "max": 100,
+            "series": [
+              {
+                "label": "Fixed chunks",
+                "value": 71
+              },
+              {
+                "label": "By paragraph",
+                "value": 82
+              },
+              {
+                "label": "By heading",
+                "value": 88
+              },
+              {
+                "label": "By heading, reranked",
+                "value": 94,
+                "accepted": true
+              }
+            ],
+            "threshold": {
+              "value": 90,
+              "label": "Release mark"
+            },
+            "gates": [
+              {
+                "label": "Every answer cites a source",
+                "threshold": "all answers",
+                "met": true
+              },
+              {
+                "label": "Median answer time",
+                "threshold": "under 3 s",
+                "met": true
+              },
+              {
+                "label": "Refusals without a source",
+                "threshold": "under 5 %",
+                "met": false
+              }
+            ],
+            "note": "Fictional figures from the evaluation suite."
+          }
+        },
+        {
+          "type": "comparison",
+          "props": {
+            "heading": "What we weighed",
+            "left": {
+              "label": "Keyword search",
+              "tag": "before"
+            },
+            "right": {
+              "label": "Assistant with citations",
+              "tag": "after"
+            },
+            "rows": [
+              {
+                "aspect": "Finds an article without its exact words",
+                "left": "Rarely",
+                "right": "Usually"
+              },
+              {
+                "aspect": "Shows where an answer comes from",
+                "left": "The article list",
+                "right": "A citation per claim"
+              },
+              {
+                "aspect": "Running cost",
+                "left": "Low",
+                "right": "Moderate"
+              }
+            ]
+          }
+        },
+        {
+          "type": "diagram",
+          "props": {
+            "mermaid": "flowchart LR\n  reader[Reader] --> assistant[Assistant]\n  assistant --> search[(Article index)]\n  search --> assistant\n  assistant --> reader",
+            "caption": "The reader asks the assistant, which searches the article index and answers with citations."
+          }
+        },
+        {
+          "type": "architecture",
+          "props": {
+            "heading": "Components",
+            "intro": "Select a component for its details, or follow a path.",
+            "nodes": [
+              {
+                "id": "web",
+                "label": "Reader app",
+                "kind": "surface",
+                "x": 0,
+                "y": 200,
+                "details": "Asks questions and shows cited answers."
+              },
+              {
+                "id": "api",
+                "label": "Assistant API",
+                "sub": "Python",
+                "kind": "boundary",
+                "x": 360,
+                "y": 200,
+                "details": "Runs retrieval and the model call."
+              },
+              {
+                "id": "index",
+                "label": "Article index",
+                "sub": "pgvector",
+                "kind": "store",
+                "x": 720,
+                "y": 80,
+                "details": "Passages with embeddings and keywords."
+              },
+              {
+                "id": "evals",
+                "label": "Evaluation suite",
+                "kind": "service",
+                "x": 720,
+                "y": 320,
+                "details": "Guards every change."
+              },
+              {
+                "id": "feedback",
+                "label": "Reader feedback",
+                "kind": "service",
+                "x": 360,
+                "y": 440,
+                "planned": true,
+                "details": "Will collect thumbs on answers."
+              }
+            ],
+            "edges": [
+              {
+                "from": "web",
+                "to": "api",
+                "label": "HTTP",
+                "both": true
+              },
+              {
+                "from": "api",
+                "to": "index",
+                "label": "Search"
+              },
+              {
+                "from": "evals",
+                "to": "api"
+              },
+              {
+                "from": "web",
+                "to": "feedback",
+                "planned": true
+              }
+            ],
+            "paths": [
+              {
+                "id": "question",
+                "label": "A question",
+                "nodes": ["web", "api", "index"],
+                "edges": [
+                  ["web", "api"],
+                  ["api", "index"]
+                ],
+                "caption": "A question goes through the API to the index and back with passages."
+              },
+              {
+                "id": "change",
+                "label": "A change",
+                "nodes": ["evals", "api"],
+                "edges": [["evals", "api"]],
+                "caption": "Every change to prompts or chunking runs the suite against the API first."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "props": {
+            "language": "typescript",
+            "code": "if (passages.length === 0) {\n  return { answer: null, reason: \"no_source\" };\n}",
+            "caption": "The assistant refuses rather than guesses."
+          }
+        },
+        {
+          "type": "callout",
+          "props": {
+            "heading": "Evaluation first",
+            "tone": "result",
+            "text": "Writing the questions before the first prompt made every later change measurable."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Outcome\n\nThe assistant shipped to a test group; the evaluation suite now guards every change to prompts, chunking and models."
+          }
+        }
+      ]
     }
   },
   {
@@ -35,7 +371,10 @@
     "homepagePosition": 2,
     "position": 1,
     "links": [
-      { "label": "Write-up", "url": "https://lumen-press.example.test/engineering/workbench" }
+      {
+        "label": "Write-up",
+        "url": "https://lumen-press.example.test/engineering/workbench"
+      }
     ],
     "technologies": ["typescript", "nextjs", "postgresql"],
     "cover": {
@@ -44,7 +383,14 @@
     },
     "caseStudy": {
       "role": "Lead engineer",
-      "body": "## Context\n\nA **fictional** newsroom with three tools and one spreadsheet.\n\n## Approach\n\nInterviews with six editors, a shared data model first and a workbench released one desk at a time.\n\n## Outcome\n\nThe old tools were switched off after four months."
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Context\n\nA **fictional** newsroom with three tools and one spreadsheet.\n\n## Approach\n\nInterviews with six editors, a shared data model first and a workbench released one desk at a time.\n\n## Outcome\n\nThe old tools were switched off after four months."
+          }
+        }
+      ]
     }
   },
   {

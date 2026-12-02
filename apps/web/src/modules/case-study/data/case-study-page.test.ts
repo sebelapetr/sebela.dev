@@ -7,13 +7,18 @@ import { caseStudyPageFacts, toCaseStudyPage } from "./case-study-page";
 
 const STAMP = "2026-01-01T00:00:00.000Z";
 
-const FIGURE = {
-  key: "route-map",
-  image: { url: "/media/route-map.png", altText: "Media alt", width: 1200, height: 800 },
-  imageDark: null,
-  alt: "A map of fictional routes.",
-  caption: "The routes after the change.",
-};
+const BLOCKS: CaseStudyContent["caseStudy"]["blocks"] = [
+  { type: "markdown", props: { text: "## Context\n\nA fictional story." } },
+  {
+    type: "figure",
+    props: {
+      image: { url: "/media/route-map.png", altText: "Media alt", width: 1200, height: 800 },
+      imageDark: null,
+      alt: "A map of fictional routes.",
+      caption: "The routes after the change.",
+    },
+  },
+];
 
 function project(overrides: Partial<Project> = {}): Project {
   return {
@@ -82,8 +87,7 @@ function projectContent(): CaseStudyContent {
     name: "Robin Example",
     headline: "Fictional engineer for tests",
     record: { kind: "project", ...project() },
-    caseStudy: { role: "Lead engineer", body: "## Context\n\nA fictional story." },
-    figures: [FIGURE],
+    caseStudy: { role: "Lead engineer", blocks: BLOCKS },
   };
 }
 
@@ -92,13 +96,15 @@ function explorationContent(overrides: Partial<Exploration> = {}): CaseStudyCont
     name: "Robin Example",
     headline: "Fictional engineer for tests",
     record: { kind: "exploration", ...exploration(overrides) },
-    caseStudy: { role: "Sole builder", body: "A fictional exploration story." },
-    figures: [],
+    caseStudy: {
+      role: "Sole builder",
+      blocks: [{ type: "markdown", props: { text: "A fictional exploration story." } }],
+    },
   };
 }
 
 describe("toCaseStudyPage", () => {
-  it("shows a project's name, period, role, lead, body, figures, technologies and safe links", () => {
+  it("shows a project's name, period, role, lead, blocks, technologies and safe links", () => {
     expect(toCaseStudyPage(projectContent())).toEqual({
       kind: "project",
       name: "Route planner",
@@ -106,8 +112,7 @@ describe("toCaseStudyPage", () => {
       status: null,
       role: "Lead engineer",
       lead: "Plans fictional delivery routes.",
-      body: "## Context\n\nA fictional story.",
-      figures: [FIGURE],
+      blocks: BLOCKS,
       technologies: [{ slug: "typescript", name: "TypeScript" }],
       links: [{ label: "Repository", url: "https://example.test/route-planner" }],
       backHref: "/experience#project-fictional-route-planner",

@@ -3,11 +3,10 @@ import { asc, eq, inArray } from "drizzle-orm";
 import type { Database } from "../../database.js";
 import { checkMediaReferences, type MediaReference, refusingMedia } from "./media.js";
 import { type Executor, now } from "./relations.js";
-import { caseStudies, caseStudyFigures, explorations, projects } from "./schema.js";
+import { caseStudies, caseStudyBlocks, explorations, projects } from "./schema.js";
 import type {
+  CaseStudyBlockRecord,
   CaseStudyFields,
-  CaseStudyFigureRecord,
-  CaseStudyFigures,
   CaseStudyPersistence,
   CaseStudyRecord,
   ExplorationCaseStudyPersistence,
@@ -18,7 +17,6 @@ import type {
 const columns = {
   id: caseStudies.id,
   role: caseStudies.role,
-  body: caseStudies.body,
   createdAt: caseStudies.createdAt,
   updatedAt: caseStudies.updatedAt,
 };
@@ -26,75 +24,105 @@ const columns = {
 /** A stored case study without the slug of its owner. */
 type CaseStudyRow = Omit<CaseStudyRecord, "project">;
 
-/** A stored case study without its figures, as one row of the table returns it. */
-type CaseStudyColumns = Omit<CaseStudyRow, "figures">;
+/** A stored case study without its blocks, as one row of the table returns it. */
+type CaseStudyColumns = Omit<CaseStudyRow, "blocks">;
 
-/** The figures of the given case studies by case-study id, each list in its stored order. */
-async function loadFigures(
-  db: Executor,
-  caseStudyIds: string[],
-): Promise<Map<string, CaseStudyFigureRecord[]>> {
-  const figures = new Map<string, CaseStudyFigureRecord[]>();
-  if (caseStudyIds.length === 0) return figures;
-  const rows = await db
-    .select({
-      caseStudyId: caseStudyFigures.caseStudyId,
-      key: caseStudyFigures.key,
-      imageId: caseStudyFigures.imageId,
-      imageDarkId: caseStudyFigures.imageDarkId,
-      alt: caseStudyFigures.alt,
-      caption: caseStudyFigures.caption,
-    })
-    .from(caseStudyFigures)
-    .where(inArray(caseStudyFigures.caseStudyId, caseStudyIds))
-    .orderBy(asc(caseStudyFigures.caseStudyId), asc(caseStudyFigures.position));
-  for (const { caseStudyId, ...figure } of rows) {
-    const list = figures.get(caseStudyId) ?? [];
-    list.push(figure);
-    figures.set(caseStudyId, list);
-  }
-  return figures;
+/** A block as one row of `case_study_blocks` stores it, without its case study and position. */
+interface StoredBlock {
+  type: string;
+  props: Record<string, unknown>;
+  imageId: string | null;
+  imageDarkId: string | null;
 }
 
-/** The case study rows with their figures. */
-async function withFigures<T extends CaseStudyColumns>(
+/**
+ * Splits the images a block shows out of its props: a string `imageId` or `imageDarkId` is kept
+ * in its own column, so the foreign key protects the media. A shown image takes `imageDarkId`
+ * along, also when it is `null`, so the props read back as written.
+ */
+function toStored({ type, props }: CaseStudyBlockRecord): StoredBlock {
+  const { imageId, imageDarkId, ...rest } = props;
+  const stored: StoredBlock = { type, props: rest, imageId: null, imageDarkId: null };
+  if (typeof imageId === "string") stored.imageId = imageId;
+  else if (imageId !== undefined) rest["imageId"] = imageId;
+  if (typeof imageDarkId === "string") stored.imageDarkId = imageDarkId;
+  else if (imageDarkId !== undefined && stored.imageId === null) rest["imageDarkId"] = imageDarkId;
+  return stored;
+}
+
+/** The block a stored row holds, its images back in the props. */
+function fromStored({ type, props, imageId, imageDarkId }: StoredBlock): CaseStudyBlockRecord {
+  if (imageId !== null) return { type, props: { ...props, imageId, imageDarkId } };
+  if (imageDarkId !== null) return { type, props: { ...props, imageDarkId } };
+  return { type, props };
+}
+
+/** The blocks of the given case studies by case-study id, each list in its stored order. */
+async function loadBlocks(
+  db: Executor,
+  caseStudyIds: string[],
+): Promise<Map<string, CaseStudyBlockRecord[]>> {
+  const blocks = new Map<string, CaseStudyBlockRecord[]>();
+  if (caseStudyIds.length === 0) return blocks;
+  const rows = await db
+    .select({
+      caseStudyId: caseStudyBlocks.caseStudyId,
+      type: caseStudyBlocks.type,
+      props: caseStudyBlocks.props,
+      imageId: caseStudyBlocks.imageId,
+      imageDarkId: caseStudyBlocks.imageDarkId,
+    })
+    .from(caseStudyBlocks)
+    .where(inArray(caseStudyBlocks.caseStudyId, caseStudyIds))
+    .orderBy(asc(caseStudyBlocks.caseStudyId), asc(caseStudyBlocks.position));
+  for (const { caseStudyId, ...block } of rows) {
+    const list = blocks.get(caseStudyId) ?? [];
+    list.push(fromStored(block));
+    blocks.set(caseStudyId, list);
+  }
+  return blocks;
+}
+
+/** The case study rows with their blocks. */
+async function withBlocks<T extends CaseStudyColumns>(
   db: Executor,
   rows: T[],
-): Promise<(T & CaseStudyFigures)[]> {
-  const figures = await loadFigures(
+): Promise<(T & Pick<CaseStudyFields, "blocks">)[]> {
+  const blocks = await loadBlocks(
     db,
     rows.map((row) => row.id),
   );
-  return rows.map((row) => ({ ...row, figures: figures.get(row.id) ?? [] }));
+  return rows.map((row) => ({ ...row, blocks: blocks.get(row.id) ?? [] }));
 }
 
-/** The media references of a figure list, each named by its field in the written body. */
-function figureMedia(figures: CaseStudyFigureRecord[]): MediaReference[] {
-  return figures.flatMap((figure, index) => [
-    { field: `figures.${String(index)}.imageId`, id: figure.imageId, kind: "image" as const },
+/** The images the stored blocks show, each named by its field in the written blocks. */
+function blockMedia(blocks: StoredBlock[]): MediaReference[] {
+  return blocks.flatMap((block, index) => [
+    { field: `blocks.${String(index)}.props.imageId`, id: block.imageId, kind: "image" as const },
     {
-      field: `figures.${String(index)}.imageDarkId`,
-      id: figure.imageDarkId,
+      field: `blocks.${String(index)}.props.imageDarkId`,
+      id: block.imageDarkId,
       kind: "image" as const,
     },
   ]);
 }
 
 /**
- * Replaces the figures of a case study with the given list, in its order, after checking and
- * locking the media they use. Runs inside the caller's transaction.
+ * Replaces the blocks of a case study with the given list, in its order, after checking and
+ * locking the media they show. Runs inside the caller's transaction.
  */
-async function replaceFigures(
+async function replaceBlocks(
   tx: Executor,
   caseStudyId: string,
-  figures: CaseStudyFigureRecord[],
+  blocks: CaseStudyBlockRecord[],
 ): Promise<void> {
-  await checkMediaReferences(tx, figureMedia(figures));
-  await tx.delete(caseStudyFigures).where(eq(caseStudyFigures.caseStudyId, caseStudyId));
-  if (figures.length === 0) return;
+  const stored = blocks.map(toStored);
+  await checkMediaReferences(tx, blockMedia(stored));
+  await tx.delete(caseStudyBlocks).where(eq(caseStudyBlocks.caseStudyId, caseStudyId));
+  if (stored.length === 0) return;
   await tx
-    .insert(caseStudyFigures)
-    .values(figures.map((figure, position) => ({ ...figure, caseStudyId, position })));
+    .insert(caseStudyBlocks)
+    .values(stored.map((block, position) => ({ ...block, caseStudyId, position })));
 }
 
 /**
@@ -127,7 +155,7 @@ async function loadOwnedCaseStudies(
     .from(caseStudies)
     .innerJoin(table, eq(column, table.id))
     .where(inArray(column, ownerIds));
-  const loaded = await withFigures(db, rows);
+  const loaded = await withBlocks(db, rows);
   return new Map(loaded.map(({ ownerId, ...row }) => [ownerId, row]));
 }
 
@@ -157,7 +185,7 @@ export async function loadExplorationCaseStudies(
  * The case-study operations of one kind of owner, addressed by the owner's slug and returning
  * rows without it. The unique owner column decides racing creates inside the database; its
  * reference has no cascade, so an owner keeps its case study until the case study is deleted.
- * Figures are written in the same transaction as their case study; a figure naming missing media
+ * Blocks are written in the same transaction as their case study;  a block naming missing media
  * or a PDF rolls the write back as a `MediaReferenceFailure`.
  */
 function ownedCaseStudies(db: Database, kind: OwnerKind) {
@@ -167,12 +195,12 @@ function ownedCaseStudies(db: Database, kind: OwnerKind) {
   return {
     async find(slug: string): Promise<CaseStudyRow | null> {
       const rows = await db.select(columns).from(caseStudies).where(ofOwner(db, slug));
-      const [row] = await withFigures(db, rows);
+      const [row] = await withBlocks(db, rows);
       return row ?? null;
     },
     create(
       slug: string,
-      { figures = [], ...fields }: CaseStudyFields & Partial<CaseStudyFigures>,
+      { blocks, ...fields }: CaseStudyFields,
     ): Promise<
       | { ok: true; row: CaseStudyRow }
       | { ok: false; reason: "unknown" | "conflict" }
@@ -189,14 +217,14 @@ function ownedCaseStudies(db: Database, kind: OwnerKind) {
             .onConflictDoNothing({ target: column })
             .returning(columns);
           if (!row) return { ok: false, reason: "conflict" } as const;
-          await replaceFigures(tx, row.id, figures);
-          return { ok: true, row: { ...row, figures } } as const;
+          await replaceBlocks(tx, row.id, blocks);
+          return { ok: true, row: { ...row, blocks } } as const;
         }),
       );
     },
     update(
       slug: string,
-      { figures, ...changes }: Partial<CaseStudyFields & CaseStudyFigures>,
+      { blocks, ...changes }: Partial<CaseStudyFields>,
     ): Promise<
       { ok: true; row: CaseStudyRow } | { ok: false; reason: "not_found" } | MediaReferenceFailure
     > {
@@ -208,8 +236,8 @@ function ownedCaseStudies(db: Database, kind: OwnerKind) {
             .where(ofOwner(tx, slug))
             .returning(columns);
           if (!row) return { ok: false, reason: "not_found" } as const;
-          if (figures !== undefined) await replaceFigures(tx, row.id, figures);
-          const [stored] = await withFigures(tx, [row]);
+          if (blocks !== undefined) await replaceBlocks(tx, row.id, blocks);
+          const [stored] = await withBlocks(tx, [row]);
           if (!stored) throw new Error("The updated case study is missing.");
           return { ok: true, row: stored } as const;
         }),

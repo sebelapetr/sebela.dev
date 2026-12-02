@@ -81,8 +81,7 @@ const explorationCaseStudy = {
   id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c60",
   exploration: "fictional-tide-model",
   role: "Sole builder",
-  body: "A **fictional** experiment.",
-  figures: [],
+  blocks: [{ type: "markdown" as const, props: { text: "A **fictional** experiment." } }],
   createdAt: STAMP,
   updatedAt: STAMP,
 };
@@ -91,8 +90,7 @@ const caseStudy = {
   id: "8f9e0d1c-2b3a-4c5d-8e6f-7a8b9c0d1e20",
   project: "fictional-route-planner",
   role: "Lead engineer",
-  body: "A **fictional** account.",
-  figures: [],
+  blocks: [{ type: "markdown" as const, props: { text: "A **fictional** account." } }],
   createdAt: STAMP,
   updatedAt: STAMP,
 };

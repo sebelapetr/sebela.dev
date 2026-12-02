@@ -19,6 +19,7 @@
     "@sebela/contracts": "workspace:*",
     "@sebela/ui": "workspace:*",
     "lucide-react": "catalog:",
+    "mermaid": "12.3.0",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

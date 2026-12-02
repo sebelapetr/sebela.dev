@@ -73,9 +73,8 @@ export type {
 } from "./modules/chat/index.js";
 export type { MaintenancePersistence } from "./modules/maintenance/index.js";
 export type {
+  CaseStudyBlockRecord,
   CaseStudyFields,
-  CaseStudyFigureRecord,
-  CaseStudyFigures,
   CaseStudyPersistence,
   CaseStudyRecord,
   CatalogPersistence,

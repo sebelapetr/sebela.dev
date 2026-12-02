@@ -26,14 +26,18 @@ import { randomBytes } from "node:crypto";
 import { createApiClient, type ApiClient } from "@sebela/api-client";
 import {
   auditProvenanceHeader,
+  ContentBlockSchema,
   RoadmapSessionCreateSchema,
   RecentChangesSchema,
   recentChangesLimit,
   type AuditChange,
+  type ContentBlock,
+  type ContentBlockType,
   type RecentChanges,
 } from "@sebela/contracts";
 import { z } from "zod";
 
+import { blockExamples } from "./block-examples.js";
 import {
   definitionOf,
   operationsOf,
@@ -157,6 +161,18 @@ export interface EntityDescription {
   readonly update?: Record<string, unknown>;
   readonly relationships: readonly Relationship[];
   readonly notes?: readonly string[];
+  /** For a case study: every block type with the JSON Schema of its props and one valid example. */
+  readonly blockTypes?: readonly BlockTypeDescription[];
+}
+
+/** One content-block type as `describe` shows it. */
+export interface BlockTypeDescription {
+  readonly type: ContentBlockType;
+  readonly description: string;
+  /** The input JSON Schema of the block's `props`. */
+  readonly props: Record<string, unknown>;
+  /** One complete, valid block of this type with fictional content. */
+  readonly example: ContentBlock;
 }
 
 /** The description of `entity`, derived from the registry and the shared contracts. */
@@ -171,7 +187,24 @@ export function describeEntity(entity: Entity): EntityDescription {
     ...(definition.update ? { update: inputSchema(definition.update.schema) } : {}),
     relationships: definition.relationships,
     ...(definition.notes ? { notes: definition.notes } : {}),
+    ...(definition.blocks ? { blockTypes: blockTypeDescriptions() } : {}),
   };
+}
+
+/** Every block type in the contracts' order, with its props' input JSON Schema and its example. */
+function blockTypeDescriptions(): BlockTypeDescription[] {
+  return ContentBlockSchema.options.map((option) => {
+    const type = option.shape.type.value;
+    // The dialect is stated once on `create` and `update`; a nested schema leaves it out.
+    const props = inputSchema(option.shape.props);
+    delete props["$schema"];
+    return {
+      type,
+      description: option.description ?? "",
+      props,
+      example: blockExamples[type],
+    };
+  });
 }
 
 /**

@@ -74,8 +74,7 @@ function project(slug: string, withCaseStudy: boolean): Project {
           id: "4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f80",
           project: slug,
           role: "Lead engineer",
-          body: "A fictional story.",
-          figures: [],
+          blocks: [{ type: "markdown", props: { text: "A fictional story." } }],
           createdAt: STAMP,
           updatedAt: STAMP,
         }
@@ -104,8 +103,7 @@ function exploration(slug: string, withCaseStudy: boolean): Exploration {
           id: "5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8091",
           exploration: slug,
           role: "Sole builder",
-          body: "A fictional exploration story.",
-          figures: [],
+          blocks: [{ type: "markdown", props: { text: "A fictional exploration story." } }],
           createdAt: STAMP,
           updatedAt: STAMP,
         }

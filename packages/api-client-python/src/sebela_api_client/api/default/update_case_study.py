@@ -106,9 +106,8 @@ def sync_detailed(
 ) -> Response[CaseStudy | ErrorResponse]:
     """Update the case study of a project
 
-     Changes only the fields sent; the project it belongs to cannot change. A sent `figures` list
-    replaces every figure; the figure references of the body are checked against the stored case study
-    merged with the changes.
+     Changes only the fields sent; the project it belongs to cannot change. A sent `blocks` list replaces
+    every block; omitted, the blocks are kept.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -148,9 +147,8 @@ def sync(
 ) -> CaseStudy | ErrorResponse | None:
     """Update the case study of a project
 
-     Changes only the fields sent; the project it belongs to cannot change. A sent `figures` list
-    replaces every figure; the figure references of the body are checked against the stored case study
-    merged with the changes.
+     Changes only the fields sent; the project it belongs to cannot change. A sent `blocks` list replaces
+    every block; omitted, the blocks are kept.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -185,9 +183,8 @@ async def asyncio_detailed(
 ) -> Response[CaseStudy | ErrorResponse]:
     """Update the case study of a project
 
-     Changes only the fields sent; the project it belongs to cannot change. A sent `figures` list
-    replaces every figure; the figure references of the body are checked against the stored case study
-    merged with the changes.
+     Changes only the fields sent; the project it belongs to cannot change. A sent `blocks` list replaces
+    every block; omitted, the blocks are kept.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -225,9 +222,8 @@ async def asyncio(
 ) -> CaseStudy | ErrorResponse | None:
     """Update the case study of a project
 
-     Changes only the fields sent; the project it belongs to cannot change. A sent `figures` list
-    replaces every figure; the figure references of the body are checked against the stored case study
-    merged with the changes.
+     Changes only the fields sent; the project it belongs to cannot change. A sent `blocks` list replaces
+    every block; omitted, the blocks are kept.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.

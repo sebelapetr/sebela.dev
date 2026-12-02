@@ -192,7 +192,10 @@ describe("the audit service", () => {
       selectedForHomepage: false,
       homepagePosition: null,
     });
-    const narrative = { role: "Sole builder", body: "A **fictional** case study.", figures: [] };
+    const narrative = {
+      role: "Sole builder",
+      blocks: [{ type: "markdown" as const, props: { text: "A **fictional** case study." } }],
+    };
 
     const created = await services.audit.write(
       write({

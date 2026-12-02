@@ -9,8 +9,12 @@ import { createProfileService, type ProfileService } from "./index.js";
 
 const narrative = {
   role: "Lead engineer of a fictional team of four.",
-  body: "## Context\n\nA **fictional** dispatcher planned routes by hand.",
-  figures: [],
+  blocks: [
+    {
+      type: "markdown" as const,
+      props: { text: "## Context\n\nA **fictional** dispatcher planned routes by hand." },
+    },
+  ],
 };
 
 describe("case-study service", () => {
@@ -139,9 +143,15 @@ describe("case-study service", () => {
   it("changes only the given fields and advances updatedAt", async () => {
     const created = await profile.createCaseStudy("routing-engine", narrative);
 
-    const updated = await profile.updateCaseStudy("routing-engine", { body: "Shorter." });
+    const updated = await profile.updateCaseStudy("routing-engine", {
+      blocks: [{ type: "markdown" as const, props: { text: "Shorter." } }],
+    });
 
-    expect(updated).toMatchObject({ id: created.id, role: narrative.role, body: "Shorter." });
+    expect(updated).toMatchObject({
+      id: created.id,
+      role: narrative.role,
+      blocks: [{ type: "markdown" as const, props: { text: "Shorter." } }],
+    });
     expect(updated.createdAt).toBe(created.createdAt);
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));
   });
@@ -151,10 +161,10 @@ describe("case-study service", () => {
 
     const updated = await profile.updateCaseStudy("routing-engine", {
       role: "Architect",
-      body: undefined,
+      blocks: undefined,
     });
 
-    expect(updated).toMatchObject({ role: "Architect", body: narrative.body });
+    expect(updated).toMatchObject({ role: "Architect", blocks: narrative.blocks });
   });
 
   it("removes the case study and leaves the project", async () => {

@@ -8,17 +8,25 @@ export interface CaseStudyAddress {
   readonly slug: string;
 }
 
-/** A figure of the case study, its images already read as the site's own media. */
-export interface CaseStudyFigure {
-  /** What the body names it by: `![](figure:<key>)`. */
-  readonly key: string;
-  readonly image: ImageMedia;
-  /** The variant shown in the dark theme, or null when the image works in both or cannot be shown. */
-  readonly imageDark: ImageMedia | null;
-  /** The figure's own alternative text; the media's alt text is not used. */
-  readonly alt: string;
-  readonly caption: string;
+/** A content block exactly as the API answers it. */
+type ApiBlock = CaseStudy["blocks"][number];
+type ApiFigureBlock = Extract<ApiBlock, { type: "figure" }>;
+
+/** A figure block whose images are already read as the site's own media. */
+export interface CaseStudyFigureBlock {
+  readonly type: "figure";
+  readonly props: Omit<ApiFigureBlock["props"], "imageId" | "imageDarkId"> & {
+    readonly image: ImageMedia;
+    /** The variant shown in the dark theme, or null when the image works in both or cannot be shown. */
+    readonly imageDark: ImageMedia | null;
+  };
 }
+
+/**
+ * A block of the case study as the page shows it: every type as the API answered it, except a
+ * figure, whose images are resolved. The figure's own `alt` is used; the media's alt text is not.
+ */
+export type CaseStudyBlock = Exclude<ApiBlock, { type: "figure" }> | CaseStudyFigureBlock;
 
 /** The record the case study explains, exactly as the API answered it. */
 export type CaseStudyRecord =
@@ -29,10 +37,8 @@ export interface CaseStudyContent {
   readonly name: string;
   readonly headline: string;
   readonly record: CaseStudyRecord;
-  /** The person's role and the Markdown body of the case study. */
-  readonly caseStudy: { readonly role: string; readonly body: string };
-  /** The figures whose image can be shown, in their intended order. */
-  readonly figures: readonly CaseStudyFigure[];
+  /** The person's role and the blocks the case study is composed of, in their order. */
+  readonly caseStudy: { readonly role: string; readonly blocks: readonly CaseStudyBlock[] };
 }
 
 /** What a case study's page can show: its content, no such case study, or not readable now. */
@@ -86,15 +92,14 @@ export async function loadCaseStudy(
         : { kind: "exploration", ...(recordRead.data as Exploration) };
     const { caseStudy } = record;
     if (caseStudy === null) return { status: "missing" };
-    const figures = await readFigures(client, caseStudy.figures, init, options.mediaBaseUrl);
+    const blocks = await resolveBlocks(client, caseStudy.blocks, init, options.mediaBaseUrl);
     return {
       status: "ready",
       content: {
         name: personRead.data.name,
         headline: personRead.data.headline,
         record,
-        caseStudy: { role: caseStudy.role, body: caseStudy.body },
-        figures,
+        caseStudy: { role: caseStudy.role, blocks },
       },
     };
   } catch {
@@ -102,24 +107,34 @@ export async function loadCaseStudy(
   }
 }
 
-async function readFigures(
+async function resolveBlocks(
   client: ApiClient,
-  figures: CaseStudy["figures"],
+  blocks: readonly ApiBlock[],
   init: () => ReadInit,
   mediaBaseUrl: string,
-): Promise<CaseStudyFigure[]> {
-  const read = await Promise.all(
-    figures.map(async (figure) => {
-      const [image, imageDark] = await Promise.all([
-        readImage(client, figure.imageId, init(), mediaBaseUrl),
-        figure.imageDarkId === null
-          ? Promise.resolve(null)
-          : readImage(client, figure.imageDarkId, init(), mediaBaseUrl),
-      ]);
-      return image === null
-        ? null
-        : { key: figure.key, image, imageDark, alt: figure.alt, caption: figure.caption };
-    }),
+): Promise<CaseStudyBlock[]> {
+  const resolved = await Promise.all(
+    blocks.map((block) =>
+      block.type === "figure"
+        ? resolveFigure(client, block, init, mediaBaseUrl)
+        : Promise.resolve(block),
+    ),
   );
-  return read.filter((figure) => figure !== null);
+  return resolved.filter((block) => block !== null);
+}
+
+async function resolveFigure(
+  client: ApiClient,
+  block: ApiFigureBlock,
+  init: () => ReadInit,
+  mediaBaseUrl: string,
+): Promise<CaseStudyFigureBlock | null> {
+  const { imageId, imageDarkId, ...rest } = block.props;
+  const [image, imageDark] = await Promise.all([
+    readImage(client, imageId, init(), mediaBaseUrl),
+    imageDarkId === null
+      ? Promise.resolve(null)
+      : readImage(client, imageDarkId, init(), mediaBaseUrl),
+  ]);
+  return image === null ? null : { type: "figure", props: { ...rest, image, imageDark } };
 }

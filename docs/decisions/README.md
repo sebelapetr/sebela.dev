@@ -48,3 +48,4 @@ Date: YYYY-MM-DD
 | 0027 | [Work is selected from milestones, phase tracking issues and native dependencies](0027-native-work-selection.md)                                |
 | 0028 | [A merge that builds no image reaches the server with the next release](0028-merges-without-an-image-reach-the-server-with-the-next-release.md) |
 | 0029 | [An uncertain abuse verdict is refused at Security](0029-uncertain-abuse-verdict-blocks.md)                                                     |
+| 0030 | [Case study blocks are drawn by the site, with two named motions](0030-case-study-blocks-are-drawn-by-the-site.md)                              |

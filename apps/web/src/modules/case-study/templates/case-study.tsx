@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUpRight } from "lucide-react";
 
 import { Footer, mainContentId, ProseMarkdown, SiteHeader } from "../../_shared";
 import type { CaseStudyContent } from "../../profile";
-import { CaseStudyMarkdown } from "../components/case-study-markdown";
+import { ContentBlocks } from "../components/blocks/content-blocks";
 import { toCaseStudyPage } from "../data/case-study-page";
 
 const TEXT_LINK =
@@ -12,7 +12,7 @@ const TEXT_LINK =
 /**
  * A case study's own page: the label, the work's name, its period and, for an exploration, its
  * stored status with what it means, so the account never reads as more than that status; the
- * person's role; the work's summary as the lead; the Markdown body with its figures and tables; the
+ * person's role; the work's summary as the lead; the blocks it is composed of; the
  * technologies and a project's outside links; and the way back to the work on the experience page.
  * Nothing the case study lacks is invented.
  */
@@ -52,9 +52,9 @@ export function CaseStudyTemplate({ content }: { readonly content: CaseStudyCont
           </header>
           <div
             data-slot="case-study-body"
-            className="flex max-w-prose flex-col gap-4 text-base wrap-anywhere"
+            className="flex flex-col gap-4 text-base wrap-anywhere [&>:not([data-wide])]:max-w-prose"
           >
-            <CaseStudyMarkdown figures={page.figures}>{page.body}</CaseStudyMarkdown>
+            <ContentBlocks blocks={page.blocks} />
           </div>
           {page.technologies.length === 0 && page.links.length === 0 ? null : (
             <footer className="flex flex-col gap-8 border-t border-border pt-8">

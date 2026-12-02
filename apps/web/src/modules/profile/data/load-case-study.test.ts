@@ -62,14 +62,16 @@ function projectCaseStudy(overrides: Partial<CaseStudy> = {}): CaseStudy {
     id: "4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f80",
     project: "fictional-route-planner",
     role: "Lead engineer",
-    body: "## Context\n\nA fictional story.\n\n![](figure:route-map)",
-    figures: [
+    blocks: [
+      { type: "markdown", props: { text: "## Context\n\nA fictional story." } },
       {
-        key: "route-map",
-        imageId: LIGHT_ID,
-        imageDarkId: DARK_ID,
-        alt: "A map of fictional routes.",
-        caption: "The routes after the change.",
+        type: "figure",
+        props: {
+          imageId: LIGHT_ID,
+          imageDarkId: DARK_ID,
+          alt: "A map of fictional routes.",
+          caption: "The routes after the change.",
+        },
       },
     ],
     createdAt: STAMP,
@@ -108,8 +110,7 @@ function explorationCaseStudy(): ExplorationCaseStudy {
     id: "5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8091",
     exploration: "fictional-exploration",
     role: "Sole builder",
-    body: "A fictional exploration story.",
-    figures: [],
+    blocks: [{ type: "markdown", props: { text: "A fictional exploration story." } }],
     createdAt: STAMP,
     updatedAt: STAMP,
   };
@@ -187,7 +188,7 @@ const failures: [string, Route][] = [
 ];
 
 describe("loadCaseStudy", () => {
-  it("reads a project's case study with its figures as the site's images", async () => {
+  it("reads a project's case study with its figures' images as the site's own", async () => {
     const { client, requests } = clientWith({
       "/v1/person": () => json(person()),
       [PROJECT_PATH]: () => json(project()),
@@ -206,23 +207,26 @@ describe("loadCaseStudy", () => {
     expect(result.content.record.kind).toBe("project");
     expect(result.content.record.name).toBe("Route planner");
     expect(result.content.caseStudy.role).toBe("Lead engineer");
-    expect(result.content.figures).toEqual([
+    expect(result.content.caseStudy.blocks).toEqual([
+      { type: "markdown", props: { text: "## Context\n\nA fictional story." } },
       {
-        key: "route-map",
-        image: {
-          url: "/media/route-map.png",
-          altText: "The media's own alt text.",
-          width: 1200,
-          height: 800,
+        type: "figure",
+        props: {
+          image: {
+            url: "/media/route-map.png",
+            altText: "The media's own alt text.",
+            width: 1200,
+            height: 800,
+          },
+          imageDark: {
+            url: "/media/route-map-dark.png",
+            altText: "The media's own alt text.",
+            width: 1200,
+            height: 800,
+          },
+          alt: "A map of fictional routes.",
+          caption: "The routes after the change.",
         },
-        imageDark: {
-          url: "/media/route-map-dark.png",
-          altText: "The media's own alt text.",
-          width: 1200,
-          height: 800,
-        },
-        alt: "A map of fictional routes.",
-        caption: "The routes after the change.",
       },
     ]);
     for (const request of requests) {
@@ -248,24 +252,27 @@ describe("loadCaseStudy", () => {
     expect(result.content.record.kind).toBe("exploration");
     expect(result.content.record.name).toBe("Fictional exploration");
     expect(result.content.caseStudy.role).toBe("Sole builder");
-    expect(result.content.figures).toEqual([]);
+    expect(result.content.caseStudy.blocks).toEqual([
+      { type: "markdown", props: { text: "A fictional exploration story." } },
+    ]);
   });
 
-  it("skips a figure whose image cannot be shown and shows a figure without its dark variant", async () => {
+  it("leaves out a figure whose image cannot be shown and keeps one without its dark variant", async () => {
     const { client } = clientWith({
       "/v1/person": () => json(person()),
       [PROJECT_PATH]: () =>
         json(
           project({
             caseStudy: projectCaseStudy({
-              figures: [
-                { key: "lost", imageId: BROKEN_ID, imageDarkId: null, alt: "Lost", caption: "x" },
+              blocks: [
                 {
-                  key: "half",
-                  imageId: LIGHT_ID,
-                  imageDarkId: BROKEN_ID,
-                  alt: "Half",
-                  caption: "y",
+                  type: "figure",
+                  props: { imageId: BROKEN_ID, imageDarkId: null, alt: "Lost", caption: "x" },
+                },
+                { type: "markdown", props: { text: "Between the figures." } },
+                {
+                  type: "figure",
+                  props: { imageId: LIGHT_ID, imageDarkId: BROKEN_ID, alt: "Half", caption: "y" },
                 },
               ],
             }),
@@ -281,9 +288,12 @@ describe("loadCaseStudy", () => {
 
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;
-    expect(result.content.figures.map((figure) => [figure.key, figure.imageDark])).toEqual([
-      ["half", null],
-    ]);
+    expect(result.content.caseStudy).toMatchObject({
+      blocks: [
+        { type: "markdown", props: { text: "Between the figures." } },
+        { type: "figure", props: { alt: "Half", imageDark: null } },
+      ],
+    });
   });
 
   it("is missing for a record without a case study", async () => {

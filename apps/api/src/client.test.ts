@@ -589,7 +589,12 @@ describe("the generated API client", () => {
         position: 1,
       },
     });
-    const narrative = { role: "Lead engineer", body: "## Context\n\nA **fictional** story." };
+    const narrative = {
+      role: "Lead engineer",
+      blocks: [
+        { type: "markdown" as const, props: { text: "## Context\n\nA **fictional** story." } },
+      ],
+    };
 
     const absent = await client.GET("/v1/projects/{slug}/case-study", at("fictional-studied"));
     expect(absent.response.status).toBe(404);
@@ -623,7 +628,7 @@ describe("the generated API client", () => {
       ...at("fictional-studied"),
       body: { role: "Architect" },
     });
-    expect(updated.data).toMatchObject({ role: "Architect", body: narrative.body });
+    expect(updated.data).toMatchObject({ role: "Architect", blocks: narrative.blocks });
     const protectedProject = await client.DELETE("/v1/projects/{slug}", at("fictional-studied"));
     expect(protectedProject.response.status).toBe(409);
     expect(protectedProject.error?.error.code).toBe("conflict");
@@ -750,7 +755,12 @@ describe("the generated API client", () => {
         topics: [],
       },
     });
-    const narrative = { role: "Sole builder", body: "## Question\n\nA **fictional** probe." };
+    const narrative = {
+      role: "Sole builder",
+      blocks: [
+        { type: "markdown" as const, props: { text: "## Question\n\nA **fictional** probe." } },
+      ],
+    };
 
     const absent = await client.GET("/v1/explorations/{slug}/case-study", at("fictional-explored"));
     expect(absent.error?.error.code).toBe("not_found");
@@ -772,7 +782,7 @@ describe("the generated API client", () => {
       ...at("fictional-explored"),
       body: { role: "Researcher" },
     });
-    expect(updated.data).toMatchObject({ role: "Researcher", body: narrative.body });
+    expect(updated.data).toMatchObject({ role: "Researcher", blocks: narrative.blocks });
     const protectedExploration = await client.DELETE(
       "/v1/explorations/{slug}",
       at("fictional-explored"),

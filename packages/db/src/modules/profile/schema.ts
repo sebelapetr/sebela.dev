@@ -298,7 +298,12 @@ export const caseStudies = profileSchema.table(
       .unique()
       .references(() => explorations.id),
     role: text("role").notNull(),
-    body: text("body").notNull(),
+    /**
+     * The Markdown body of the releases before blocks, kept with `case_study_figures` so the
+     * previous release still works after a rollback; nothing reads it, and new case studies leave
+     * it empty. A later release drops both.
+     */
+    body: text("body").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -314,9 +319,32 @@ export const caseStudies = profileSchema.table(
 export const EXPLORATION_DESIGNED_NOT_SELECTED = "explorations_designed_not_selected";
 
 /**
- * The figures of a case study in their order: images from the site's media, each with an
- * optional dark-theme variant. They disappear with their case study; media a figure uses cannot
- * be deleted. A key appears once per case study.
+ * The blocks a case study is composed of, in their order: a type and its props as JSON, which the
+ * contracts validate. The database knows no block types; an image a block shows is kept in
+ * `image_id` and `image_dark_id` instead of the props, so media a block shows cannot be deleted.
+ * They disappear with their case study.
+ */
+export const caseStudyBlocks = profileSchema.table(
+  "case_study_blocks",
+  {
+    caseStudyId: uuid("case_study_id")
+      .notNull()
+      .references(() => caseStudies.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    type: text("type").notNull(),
+    props: jsonb("props").$type<Record<string, unknown>>().notNull(),
+    imageId: uuid("image_id").references(() => media.id),
+    imageDarkId: uuid("image_dark_id").references(() => media.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.caseStudyId, table.position] }),
+    check("case_study_blocks_position_not_negative", sql`${table.position} >= 0`),
+  ],
+);
+
+/**
+ * The figures of a case study before blocks, kept for the previous release only (see
+ * `case_studies.body`); nothing reads or writes them.
  */
 export const caseStudyFigures = profileSchema.table(
   "case_study_figures",

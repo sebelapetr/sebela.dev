@@ -77,8 +77,9 @@ def sync_detailed(
 ) -> Response[ErrorResponse | ExplorationCaseStudy]:
     """Read the case study of an exploration
 
-     The long-form narrative of the exploration and the person's role in it; the body is Markdown as
-    written, never HTML. The exploration's own read carries the same case study.
+     The long-form narrative of the exploration and the person's role in it, as typed content blocks in
+    reading order; Markdown text is returned as written, never as HTML. The exploration's own read
+    carries the same case study.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -109,8 +110,9 @@ def sync(
 ) -> ErrorResponse | ExplorationCaseStudy | None:
     """Read the case study of an exploration
 
-     The long-form narrative of the exploration and the person's role in it; the body is Markdown as
-    written, never HTML. The exploration's own read carries the same case study.
+     The long-form narrative of the exploration and the person's role in it, as typed content blocks in
+    reading order; Markdown text is returned as written, never as HTML. The exploration's own read
+    carries the same case study.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -136,8 +138,9 @@ async def asyncio_detailed(
 ) -> Response[ErrorResponse | ExplorationCaseStudy]:
     """Read the case study of an exploration
 
-     The long-form narrative of the exploration and the person's role in it; the body is Markdown as
-    written, never HTML. The exploration's own read carries the same case study.
+     The long-form narrative of the exploration and the person's role in it, as typed content blocks in
+    reading order; Markdown text is returned as written, never as HTML. The exploration's own read
+    carries the same case study.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -166,8 +169,9 @@ async def asyncio(
 ) -> ErrorResponse | ExplorationCaseStudy | None:
     """Read the case study of an exploration
 
-     The long-form narrative of the exploration and the person's role in it; the body is Markdown as
-    written, never HTML. The exploration's own read carries the same case study.
+     The long-form narrative of the exploration and the person's role in it, as typed content blocks in
+    reading order; Markdown text is returned as written, never as HTML. The exploration's own read
+    carries the same case study.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.

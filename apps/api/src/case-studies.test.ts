@@ -3,7 +3,12 @@ import { parseEnv } from "node:util";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { CaseStudySchema, ExperienceSchema, ProjectSchema } from "@sebela/contracts";
+import {
+  CaseStudySchema,
+  contentBlocksMaxLength,
+  ExperienceSchema,
+  ProjectSchema,
+} from "@sebela/contracts";
 
 import type { WriteEvent } from "./app.js";
 import {
@@ -19,8 +24,22 @@ import {
 /** The fictional narrative of a fictional project. */
 const narrative = {
   role: "Lead engineer of a team of four.",
-  body: "## Context\n\nDispatchers planned **every** route by hand.\n\n<b>kept as written</b>",
+  blocks: [
+    {
+      type: "markdown",
+      props: {
+        text: "## Context\n\nDispatchers planned **every** route by hand.\n\n<b>kept as written</b>",
+      },
+    },
+  ],
 };
+
+/** Markdown blocks whose JSON is `length` characters, written in three-byte "€" characters. */
+function longestBlocks(length: number) {
+  const first = { type: "markdown", props: { text: "€".repeat(30_000) } };
+  const rest = JSON.stringify([first, { type: "markdown", props: { text: "" } }]).length;
+  return [first, { type: "markdown", props: { text: "€".repeat(length - rest) } }];
+}
 
 const ADDRESS = "/v1/projects/routing-engine/case-study";
 
@@ -112,7 +131,7 @@ describe("the case-study API", () => {
     // The markdown is stored and returned as written; nothing is rendered.
     expect(body).toMatchObject({ project: "routing-engine", ...narrative });
     expect(Object.keys(body).sort()).toEqual(
-      ["id", "project", "role", "body", "figures", "createdAt", "updatedAt"].sort(),
+      ["id", "project", "role", "blocks", "createdAt", "updatedAt"].sort(),
     );
 
     const read = await request(ADDRESS);
@@ -120,8 +139,11 @@ describe("the case-study API", () => {
     expect(await read.json()).toEqual(body);
   });
 
-  it("accepts a body of the longest allowed length", async () => {
-    const response = await create({ ...narrative, body: "x".repeat(50_000) });
+  it("accepts a Markdown block of the longest allowed length", async () => {
+    const response = await create({
+      ...narrative,
+      blocks: [{ type: "markdown", props: { text: "x".repeat(50_000) } }],
+    });
 
     expect(response.status).toBe(201);
   });
@@ -129,7 +151,10 @@ describe("the case-study API", () => {
   it("accepts the longest narrative written in multi-byte characters", async () => {
     // "€" is three bytes in UTF-8, the most a single UTF-16 character takes, so this is the largest
     // narrative the contract allows that JSON does not escape.
-    const response = await create({ role: "€".repeat(500), body: "€".repeat(50_000) });
+    const response = await create({
+      role: "€".repeat(500),
+      blocks: longestBlocks(contentBlocksMaxLength),
+    });
 
     expect(response.status).toBe(201);
   });
@@ -187,12 +212,21 @@ describe("the case-study API", () => {
   });
 
   it.each([
-    ["a missing role", { body: narrative.body }, "role"],
-    ["a missing body", { role: narrative.role }, "body"],
-    ["an empty body", { ...narrative, body: "" }, "body"],
-    ["an overlong body", { ...narrative, body: "x".repeat(50_001) }, "body"],
+    ["a missing role", { blocks: narrative.blocks }, "role"],
+    ["missing blocks", { role: narrative.role }, "blocks"],
+    ["no blocks", { ...narrative, blocks: [] }, "blocks"],
+    [
+      "an overlong Markdown block",
+      { ...narrative, blocks: [{ type: "markdown", props: { text: "x".repeat(50_001) } }] },
+      "blocks.0.props.text",
+    ],
+    [
+      "blocks longer in total than allowed",
+      { ...narrative, blocks: longestBlocks(contentBlocksMaxLength + 1) },
+      "blocks",
+    ],
     ["an overlong role", { ...narrative, role: "x".repeat(501) }, "role"],
-    ["a non-text body", { ...narrative, body: 42 }, "body"],
+    ["a body instead of blocks", { role: narrative.role, body: "## Context" }, "body"],
     ["an unknown field", { ...narrative, html: "<p>x</p>" }, "html"],
     ["a project in the body", { ...narrative, project: "fleet-dashboard" }, "project"],
   ])("refuses %s with the field and stores nothing", async (_, body, field) => {
@@ -242,13 +276,14 @@ describe("the case-study API", () => {
   it("updates only the given fields and advances updatedAt", async () => {
     const created = CaseStudySchema.parse(await (await create(narrative)).json());
 
-    const response = await request(ADDRESS, "PATCH", json({ body: "Shorter." }, auth));
+    const shorter = [{ type: "markdown", props: { text: "Shorter." } }];
+    const response = await request(ADDRESS, "PATCH", json({ blocks: shorter }, auth));
 
     expect(response.status).toBe(200);
     const updated = CaseStudySchema.parse(await response.json());
     expect(updated).toEqual({
       ...created,
-      body: "Shorter.",
+      blocks: shorter,
       updatedAt: expect.any(String) as unknown,
     });
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));

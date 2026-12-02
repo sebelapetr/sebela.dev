@@ -299,8 +299,7 @@ describe("llmsTxt", () => {
     const caseStudy = {
       id: "4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f80",
       role: "Lead engineer",
-      body: "A fictional story.",
-      figures: [],
+      blocks: [{ type: "markdown" as const, props: { text: "A fictional story." } }],
       createdAt: STAMP,
       updatedAt: STAMP,
     };

@@ -253,6 +253,13 @@
       "when": 1796150459693,
       "tag": "0035_selected_work_and_case_study_figures",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796153690929,
+      "tag": "0036_case_study_blocks",
+      "breakpoints": true
     }
   ]
 }

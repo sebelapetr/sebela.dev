@@ -14,8 +14,12 @@ import { createProfileService, type ProfileService } from "./index.js";
 
 const narrative = {
   role: "Sole builder of a fictional weekend prototype.",
-  body: "## Question\n\nCan a **fictional** agent plan its own evaluation loop?",
-  figures: [],
+  blocks: [
+    {
+      type: "markdown" as const,
+      props: { text: "## Question\n\nCan a **fictional** agent plan its own evaluation loop?" },
+    },
+  ],
 };
 
 const exploration = (slug: string, position: number): ExplorationCreate => ({
@@ -127,11 +131,15 @@ describe("exploration case-study service", () => {
     const created = await profile.createExplorationCaseStudy("agent-lab", narrative);
 
     const updated = await profile.updateExplorationCaseStudy("agent-lab", {
-      body: "Shorter.",
+      blocks: [{ type: "markdown" as const, props: { text: "Shorter." } }],
       role: undefined,
     });
 
-    expect(updated).toMatchObject({ id: created.id, role: narrative.role, body: "Shorter." });
+    expect(updated).toMatchObject({
+      id: created.id,
+      role: narrative.role,
+      blocks: [{ type: "markdown" as const, props: { text: "Shorter." } }],
+    });
     expect(updated.createdAt).toBe(created.createdAt);
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));
   });

@@ -16,8 +16,17 @@ export type {
   MediaUpload,
 } from "./modules/media/index.js";
 export {
+  ContentBlockSchema,
+  ContentBlocksSchema,
+  StoredContentBlocksSchema,
+  contentBlockTypes,
+  contentBlocksMaxCount,
+  contentBlocksMaxLength,
+  contentBlocksText,
+} from "./modules/content-blocks/index.js";
+export type { ContentBlock, ContentBlockType } from "./modules/content-blocks/index.js";
+export {
   CaseStudyCreateSchema,
-  CaseStudyFigureSchema,
   CaseStudySchema,
   CaseStudyUpdateSchema,
   CurrentFocusCreateSchema,
@@ -83,7 +92,6 @@ export {
 export type {
   CaseStudy,
   CaseStudyCreate,
-  CaseStudyFigure,
   CaseStudyUpdate,
   CurrentFocus,
   CurrentFocusCreate,
