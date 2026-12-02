@@ -546,7 +546,16 @@ export function createSeedService(
           data.education,
           (slug) => profile.getEducation(slug),
           (value) => profile.createEducation(value),
-          (slug, changes) => profile.updateEducation(slug, changes),
+          (slug, changes, existing) => {
+            supersede(existing.logoId, changes.logoId);
+            supersede(existing.logoDarkId, changes.logoDarkId);
+            return profile.updateEducation(slug, changes);
+          },
+          ({ value, files }) => ({
+            ...value,
+            logoId: mediaId(files.logoId),
+            logoDarkId: mediaId(files.logoDarkId),
+          }),
         );
         await upsert(
           "testimonials",
