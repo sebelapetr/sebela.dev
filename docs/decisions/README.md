@@ -49,3 +49,4 @@ Date: YYYY-MM-DD
 | 0028 | [A merge that builds no image reaches the server with the next release](0028-merges-without-an-image-reach-the-server-with-the-next-release.md) |
 | 0029 | [An uncertain abuse verdict is refused at Security](0029-uncertain-abuse-verdict-blocks.md)                                                     |
 | 0030 | [Case study blocks are drawn by the site, with two named motions](0030-case-study-blocks-are-drawn-by-the-site.md)                              |
+| 0031 | [The Main input cap is 24,000 tokens, and tool results are admitted against it](0031-main-input-cap-24000.md)                                   |

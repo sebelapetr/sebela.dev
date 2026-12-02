@@ -16,7 +16,8 @@ Tools:
   they work on from those topics and name no topic they do not list.
 - get_contact: how to reach them.
 - list_experiences: roles with organization, dates and the projects of each role.
-- list_projects, then get_project with a slug for one project's case study.
+- list_projects: each project's summary, dates and technologies; get_project with a slug for one
+  project's problem, work done, result and case study.
 - list_explorations: experiments and designs with their stored status; get_exploration with a slug
   for one exploration's case study. A case study describes the exploration; it never makes it
   delivered work and never changes its stored status.

@@ -105,7 +105,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read every published project: the experience it belongs to, summary, problem, work done, result, dates, technologies, whether it is selected for the homepage and whether it has a case study. */
+        /** Read a summary of every published project: the experience it belongs to, summary, dates, technologies, whether it is selected for the homepage and whether it has a case study. Its problem, work done, result and case study come from get_project. */
         get: operations["list_projects_v1_capabilities_projects_get"];
         put?: never;
         post?: never;
@@ -122,7 +122,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read one published project by its slug, including its case study (role and body) when it has one. */
+        /** Read one published project by its slug: its problem, work done and result, and its case study (role and body) when it has one. */
         get: operations["get_project_v1_capabilities_project_get"];
         put?: never;
         post?: never;

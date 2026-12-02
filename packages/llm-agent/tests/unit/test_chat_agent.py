@@ -970,9 +970,9 @@ async def test_every_model_attempt_records_its_estimated_input_against_its_cap()
         item.name: item.attributes for item in result.trace if item.name.startswith("model.")
     }
     main = attempts["model.main"]
-    assert main["input_cap"] == 16000
+    assert main["input_cap"] == 24000
     assert isinstance(main["estimated_input_tokens"], int)
-    assert 0 < main["estimated_input_tokens"] <= 16000
+    assert 0 < main["estimated_input_tokens"] <= 24000
     assert attempts["model.security"]["input_cap"] != main["input_cap"]
 
 

@@ -334,7 +334,7 @@
     },
     "/v1/capabilities/projects": {
       "get": {
-        "summary": "Read every published project: the experience it belongs to, summary, problem, work done, result, dates, technologies, whether it is selected for the homepage and whether it has a case study.",
+        "summary": "Read a summary of every published project: the experience it belongs to, summary, dates, technologies, whether it is selected for the homepage and whether it has a case study. Its problem, work done, result and case study come from get_project.",
         "operationId": "list_projects_v1_capabilities_projects_get",
         "responses": {
           "200": {
@@ -406,7 +406,7 @@
     },
     "/v1/capabilities/project": {
       "get": {
-        "summary": "Read one published project by its slug, including its case study (role and body) when it has one.",
+        "summary": "Read one published project by its slug: its problem, work done and result, and its case study (role and body) when it has one.",
         "operationId": "get_project_v1_capabilities_project_get",
         "responses": {
           "200": {

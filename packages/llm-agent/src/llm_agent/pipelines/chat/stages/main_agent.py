@@ -11,8 +11,12 @@ stops as `invalid_output`.
 The newest earlier exchanges (within the history caps, halved after `UNCERTAIN`), after the
 caller's installed summary when it fits too, precede the question as untrusted context. Before
 every decision the summary and then the oldest exchanges are dropped until the input fits the Main
-input cap; the instructions, the question and every tool call with its result are never dropped,
-so an input that still does not fit stops as `context_too_large`.
+input cap; the instructions, the question and every tool call with its result are never dropped.
+Tool results are admitted against the room the cap leaves beside the instructions, the bare
+question and the calls so far (history counts for nothing, as it is dropped first): a result that
+does not fit is withheld as `context_full`. While a later decision may still call tools, room is
+kept for its reply (assumed as large as the current one) and an error result of each call left, so
+tool results do not stop the run as `context_too_large`.
 """
 
 from __future__ import annotations
@@ -24,7 +28,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from pydantic import ValidationError
 
 from llm_agent.context.history import history_block, select_context
-from llm_agent.context.tokens import request_tokens
+from llm_agent.context.tokens import REQUEST_OVERHEAD, message_tokens, request_tokens
 from llm_agent.guardrails.input import visitor_block
 from llm_agent.guardrails.output import Draft
 from llm_agent.models.gateway import ModelUnavailable
@@ -32,7 +36,7 @@ from llm_agent.models.replies import reply_text, stop_reason
 from llm_agent.pipelines.chat.state import Execution
 from llm_agent.prompts import CHAT_PROMPT, UNCERTAIN_RESTRICTION
 from llm_agent.reliability.stops import ExecutionStopped, LimitReached, Unavailable
-from llm_agent.tools.registry import TOOL_SPECS
+from llm_agent.tools.registry import RESULT_RESERVE, TOOL_SPECS
 
 DRAFT_SCHEMA: Final[dict[str, Any]] = {
     "type": "object",
@@ -106,6 +110,13 @@ class _Context:
         history = history_block(self._history, summary=self._summary)
         return HumanMessage(self._head + (f"{history}\n" if history else "") + self._question)
 
+    def room(self, messages: list[BaseMessage]) -> int:
+        """The tokens tool results may still add once the history and summary are dropped."""
+        bare = HumanMessage(self._head + self._question)
+        return self._cap - request_tokens(
+            [messages[0], bare, *messages[2:]], TOOL_SPECS, DRAFT_SCHEMA
+        )
+
     def fit(self, messages: list[BaseMessage]) -> None:
         """Drops the summary, then the oldest exchanges, from `messages[1]` until the request fits
         the input cap."""
@@ -157,10 +168,16 @@ async def _loop(execution: Execution, context: _Context, *, uncertain: bool) -> 
         if executed + len(calls) > tool_cap:
             raise LimitReached("tool_calls")
         messages.append(reply)
-        contents = await execution.tools.call_many(
-            [(call["name"], call.get("args") or {}) for call in calls]
-        )
         executed += len(calls)
+        room = context.room(messages)
+        if decision + 1 < decisions and executed < tool_cap:
+            # A later decision may still call tools: keep room for its reply (assumed as large as
+            # this one) and an error result of each call it may still make.
+            room -= message_tokens([reply]) - REQUEST_OVERHEAD
+            room -= RESULT_RESERVE * (tool_cap - executed)
+        contents = await execution.tools.call_many(
+            [(call["name"], call.get("args") or {}) for call in calls], room=room
+        )
         for call, content in zip(calls, contents, strict=True):
             messages.append(ToolMessage(content=content, tool_call_id=str(call.get("id") or "")))
     raise LimitReached("main_decisions")  # pragma: no cover - the loop returns or raises

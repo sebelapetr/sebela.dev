@@ -83,9 +83,8 @@ def _thinking(*requests: tuple[str, dict[str, Any]]) -> AIMessage:
     The block is about the size of the real S05 decisions (some 330 output tokens with a signed
     thinking block), so the estimate includes what the model's own reply adds to the next input.
     """
-    reply = calls(*requests)
     thinking = {"type": "thinking", "thinking": "plan " * 260, "signature": "A" * 1_600}
-    return AIMessage(content=[thinking], tool_calls=reply.tool_calls)
+    return calls(*requests).model_copy(update={"content": [thinking]})
 
 
 #: The S05 read sequences of the first full post-07 run that stopped as context_too_large.

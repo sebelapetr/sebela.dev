@@ -7,9 +7,10 @@ books and events). A requested tool outside the allowlist is rejected and never 
 are validated before any read (only `get_project`, `get_exploration` and `get_roadmap_area` take
 one, a bounded slug). Every result is projected (no ids, no outside URLs; logged seconds and
 estimated minutes become the website's formatted times; a list shows only whether a record has a
-case study, its detail read gives the case study), checked against the record and token caps
-(rejected, never truncated), checked against the turn's total tool context and recorded as evidence
-with a turn-local ref before it reaches the model.
+case study, and a project list leaves out problem, work done and result, which the detail read
+gives with the case study), checked against the record and token caps (rejected, never truncated),
+admitted only while the next Main input stays within its cap (`context_full` otherwise) and
+recorded as evidence with a turn-local ref before it reaches the model.
 
 Each read runs at most once per execution; at most `MAX_CONCURRENT_READS` independent reads run at
 once. Results, evidence refs and trace spans follow the order of the model's requests, not the order
@@ -29,7 +30,7 @@ from typing import Any, Final, Literal, get_args
 
 from pydantic import BaseModel, ValidationError
 
-from llm_agent.context.tokens import json_tokens
+from llm_agent.context.tokens import MESSAGE_OVERHEAD, json_tokens, text_tokens
 from llm_agent.observability.tracing import Tracer
 from llm_agent.reliability.timeouts import Deadline
 from llm_agent.schemas import (
@@ -69,8 +70,9 @@ from llm_agent.tools.content import (
 
 #: Records one list result may carry; a longer list is rejected, never truncated.
 MAX_RECORDS: Final = 30
-#: Tokens all tool results of one execution may add to the model context.
-CONTEXT_TOKENS: Final = 10_000
+#: Tokens reserved in the Main input for each request whose result is not admitted yet: room for
+#: the longest error result (`context_full` included) with its message overhead.
+RESULT_RESERVE: Final = MESSAGE_OVERHEAD + 96
 #: Independent reads that may run at the same time.
 MAX_CONCURRENT_READS: Final = 3
 #: Typed blocks one answer may carry.
@@ -119,17 +121,17 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
     {
         "name": "list_projects",
         "description": (
-            "Read every published project: the experience it belongs to, summary, problem, work"
-            " done, result, dates, technologies, whether it is selected for the homepage and"
-            " whether it has a case study."
+            "Read a summary of every published project: the experience it belongs to, summary,"
+            " dates, technologies, whether it is selected for the homepage and whether it has a"
+            " case study. Its problem, work done, result and case study come from get_project."
         ),
         "input_schema": _NO_ARGUMENTS,
     },
     {
         "name": "get_project",
         "description": (
-            "Read one published project by its slug, including its case study (role and body)"
-            " when it has one."
+            "Read one published project by its slug: its problem, work done and result, and its"
+            " case study (role and body) when it has one."
         ),
         "input_schema": _SLUG_SCHEMA,
     },
@@ -359,13 +361,20 @@ def _experiences(items: Sequence[PublicExperience]) -> list[_Record]:
     return [_record("experience", e.slug, f"{e.title}, {e.organization}", _dump(e)) for e in items]
 
 
-def _summary(record: PublicProject | PublicExploration) -> dict[str, Any]:
-    """A list item: the record without its case study, and whether it has one."""
-    return {**_dump(record, exclude={"case_study"}), "has_case_study": bool(record.case_study)}
+#: The narrative fields a project list leaves to the project's detail read.
+_PROJECT_DETAIL: Final = frozenset({"problem", "work_done", "result"})
+
+
+def _summary(
+    record: PublicProject | PublicExploration, *, detail: frozenset[str] = frozenset()
+) -> dict[str, Any]:
+    """A list item: the record without its case study (and `detail`), and whether it has one."""
+    data = _dump(record, exclude={"case_study", *detail})
+    return {**data, "has_case_study": bool(record.case_study)}
 
 
 def _projects(items: Sequence[PublicProject]) -> list[_Record]:
-    return [_studied("project", p, _summary(p)) for p in items]
+    return [_studied("project", p, _summary(p, detail=_PROJECT_DETAIL)) for p in items]
 
 
 def _services(items: Sequence[PublicService]) -> list[_Record]:
@@ -425,7 +434,11 @@ def _diary(days: Sequence[PublicDiaryDay]) -> list[_Record]:
 
 
 def _statistics(statistics: PublicLearningStatistics) -> list[_Record]:
+    """The aggregates, each resource naming its module and area (their slugs are not needed)."""
     data = _times(_dump(statistics))
+    for resource in data["resources"]:
+        resource["module"] = resource["module"]["name"]
+        resource["area"] = resource["area"]["name"]
     return [_record("statistics", STATISTICS_ID, "Learning statistics", data)]
 
 
@@ -496,7 +509,6 @@ class Tools:
         self._result_tokens = result_tokens
         self._reads: dict[tuple[str, ...], asyncio.Task[Any]] = {}
         self._slots = asyncio.Semaphore(MAX_CONCURRENT_READS)
-        self._context_used = 0
         self.evidence: list[Evidence] = []
 
     def by_ref(self) -> dict[str, Evidence]:
@@ -542,11 +554,16 @@ class Tools:
         [result] = await self.call_many([(name, arguments)])
         return result
 
-    async def call_many(self, requests: Sequence[tuple[str, Mapping[str, Any]]]) -> list[str]:
+    async def call_many(
+        self, requests: Sequence[tuple[str, Mapping[str, Any]]], *, room: int | None = None
+    ) -> list[str]:
         """Runs one decision's tool requests; returns their result texts in request order.
 
         Arguments are validated before any read; the reads run concurrently within the cap; the
-        results are admitted (size, context, evidence) and traced in request order.
+        results are admitted (size, context, evidence) and traced in request order. `room` is the
+        tokens the results may still add to the model input: a result that does not fit beside
+        the reserve for the requests after it is withheld as `context_full`, so the results never
+        push the input over its cap. None admits by the per-result caps only.
         """
         started = self._tracer.start()
         planned: list[tuple[str, ToolName | None, str | None, _Rejected | None]] = []
@@ -569,17 +586,24 @@ class Tools:
         )
         reads = iter(fetched)
         results: list[str] = []
-        for _name, tool, slug, rejected in planned:
+        for index, (_name, tool, slug, rejected) in enumerate(planned):
+            # What this result may use: the room left after the results before it, less a reserve
+            # for an error result of each request after it.
+            fits = None if room is None else room - RESULT_RESERVE * (len(planned) - index - 1)
             if tool is None:
                 self._tracer.finish("guard.tool_rejected", "rejected", started)
-                results.append(_error("not_available", "This tool is not available."))
-                continue
-            if rejected is not None:
+                outcome = _Outcome(
+                    "rejected", _error("not_available", "This tool is not available.")
+                )
+            elif rejected is not None:
                 outcome = _Outcome(rejected.status, _error(rejected.code, rejected.message))
             else:
-                outcome = self._admit(tool, slug, next(reads), model=True)
-            self._tracer.finish(f"tool.{tool}", outcome.status, started)
+                outcome = self._admit(tool, slug, next(reads), model=True, fits=fits)
+            if tool is not None:
+                self._tracer.finish(f"tool.{tool}", outcome.status, started)
             results.append(outcome.result)
+            if room is not None:
+                room -= text_tokens(outcome.result) + MESSAGE_OVERHEAD
         return results
 
     async def ensure(self, tool: ToolName) -> bool:
@@ -636,7 +660,9 @@ class Tools:
 
     # --- Admission --------------------------------------------------------------------------------
 
-    def _admit(self, tool: ToolName, slug: str | None, read: Any, *, model: bool) -> _Outcome:
+    def _admit(
+        self, tool: ToolName, slug: str | None, read: Any, *, model: bool, fits: int | None = None
+    ) -> _Outcome:
         # A withheld result leaves no evidence behind: the ledger is restored on rejection.
         ledger = list(self.evidence)
         try:
@@ -650,19 +676,17 @@ class Tools:
                 payload = self._person(tool, read)
             else:
                 payload = self._records(tool, _records(tool, read))
-            if model:
-                tokens = json_tokens(payload)
-                if self._context_used + tokens > CONTEXT_TOKENS:
-                    raise _Rejected(
-                        "context_full",
-                        "context_full",
-                        "No more published data fits this answer; answer with what you have.",
-                    )
-                self._context_used += tokens
+            text = _compact(payload)
+            if model and fits is not None and text_tokens(text) + MESSAGE_OVERHEAD > fits:
+                raise _Rejected(
+                    "context_full",
+                    "context_full",
+                    "No more published data fits this answer; answer with what you have.",
+                )
         except _Rejected as rejected:
             self.evidence = ledger
             return _Outcome(rejected.status, _error(rejected.code, rejected.message))
-        return _Outcome("ok", json.dumps(payload, ensure_ascii=False))
+        return _Outcome("ok", text)
 
     def _person(self, tool: ToolName, person: PublicPerson) -> dict[str, Any]:
         kind = _PERSON_KIND[tool]
@@ -798,8 +822,13 @@ def _block(item: Evidence) -> Block | None:
     return None
 
 
+def _compact(value: Any) -> str:
+    """The result text the model reads: compact JSON, the form its tokens are estimated in."""
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
 def _error(code: str, message: str) -> str:
-    return json.dumps({"error": code, "message": message})
+    return _compact({"error": code, "message": message})
 
 
 # --- Read capabilities ----------------------------------------------------------------------------
