@@ -37,6 +37,8 @@ class Person:
         photo_id (None | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never
             generated.
+        cv_show_logos (bool): Whether the printable CV shows the organization and education logos, small and in their
+            light variant. Off by default; off keeps the CV without logos.
         created_at (datetime.datetime):
         updated_at (datetime.datetime):
     """
@@ -56,6 +58,7 @@ class Person:
     services_note: None | str
     photo_id: None | UUID
     cv_pdf_id: None | UUID
+    cv_show_logos: bool
     created_at: datetime.datetime
     updated_at: datetime.datetime
 
@@ -114,6 +117,8 @@ class Person:
         else:
             cv_pdf_id = self.cv_pdf_id
 
+        cv_show_logos = self.cv_show_logos
+
         created_at = self.created_at.isoformat()
 
         updated_at = self.updated_at.isoformat()
@@ -137,6 +142,7 @@ class Person:
                 "servicesNote": services_note,
                 "photoId": photo_id,
                 "cvPdfId": cv_pdf_id,
+                "cvShowLogos": cv_show_logos,
                 "createdAt": created_at,
                 "updatedAt": updated_at,
             }
@@ -261,6 +267,8 @@ class Person:
 
         cv_pdf_id = _parse_cv_pdf_id(d.pop("cvPdfId"))
 
+        cv_show_logos = d.pop("cvShowLogos")
+
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
         updated_at = datetime.datetime.fromisoformat(d.pop("updatedAt"))
@@ -281,6 +289,7 @@ class Person:
             services_note=services_note,
             photo_id=photo_id,
             cv_pdf_id=cv_pdf_id,
+            cv_show_logos=cv_show_logos,
             created_at=created_at,
             updated_at=updated_at,
         )
