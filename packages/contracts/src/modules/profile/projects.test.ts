@@ -30,6 +30,8 @@ const routing = {
   position: 1,
   technologies: ["typescript", "postgres"],
   coverId: "0b8f5c2e-1d4a-4f6b-9c3e-2a7d8e9f0a1b",
+  coverDarkId: null,
+  homepageCard: null,
 };
 
 const technology = {
@@ -75,6 +77,8 @@ describe("ProjectCreateSchema", () => {
       homepagePosition: null,
       technologies: [],
       coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
     });
   });
 

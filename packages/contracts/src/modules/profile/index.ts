@@ -66,6 +66,8 @@ export {
   ProjectUpdateSchema,
 } from "./projects.js";
 export type { Project, ProjectCreate, ProjectLink, ProjectUpdate } from "./projects.js";
+export { ExplorationHomepageCardSchema, ProjectHomepageCardSchema } from "./homepage-cards.js";
+export type { ExplorationHomepageCard, ProjectHomepageCard } from "./homepage-cards.js";
 export {
   CaseStudyCreateSchema,
   CaseStudySchema,

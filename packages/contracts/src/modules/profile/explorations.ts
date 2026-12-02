@@ -10,12 +10,14 @@ import {
 import {
   DateSchema,
   endFollowsStart,
+  mediaReference,
   SlugSchema,
   technologiesAreUnique,
   text,
   timestamps,
   topicsAreUnique,
 } from "./fields.js";
+import { ExplorationHomepageCardSchema } from "./homepage-cards.js";
 
 /** How far an exploration got, from the strongest claim to the weakest. */
 export const explorationStatuses = ["built", "tested", "designed"] as const;
@@ -47,6 +49,15 @@ const scalarFields = {
       "refused, so unselect it before or while its status becomes `designed`.",
   }),
   homepagePosition: HomepagePositionSchema,
+  coverId: mediaReference(
+    "The identifier of the exploration's cover, an uploaded image shown on its homepage card and " +
+      "at the top of its case study.",
+  ),
+  coverDarkId: mediaReference(
+    "The identifier of the cover's dark-theme variant, an uploaded image; `null` shows the cover " +
+      "in both themes.",
+  ),
+  homepageCard: ExplorationHomepageCardSchema.nullable(),
 };
 
 const DESIGNED_NOT_SELECTABLE =
@@ -118,8 +129,8 @@ export const ExplorationListSchema = z
 /**
  * Body of creating an exploration together with its technology and topic links. An omitted end
  * means an ongoing exploration; omitted concepts, technologies and topics are empty; an omitted
- * homepage selection is `false` and an omitted homepage position `null`. A designed exploration
- * cannot be selected.
+ * homepage selection is `false` and an omitted homepage position, covers and homepage card are
+ * `null`. A designed exploration cannot be selected.
  */
 export const ExplorationCreateSchema = z
   .strictObject({
@@ -130,6 +141,9 @@ export const ExplorationCreateSchema = z
     concepts: scalarFields.concepts.default([]),
     selectedForHomepage: scalarFields.selectedForHomepage.default(false),
     homepagePosition: scalarFields.homepagePosition.default(null),
+    coverId: scalarFields.coverId.default(null),
+    coverDarkId: scalarFields.coverDarkId.default(null),
+    homepageCard: scalarFields.homepageCard.default(null),
     technologies: relationFields.technologies.default([]),
     topics: relationFields.topics.default([]),
   })

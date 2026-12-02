@@ -25,6 +25,9 @@ const agentLab = {
   position: 2,
   selectedForHomepage: false,
   homepagePosition: null,
+  coverId: null,
+  coverDarkId: null,
+  homepageCard: null,
   technologies: ["typescript", "postgres"],
   topics: ["agents", "rag"],
 };
@@ -79,6 +82,9 @@ describe("ExplorationCreateSchema", () => {
       concepts: [],
       selectedForHomepage: false,
       homepagePosition: null,
+      coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
       technologies: [],
       topics: [],
     });
