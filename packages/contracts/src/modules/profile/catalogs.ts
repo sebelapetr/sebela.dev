@@ -104,15 +104,16 @@ export const TechnologyUpdateSchema = z
   .superRefine(groupMatchesTier)
   .meta({ id: "TechnologyUpdate" });
 
-export const topicGroups = ["engineering_focus"] as const;
+export const topicGroups = ["engineering_focus", "ai_engineering_focus"] as const;
 
 const TopicGroupSchema = z
   .enum(topicGroups)
   .nullable()
   .meta({
     description:
-      "`engineering_focus` lists the topic in the profile's Engineering focus, in position " +
-      "order; `null` leaves it out.",
+      "`engineering_focus` lists the topic in the software engineering focus and " +
+      "`ai_engineering_focus` in the AI engineering focus of the profile, in position order; " +
+      "`null` leaves it out of both.",
   });
 
 const topicFields = { name: NameSchema, position: PositionSchema };

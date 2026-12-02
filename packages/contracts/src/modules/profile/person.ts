@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { HttpUrlSchema, mediaReference, text } from "./fields.js";
+import { HttpUrlSchema, mediaReference, SitePathSchema, text } from "./fields.js";
 
 export const PersonLinkSchema = z
   .strictObject({
@@ -17,6 +17,46 @@ export const CollaborationStepSchema = z
   .meta({
     id: "CollaborationStep",
     description: "One step of how the person works with a client, in its intended order.",
+  });
+
+export const AssistantEvidenceItemSchema = z
+  .strictObject({
+    value: text(20).meta({ description: "The number as shown, for example `42/42` or `1.2 s`." }),
+    label: text(40).meta({
+      description: "What the number measures, for example `test cases passed`.",
+    }),
+  })
+  .meta({ id: "AssistantEvidenceItem", description: "One number of the assistant evidence." });
+
+export const AssistantEvidenceLinkSchema = z
+  .strictObject({
+    label: text(60).meta({
+      description: "The text of the link, for example `Read the case study`.",
+    }),
+    href: SitePathSchema,
+  })
+  .meta({
+    id: "AssistantEvidenceLink",
+    description:
+      "Where the evidence is explained, a path within the site; external addresses are rejected.",
+  });
+
+export const AssistantEvidenceSchema = z
+  .strictObject({
+    label: text(60).meta({ description: "Plain text: what the evidence is about." }),
+    status: text(30).meta({
+      description: "Plain text: the word of the status tag, for example `Passing`.",
+    }),
+    items: z.array(AssistantEvidenceItemSchema).min(2).max(3).meta({
+      description: "Two or three numbers, in their intended order.",
+    }),
+    link: AssistantEvidenceLinkSchema,
+  })
+  .meta({
+    id: "AssistantEvidence",
+    description:
+      "Evaluation evidence of the website's assistant, shown under the hero chat. The numbers " +
+      "match the latest accepted evaluation run described in the site's case study.",
   });
 
 /** Required writable fields of the person. */
@@ -47,6 +87,14 @@ const optional = {
         "Markdown: the note before the services page's closing action, for example what is " +
         "long-standing practice and what is a newer focus.",
     }),
+  experienceSummary: text(300)
+    .nullable()
+    .meta({
+      description:
+        "Plain text: one sentence on what the experience is about, shown after the years of " +
+        "experience on the homepage.",
+    }),
+  assistantEvidence: AssistantEvidenceSchema.nullable(),
   photoId: mediaReference("The identifier of the person's photo, an uploaded image."),
   cvPdfId: mediaReference(
     "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated.",
@@ -77,6 +125,8 @@ export const PersonCreateSchema = z
     servicesIntro: optional.servicesIntro.default(null),
     collaborationSteps: optional.collaborationSteps.default([]),
     servicesNote: optional.servicesNote.default(null),
+    experienceSummary: optional.experienceSummary.default(null),
+    assistantEvidence: optional.assistantEvidence.default(null),
     photoId: optional.photoId.default(null),
     cvPdfId: optional.cvPdfId.default(null),
   })
@@ -90,6 +140,9 @@ export const PersonUpdateSchema = z
   .meta({ id: "PersonUpdate" });
 
 export type PersonLink = z.infer<typeof PersonLinkSchema>;
+export type AssistantEvidence = z.infer<typeof AssistantEvidenceSchema>;
+export type AssistantEvidenceItem = z.infer<typeof AssistantEvidenceItemSchema>;
+export type AssistantEvidenceLink = z.infer<typeof AssistantEvidenceLinkSchema>;
 export type CollaborationStep = z.infer<typeof CollaborationStepSchema>;
 export type Person = z.infer<typeof PersonSchema>;
 export type PersonCreate = z.output<typeof PersonCreateSchema>;

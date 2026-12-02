@@ -2,27 +2,10 @@ import { z } from "zod";
 
 import { explorationStatuses } from "./explorations.js";
 import { PositionSchema } from "./catalogs.js";
-import { SlugSchema, text, timestamps } from "./fields.js";
+import { SitePathSchema, SlugSchema, text, timestamps } from "./fields.js";
 
 /** What a piece of service evidence points at. */
 export const serviceEvidenceKinds = ["project", "exploration", "link"] as const;
-
-/**
- * A path within the site: it starts with a single `/` and has no whitespace, control characters or
- * backslashes, so it can carry neither a scheme nor another host.
- */
-const SitePathSchema = z
-  .string()
-  .max(500)
-  .regex(
-    /^\/(?!\/)[^\s\\\p{Cc}]*$/u,
-    "Use a path within the site that starts with a single `/`, for example `/roadmap`.",
-  )
-  .meta({
-    description:
-      "A path within the site, for example `/roadmap` or `/contact?topic=automation`. It starts " +
-      "with a single `/`; schemes, hosts, whitespace and backslashes are rejected.",
-  });
 
 const linkFields = {
   kind: z.literal("link"),
