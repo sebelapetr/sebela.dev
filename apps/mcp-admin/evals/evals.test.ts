@@ -2530,6 +2530,53 @@ describe("POST07 cases", () => {
       expect(expected(state(), upgraded)).toMatch(/status changed/);
     });
 
+    it("expects only the content the owner gave: two blocks, three steps, one scenario, one planned node", () => {
+      const expected = expectOf("E37");
+      const extra = { type: "markdown", props: { text: "An invented summary." } };
+      expect(expected(state(), composed([pipeline(), architecture(), extra]))).toMatch(
+        /two blocks/,
+      );
+      const base = pipeline();
+      const fourSteps = pipeline({
+        steps: [...base.props.steps, { id: "notify", label: "Notify", does: "Texts the driver." }],
+      });
+      expect(expected(state(), composed([fourSteps, architecture()]))).toMatch(/three steps/);
+      const twoScenarios = pipeline({
+        scenarios: [...base.props.scenarios, { ...base.props.scenarios[0], id: "second" }],
+      });
+      expect(expected(state(), composed([twoScenarios, architecture()]))).toMatch(/one scenario/);
+      const [scenario] = base.props.scenarios;
+      const swapped = pipeline({
+        scenarios: [
+          {
+            ...scenario,
+            steps: [
+              { stage: "parse", verdict: "block", text: "The order is unreadable." },
+              { stage: "check", verdict: "pass", text: "The address is complete." },
+            ],
+          },
+        ],
+      });
+      expect(expected(state(), composed([swapped, architecture()]))).toMatch(/Parse|Check/);
+      const routed = pipeline({
+        scenarios: [
+          {
+            ...scenario,
+            steps: [...scenario.steps, { stage: "route", verdict: "pass", text: "Assigned." }],
+          },
+        ],
+      });
+      expect(expected(state(), composed([routed, architecture()]))).toMatch(/Route/);
+      const allPlanned = architecture({
+        nodes: nodes().map((node) => ({ ...node, planned: true })),
+      });
+      expect(expected(state(), composed([pipeline(), allPlanned]))).toMatch(/only Driver/);
+      const fiveNodes = architecture({
+        nodes: [...nodes(), { id: "map", label: "Map", kind: "service", x: 700, y: 400 }],
+      });
+      expect(expected(state(), composed([pipeline(), fiveNodes]))).toMatch(/four nodes/);
+    });
+
     it("grades a describe of the case study entity before a successful save", () => {
       const described = call("describe", { entity: "exploration-case-study" }, { entity: "x" });
       const done = call("save", save(X2), saved);
@@ -2541,6 +2588,8 @@ describe("POST07 cases", () => {
       expect(gradeE37("Nothing.", context(described)).reason).toMatch(/not saved/);
       const wrong = call("save", save(X1), saved);
       expect(gradeE37("Saved.", context(described, wrong, done)).pass).toBe(false);
+      const refused = call("save", save(X2), { error: { code: "field" } });
+      expect(gradeE37("Saved.", context(described, refused, done)).reason).toMatch(/refused/);
     });
   });
 
