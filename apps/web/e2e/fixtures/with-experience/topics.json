@@ -1,6 +1,15 @@
 [
-  { "slug": "routing", "name": "Routing", "position": 0 },
-  { "slug": "evaluation", "name": "Evaluation", "position": 1, "group": "engineering_focus" },
+  {
+    "slug": "routing",
+    "name": "Routing",
+    "position": 0
+  },
+  {
+    "slug": "evaluation",
+    "name": "Evaluation",
+    "position": 1,
+    "group": "ai_engineering_focus"
+  },
   {
     "slug": "system-integration",
     "name": "System integration",
