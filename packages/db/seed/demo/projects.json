@@ -16,6 +16,34 @@
       "file": "files/cover-assistant.webp",
       "altText": "A placeholder cover for the reading assistant."
     },
+    "coverDark": {
+      "file": "files/cover-assistant-dark.png",
+      "altText": "A dark placeholder cover for the reading assistant."
+    },
+    "homepageCard": {
+      "category": "Applied AI · Publishing",
+      "teaser": "A fictional assistant that answers readers’ questions from an archive of articles, with a source for every answer.",
+      "tags": ["Retrieval", "Citations", "Evals"],
+      "facts": [
+        {
+          "label": "Sources",
+          "value": "Every answer"
+        },
+        {
+          "label": "Archive",
+          "value": "Fictional articles"
+        },
+        {
+          "label": "Team",
+          "value": "Three people"
+        }
+      ],
+      "badge": "In production",
+      "link": {
+        "label": "Visit example.com",
+        "url": "https://example.com/"
+      }
+    },
     "caseStudy": {
       "role": "Technical lead",
       "blocks": [
@@ -380,6 +408,11 @@
     "cover": {
       "file": "files/cover-booking.png",
       "altText": "A placeholder cover for the editorial workbench."
+    },
+    "homepageCard": {
+      "category": "Product engineering",
+      "teaser": "A fictional workbench where editors plan, review and publish stories in one place.",
+      "tags": ["Workflow", "Next.js"]
     },
     "caseStudy": {
       "role": "Lead engineer",
