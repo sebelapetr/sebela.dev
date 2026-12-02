@@ -79,8 +79,11 @@ COPY --from=build /app/packages/contracts/package.json packages/contracts/
 COPY --from=build /app/packages/db/package.json packages/db/
 COPY --from=build /app/packages/memory/package.json packages/memory/
 COPY --from=build /app/packages/services/package.json packages/services/
+# pnpm is not needed to run either, and it bundles its own dependencies (such as `tar`) under
+# /opt/pnpm: it is removed in the layer of the install, so its packages are not part of the image.
 RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter "@sebela/api..." \
-  && pnpm store prune
+  && pnpm store prune \
+  && rm -rf /opt/pnpm /usr/local/bin/pnpm
 COPY --from=build /app/packages/contracts/dist packages/contracts/dist
 COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/db/migrations packages/db/migrations

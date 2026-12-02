@@ -75,8 +75,11 @@ COPY --from=build /app/apps/mcp-admin/package.json apps/mcp-admin/
 COPY --from=build /app/packages/api-client/package.json packages/api-client/
 COPY --from=build /app/packages/config/package.json packages/config/
 COPY --from=build /app/packages/contracts/package.json packages/contracts/
+# pnpm is not needed to run either, and it bundles its own dependencies (such as `tar`) under
+# /opt/pnpm: it is removed in the layer of the install, so its packages are not part of the image.
 RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter "@sebela/mcp-admin..." \
-  && pnpm store prune
+  && pnpm store prune \
+  && rm -rf /opt/pnpm /usr/local/bin/pnpm
 COPY --from=build /app/packages/api-client/dist packages/api-client/dist
 COPY --from=build /app/packages/contracts/dist packages/contracts/dist
 COPY --from=build /app/apps/mcp-admin/dist apps/mcp-admin/dist

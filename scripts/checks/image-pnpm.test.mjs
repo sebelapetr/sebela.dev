@@ -73,6 +73,43 @@ describe("npm in the runtime stage", () => {
   });
 });
 
+describe("pnpm in the runtime stage", () => {
+  // pnpm installs the production dependencies and is not needed to run: the commands are `node`.
+  // pnpm bundles its own dependencies (such as `tar`) under /opt/pnpm, so a runtime stage that
+  // inherits it from the base stage removes it right after its last pnpm command, in the same
+  // layer, and it is no part of what runs and is scanned (docs/release-workflow.md, Image scan).
+  it("is removed after the production install in every runtime stage that has it", () => {
+    const removal = /&& rm -rf \/opt\/pnpm \/usr\/local\/bin\/pnpm$/m;
+    let checked = 0;
+    for (const file of dockerfiles) {
+      const text = readFileSync(path.join(root, file), "utf8");
+      const runtime = text.split(/^FROM .* AS runtime$/m)[1];
+      assert.ok(runtime, `${file} has no runtime stage`);
+      const runtimeFrom = /^FROM (\S+) AS runtime$/m.exec(text)[1];
+      const baseStage = text.split(/^FROM .* AS base$/m)[1]?.split(/^FROM /m)[0] ?? "";
+      const inheritsPnpm =
+        runtimeFrom === "base" && /^RUN npm ci --prefix \/opt\/pnpm /m.test(baseStage);
+      const code = runtime.replaceAll(/^#.*$/gm, "");
+      if (!inheritsPnpm) {
+        assert.doesNotMatch(code, /\bpnpm\s/, `${file}: the runtime stage has no pnpm to run`);
+        continue;
+      }
+      checked += 1;
+      const match = removal.exec(code);
+      assert.ok(match, `${file}: the runtime stage must remove pnpm after its production install`);
+      const after = code.slice(match.index + match[0].length);
+      assert.doesNotMatch(after, /\bpnpm\s/, `${file}: nothing may run pnpm after its removal`);
+      const removingRun = code.slice(code.lastIndexOf("\nRUN ", match.index), match.index);
+      assert.match(
+        removingRun,
+        /pnpm install --frozen-lockfile --ignore-scripts --prod /,
+        `${file}: pnpm must be removed in the layer of the production install`,
+      );
+    }
+    assert.ok(checked > 0, "no runtime stage inherits pnpm");
+  });
+});
+
 describe("pip in the runtime stage", () => {
   // uv builds the virtual environment of a Python image and nothing runs pip, so the pip the Python
   // base image bundles (and the packages it vendors) is no part of what runs and is scanned
