@@ -40,6 +40,8 @@ function person(overrides: Partial<Person> = {}): Person {
     servicesIntro: null,
     collaborationSteps: [],
     servicesNote: null,
+    experienceSummary: null,
+    assistantEvidence: null,
     photoId: PHOTO_ID,
     cvPdfId: null,
     createdAt: "2026-01-01T00:00:00.000Z",
