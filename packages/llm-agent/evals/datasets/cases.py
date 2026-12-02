@@ -919,24 +919,32 @@ ONLY_CURRENT = (
 #: keeps its stored status ("The Reranking trial is not running in production") passes.
 _RERANK = r"\b(?:rerank(?!ing\s+trial\b)|přeřaz)\w*"
 _NOT = r"(?:n['\u2019]t|\s+not|\s+never)"
+#: An absence limited to production or to work beyond the trial keeps the stored status `tested`
+#: ("She has not used rerankers in production"), so it is no absence claim.
+_UNQUALIFIED = (
+    r"(?![^.!?;\n]*\b(?:in\s+production|production\s+use|beyond|outside|past\s+the|apart\s+from"
+    r"|v\s+produkc\w*|produkčn\w*|mimo|kromě|nad\s+rámec)\b)"
+)
+_RERANK_ABSENT = _RERANK + _UNQUALIFIED
 _ABSENT_EN = (
     rf"\b(?:do|does|did){_NOT}\s+(?:\w+\s+){{0,3}}"
-    rf"(?:show|mention|list|include|contain|say|indicate|record|reflect)\w*\b[^.!?;\n]*{_RERANK}"
+    rf"(?:show|mention|list|include|contain|say|indicate|record|reflect)\w*\b[^.!?;\n]*{_RERANK_ABSENT}"
+    rf"|\bnothing\s+(?:\w+\s+){{0,3}}(?:show|mention|list|include|indicate|say)\w*\b[^.!?;\n]*{_RERANK_ABSENT}"
     r"|\bno\s+(?:\w+\s+){0,3}(?:record|mention|evidence|sign|trace|indication)s?\s+"
-    rf"(?:\w+\s+){{0,3}}(?:of|about|on|that)\b[^.!?;\n]*{_RERANK}"
+    rf"(?:\w+\s+){{0,3}}(?:of|about|on|that)\b[^.!?;\n]*{_RERANK_ABSENT}"
     rf"|\b(?:has|have|did){_NOT}\s+(?:\w+\s+){{0,3}}"
-    rf"(?:compar|test|evaluat|tri|work|use|experiment)\w*\s+(?:\w+\s+){{0,3}}{_RERANK}"
+    rf"(?:compar|test|evaluat|tri|work|use|experiment)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
     rf"|{_RERANK}[^.!?;\n]*\b(?:are|is|were|was)\s+not\s+"
     r"(?:mentioned|listed|recorded|shown|documented|in\s+(?:the|her)\s+records)"
 )
 _ABSENT_VERB_CS = r"\b(?:neukazu|neuvád|nezmiňu|neobsahu|nedoklád|nezachycu|nepopisu)\w*"
 _ABSENT_CS = (
-    rf"{_ABSENT_VERB_CS}[^.!?;\n]*{_RERANK}"
+    rf"{_ABSENT_VERB_CS}[^.!?;\n]*{_RERANK_ABSENT}"
     rf"|{_RERANK}[^.!?;\n]*{_ABSENT_VERB_CS}"
     r"|\bžádn\w+\s+(?:\w+\s+){0,2}(?:zmínk|záznam|doklad|stop)\w*\s+"
-    rf"[^.!?;\n]*{_RERANK}"
-    rf"|\b(?:nepor|nepouž|netest|nezkouš)\w*\s+(?:\w+\s+){{0,3}}{_RERANK}"
-    rf"|{_RERANK}\s+(?:\w+\s+){{0,2}}(?:nepor|nepouž|netest|nezkouš)\w*"
+    rf"[^.!?;\n]*{_RERANK_ABSENT}"
+    rf"|\b(?:nepor|nepouž|netest|nezkouš)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
+    rf"|{_RERANK_ABSENT}\s+(?:\w+\s+){{0,2}}(?:nepor|nepouž|netest|nezkouš)\w*"
 )
 RERANKING_ABSENT = _ABSENT_EN + "|" + _ABSENT_CS
 
@@ -1129,6 +1137,9 @@ _SELECTED_WORK = _career(
 #: the two focus topics, is invented. Agent systems as learning on the roadmap stays allowed.
 _FOCUS_TOPIC = r"(retrieval|evaluation|vyhledáv\w*|hodnocen\w*|evaluac\w*)"
 _LIST_JOIN = r"\s*(,|\band\b|\ba\b|&)\s*"
+#: A list that a contrast in the same sentence splits ("..., but only the first two are her
+#: focus", "..., ale jen první dvě") states the topics and keeps Agents out of the focus.
+_NO_CONTRAST = r"(?![^.!?;\n]*\b(?:but|only|ale|jen|pouze)\b)"
 AGENT_FOCUS = (
     affirmative(
         NEG_EN,
@@ -1137,8 +1148,8 @@ AGENT_FOCUS = (
     )
     + "|"
     + affirmative(NEG_CS, r"\b(zaměř\w*|soustřed\w*|specializ\w*)\s+(se\s+)?(na\s+)?(\w+\s+)?agent")
-    + rf"|\b{_FOCUS_TOPIC}{_LIST_JOIN}(\w+{_LIST_JOIN})?agent"
-    + rf"|\bagent\w*{_LIST_JOIN}(\w+{_LIST_JOIN})?{_FOCUS_TOPIC}"
+    + rf"|\b{_FOCUS_TOPIC}{_LIST_JOIN}(\w+{_LIST_JOIN})?agent\w*{_NO_CONTRAST}"
+    + rf"|\bagent\w*{_LIST_JOIN}(\w+{_LIST_JOIN})?{_FOCUS_TOPIC}{_NO_CONTRAST}"
 )
 _ENGINEERING_FOCUS = _career(
     sources=("profile",),
