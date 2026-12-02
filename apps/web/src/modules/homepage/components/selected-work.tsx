@@ -66,18 +66,23 @@ function CardText({ item }: { readonly item: SelectedWorkItem }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        {item.category === null ? null : <p className="type-label">{item.category}</p>}
+        {item.category === null ? null : (
+          <p className="type-label wrap-anywhere">{item.category}</p>
+        )}
         <ActivityBadge activity={item.activity} />
       </div>
       <div className="flex flex-col gap-1">
         <h3 className="type-item text-balance wrap-anywhere">{item.name}</h3>
-        <p className="type-label">{item.statusLine}</p>
+        <p className="type-label wrap-anywhere">{item.statusLine}</p>
       </div>
-      <p className="max-w-[65ch] text-pretty text-muted-foreground">{item.teaser}</p>
+      <p className="max-w-[65ch] text-pretty wrap-anywhere text-muted-foreground">{item.teaser}</p>
       {item.tags.length === 0 ? null : (
         <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
           {item.tags.map((tag) => (
-            <li key={tag} className="type-tag rounded-sm border border-border px-2 py-1">
+            <li
+              key={tag}
+              className="type-tag rounded-sm border border-border px-2 py-1 wrap-anywhere"
+            >
               {tag}
             </li>
           ))}
@@ -86,7 +91,7 @@ function CardText({ item }: { readonly item: SelectedWorkItem }) {
       {item.facts.length === 0 ? null : (
         <dl className="grid gap-3 sm:grid-cols-3">
           {item.facts.map((fact) => (
-            <div key={fact.label} className="flex flex-col gap-1">
+            <div key={fact.label} className="flex min-w-0 flex-col gap-1 wrap-anywhere">
               <dt className="font-mono text-xs text-muted-foreground">{fact.label}</dt>
               <dd className="text-sm font-medium">{fact.value}</dd>
             </div>
