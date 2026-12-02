@@ -144,7 +144,7 @@ describe("PersonCreateSchema", () => {
         ...minimal,
         assistantEvidence: {
           ...assistantEvidence,
-          items: [{ value: "x".repeat(21), label: "a" }, assistantEvidence.items[1]],
+          items: [{ value: "x".repeat(9), label: "a" }, assistantEvidence.items[1]],
         },
       },
     ],
