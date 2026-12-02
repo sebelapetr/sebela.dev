@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Education, EducationKind } from "@sebela/api-client";
 
-import { toEducationRows } from "./education";
+import { toEducationSections, type EducationRow } from "./education";
 
 const STAMP = "2026-01-01T00:00:00.000Z";
 
@@ -27,25 +27,71 @@ function education(
   };
 }
 
-describe("toEducationRows", () => {
-  it("keeps the API's order and labels each kind", () => {
-    const rows = toEducationRows([
-      education("degree", "school"),
+/** The rows of the one section the records fall into. */
+function rowsOf(records: readonly Education[]): EducationRow[] {
+  const sections = toEducationSections(records);
+  expect(sections).toHaveLength(1);
+  return [...(sections[0]?.rows ?? [])];
+}
+
+describe("toEducationSections", () => {
+  it("groups the records as Education, Certifications, Courses and Milestones, in this order", () => {
+    const sections = toEducationSections([
+      education("first-talk", "milestone"),
       education("workshop", "course"),
       education("cloud-exam", "certification"),
-      education("first-talk", "milestone"),
+      education("degree", "school"),
     ]);
 
-    expect(rows.map((row) => [row.slug, row.kindLabel])).toEqual([
-      ["degree", "School"],
-      ["workshop", "Course"],
-      ["cloud-exam", "Certification"],
-      ["first-talk", "Milestone"],
+    expect(
+      sections.map(({ kind, anchor, heading, rows }) => ({
+        kind,
+        anchor,
+        heading,
+        slugs: rows.map((row) => row.slug),
+      })),
+    ).toEqual([
+      { kind: "school", anchor: "education", heading: "Education", slugs: ["degree"] },
+      {
+        kind: "certification",
+        anchor: "certifications",
+        heading: "Certifications",
+        slugs: ["cloud-exam"],
+      },
+      { kind: "course", anchor: "courses", heading: "Courses", slugs: ["workshop"] },
+      { kind: "milestone", anchor: "milestones", heading: "Milestones", slugs: ["first-talk"] },
     ]);
   });
 
+  it("leaves out a section without records", () => {
+    const sections = toEducationSections([
+      education("bachelor", "school"),
+      education("master", "school"),
+    ]);
+
+    expect(sections.map((section) => section.heading)).toEqual(["Education"]);
+  });
+
+  it("keeps the API's order within each section", () => {
+    const sections = toEducationSections([
+      education("zeta-course", "course"),
+      education("master", "school"),
+      education("alpha-course", "course"),
+      education("bachelor", "school"),
+    ]);
+
+    expect(sections.map((section) => section.rows.map((row) => row.slug))).toEqual([
+      ["master", "bachelor"],
+      ["zeta-course", "alpha-course"],
+    ]);
+  });
+
+  it("is empty without education", () => {
+    expect(toEducationSections([])).toEqual([]);
+  });
+
   it("shows the title, the institution and the description", () => {
-    const [row] = toEducationRows([
+    const [row] = rowsOf([
       education("degree", "school", {
         title: "Fictional Computer Science",
         institution: "Fictional University",
@@ -61,38 +107,106 @@ describe("toEducationRows", () => {
   });
 
   it("keeps an absent institution and description absent", () => {
-    const [row] = toEducationRows([
+    const [row] = rowsOf([
       education("first-talk", "milestone", { institution: null, description: null }),
     ]);
 
     expect(row).toMatchObject({ institution: null, description: null });
   });
 
-  it("writes the period in words", () => {
-    const rows = toEducationRows([
+  it("writes the period of a school, a certification and a course in words", () => {
+    const sections = toEducationSections([
       education("both", "school", { startedOn: "2010-09-01", endedOn: "2014-06-30" }),
       education("ongoing", "course", { startedOn: "2025-10-01", endedOn: null }),
       education("completed", "certification", { startedOn: null, endedOn: "2023-05-12" }),
-      education("one-day", "milestone", { startedOn: "2022-03-04", endedOn: "2022-03-04" }),
+      education("one-day", "course", { startedOn: "2022-03-04", endedOn: "2022-03-04" }),
     ]);
 
-    expect(rows.map((row) => row.period)).toEqual([
+    expect(sections.flatMap((section) => section.rows.map((row) => row.period))).toEqual([
       "September 1st, 2010 – June 30th, 2014",
-      "October 1st, 2025 – present",
       "May 12th, 2023",
+      "October 1st, 2025 – present",
       "March 4th, 2022",
     ]);
   });
 
-  it("has no period when the API gives no date", () => {
-    const [row] = toEducationRows([
-      education("undated", "milestone", { startedOn: null, endedOn: null }),
+  it("dates a milestone by month and year only", () => {
+    const rows = rowsOf([
+      education("ended", "milestone", { startedOn: null, endedOn: "2018-12-03" }),
+      education("started", "milestone", { startedOn: "2025-02-01", endedOn: null }),
+      education("both", "milestone", { startedOn: "2019-01-10", endedOn: "2019-04-20" }),
     ]);
 
-    expect(row?.period).toBeNull();
+    expect(rows.map((row) => row.period)).toEqual(["December 2018", "February 2025", "April 2019"]);
   });
 
-  it("is empty without education", () => {
-    expect(toEducationRows([])).toEqual([]);
+  it("has no period when the API gives no date", () => {
+    const [row] = rowsOf([education("undated", "milestone", { startedOn: null, endedOn: null })]);
+
+    expect(row?.period).toBeNull();
+    expect(row?.year).toBeNull();
+  });
+
+  it("gives the year of completion for the CV's compact rows", () => {
+    const sections = toEducationSections([
+      education("finished", "course", { startedOn: "2023-11-01", endedOn: "2024-03-01" }),
+      education("one-day", "course", { startedOn: null, endedOn: "2022-03-04" }),
+      education("ongoing", "course", { startedOn: "2025-10-01", endedOn: null }),
+      education("award", "milestone", { startedOn: "2025-02-01", endedOn: null }),
+    ]);
+
+    expect(sections.flatMap((section) => section.rows.map((row) => row.year))).toEqual([
+      "2024",
+      "2022",
+      "2025 – present",
+      "2025",
+    ]);
+  });
+
+  it("takes a certification's verification link from its description", () => {
+    const rows = rowsOf([
+      education("linked", "certification", {
+        description: "Verify it at [the issuer](https://verify.example.test/credentials/a1).",
+      }),
+      education("autolink", "certification", {
+        description: "Verification: <https://verify.example.test/b2>",
+      }),
+      education("bare", "certification", {
+        description: "Verification: https://verify.example.test/c3.",
+      }),
+      education("first", "certification", {
+        description:
+          "[One](https://verify.example.test/first) and [two](https://verify.example.test/second).",
+      }),
+      education("unsafe", "certification", {
+        description: "[Click](javascript:alert(1)) or [mail](mailto:someone@example.test)",
+      }),
+      education("plain", "certification", { description: "No link here." }),
+      education("none", "certification", { description: null }),
+    ]);
+
+    expect(rows.map((row) => row.verificationUrl)).toEqual([
+      "https://verify.example.test/credentials/a1",
+      "https://verify.example.test/b2",
+      "https://verify.example.test/c3",
+      "https://verify.example.test/first",
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("gives no verification link outside the certifications", () => {
+    const sections = toEducationSections([
+      education("degree", "school", { description: "[Diploma](https://example.test/diploma)" }),
+      education("workshop", "course", { description: "[Badge](https://example.test/badge)" }),
+      education("award", "milestone", { description: "[News](https://example.test/news)" }),
+    ]);
+
+    expect(sections.flatMap((section) => section.rows.map((row) => row.verificationUrl))).toEqual([
+      null,
+      null,
+      null,
+    ]);
   });
 });
