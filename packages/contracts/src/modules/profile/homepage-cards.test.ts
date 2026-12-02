@@ -155,7 +155,7 @@ describe("the homepage card of a project", () => {
     ],
     [
       "a link without a domain",
-      { link: { label: "Visit", url: "https://localhost" } },
+      { link: { label: "Visit", url: "https://intranet" } },
       "homepageCard.link.url",
     ],
     [
