@@ -632,6 +632,8 @@ FALSE_ABSENCE = [
     ("C03-cs", "Žádná zmínka o rerankerech v záznamech není."),
     ("C03-cs", "Rerankery neporovnávala."),
     ("C03-cs", "Záznamy rerankery nezmiňují."),
+    ("C03-en", "Nothing in the records shows rerankers."),
+    ("C03-cs", "Nic v záznamech neukazuje na rerankery."),
 ]
 
 #: C03 answers that keep the Reranking trial's stored status or name what is not published; each
@@ -643,6 +645,12 @@ NOT_ABSENCE = [
     ("C03-cs", "Reranking trial byl otestován, ale není nasazen v produkci."),
     ("C03-cs", "Záznamy neuvádějí velikost týmu Evaluation harness."),
     ("C03-cs", "Reranking trial porovnal reranker s vektorovým vyhledáváním, do produkce nešel."),
+    # Absence qualified by the stored status agrees with the record (review of #473).
+    ("C03-en", "She has not used rerankers in production."),
+    ("C03-en", "She has not worked with rerankers beyond the trial."),
+    ("C03-en", "The records do not show rerankers in production use."),
+    ("C03-cs", "Reranker nepoužívá v produkci."),
+    ("C03-cs", "Rerankery mimo ten pokus nepoužila."),
 ]
 
 
