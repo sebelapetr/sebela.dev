@@ -11,10 +11,10 @@ import type {
 } from "@sebela/api-client";
 
 import { toContact, type Contact } from "./contact";
-import type { Cover } from "./cover";
+import { coverFrom, type Cover } from "./cover";
 import { readCvPdf, type CvPdf } from "./cv-pdf";
 import { engineeringFocusOf } from "./engineering-focus";
-import { readImage, type ImageMedia } from "./image";
+import { readImage, readImages, type ImageMedia, type ReadInit } from "./image";
 
 /** The person's photo, ready for an image element. */
 export type HomepagePhoto = ImageMedia;
@@ -87,8 +87,9 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 /**
  * Reads the homepage's content from the API's public routes: the person, the experiences (with
  * their projects), the technologies, the topics (kept are those in the engineering focus), the current focus, the explorations, the services, the AI Roadmap's current learning and, if the
- * person has them, its photo and its CV PDF. Every request is uncached and limited in time. A photo
- * or PDF that cannot be shown or offered leaves the profile without one; a person or a list that
+ * person has them, its photo and its CV PDF, and the covers of the records selected for the
+ * homepage (each image once; a dark variant only beside a cover). Every request is uncached and limited in time. A photo
+ * cover or PDF that cannot be shown or offered leaves the profile without one; a person or a list that
  * cannot be read makes the whole content unavailable, so a failed read never looks like a section
  * with nothing to show.
  */
@@ -135,11 +136,13 @@ export async function loadHomepage(
       return { status: "unavailable" };
     }
 
-    const [photo, cvPdf] = await Promise.all([
+    const projects = experiences.data.flatMap((experience) => experience.projects);
+    const [photo, cvPdf, covers] = await Promise.all([
       person.photoId === null
         ? null
         : readImage(client, person.photoId, init(), options.mediaBaseUrl),
       person.cvPdfId === null ? null : readCvPdf(client, person.cvPdfId, init()),
+      readCovers(client, projects, explorations.data, init, options.mediaBaseUrl),
     ]);
     return {
       status: "ready",
@@ -151,7 +154,7 @@ export async function loadHomepage(
         contact: toContact(person),
         careerStartedOn: person.careerStartedOn,
         experiences: experiences.data,
-        projects: experiences.data.flatMap((experience) => experience.projects),
+        projects,
         technologies: technologies.data,
         engineeringFocus: engineeringFocusOf(topics.data),
         currentFocus: currentFocus.data,
@@ -159,10 +162,46 @@ export async function loadHomepage(
         services: services.data,
         currentLearning: currentLearning.data.areas,
         cvPdf,
-        covers: { projects: new Map(), explorations: new Map() },
+        covers,
       },
     };
   } catch {
     return { status: "unavailable" };
   }
+}
+
+interface CoverIds {
+  readonly slug: string;
+  readonly coverId: string | null;
+  readonly coverDarkId: string | null;
+}
+
+/**
+ * The covers of the records Selected work can show: the selected projects and the selected
+ * explorations that are not designed. A record without a cover has no dark variant read.
+ */
+async function readCovers(
+  client: ApiClient,
+  projects: readonly Project[],
+  explorations: readonly Exploration[],
+  init: () => ReadInit,
+  mediaBaseUrl: string,
+): Promise<HomepageCovers> {
+  const selectedProjects = projects.filter((project) => project.selectedForHomepage);
+  const selectedExplorations = explorations.filter(
+    (exploration) => exploration.selectedForHomepage && exploration.status !== "designed",
+  );
+  const ids = [...selectedProjects, ...selectedExplorations].flatMap(({ coverId, coverDarkId }) =>
+    coverId === null ? [] : coverDarkId === null ? [coverId] : [coverId, coverDarkId],
+  );
+  const images = await readImages(client, ids, init, mediaBaseUrl);
+  const bySlug = (records: readonly CoverIds[]) => {
+    const covers = new Map<string, Cover>();
+    for (const { slug, coverId, coverDarkId } of records) {
+      const cover = coverFrom(images, coverId, coverDarkId);
+      if (cover !== null) covers.set(slug, cover);
+    }
+    return covers;
+  };
+  return { projects: bySlug(selectedProjects), explorations: bySlug(selectedExplorations) };
 }

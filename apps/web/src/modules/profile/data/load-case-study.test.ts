@@ -397,9 +397,11 @@ describe("loadCaseStudy", () => {
     });
 
     it("is absent without a cover, and a dark variant alone is never read", async () => {
+      // An id of its own: the case study's figure reads DARK_ID.
+      const lonelyDarkId = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
       const { client, requests } = clientWith({
         "/v1/person": () => json(person()),
-        [PROJECT_PATH]: () => json(project({ coverDarkId: DARK_ID })),
+        [PROJECT_PATH]: () => json(project({ coverDarkId: lonelyDarkId })),
       });
 
       const result = await loadCaseStudy(
@@ -410,7 +412,7 @@ describe("loadCaseStudy", () => {
 
       expect(result.status === "ready" && result.content.cover).toBeNull();
       expect(requests.map((request) => new URL(request.url).pathname)).not.toContain(
-        `/v1/media/${DARK_ID}`,
+        `/v1/media/${lonelyDarkId}`,
       );
     });
 

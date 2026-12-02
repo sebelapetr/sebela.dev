@@ -19,5 +19,8 @@ export function coverFrom(
   coverId: string | null,
   coverDarkId: string | null,
 ): Cover | null {
-  throw new Error("not implemented", { cause: [images, coverId, coverDarkId] });
+  const image = coverId === null ? undefined : images.get(coverId);
+  if (image === undefined) return null;
+  const dark = coverDarkId === null ? undefined : images.get(coverDarkId);
+  return { image, imageDark: dark === undefined ? null : { ...dark, altText: image.altText } };
 }

@@ -56,5 +56,19 @@ function ordinal(day: number): string {
  * `Jan 2024 – present` while ongoing (`endedOn` is null) and `May 2026` within one month.
  */
 export function formatMonthPeriod(startedOn: string, endedOn: string | null): string {
-  throw new Error("not implemented", { cause: [startedOn, endedOn] });
+  const start = shortMonth(startedOn);
+  if (endedOn === null) return `${start.month} ${start.year} – present`;
+  const end = shortMonth(endedOn);
+  if (start.year !== end.year) return `${start.month} ${start.year} – ${end.month} ${end.year}`;
+  if (start.month === end.month) return `${end.month} ${end.year}`;
+  return `${start.month} – ${end.month} ${end.year}`;
+}
+
+function shortMonth(isoDate: string): { readonly month: string; readonly year: string } {
+  const [year, month] = isoDate.split("-").map(Number);
+  const monthName = MONTHS[(month ?? 0) - 1];
+  if (year === undefined || Number.isNaN(year) || monthName === undefined) {
+    throw new RangeError("Not a calendar date (YYYY-MM-DD).");
+  }
+  return { month: monthName.slice(0, 3), year: String(year) };
 }

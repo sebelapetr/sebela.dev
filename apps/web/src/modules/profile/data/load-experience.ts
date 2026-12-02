@@ -10,7 +10,7 @@ import type {
 
 import { readCvPdf, type CvPdf } from "./cv-pdf";
 import { engineeringFocusOf } from "./engineering-focus";
-import { readImage, type ImageMedia, type ReadInit } from "./image";
+import { readImages, type ImageMedia } from "./image";
 
 /** The content of the experience page, all of it from the API. */
 export interface ExperienceContent {
@@ -60,28 +60,6 @@ export interface LoadExperienceOptions {
 }
 
 const DEFAULT_TIMEOUT_MS = 5_000;
-
-/**
- * Reads each distinct media id once and keeps the images that can be shown, by id; the rest are
- * left out.
- */
-async function readImages(
-  client: ApiClient,
-  ids: readonly string[],
-  init: () => ReadInit,
-  mediaBaseUrl: string,
-): Promise<ReadonlyMap<string, ImageMedia>> {
-  const distinct = [...new Set(ids)];
-  const images = await Promise.all(
-    distinct.map((id) => readImage(client, id, init(), mediaBaseUrl)),
-  );
-  const usable = new Map<string, ImageMedia>();
-  distinct.forEach((id, index) => {
-    const image = images[index];
-    if (image) usable.set(id, image);
-  });
-  return usable;
-}
 
 /**
  * Reads the experience page's content from the API's public routes: the person, the experiences,

@@ -39,6 +39,28 @@ export async function readImage(
 }
 
 /**
+ * Reads each distinct media id once and keeps the images that can be shown, by id; the rest are
+ * left out. Never throws.
+ */
+export async function readImages(
+  client: ApiClient,
+  ids: readonly string[],
+  init: () => ReadInit,
+  mediaBaseUrl: string,
+): Promise<ReadonlyMap<string, ImageMedia>> {
+  const distinct = [...new Set(ids)];
+  const images = await Promise.all(
+    distinct.map((id) => readImage(client, id, init(), mediaBaseUrl)),
+  );
+  const usable = new Map<string, ImageMedia>();
+  distinct.forEach((id, index) => {
+    const image = images[index];
+    if (image) usable.set(id, image);
+  });
+  return usable;
+}
+
+/**
  * A media item the API already answered as the site's image, or null when it cannot be shown: not
  * an image, no image file directly below the media base `mediaBaseUrl`, or no dimensions.
  */
