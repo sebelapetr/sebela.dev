@@ -43,6 +43,7 @@ describe("the media API", () => {
     const { profile, media } = backend.services;
     await profile.deletePerson().catch(() => undefined);
     for (const { slug } of await profile.listTestimonials()) await profile.deleteTestimonial(slug);
+    for (const { slug } of await profile.listEducation()) await profile.deleteEducation(slug);
     for (const { slug } of await profile.listProjects()) await profile.deleteProject(slug);
     for (const { slug } of await profile.listExperiences()) await profile.deleteExperience(slug);
     for (const { slug } of await profile.listOrganizations()) {
@@ -560,6 +561,78 @@ describe("the media API", () => {
       );
       expect(await cleared.json()).toMatchObject({ logoId: logo.id, logoDarkId: null });
       expect((await request(`/v1/media/${dark.id}`, "DELETE", { headers: auth })).status).toBe(204);
+    });
+
+    it("attaches, shares and clears education logos, refusing a PDF or unknown media", async () => {
+      const logo = await uploaded();
+      const dark = await uploaded({
+        bytes: sampleWebp({ width: 8, height: 8 }),
+        name: "crest-dark.webp",
+        type: "image/webp",
+      });
+      const document = await uploaded(pdf);
+      const school = {
+        slug: "harbour-school",
+        kind: "school",
+        title: "Fictional studies",
+        endedOn: "2012-06-30",
+        position: 0,
+      };
+
+      for (const [field, id] of [
+        ["logoId", document.id],
+        ["logoDarkId", "00000000-0000-4000-8000-000000000000"],
+      ] as const) {
+        const refused = await request(
+          "/v1/education",
+          "POST",
+          json({ ...school, [field]: id }, auth),
+        );
+        expect(refused.status, field).toBe(400);
+        expect(await refused.json()).toMatchObject({
+          error: { code: "validation_failed", fields: [{ path: field }] },
+        });
+      }
+      expect((await request("/v1/education/harbour-school")).status).toBe(404);
+
+      const created = await request(
+        "/v1/education",
+        "POST",
+        json({ ...school, logoId: logo.id, logoDarkId: dark.id }, auth),
+      );
+      expect(created.status).toBe(201);
+      expect(await created.json()).toMatchObject({ logoId: logo.id, logoDarkId: dark.id });
+      const shared = await request(
+        "/v1/education",
+        "POST",
+        json({ ...school, slug: "harbour-course", kind: "course", logoId: logo.id }, auth),
+      );
+      expect(shared.status).toBe(201);
+      expect(await shared.json()).toMatchObject({ logoId: logo.id, logoDarkId: null });
+
+      const refusedUpdate = await request(
+        "/v1/education/harbour-school",
+        "PATCH",
+        json({ logoDarkId: document.id }, auth),
+      );
+      expect(refusedUpdate.status).toBe(400);
+      expect(await refusedUpdate.json()).toMatchObject({
+        error: { code: "validation_failed", fields: [{ path: "logoDarkId" }] },
+      });
+
+      for (const id of [logo.id, dark.id]) {
+        expect((await request(`/v1/media/${id}`, "DELETE", { headers: auth })).status).toBe(409);
+      }
+
+      const cleared = await request(
+        "/v1/education/harbour-school",
+        "PATCH",
+        json({ logoId: null, logoDarkId: null }, auth),
+      );
+      expect(cleared.status).toBe(200);
+      expect(await cleared.json()).toMatchObject({ logoId: null, logoDarkId: null });
+      expect((await request(`/v1/media/${dark.id}`, "DELETE", { headers: auth })).status).toBe(204);
+      expect((await request(`/v1/media/${logo.id}`, "DELETE", { headers: auth })).status).toBe(409);
     });
 
     it("attaches and clears a project cover", async () => {
