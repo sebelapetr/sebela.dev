@@ -350,7 +350,7 @@ export interface paths {
         put?: never;
         /**
          * Create a testimonial
-         * @description The testimonial belongs to the existing experience named by `experience`; an unknown experience is refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId` attaches uploaded image media as the author photo; a PDF or unknown media is refused.
+         * @description The testimonial belongs to the existing experience named by `experience`; an unknown experience is refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId` attaches uploaded image media as the author photo; a PDF or unknown media is refused. `quote` keeps the original wording in `quoteLanguage` (default `en`); `translation` is an approved English translation, refused for an English quote. At most one testimonial is `selectedForHomepage`; selecting a second is a conflict.
          */
         post: operations["createTestimonial"];
         delete?: never;
@@ -379,7 +379,7 @@ export interface paths {
         head?: never;
         /**
          * Update a testimonial
-         * @description Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent `experience` moves the testimonial to that existing experience; an unknown one is refused and changes nothing.
+         * @description Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent `experience` moves the testimonial to that existing experience; an unknown one is refused and changes nothing. A translation of an English quote is refused on `translation`; selecting a testimonial for the homepage while another is selected is a conflict.
          */
         patch: operations["updateTestimonial"];
         trace?: never;
@@ -1969,8 +1969,23 @@ export interface components {
             slug: string;
             /** @description The slug of the existing experience the testimonial belongs to. On an update it moves the testimonial to that experience. */
             experience: string;
-            /** @description What the author said, plain text without quotation marks. */
+            /** @description What the author said, in the author's own words and language, plain text without quotation marks. A translation never replaces it. */
             quote: string;
+            /**
+             * @description The ISO 639-1 code of the language the quote is written in, for example `cs`.
+             * @default en
+             */
+            quoteLanguage?: string;
+            /**
+             * @description An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`.
+             * @default null
+             */
+            translation?: string | null;
+            /**
+             * @description Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected.
+             * @default false
+             */
+            selectedForHomepage?: boolean;
             /** @description The name of the client or colleague who said it. */
             authorName: string;
             /** @description The author's role, for example `Head of Operations`; the organization comes from the experience. */
@@ -1986,8 +2001,14 @@ export interface components {
         TestimonialUpdate: {
             /** @description The slug of the existing experience the testimonial belongs to. On an update it moves the testimonial to that experience. */
             experience?: string;
-            /** @description What the author said, plain text without quotation marks. */
+            /** @description What the author said, in the author's own words and language, plain text without quotation marks. A translation never replaces it. */
             quote?: string;
+            /** @description The ISO 639-1 code of the language the quote is written in, for example `cs`. */
+            quoteLanguage?: string;
+            /** @description An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`. */
+            translation?: string | null;
+            /** @description Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected. */
+            selectedForHomepage?: boolean;
             /** @description The name of the client or colleague who said it. */
             authorName?: string;
             /** @description The author's role, for example `Head of Operations`; the organization comes from the experience. */
@@ -3443,8 +3464,14 @@ export interface components {
             slug: string;
             /** @description The slug of the experience the testimonial belongs to; every testimonial has exactly one. */
             experience: string;
-            /** @description What the author said, plain text without quotation marks. */
+            /** @description What the author said, in the author's own words and language, plain text without quotation marks. A translation never replaces it. */
             quote: string;
+            /** @description The ISO 639-1 code of the language the quote is written in, for example `cs`. */
+            quoteLanguage: string;
+            /** @description An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`. */
+            translation: string | null;
+            /** @description Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected. */
+            selectedForHomepage: boolean;
             /** @description The name of the client or colleague who said it. */
             authorName: string;
             /** @description The author's role, for example `Head of Operations`; the organization comes from the experience. */
@@ -7458,6 +7485,15 @@ export interface operations {
             };
             /** @description `not_found`: the record does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `conflict`: the write contradicts existing content. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

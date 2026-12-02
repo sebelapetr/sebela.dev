@@ -60,6 +60,11 @@ def _parse_response(
 
         return response_404
 
+    if response.status_code == 409:
+        response_409 = ErrorResponse.from_dict(response.json())
+
+        return response_409
+
     if response.status_code == 413:
         response_413 = ErrorResponse.from_dict(response.json())
 
@@ -108,7 +113,8 @@ def sync_detailed(
 
      Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent
     `experience` moves the testimonial to that existing experience; an unknown one is refused and
-    changes nothing.
+    changes nothing. A translation of an English quote is refused on `translation`; selecting a
+    testimonial for the homepage while another is selected is a conflict.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -150,7 +156,8 @@ def sync(
 
      Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent
     `experience` moves the testimonial to that existing experience; an unknown one is refused and
-    changes nothing.
+    changes nothing. A translation of an English quote is refused on `translation`; selecting a
+    testimonial for the homepage while another is selected is a conflict.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -187,7 +194,8 @@ async def asyncio_detailed(
 
      Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent
     `experience` moves the testimonial to that existing experience; an unknown one is refused and
-    changes nothing.
+    changes nothing. A translation of an English quote is refused on `translation`; selecting a
+    testimonial for the homepage while another is selected is a conflict.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -227,7 +235,8 @@ async def asyncio(
 
      Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent
     `experience` moves the testimonial to that existing experience; an unknown one is refused and
-    changes nothing.
+    changes nothing. A translation of an English quote is refused on `translation`; selecting a
+    testimonial for the homepage while another is selected is a conflict.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
