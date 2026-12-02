@@ -8,6 +8,9 @@ import {
   educationKinds,
 } from "./index.js";
 
+const logo = "4c1d7e2a-9b3f-4a6e-8d2c-5f0e1a2b3c4d";
+const darkLogo = "5d2e8f3b-0c4a-4b7f-9e3d-6a1f2b3c4d5e";
+
 const stored = {
   id: "7b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
   createdAt: "2026-01-01T10:00:00.000Z",
@@ -34,7 +37,16 @@ describe("educationKinds", () => {
 
 describe("EducationCreateSchema", () => {
   it("accepts an education with every field", () => {
-    expect(EducationCreateSchema.parse(harbourTech)).toEqual(harbourTech);
+    const full = { ...harbourTech, logoId: logo, logoDarkId: darkLogo };
+    expect(EducationCreateSchema.parse(full)).toEqual(full);
+  });
+
+  it("fills omitted logos with null", () => {
+    expect(EducationCreateSchema.parse(harbourTech)).toEqual({
+      ...harbourTech,
+      logoId: null,
+      logoDarkId: null,
+    });
   });
 
   it.each(educationKinds)("keeps the kind %s exactly as sent", (kind) => {
@@ -54,6 +66,8 @@ describe("EducationCreateSchema", () => {
       institution: null,
       startedOn: null,
       description: null,
+      logoId: null,
+      logoDarkId: null,
     });
   });
 
@@ -104,6 +118,9 @@ describe("EducationCreateSchema", () => {
     ["a fractional position", { ...harbourTech, position: 1.5 }],
     ["an experience, which education never is", { ...harbourTech, experience: "lead" }],
     ["a visibility flag", { ...harbourTech, visible: true }],
+    ["a logo file name in place of the media identifier", { ...harbourTech, logoId: "logo.png" }],
+    ["a dark logo file name", { ...harbourTech, logoDarkId: "logo-dark.png" }],
+    ["an embedded logo", { ...harbourTech, logo: "harbour.png" }],
   ])("rejects %s", (_, input) => {
     expect(EducationCreateSchema.safeParse(input).success).toBe(false);
   });
@@ -140,6 +157,17 @@ describe("EducationUpdateSchema", () => {
     expect(EducationUpdateSchema.parse({ startedOn: null })).toEqual({ startedOn: null });
   });
 
+  it("attaches and clears both logo variants by media identifier", () => {
+    expect(EducationUpdateSchema.parse({ logoId: logo, logoDarkId: darkLogo })).toEqual({
+      logoId: logo,
+      logoDarkId: darkLogo,
+    });
+    expect(EducationUpdateSchema.parse({ logoId: null, logoDarkId: null })).toEqual({
+      logoId: null,
+      logoDarkId: null,
+    });
+  });
+
   it.each([
     ["an empty change", {}],
     ["a change of the slug", { slug: "renamed" }],
@@ -150,6 +178,8 @@ describe("EducationUpdateSchema", () => {
     ["clearing both dates", { startedOn: null, endedOn: null }],
     ["an end before the start", { startedOn: "2012-01-02", endedOn: "2012-01-01" }],
     ["an experience", { experience: "lead" }],
+    ["a logo file name", { logoId: "harbour.png" }],
+    ["a dark logo path", { logoDarkId: "../harbour-dark.png" }],
   ])("rejects %s", (_, input) => {
     expect(EducationUpdateSchema.safeParse(input).success).toBe(false);
   });
@@ -157,7 +187,7 @@ describe("EducationUpdateSchema", () => {
 
 describe("EducationSchema and EducationListSchema", () => {
   it("describe stored education records", () => {
-    const education = { ...stored, ...harbourTech };
+    const education = { ...stored, ...harbourTech, logoId: logo, logoDarkId: null };
     expect(EducationSchema.parse(education)).toEqual(education);
     expect(EducationListSchema.parse([education])).toEqual([education]);
     expect(EducationListSchema.parse([])).toEqual([]);
@@ -171,13 +201,18 @@ describe("EducationSchema and EducationListSchema", () => {
       institution: null,
       description: null,
       startedOn: null,
+      logoId: null,
+      logoDarkId: null,
     };
     expect(EducationSchema.parse(milestone)).toEqual(milestone);
   });
 
   it("rejects a stored kind outside the defined ones", () => {
-    expect(EducationSchema.safeParse({ ...stored, ...harbourTech, kind: "bootcamp" }).success).toBe(
-      false,
-    );
+    const education = { ...stored, ...harbourTech, logoId: null, logoDarkId: null };
+    expect(EducationSchema.safeParse({ ...education, kind: "bootcamp" }).success).toBe(false);
+  });
+
+  it("require both logo variants, null when there is none", () => {
+    expect(EducationSchema.safeParse({ ...stored, ...harbourTech }).success).toBe(false);
   });
 });
