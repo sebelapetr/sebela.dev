@@ -352,4 +352,100 @@ describe("loadCaseStudy", () => {
       await loadCaseStudy(client, { kind: "project", slug: "fictional-route-planner" }, OPTIONS),
     ).toEqual({ status: "unavailable" });
   });
+  describe("the cover", () => {
+    const image = (file: string) => ({
+      url: `/media/${file}`,
+      altText: "The media's own alt text.",
+      width: 1200,
+      height: 800,
+    });
+
+    it("reads a project's cover with its dark variant", async () => {
+      const { client } = clientWith({
+        "/v1/person": () => json(person()),
+        [PROJECT_PATH]: () => json(project({ coverId: LIGHT_ID, coverDarkId: DARK_ID })),
+      });
+
+      const result = await loadCaseStudy(
+        client,
+        { kind: "project", slug: "fictional-route-planner" },
+        OPTIONS,
+      );
+
+      expect(result.status === "ready" && result.content.cover).toEqual({
+        image: image("route-map.png"),
+        imageDark: image("route-map-dark.png"),
+      });
+    });
+
+    it("reads an exploration's cover", async () => {
+      const { client } = clientWith({
+        "/v1/person": () => json(person()),
+        [EXPLORATION_PATH]: () => json(exploration({ coverId: LIGHT_ID })),
+      });
+
+      const result = await loadCaseStudy(
+        client,
+        { kind: "exploration", slug: "fictional-exploration" },
+        OPTIONS,
+      );
+
+      expect(result.status === "ready" && result.content.cover).toEqual({
+        image: image("route-map.png"),
+        imageDark: null,
+      });
+    });
+
+    it("is absent without a cover, and a dark variant alone is never read", async () => {
+      const { client, requests } = clientWith({
+        "/v1/person": () => json(person()),
+        [PROJECT_PATH]: () => json(project({ coverDarkId: DARK_ID })),
+      });
+
+      const result = await loadCaseStudy(
+        client,
+        { kind: "project", slug: "fictional-route-planner" },
+        OPTIONS,
+      );
+
+      expect(result.status === "ready" && result.content.cover).toBeNull();
+      expect(requests.map((request) => new URL(request.url).pathname)).not.toContain(
+        `/v1/media/${DARK_ID}`,
+      );
+    });
+
+    it("is absent when the cover cannot be shown, and the page stays ready", async () => {
+      const { client } = clientWith({
+        "/v1/person": () => json(person()),
+        [PROJECT_PATH]: () => json(project({ coverId: BROKEN_ID, coverDarkId: DARK_ID })),
+      });
+
+      const result = await loadCaseStudy(
+        client,
+        { kind: "project", slug: "fictional-route-planner" },
+        OPTIONS,
+      );
+
+      expect(result.status).toBe("ready");
+      expect(result.status === "ready" && result.content.cover).toBeNull();
+    });
+
+    it("shows the cover in both themes when its dark variant cannot be shown", async () => {
+      const { client } = clientWith({
+        "/v1/person": () => json(person()),
+        [PROJECT_PATH]: () => json(project({ coverId: LIGHT_ID, coverDarkId: BROKEN_ID })),
+      });
+
+      const result = await loadCaseStudy(
+        client,
+        { kind: "project", slug: "fictional-route-planner" },
+        OPTIONS,
+      );
+
+      expect(result.status === "ready" && result.content.cover).toEqual({
+        image: image("route-map.png"),
+        imageDark: null,
+      });
+    });
+  });
 });

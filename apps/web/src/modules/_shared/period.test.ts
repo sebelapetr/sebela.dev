@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatMonth, formatPeriod } from "./period";
+import { formatDate, formatMonth, formatMonthPeriod, formatPeriod } from "./period";
 
 describe("formatDate", () => {
   it.each([
@@ -65,5 +65,32 @@ describe("formatPeriod", () => {
       "June 1st, 2020 – present",
       "February 12th, 2021 – November 23rd, 2023",
     ]);
+  });
+});
+
+describe("formatMonthPeriod", () => {
+  it("writes the year once when both months fall in it", () => {
+    expect(formatMonthPeriod("2026-02-03", "2026-05-31")).toBe("Feb – May 2026");
+  });
+
+  it("writes both years when the period crosses a year", () => {
+    expect(formatMonthPeriod("2025-11-01", "2026-02-14")).toBe("Nov 2025 – Feb 2026");
+  });
+
+  it("reads an ongoing period as present", () => {
+    expect(formatMonthPeriod("2024-01-15", null)).toBe("Jan 2024 – present");
+  });
+
+  it("writes one month when the period starts and ends in it", () => {
+    expect(formatMonthPeriod("2026-05-02", "2026-05-30")).toBe("May 2026");
+  });
+
+  it("abbreviates every month to three letters", () => {
+    expect(formatMonthPeriod("2024-06-01", "2024-09-30")).toBe("Jun – Sep 2024");
+    expect(formatMonthPeriod("2024-07-01", "2024-12-31")).toBe("Jul – Dec 2024");
+  });
+
+  it("refuses what is not a calendar date", () => {
+    expect(() => formatMonthPeriod("someday", null)).toThrow(RangeError);
   });
 });

@@ -20,7 +20,7 @@ import { toServicesSummary } from "../data/services-summary";
  * snapshot's career length is counted to today.
  */
 export function HomepageTemplate({ profile }: { readonly profile: HomepageProfile }) {
-  const selectedWork = toSelectedWork(profile.projects, profile.explorations);
+  const selectedWork = toSelectedWork(profile.projects, profile.explorations, profile.covers);
   const snapshot = toExperienceSnapshot(profile, new Date());
   const now = toNow(profile.currentFocus, profile.explorations, profile.currentLearning);
   const services = toServicesSummary(profile.services);

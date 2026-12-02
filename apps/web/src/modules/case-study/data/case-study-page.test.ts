@@ -92,6 +92,7 @@ function projectContent(): CaseStudyContent {
     name: "Robin Example",
     headline: "Fictional engineer for tests",
     record: { kind: "project", ...project() },
+    cover: null,
     caseStudy: { role: "Lead engineer", blocks: BLOCKS },
   };
 }
@@ -101,6 +102,7 @@ function explorationContent(overrides: Partial<Exploration> = {}): CaseStudyCont
     name: "Robin Example",
     headline: "Fictional engineer for tests",
     record: { kind: "exploration", ...exploration(overrides) },
+    cover: null,
     caseStudy: {
       role: "Sole builder",
       blocks: [{ type: "markdown", props: { text: "A fictional exploration story." } }],

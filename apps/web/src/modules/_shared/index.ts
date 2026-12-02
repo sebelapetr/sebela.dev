@@ -33,7 +33,7 @@ export {
 } from "./education";
 export { experienceKindLabel } from "./experience-kind";
 export { explorationStatusText, type ExplorationStatusText } from "./exploration-status";
-export { formatDate, formatPeriod } from "./period";
+export { formatDate, formatMonthPeriod, formatPeriod } from "./period";
 export { mailtoHref } from "./mailto";
 export { plainText } from "./plain-text";
 export { mainContentId } from "./navigation";

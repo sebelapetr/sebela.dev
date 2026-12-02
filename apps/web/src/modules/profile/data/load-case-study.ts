@@ -1,5 +1,6 @@
 import type { ApiClient, CaseStudy, Exploration, Project } from "@sebela/api-client";
 
+import type { Cover } from "./cover";
 import { readImage, type ImageMedia, type ReadInit } from "./image";
 
 /** The record a case study explains, addressed by its kind and slug. */
@@ -37,6 +38,8 @@ export interface CaseStudyContent {
   readonly name: string;
   readonly headline: string;
   readonly record: CaseStudyRecord;
+  /** The record's cover, shown under the page's header; null without one that can be shown. */
+  readonly cover: Cover | null;
   /** The person's role and the blocks the case study is composed of, in their order. */
   readonly caseStudy: { readonly role: string; readonly blocks: readonly CaseStudyBlock[] };
 }
@@ -99,6 +102,7 @@ export async function loadCaseStudy(
         name: personRead.data.name,
         headline: personRead.data.headline,
         record,
+        cover: null,
         caseStudy: { role: caseStudy.role, blocks },
       },
     };

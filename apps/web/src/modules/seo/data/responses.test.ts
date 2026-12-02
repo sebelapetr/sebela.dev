@@ -19,6 +19,7 @@ const PROFILE: HomepageProfile = {
   currentLearning: [],
   services: [],
   cvPdf: null,
+  covers: { projects: new Map(), explorations: new Map() },
 };
 
 const TEXT = "text/plain; charset=utf-8";

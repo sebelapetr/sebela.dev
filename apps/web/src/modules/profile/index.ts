@@ -60,6 +60,8 @@ export type {
   CaseStudyResult,
 } from "./data/load-case-study";
 
+export type { Cover } from "./data/cover";
+
 export type { CvPdf } from "./data/cv-pdf";
 
 export type { CvContent, CvResult } from "./data/load-cv";
@@ -70,7 +72,12 @@ export type { ExperienceContent, ExperienceResult } from "./data/load-experience
 
 export type { ImageMedia } from "./data/image";
 
-export type { HomepagePhoto, HomepageProfile, HomepageResult } from "./data/load-homepage";
+export type {
+  HomepageCovers,
+  HomepagePhoto,
+  HomepageProfile,
+  HomepageResult,
+} from "./data/load-homepage";
 
 export type { PrivacyContent, PrivacyResult } from "./data/load-privacy";
 

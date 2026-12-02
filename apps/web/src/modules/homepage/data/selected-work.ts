@@ -1,115 +1,51 @@
-import type { Exploration, ExplorationStatus, Project } from "@sebela/api-client";
+import type { Exploration, Project } from "@sebela/api-client";
 
-import { anchorHref, caseStudyHref, explorationStatusText, formatPeriod } from "../../_shared";
+import type { Cover, HomepageCovers } from "../../profile";
 
-/** What every row of the homepage's Selected work has, a project's or an exploration's. */
-interface SelectedWorkRow {
+/** One card of the homepage's Selected work, a project's or an exploration's alike. */
+export interface SelectedWorkItem {
+  readonly kind: "project" | "exploration";
   readonly slug: string;
-  /** The row's number, two digits: `01`, `02`, … */
-  readonly number: string;
   readonly name: string;
-  /** For example `May 2nd, 2022 – present`. */
-  readonly period: string;
+  /** The card's short category above the name; null without a homepage card. */
+  readonly category: string | null;
+  /** `active` while the record is ongoing (no `endedOn`), else `archived`. */
+  readonly activity: "active" | "archived";
+  /**
+   * The line under the name: an exploration's stored status and its period by months
+   * (`Built · Feb – May 2026`), a project's card badge before its period, or the period alone.
+   */
+  readonly statusLine: string;
+  /** Plain text: one or two sentences. */
+  readonly teaser: string;
+  /** Plain labels shown as chips. */
+  readonly tags: readonly string[];
+  readonly facts: readonly { readonly label: string; readonly value: string }[];
   /** The case study's own page when there is one, else the record's place on the experience page. */
   readonly href: string;
-  /** What the link leads to, for example `Read the case study`. */
+  /** What `href` leads to, for example `Explore case study`. */
   readonly linkLabel: string;
+  /** The card's external `https` link, shown beside `href`; null without one. */
+  readonly externalLink: { readonly label: string; readonly url: string } | null;
+  /** The external link's host, shown in the cover's browser frame; null draws no frame. */
+  readonly frameAddress: string | null;
+  readonly cover: Cover | null;
 }
-
-/** A selected project: a teaser of its problem, the person's role and its result. */
-export interface SelectedProjectItem extends SelectedWorkRow {
-  readonly kind: "project";
-  readonly technologies: readonly { readonly slug: string; readonly name: string }[];
-  /** Markdown. */
-  readonly problem: string;
-  /** The person's own role from the case study; null without a case study, never invented. */
-  readonly role: string | null;
-  /** Markdown: the project's outcome. */
-  readonly result: string;
-}
-
-/** A selected exploration: independent R&D with its stored status, never shown as delivered work. */
-export interface SelectedExplorationItem extends SelectedWorkRow {
-  readonly kind: "exploration";
-  /** The stored status: only `built` or `tested` reach the homepage. */
-  readonly status: ExplorationStatus;
-  /** The status as visible text, for example `Built`. */
-  readonly statusLabel: string;
-  /** What the status means, shown beside it. */
-  readonly statusMeaning: string;
-  /** Markdown: one sentence. */
-  readonly summary: string;
-  readonly topics: readonly { readonly slug: string; readonly name: string }[];
-}
-
-/** One row of the homepage's Selected work. */
-export type SelectedWorkItem = SelectedProjectItem | SelectedExplorationItem;
 
 /**
- * The projects and explorations selected for the homepage as numbered rows, ordered by their shared
+ * The projects and explorations selected for the homepage as cards, ordered by their shared
  * homepage position, lowest first; the ones without a position follow, projects before
  * explorations, each kind in the API's order (ties keep that order too). A designed exploration is
- * never shown, even when it reads as selected, so nothing designed ever reads as delivered. Each row
- * links to its case study's page when it has one, else to its place on the experience page. Without
- * any selection, the list is empty.
+ * never shown, even when it reads as selected. A record's homepage card supplies its words; without
+ * one, the teaser is the first sentence of an exploration's summary or a project's problem, the
+ * tags are an exploration's topics, and there is no category, fact or external link. `covers` are
+ * the covers read for the selected records, by kind and slug. Without any selection, the list is
+ * empty.
  */
 export function toSelectedWork(
   projects: readonly Project[],
   explorations: readonly Exploration[],
+  covers: HomepageCovers,
 ): SelectedWorkItem[] {
-  const candidates = [
-    ...projects
-      .filter((project) => project.selectedForHomepage)
-      .map((project) => ({ position: project.homepagePosition, row: projectRow(project) })),
-    ...explorations
-      .filter((exploration) => exploration.selectedForHomepage && exploration.status !== "designed")
-      .map((exploration) => ({
-        position: exploration.homepagePosition,
-        row: explorationRow(exploration),
-      })),
-  ];
-  // A stable sort: equal positions, and the ones without, keep projects first in the API's order.
-  return candidates
-    .toSorted((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity))
-    .map(({ row }, index) => ({ ...row, number: String(index + 1).padStart(2, "0") }));
-}
-
-function projectRow(project: Project): SelectedProjectItem {
-  return {
-    kind: "project",
-    slug: project.slug,
-    number: "",
-    name: project.name,
-    period: formatPeriod(project.startedOn, project.endedOn),
-    technologies: project.technologies.map(({ slug, name }) => ({ slug, name })),
-    problem: project.problem,
-    role: project.caseStudy?.role ?? null,
-    result: project.result,
-    href:
-      project.caseStudy === null
-        ? anchorHref({ kind: "project", slug: project.slug })
-        : caseStudyHref({ kind: "project", slug: project.slug }),
-    linkLabel: project.caseStudy === null ? "View the project" : "Read the case study",
-  };
-}
-
-function explorationRow(exploration: Exploration): SelectedExplorationItem {
-  const status = explorationStatusText(exploration.status);
-  return {
-    kind: "exploration",
-    slug: exploration.slug,
-    number: "",
-    name: exploration.name,
-    period: formatPeriod(exploration.startedOn, exploration.endedOn),
-    status: exploration.status,
-    statusLabel: status.label,
-    statusMeaning: status.meaning,
-    summary: exploration.summary,
-    topics: exploration.topics.map(({ slug, name }) => ({ slug, name })),
-    href:
-      exploration.caseStudy === null
-        ? anchorHref({ kind: "exploration", slug: exploration.slug })
-        : caseStudyHref({ kind: "exploration", slug: exploration.slug }),
-    linkLabel: exploration.caseStudy === null ? "View the exploration" : "Read the case study",
-  };
+  throw new Error("not implemented", { cause: [projects, explorations, covers] });
 }

@@ -11,12 +11,22 @@ import type {
 } from "@sebela/api-client";
 
 import { toContact, type Contact } from "./contact";
+import type { Cover } from "./cover";
 import { readCvPdf, type CvPdf } from "./cv-pdf";
 import { engineeringFocusOf } from "./engineering-focus";
 import { readImage, type ImageMedia } from "./image";
 
 /** The person's photo, ready for an image element. */
 export type HomepagePhoto = ImageMedia;
+
+/**
+ * The covers of the records in Selected work that have one that can be shown, by slug for each
+ * kind (a project and an exploration may share a slug).
+ */
+export interface HomepageCovers {
+  readonly projects: ReadonlyMap<string, Cover>;
+  readonly explorations: ReadonlyMap<string, Cover>;
+}
 
 /** The content of the homepage, all of it from the API. */
 export interface HomepageProfile {
@@ -52,6 +62,8 @@ export interface HomepageProfile {
   readonly currentLearning: readonly RoadmapCurrentArea[];
   /** The current CV PDF; null without one or when it cannot be offered. */
   readonly cvPdf: CvPdf | null;
+  /** The covers of the records selected for the homepage. */
+  readonly covers: HomepageCovers;
 }
 
 /**
@@ -147,6 +159,7 @@ export async function loadHomepage(
         services: services.data,
         currentLearning: currentLearning.data.areas,
         cvPdf,
+        covers: { projects: new Map(), explorations: new Map() },
       },
     };
   } catch {

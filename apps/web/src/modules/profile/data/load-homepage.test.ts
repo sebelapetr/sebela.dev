@@ -300,6 +300,7 @@ describe("loadHomepage", () => {
         services: [],
         currentLearning: [],
         cvPdf: null,
+        covers: { projects: new Map(), explorations: new Map() },
       },
     });
   });
@@ -620,6 +621,150 @@ describe("loadHomepage", () => {
           expect(await loadHomepage(client, OPTIONS)).toEqual({ status: "unavailable" });
         },
       );
+    });
+  });
+
+  describe("the covers of Selected work", () => {
+    const COVER_ID = "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c61";
+    const COVER_DARK_ID = "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c62";
+    const OTHER_COVER_ID = "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c63";
+
+    const coverMedia = (id: string, file: string, altText: string | null) =>
+      media({
+        id,
+        key: `test/${file}`,
+        url: `https://media.example.test/files/test/${file}`,
+        width: 1600,
+        height: 1000,
+        altText,
+      });
+
+    const lightImage = {
+      url: "/media/cover.png",
+      altText: "A fictional map view.",
+      width: 1600,
+      height: 1000,
+    };
+
+    async function coversOf(
+      projects: readonly Project[],
+      explorations: readonly Exploration[],
+      mediaRoutes: Record<string, Route>,
+    ) {
+      const { client, requests } = clientWith({
+        "/v1/person": () => json(person({ photoId: null })),
+        "/v1/experiences": () => json([experience({ projects: [...projects] })]),
+        "/v1/explorations": () => json(explorations),
+        ...mediaRoutes,
+      });
+      const result = await loadHomepage(client, OPTIONS);
+      if (result.status !== "ready") throw new Error("not ready");
+      const mediaReads = requests
+        .map((request) => new URL(request.url).pathname)
+        .filter((path) => path.startsWith("/v1/media/"));
+      return { covers: result.profile.covers, mediaReads };
+    }
+
+    it("reads each selected record's cover and dark variant, keyed by kind and slug", async () => {
+      const { covers } = await coversOf(
+        [project({ slug: "planner", coverId: COVER_ID, coverDarkId: COVER_DARK_ID })],
+        [exploration({ slug: "tides", selectedForHomepage: true, coverId: OTHER_COVER_ID })],
+        {
+          [`/v1/media/${COVER_ID}`]: () =>
+            json(coverMedia(COVER_ID, "cover.png", "A fictional map view.")),
+          [`/v1/media/${COVER_DARK_ID}`]: () =>
+            json(coverMedia(COVER_DARK_ID, "cover-dark.png", "Another text.")),
+          [`/v1/media/${OTHER_COVER_ID}`]: () =>
+            json(coverMedia(OTHER_COVER_ID, "tides.webp", null)),
+        },
+      );
+
+      expect(covers).toEqual({
+        projects: new Map([
+          [
+            "planner",
+            {
+              image: lightImage,
+              // The dark variant shows the same picture, so it says what the cover says.
+              imageDark: { ...lightImage, url: "/media/cover-dark.png" },
+            },
+          ],
+        ]),
+        explorations: new Map([
+          [
+            "tides",
+            {
+              image: { url: "/media/tides.webp", altText: "", width: 1600, height: 1000 },
+              imageDark: null,
+            },
+          ],
+        ]),
+      });
+    });
+
+    it("reads no cover of a record that is not selected, and a shared image once", async () => {
+      const { mediaReads } = await coversOf(
+        [
+          project({ slug: "one", coverId: COVER_ID }),
+          project({ slug: "two", coverId: COVER_ID }),
+          project({ slug: "hidden", selectedForHomepage: false, coverId: OTHER_COVER_ID }),
+        ],
+        [exploration({ slug: "hidden-too", coverId: OTHER_COVER_ID })],
+        {
+          [`/v1/media/${COVER_ID}`]: () =>
+            json(coverMedia(COVER_ID, "cover.png", "A fictional map view.")),
+        },
+      );
+
+      expect(mediaReads).toEqual([`/v1/media/${COVER_ID}`]);
+    });
+
+    it("never reads a dark variant without a cover", async () => {
+      const { covers, mediaReads } = await coversOf(
+        [project({ slug: "dark-only", coverDarkId: COVER_DARK_ID })],
+        [],
+        {},
+      );
+
+      expect(mediaReads).toEqual([]);
+      expect(covers.projects.size).toBe(0);
+    });
+
+    it.each([
+      ["the read fails", () => apiError("internal_error", 500)],
+      ["the media is not an image", () => json(media({ mediaType: "application/pdf" }))],
+      [
+        "the request fails on the network",
+        () => {
+          throw new TypeError("fetch failed");
+        },
+      ],
+    ])("leaves the cover out when %s, and the page stays ready", async (_label, route) => {
+      const { covers } = await coversOf(
+        [project({ slug: "planner", coverId: COVER_ID, coverDarkId: COVER_DARK_ID })],
+        [],
+        {
+          [`/v1/media/${COVER_ID}`]: route,
+          [`/v1/media/${COVER_DARK_ID}`]: () =>
+            json(coverMedia(COVER_DARK_ID, "cover-dark.png", null)),
+        },
+      );
+
+      expect(covers.projects.size).toBe(0);
+    });
+
+    it("shows the cover in both themes when its dark variant cannot be shown", async () => {
+      const { covers } = await coversOf(
+        [project({ slug: "planner", coverId: COVER_ID, coverDarkId: COVER_DARK_ID })],
+        [],
+        {
+          [`/v1/media/${COVER_ID}`]: () =>
+            json(coverMedia(COVER_ID, "cover.png", "A fictional map view.")),
+          [`/v1/media/${COVER_DARK_ID}`]: () => apiError("not_found", 404),
+        },
+      );
+
+      expect(covers.projects.get("planner")).toEqual({ image: lightImage, imageDark: null });
     });
   });
 

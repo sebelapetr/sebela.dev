@@ -50,3 +50,11 @@ function ordinal(day: number): string {
   const suffix = teen ? "th" : (["th", "st", "nd", "rd"][day % 10] ?? "th");
   return `${String(day)}${suffix}`;
 }
+
+/**
+ * A period by months, short: `Feb – May 2026` within a year, `Nov 2025 – Feb 2026` across years,
+ * `Jan 2024 – present` while ongoing (`endedOn` is null) and `May 2026` within one month.
+ */
+export function formatMonthPeriod(startedOn: string, endedOn: string | null): string {
+  throw new Error("not implemented", { cause: [startedOn, endedOn] });
+}

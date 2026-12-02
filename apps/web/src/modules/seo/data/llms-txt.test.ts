@@ -128,6 +128,7 @@ function profile(overrides: Partial<HomepageProfile> = {}): HomepageProfile {
     currentLearning: [],
     services: [service()],
     cvPdf: { updatedOn: "2026-03-01" },
+    covers: { projects: new Map(), explorations: new Map() },
     ...overrides,
   };
 }
