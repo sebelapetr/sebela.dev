@@ -24,8 +24,8 @@ export function AssistantEvidence({ evidence }: { readonly evidence: Evidence })
         </p>
       </div>
       <dl className="grid grid-cols-3 gap-4">
-        {evidence.items.map((item) => (
-          <div key={`${item.value} ${item.label}`} className="flex min-w-0 flex-col gap-0.5">
+        {evidence.items.map((item, index) => (
+          <div key={index} className="flex min-w-0 flex-col gap-0.5">
             <dt className="order-2 text-[0.8125rem] leading-5 text-muted-foreground">
               {item.label}
             </dt>
