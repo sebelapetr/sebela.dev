@@ -9,7 +9,7 @@ import type {
 } from "@sebela/api-client";
 
 import { readCvPdf, type CvPdf } from "./cv-pdf";
-import { engineeringFocusOf } from "./engineering-focus";
+import { aiEngineeringFocusOf, engineeringFocusOf } from "./engineering-focus";
 import { readImage, type ImageMedia, type ReadInit } from "./image";
 
 /** The content of the experience page, all of it from the API. */
@@ -28,6 +28,8 @@ export interface ExperienceContent {
   readonly education: readonly Education[];
   /** The topics in the engineering focus, in the API's order: by position, then slug. */
   readonly engineeringFocus: readonly Topic[];
+  /** The topics in the AI engineering focus, in the API's order: by position, then slug. */
+  readonly aiEngineeringFocus: readonly Topic[];
   /**
    * The organizations' logos and their dark-theme variants that can be shown, by media id
    * (`organization.logoId`, `organization.logoDarkId`; a variant is read only beside a logo). A
@@ -168,6 +170,7 @@ export async function loadExperience(
       technologies,
       education,
       engineeringFocus: engineeringFocusOf(topics),
+      aiEngineeringFocus: aiEngineeringFocusOf(topics),
       logos,
       authorPhotos,
       cvPdf,

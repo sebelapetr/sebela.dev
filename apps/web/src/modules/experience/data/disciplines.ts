@@ -20,6 +20,36 @@ export interface DisciplinesSource {
   readonly aiEngineeringFocus: readonly Topic[];
 }
 
+/**
+ * The experience page's two disciplines, in this order: Software engineering (the engineering
+ * focus topics with the core and secondary technologies) and AI engineering (the AI engineering
+ * focus topics with the AI engineering technologies). Topics and groups keep their given order;
+ * a discipline with neither focus nor technologies is left out.
+ */
 export function toDisciplines(source: DisciplinesSource): Discipline[] {
-  throw new Error("not implemented", { cause: source });
+  const disciplines: Discipline[] = [
+    {
+      key: "software",
+      heading: "Software engineering",
+      focus: source.engineeringFocus.map(toFocus),
+      technologyGroups: source.technologyGroups.filter(
+        (group) => group.key !== "ai-engineering-focus",
+      ),
+    },
+    {
+      key: "ai",
+      heading: "AI engineering",
+      focus: source.aiEngineeringFocus.map(toFocus),
+      technologyGroups: source.technologyGroups.filter(
+        (group) => group.key === "ai-engineering-focus",
+      ),
+    },
+  ];
+  return disciplines.filter(
+    (discipline) => discipline.focus.length > 0 || discipline.technologyGroups.length > 0,
+  );
+}
+
+function toFocus({ slug, name }: Topic): Discipline["focus"][number] {
+  return { slug, name };
 }
