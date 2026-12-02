@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { ProseMarkdown, type EducationRow } from "../../_shared";
+import { ProseMarkdown, type EducationRow, type EducationSection } from "../../_shared";
 import type { CvExperience, CvExplorationLine, CvSkillGroup } from "../data/cv-document";
 
 const tagClass = "type-tag rounded-sm border border-border px-1.5";
@@ -136,29 +136,66 @@ export function CvSkills({ groups }: { readonly groups: readonly CvSkillGroup[] 
   );
 }
 
-/** The education, compact rows in their order: the title, the institution, the period, the kind. */
-export function CvEducation({ rows }: { readonly rows: readonly EducationRow[] }) {
+/**
+ * One education section's rows in their order. Schools: the title · institution and the period.
+ * Certifications: the title · issuer, the date and the verification link printed as its address,
+ * so a printed CV still carries it. Courses: one compact line, `Title · Institution · year`.
+ * Milestones: one compact line, `Title · year`, with the institution when there is one. No row
+ * carries a kind label; the section's heading says what the records are.
+ */
+export function CvEducation({ section }: { readonly section: EducationSection }) {
+  const compact = section.kind === "course" || section.kind === "milestone";
   return (
-    <ol aria-label="Education" className="flex flex-col gap-4 print:gap-2">
-      {rows.map((row) => (
+    <ol
+      aria-label={section.heading}
+      className={compact ? "flex flex-col gap-2 print:gap-1" : "flex flex-col gap-4 print:gap-2"}
+    >
+      {section.rows.map((row) => (
         <li
           key={row.slug}
           className="flex break-inside-avoid flex-col gap-1 border-l border-border pl-4"
         >
-          <h3 className="font-semibold text-pretty">
-            {row.title}
-            {row.institution === null ? null : (
-              <span className="font-normal text-muted-foreground"> · {row.institution}</span>
-            )}
-          </h3>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-            {row.period === null ? null : (
-              <span className="type-label text-balance">{row.period}</span>
-            )}
-            <span className={tagClass}>{row.kindLabel}</span>
-          </p>
+          {compact ? <CompactRow row={row} /> : <FullRow row={row} />}
         </li>
       ))}
     </ol>
+  );
+}
+
+function FullRow({ row }: { readonly row: EducationRow }) {
+  return (
+    <>
+      <h3 className="font-semibold text-pretty">
+        {row.title}
+        {row.institution === null ? null : (
+          <span className="font-normal text-muted-foreground"> · {row.institution}</span>
+        )}
+      </h3>
+      {row.period === null ? null : (
+        <p className="type-label text-balance text-muted-foreground">{row.period}</p>
+      )}
+      {row.verificationUrl === null ? null : (
+        <p className="text-sm text-muted-foreground">
+          Verification:{" "}
+          <a
+            href={row.verificationUrl}
+            className="inline-flex min-h-11 items-center font-medium wrap-anywhere text-foreground underline underline-offset-4 print:min-h-0"
+          >
+            {row.verificationUrl}
+          </a>
+        </p>
+      )}
+    </>
+  );
+}
+
+function CompactRow({ row }: { readonly row: EducationRow }) {
+  return (
+    <h3 className="font-semibold text-pretty">
+      {row.title}
+      <span className="font-normal text-muted-foreground">
+        {[row.institution, row.year].map((part) => (part === null ? "" : ` · ${part}`)).join("")}
+      </span>
+    </h3>
   );
 }

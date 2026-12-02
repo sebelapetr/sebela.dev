@@ -4,8 +4,8 @@ import {
   experienceKindLabel,
   explorationStatusText,
   formatPeriod,
-  toEducationRows,
-  type EducationRow,
+  toEducationSections,
+  type EducationSection,
 } from "../../_shared";
 import type { CvContent, CvPdf } from "../../profile";
 
@@ -61,7 +61,7 @@ export interface CvDocument {
   readonly experiences: readonly CvExperience[];
   readonly explorations: readonly CvExplorationLine[];
   readonly skills: readonly CvSkillGroup[];
-  readonly education: readonly EducationRow[];
+  readonly education: readonly EducationSection[];
   readonly pdf: CvPdf | null;
 }
 
@@ -121,7 +121,7 @@ export function toCvDocument(content: CvContent): CvDocument {
       };
     }),
     skills,
-    education: toEducationRows(content.education),
+    education: toEducationSections(content.education),
     pdf: content.cvPdf,
   };
 }

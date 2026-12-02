@@ -234,7 +234,7 @@ describe("toCvDocument", () => {
     expect(document.skills.map(({ key }) => key)).toEqual(["core"]);
   });
 
-  it("lists the education in the API's order", () => {
+  it("groups the education in sections, a course never under the certifications", () => {
     const document = toCvDocument(
       content({
         education: [
@@ -245,13 +245,18 @@ describe("toCvDocument", () => {
     );
 
     expect(
-      document.education.map(({ slug, kindLabel, period }) => ({ slug, kindLabel, period })),
+      document.education.map(({ heading, rows }) => ({
+        heading,
+        rows: rows.map(({ slug, period, year }) => ({ slug, period, year })),
+      })),
     ).toEqual([
-      { slug: "workshop", kindLabel: "Course", period: "May 20th, 2021" },
       {
-        slug: "degree",
-        kindLabel: "School",
-        period: "September 1st, 2010 – June 30th, 2014",
+        heading: "Education",
+        rows: [{ slug: "degree", period: "September 1st, 2010 – June 30th, 2014", year: "2014" }],
+      },
+      {
+        heading: "Courses",
+        rows: [{ slug: "workshop", period: "May 20th, 2021", year: "2021" }],
       },
     ]);
   });
