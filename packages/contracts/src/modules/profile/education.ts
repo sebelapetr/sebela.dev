@@ -1,7 +1,14 @@
 import { z } from "zod";
 
 import { PositionSchema } from "./catalogs.js";
-import { DateSchema, endFollowsStart, SlugSchema, text, timestamps } from "./fields.js";
+import {
+  DateSchema,
+  endFollowsStart,
+  mediaReference,
+  SlugSchema,
+  text,
+  timestamps,
+} from "./fields.js";
 
 /** What kind of learning an education record is. */
 export const educationKinds = ["school", "course", "certification", "milestone"] as const;
@@ -32,6 +39,12 @@ const scalarFields = {
       "ongoing learning. At least one of `startedOn` and `endedOn` is set.",
   }),
   description: text(5000).nullable().meta({ description: "Markdown; `null` when there is none." }),
+  logoId: mediaReference(
+    "The identifier of the logo of the school, provider or issuer, an uploaded image. Several records may share one logo.",
+  ),
+  logoDarkId: mediaReference(
+    "The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes.",
+  ),
   position: PositionSchema,
 };
 
@@ -62,7 +75,8 @@ export const EducationListSchema = z
   .meta({ id: "EducationList", description: "Ordered by position, then slug." });
 
 /**
- * Body of creating an education record. An omitted institution, description or date is `null`;
+ * Body of creating an education record. An omitted institution, description, date or logo is
+ * `null`;
  * at least one date is required and the end is not before the start.
  */
 export const EducationCreateSchema = z
@@ -73,6 +87,8 @@ export const EducationCreateSchema = z
     startedOn: scalarFields.startedOn.default(null),
     endedOn: scalarFields.endedOn.default(null),
     description: scalarFields.description.default(null),
+    logoId: scalarFields.logoId.default(null),
+    logoDarkId: scalarFields.logoDarkId.default(null),
   })
   .superRefine(periodIsDated)
   .superRefine(endFollowsStart)
