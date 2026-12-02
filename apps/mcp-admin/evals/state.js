@@ -42,6 +42,8 @@ export const COLLECTIONS = Object.freeze({
   project: "/v1/projects",
   service: "/v1/services",
   technology: "/v1/technologies",
+  exploration: "/v1/explorations",
+  topic: "/v1/topics",
   "roadmap-book": "/v1/roadmap/books",
   "roadmap-event": "/v1/roadmap/events",
 });

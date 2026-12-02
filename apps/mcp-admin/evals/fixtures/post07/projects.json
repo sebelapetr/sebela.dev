@@ -1,0 +1,28 @@
+[
+  {
+    "slug": "route-planner",
+    "experience": "harbor-logistics-engineer",
+    "name": "Route planner",
+    "summary": "A **fictional** route planner the dispatch team uses every morning.",
+    "problem": "Dispatchers planned delivery routes by hand.",
+    "workDone": "Built the planner and the dispatcher's review screen.",
+    "result": "Routes are ready before the first van leaves.",
+    "startedOn": "2021-03-01",
+    "endedOn": "2022-06-30",
+    "selectedForHomepage": true,
+    "homepagePosition": 0,
+    "position": 0,
+    "technologies": ["typescript"],
+    "caseStudy": {
+      "role": "Lead engineer",
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "## Context\n\nThe **fictional** Harbor Logistics planned routes by hand.\n\n## Outcome\n\nThe planner is in daily use by the dispatch team."
+          }
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,37 @@
+[
+  {
+    "slug": "route-planner",
+    "name": "Route planner with a language model",
+    "summary": "**Built**: a **fictional** side experiment that lets a language model propose delivery routes for review.",
+    "status": "built",
+    "concepts": ["Constrained generation", "Human review"],
+    "startedOn": "2025-01-01",
+    "endedOn": "2025-03-31",
+    "position": 0,
+    "technologies": ["python"],
+    "topics": ["agents"]
+  },
+  {
+    "slug": "dispatch-simulator",
+    "name": "Dispatch simulator",
+    "summary": "**Tested**: a **fictional** simulator that replays one morning of orders against a routing rule.",
+    "status": "tested",
+    "concepts": ["Simulation", "Replay"],
+    "startedOn": "2025-04-01",
+    "endedOn": "2025-06-30",
+    "position": 1,
+    "technologies": ["python"],
+    "topics": ["evaluation"]
+  },
+  {
+    "slug": "driver-chat",
+    "name": "Driver chat assistant",
+    "summary": "**Designed**: a **fictional** assistant that would answer drivers' questions about their route.",
+    "status": "designed",
+    "concepts": ["Retrieval", "Guardrails"],
+    "startedOn": "2025-07-01",
+    "position": 2,
+    "technologies": ["python"],
+    "topics": ["retrieval", "guardrails"]
+  }
+]

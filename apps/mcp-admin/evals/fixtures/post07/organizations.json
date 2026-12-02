@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "harbor-logistics",
+    "name": "Harbor Logistics",
+    "website": "https://harbor.example.test/",
+    "logo": {
+      "file": "files/logo-harbor.png",
+      "altText": "The dark-blue placeholder logo of the fictional Harbor Logistics."
+    }
+  }
+]

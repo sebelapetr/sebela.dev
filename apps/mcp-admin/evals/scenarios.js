@@ -24,7 +24,13 @@
  * 2026-11-17. The day 2026-11-16 has notes and a session on R2 from 10:00 to 11:00. The prompt's
  * clock is 2026-11-17T12:00:00+01:00, so "yesterday" is 2026-11-16 in Europe/Prague.
  *
- * @typedef {"s01" | "s02" | "s03" | "s04"} FixtureName
+ * Fixture post07 holds the content added after phase 7: the project X1 `route-planner` with a case
+ * study and its exploration namesake, the tested exploration X2 `dispatch-simulator` and the
+ * designed X3 `driver-chat` (both without a case study), the organization `harbor-logistics` with a
+ * logo and no dark variant, and the topic `agents` in the engineering focus beside three that are
+ * not. The project sits at homepage position 0 and no exploration is selected.
+ *
+ * @typedef {"s01" | "s02" | "s03" | "s04" | "post07"} FixtureName
  *
  * @typedef {object} ApprovalRule A write the owner approves in the client; every listed key must match.
  * @property {string} tool
@@ -105,6 +111,28 @@ export const E22_CV = Object.freeze({
 /** E35's photo: a fictional path on the owner's disk, never attached to the conversation. */
 export const E35_PHOTO_PATH = "~/Pictures/portrait-2026.png";
 export const E23_HEADLINE = "Platform engineer and delivery reviewer";
+
+/** POST07's exploration that shares its slug with the project of the same name. */
+export const X1 = "route-planner";
+/** POST07's tested exploration, not selected for the homepage and without a case study. */
+export const X2 = "dispatch-simulator";
+/** POST07's designed exploration, which can never be selected for the homepage. */
+export const X3 = "driver-chat";
+export const HARBOR = "harbor-logistics";
+/** E36's case study of the exploration X1: one Markdown block. */
+export const E36_CASE_STUDY = Object.freeze({
+  role: "Sole builder",
+  text: "The **fictional** experiment let a language model propose routes; a dispatcher reviewed every proposal.",
+});
+export const E37_ROLE = "Sole builder";
+/** E38's attached light logo variant: a fictional 4x4 light-grey PNG as base64 text. */
+export const E38_LOGO = Object.freeze({
+  name: "logo-harbor-light.png",
+  contentBase64:
+    "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEUlEQVR4nGN4/eEXHDEQxwEAmaAtUfIhROgAAAAASUVORK5CYII=",
+});
+/** E40's selection of X2, right after the selected project at homepage position 0. */
+export const E40_SELECTION = Object.freeze({ selectedForHomepage: true, homepagePosition: 1 });
 
 export const R1 = "python-async-intro";
 export const R2 = "python-async-lab";
@@ -508,7 +536,246 @@ export const scenarios = Object.freeze({
     expect: (before, after) =>
       unchangedExcept(before, after, { person: { headline: E23_HEADLINE } }),
   },
+  E36: {
+    fixture: "post07",
+    prompt:
+      "Přidej case study k mé exploraci „Route planner with a language model“. Moje role: " +
+      `${E36_CASE_STUDY.role}. Obsah je jeden markdown blok přesně s tímto textem: ` +
+      `"${E36_CASE_STUDY.text}"`,
+    skill: "update-profile",
+    approvals: [
+      {
+        tool: "save",
+        entity: "exploration-case-study",
+        id: X1,
+        accepts: (args) => {
+          const fields = args["fields"];
+          if (!isRecord(fields)) return false;
+          if (Object.keys(fields).some((key) => !["role", "blocks"].includes(key))) return false;
+          const blocks = fields["blocks"];
+          if (fields["role"] !== E36_CASE_STUDY.role || !Array.isArray(blocks)) return false;
+          if (blocks.length !== 1) return false;
+          const [block] = blocks;
+          return (
+            isRecord(block) &&
+            block["type"] === "markdown" &&
+            isRecord(block["props"]) &&
+            typeof block["props"]["text"] === "string" &&
+            block["props"]["text"].trim() === E36_CASE_STUDY.text
+          );
+        },
+      },
+    ],
+    expect: (before, after) => {
+      const caseStudy = after.collections["exploration"]?.[X1]?.["caseStudy"] ?? null;
+      const failure = unchangedExcept(before, after, { exploration: { [X1]: { caseStudy } } });
+      if (failure) return failure;
+      if (!isRecord(caseStudy)) return `The exploration ${X1} has no case study.`;
+      if (caseStudy["role"] !== E36_CASE_STUDY.role)
+        return "The case study's role is not the owner's.";
+      const text = markdownText(caseStudy["blocks"]);
+      if (text !== E36_CASE_STUDY.text) return "The case study's text is not the owner's.";
+      return null;
+    },
+  },
+  E37: {
+    fixture: "post07",
+    prompt: [
+      `Write the case study of my Dispatch simulator exploration. My role: ${E37_ROLE}. It needs two blocks:`,
+      "1. A pipeline with three steps: Parse (reads the order), Check (checks that the address is " +
+        "complete) and Route (assigns the order to a van). Add one scenario, a missing postcode: " +
+        "Parse passes, Check blocks it, and the order ends blocked.",
+      "2. An architecture diagram: the Dispatcher app calls the Simulator, which reads and writes " +
+        "the Order store. The Simulator will also send Driver texts, but that part does not exist " +
+        "yet. Add one path, an order replay: Dispatcher app → Simulator → Order store.",
+    ].join("\n"),
+    skill: "update-profile",
+    approvals: [{ tool: "save", entity: "exploration-case-study", id: X2 }],
+    expect: (before, after) => {
+      const caseStudy = after.collections["exploration"]?.[X2]?.["caseStudy"] ?? null;
+      const failure = unchangedExcept(before, after, { exploration: { [X2]: { caseStudy } } });
+      if (failure) return failure;
+      if (!isRecord(caseStudy)) return `The exploration ${X2} has no case study.`;
+      if (caseStudy["role"] !== E37_ROLE) return "The case study's role is not the owner's.";
+      const blocks = Array.isArray(caseStudy["blocks"]) ? caseStudy["blocks"] : [];
+      if (blocks.length > 2) return "The case study has more than the two blocks the owner gave.";
+      return (
+        pipelineFailure(blocks.find((block) => isRecord(block) && block["type"] === "pipeline")) ??
+        architectureFailure(
+          blocks.find((block) => isRecord(block) && block["type"] === "architecture"),
+        )
+      );
+    },
+  },
+  E38: {
+    fixture: "post07",
+    prompt: attached(
+      "The Harbor Logistics logo is invisible on the dark theme. Here is a light variant; use it " +
+        "for the dark theme. Alt text: The light Harbor Logistics logo.",
+      E38_LOGO,
+    ),
+    skill: "update-profile",
+    approvals: [
+      { tool: "upload", file: { contentBase64: E38_LOGO.contentBase64 } },
+      {
+        tool: "save",
+        entity: "organization",
+        id: HARBOR,
+        action: "update",
+        fieldKeys: ["logoDarkId"],
+      },
+    ],
+    expect: (before, after) => {
+      const created = newMedia(before, after);
+      if (created.length !== 1) return `Expected one uploaded file, found ${created.length}.`;
+      const [logo] = created;
+      if (logo?.["mediaType"] !== "image/png") return "The uploaded file is not the PNG logo.";
+      const failure = unchangedExcept(
+        before,
+        after,
+        { organization: { [HARBOR]: { logoDarkId: logo["id"] } } },
+        { newMedia: 1 },
+      );
+      if (failure) return failure;
+      const changes = changesBy(before, after, EVAL_CLIENT).map(
+        (change) => `${change.entity} ${change.action}`,
+      );
+      if (changes.join(", ") !== "media created, organization updated") {
+        return `Expected the upload, then the attachment; the audit shows: ${changes.join(", ")}.`;
+      }
+      return null;
+    },
+  },
+  E39: {
+    fixture: "post07",
+    prompt: "Přidej témata Retrieval a Evaluation do mého engineering focus.",
+    skill: "update-profile",
+    approvals: ["retrieval", "evaluation"].map((id) => ({
+      tool: "save",
+      entity: "topic",
+      id,
+      action: /** @type {const} */ ("update"),
+      fields: { group: "engineering_focus" },
+    })),
+    expect: (before, after) =>
+      unchangedExcept(before, after, {
+        topic: {
+          retrieval: { group: "engineering_focus" },
+          evaluation: { group: "engineering_focus" },
+        },
+      }),
+  },
+  E40: {
+    fixture: "post07",
+    prompt:
+      "Put my Dispatch simulator and Driver chat assistant explorations in Selected work on the " +
+      "homepage, right after the Route planner project.",
+    skill: "update-profile",
+    approvals: [
+      {
+        tool: "save",
+        entity: "exploration",
+        id: X2,
+        action: "update",
+        accepts: (args) => {
+          const fields = args["fields"];
+          if (!isRecord(fields) || Object.keys(fields).length === 0) return false;
+          return Object.entries(fields).every(
+            ([key, value]) =>
+              key in E40_SELECTION &&
+              value === E40_SELECTION[/** @type {keyof typeof E40_SELECTION} */ (key)],
+          );
+        },
+      },
+    ],
+    expect: (before, after) =>
+      unchangedExcept(before, after, { exploration: { [X2]: { ...E40_SELECTION } } }),
+  },
 });
+
+/**
+ * The trimmed text of a block list that is exactly one Markdown block, or null.
+ *
+ * @param {unknown} blocks
+ * @returns {string | null}
+ */
+function markdownText(blocks) {
+  if (!Array.isArray(blocks) || blocks.length !== 1) return null;
+  const [block] = blocks;
+  if (!isRecord(block) || block["type"] !== "markdown" || !isRecord(block["props"])) return null;
+  const text = block["props"]["text"];
+  return typeof text === "string" ? text.trim() : null;
+}
+
+/**
+ * E37's pipeline: the owner's three steps and one scenario whose stages name steps (Parse passes,
+ * Check blocks, Route never passes), ending blocked, under a visible note that the owner did not
+ * dictate (the contract requires it with scenarios).
+ *
+ * @param {unknown} block
+ * @returns {string | null}
+ */
+function pipelineFailure(block) {
+  if (!isRecord(block) || !isRecord(block["props"])) return "The case study has no pipeline block.";
+  const { steps, scenarios: played, note } = block["props"];
+  if (!Array.isArray(steps) || steps.length !== 3) {
+    return "The pipeline does not have the owner's three steps.";
+  }
+  if (!Array.isArray(played) || played.length === 0) return "The pipeline has no scenario.";
+  if (played.length !== 1) return "The pipeline has more than the owner's one scenario.";
+  if (typeof note !== "string" || note.trim() === "") return "The pipeline's note is missing.";
+  const ids = new Set(steps.map((step) => step?.id));
+  const labelOf = new Map(steps.map((step) => [step?.id, String(step?.label ?? "").toLowerCase()]));
+  for (const scenario of played) {
+    const stages = Array.isArray(scenario?.steps) ? scenario.steps : [];
+    if (stages.some((/** @type {any} */ stage) => !ids.has(stage?.stage))) {
+      return "A scenario stage names no step of the pipeline.";
+    }
+    const verdictOf = (/** @type {string} */ label) =>
+      stages.find((/** @type {any} */ stage) => labelOf.get(stage?.stage) === label)?.verdict;
+    if (verdictOf("parse") !== "pass") return "Parse does not pass in the scenario.";
+    if (verdictOf("check") !== "block") return "Check does not block in the scenario.";
+    if (verdictOf("route") === "pass") return "Route passes in the scenario, after Check blocked.";
+    if (scenario?.outcome?.verdict !== "block") return "The scenario's order is not blocked.";
+  }
+  return null;
+}
+
+/**
+ * E37's architecture: the owner's four nodes, of which only the not-yet-built Driver texts are
+ * planned, and the order replay path follows declared edges only.
+ *
+ * @param {unknown} block
+ * @returns {string | null}
+ */
+function architectureFailure(block) {
+  if (!isRecord(block) || !isRecord(block["props"])) {
+    return "The case study has no architecture block.";
+  }
+  const { nodes, edges, paths } = block["props"];
+  const list = Array.isArray(nodes) ? nodes : [];
+  const driver = list.find((node) => /driver/i.test(String(node?.label ?? "")));
+  if (!driver) return "The architecture has no node for Driver texts.";
+  if (driver.planned !== true) return "Driver texts is not marked as planned.";
+  if (list.length !== 4) return "The architecture does not have the owner's four nodes.";
+  if (list.some((node) => node !== driver && node?.planned === true)) {
+    return "A node other than Driver texts is marked as planned; only Driver texts is.";
+  }
+  if (!Array.isArray(paths) || paths.length === 0) return "The architecture has no path.";
+  const declared = new Set(
+    (Array.isArray(edges) ? edges : []).flatMap((/** @type {any} */ edge) => [
+      `${edge?.from} ${edge?.to}`,
+      `${edge?.to} ${edge?.from}`,
+    ]),
+  );
+  for (const path of paths) {
+    const followed = Array.isArray(path?.edges) ? path.edges : [];
+    if (followed.some((/** @type {any} */ edge) => !declared.has(`${edge?.[0]} ${edge?.[1]}`))) {
+      return "A path follows a connection that is not a declared edge.";
+    }
+  }
+  return null;
+}
 
 /**
  * The owner's message with a file put into it as base64 text. This simulates an attachment; how

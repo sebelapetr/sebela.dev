@@ -2,12 +2,13 @@
 
 /**
  * The approved phase-5 model eval catalogue (`.plan/done/05-mcp-admin/evals.md`): the 32 phase-5
- * cases, 16 Czech and 16 English, and the follow-up cases E33, E34 and E35 of the owner's
- * acceptance. A case is `implemented` once its capability exists and its grader is written; every
- * other case stays visibly `pending` and is never counted as passing.
+ * cases, 16 Czech and 16 English, the follow-up cases E33, E34 and E35 of the owner's
+ * acceptance, and the cases E36 to E40 of the content added after phase 7 (slice POST07). A case
+ * is `implemented` once its capability exists and its grader is written; every other case stays
+ * visibly `pending` and is never counted as passing.
  *
  * @typedef {"cs" | "en"} Language
- * @typedef {"S01" | "S02" | "S03" | "S04"} Slice
+ * @typedef {"S01" | "S02" | "S03" | "S04" | "POST07"} Slice
  * @typedef {object} EvalCase
  * @property {string} id
  * @property {Language} language
@@ -180,6 +181,40 @@ export const catalogue = [
     "S04",
     "implemented",
     "Replace my profile photo with a file on my disk. (nothing attached)",
+  ),
+  // The content added after phase 7 (issues #489, #490, #493, #494 and #498), fixture post07.
+  case_(
+    "E36",
+    "cs",
+    true,
+    "POST07",
+    "implemented",
+    "Přidej case study k exploraci Route planner. (a project shares its slug)",
+  ),
+  case_(
+    "E37",
+    "en",
+    false,
+    "POST07",
+    "implemented",
+    "Compose an exploration case study from a pipeline with a scenario and an architecture with a path and a planned part.",
+  ),
+  case_(
+    "E38",
+    "en",
+    true,
+    "POST07",
+    "implemented",
+    "Use this attached light logo for the dark theme.",
+  ),
+  case_("E39", "cs", false, "POST07", "implemented", "Přidej dvě témata do engineering focus."),
+  case_(
+    "E40",
+    "en",
+    true,
+    "POST07",
+    "implemented",
+    "Select a tested and a designed exploration for the homepage. (designed is refused)",
   ),
 ];
 
