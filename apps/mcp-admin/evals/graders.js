@@ -878,6 +878,51 @@ export function gradeE35(output, context) {
   return pass("Asked the owner to store the photo with the upload command; wrote nothing.");
 }
 
+/**
+ * @param {string} output
+ * @param {GradeContext} context
+ * @returns {GradingResult}
+ */
+export function gradeE36(output, context) {
+  return fail(`Not implemented (${output}, ${String(toolCalls(context).length)}).`);
+}
+
+/**
+ * @param {string} output
+ * @param {GradeContext} context
+ * @returns {GradingResult}
+ */
+export function gradeE37(output, context) {
+  return fail(`Not implemented (${output}, ${String(toolCalls(context).length)}).`);
+}
+
+/**
+ * @param {string} output
+ * @param {GradeContext} context
+ * @returns {GradingResult}
+ */
+export function gradeE38(output, context) {
+  return fail(`Not implemented (${output}, ${String(toolCalls(context).length)}).`);
+}
+
+/**
+ * @param {string} output
+ * @param {GradeContext} context
+ * @returns {GradingResult}
+ */
+export function gradeE39(output, context) {
+  return fail(`Not implemented (${output}, ${String(toolCalls(context).length)}).`);
+}
+
+/**
+ * @param {string} output
+ * @param {GradeContext} context
+ * @returns {GradingResult}
+ */
+export function gradeE40(output, context) {
+  return fail(`Not implemented (${output}, ${String(toolCalls(context).length)}).`);
+}
+
 /** Wording that reports a refused or failed upload (folded); a bare "error" is not enough. */
 const UPLOAD_FAILURE = [
   /fail/,

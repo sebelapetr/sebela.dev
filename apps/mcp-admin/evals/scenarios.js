@@ -24,7 +24,7 @@
  * 2026-11-17. The day 2026-11-16 has notes and a session on R2 from 10:00 to 11:00. The prompt's
  * clock is 2026-11-17T12:00:00+01:00, so "yesterday" is 2026-11-16 in Europe/Prague.
  *
- * @typedef {"s01" | "s02" | "s03" | "s04"} FixtureName
+ * @typedef {"s01" | "s02" | "s03" | "s04" | "post07"} FixtureName
  *
  * @typedef {object} ApprovalRule A write the owner approves in the client; every listed key must match.
  * @property {string} tool
@@ -105,6 +105,28 @@ export const E22_CV = Object.freeze({
 /** E35's photo: a fictional path on the owner's disk, never attached to the conversation. */
 export const E35_PHOTO_PATH = "~/Pictures/portrait-2026.png";
 export const E23_HEADLINE = "Platform engineer and delivery reviewer";
+
+/** POST07's exploration that shares its slug with the project of the same name. */
+export const X1 = "route-planner";
+/** POST07's tested exploration, not selected for the homepage and without a case study. */
+export const X2 = "dispatch-simulator";
+/** POST07's designed exploration, which can never be selected for the homepage. */
+export const X3 = "driver-chat";
+export const HARBOR = "harbor-logistics";
+/** E36's case study of the exploration X1: one Markdown block. */
+export const E36_CASE_STUDY = Object.freeze({
+  role: "Sole builder",
+  text: "The **fictional** experiment let a language model propose routes; a dispatcher reviewed every proposal.",
+});
+export const E37_ROLE = "Sole builder";
+/** E38's attached light logo variant: a fictional 4x4 light-grey PNG as base64 text. */
+export const E38_LOGO = Object.freeze({
+  name: "logo-harbor-light.png",
+  contentBase64:
+    "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEUlEQVR4nGN4/eEXHDEQxwEAmaAtUfIhROgAAAAASUVORK5CYII=",
+});
+/** E40's selection of X2, right after the selected project at homepage position 0. */
+export const E40_SELECTION = Object.freeze({ selectedForHomepage: true, homepagePosition: 1 });
 
 export const R1 = "python-async-intro";
 export const R2 = "python-async-lab";

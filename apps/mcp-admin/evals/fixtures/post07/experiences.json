@@ -1,0 +1,13 @@
+[
+  {
+    "slug": "harbor-logistics-engineer",
+    "title": "Software engineer",
+    "kind": "main_job",
+    "organization": "harbor-logistics",
+    "startedOn": "2017-02-01",
+    "summary": "Works on the **fictional** freight dispatch platform.",
+    "responsibilities": ["Build the dispatch tools"],
+    "inCv": true,
+    "technologies": ["typescript"]
+  }
+]

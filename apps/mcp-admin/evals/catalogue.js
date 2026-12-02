@@ -7,7 +7,7 @@
  * other case stays visibly `pending` and is never counted as passing.
  *
  * @typedef {"cs" | "en"} Language
- * @typedef {"S01" | "S02" | "S03" | "S04"} Slice
+ * @typedef {"S01" | "S02" | "S03" | "S04" | "POST07"} Slice
  * @typedef {object} EvalCase
  * @property {string} id
  * @property {Language} language
