@@ -48,7 +48,8 @@ const cardFields = {
 
 const CARD_RULES =
   "Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card " +
-  "the homepage shows the first sentence of the summary and the topics.";
+  "the homepage shows the first sentence of an exploration's summary or a project's problem, and " +
+  "an exploration's topics.";
 
 /** The homepage card of a project; only a project may carry a badge. */
 export const ProjectHomepageCardSchema = z

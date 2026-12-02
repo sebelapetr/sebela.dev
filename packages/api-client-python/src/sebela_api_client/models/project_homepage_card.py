@@ -18,7 +18,8 @@ T = TypeVar("T", bound="ProjectHomepageCard")
 @_attrs_define
 class ProjectHomepageCard:
     """How the project shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and
-    `null` removes it. Without a card the homepage shows the first sentence of the summary and the topics.
+    `null` removes it. Without a card the homepage shows the first sentence of an exploration's summary or a project's
+    problem, and an exploration's topics.
 
         Attributes:
             category (str): A short category shown above the name, for example `Applied AI · Open Source`.

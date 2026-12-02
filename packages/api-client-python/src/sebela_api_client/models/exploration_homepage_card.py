@@ -18,8 +18,9 @@ T = TypeVar("T", bound="ExplorationHomepageCard")
 @_attrs_define
 class ExplorationHomepageCard:
     """How the exploration shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one
-    and `null` removes it. Without a card the homepage shows the first sentence of the summary and the topics. It has no
-    badge: the stored status is shown instead and is never upgraded.
+    and `null` removes it. Without a card the homepage shows the first sentence of an exploration's summary or a
+    project's problem, and an exploration's topics. It has no badge: the stored status is shown instead and is never
+    upgraded.
 
         Attributes:
             category (str): A short category shown above the name, for example `Applied AI · Open Source`.

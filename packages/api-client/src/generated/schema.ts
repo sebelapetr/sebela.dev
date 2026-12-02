@@ -1939,7 +1939,7 @@ export interface components {
             /** Format: uri */
             url: string;
         };
-        /** @description How the project shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of the summary and the topics. */
+        /** @description How the project shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of an exploration's summary or a project's problem, and an exploration's topics. */
         ProjectHomepageCard: {
             /** @description A short category shown above the name, for example `Applied AI · Open Source`. */
             category: string;
@@ -2494,7 +2494,7 @@ export interface components {
              */
             topics?: string[];
         };
-        /** @description How the exploration shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of the summary and the topics. It has no badge: the stored status is shown instead and is never upgraded. */
+        /** @description How the exploration shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of an exploration's summary or a project's problem, and an exploration's topics. It has no badge: the stored status is shown instead and is never upgraded. */
         ExplorationHomepageCard: {
             /** @description A short category shown above the name, for example `Applied AI · Open Source`. */
             category: string;
@@ -4708,7 +4708,7 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
-        /** @description How the project shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of the summary and the topics. */
+        /** @description How the project shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of an exploration's summary or a project's problem, and an exploration's topics. */
         ProjectHomepageCardOutput: {
             /** @description A short category shown above the name, for example `Applied AI · Open Source`. */
             category: string;
@@ -4764,7 +4764,7 @@ export interface components {
             /** @description The visible caption under the image. */
             caption: string;
         };
-        /** @description How the exploration shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of the summary and the topics. It has no badge: the stored status is shown instead and is never upgraded. */
+        /** @description How the exploration shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of an exploration's summary or a project's problem, and an exploration's topics. It has no badge: the stored status is shown instead and is never upgraded. */
         ExplorationHomepageCardOutput: {
             /** @description A short category shown above the name, for example `Applied AI · Open Source`. */
             category: string;
