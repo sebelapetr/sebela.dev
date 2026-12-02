@@ -119,7 +119,7 @@ test.describe("homepage read from the API", () => {
     await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
     await page.keyboard.press("Enter");
     const order: string[] = [];
-    for (let step = 0; step < 16; step += 1) {
+    for (let step = 0; step < 17; step += 1) {
       await page.keyboard.press("Tab");
       order.push(
         await page.evaluate(() => {
@@ -135,8 +135,9 @@ test.describe("homepage read from the API", () => {
       "the example blog",
       "input: Ask anything about my work, experience or skills",
       "AI role fit?",
+      "How was this built?",
       "What to automate?",
-      "Working on now?",
+      "What's in production?",
       "Work with me",
       "View my experience",
       "Source code on GitHub",
@@ -183,10 +184,52 @@ test.describe("homepage read from the API", () => {
       const box = await entry.boundingBox();
       const action = await page.getByRole("link", { name: "Work with me" }).boundingBox();
       if (bio === null || box === null || action === null) throw new Error("hero not laid out");
-      // One input line (48 px), one row of suggestions (44 px) and the gap between them (12 px).
-      expect(Math.round(box.height)).toBe(104);
+      // One input line (48 px), the gap below it (12 px) and two rows of suggestions (44 px each,
+      // 8 px apart).
+      expect(Math.round(box.height)).toBe(156);
       expect(box.y).toBeGreaterThanOrEqual(bio.y + bio.height);
       expect(action.y).toBeGreaterThanOrEqual(box.y + box.height);
+    }
+  });
+
+  test("fits all four suggestion labels, two by two, at every width", async ({ page }) => {
+    await page.goto("/");
+    const entry = page.getByTestId("hero-chat-entry");
+    const buttons = page.getByRole("list", { name: "Suggested questions" }).getByRole("button");
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(buttons.filter({ visible: true })).toHaveText([
+        "AI role fit?",
+        "How was this built?",
+        "What to automate?",
+        "What's in production?",
+      ]);
+      const box = await entry.boundingBox();
+      if (box === null) throw new Error("chat entry not laid out");
+      const laid = await buttons.evaluateAll((elements) =>
+        elements.map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            clipped: element.scrollWidth > element.clientWidth,
+            height: Math.round(rect.height),
+            left: rect.left,
+            right: rect.right,
+            top: Math.round(rect.top),
+          };
+        }),
+      );
+      for (const button of laid) {
+        // The whole label shows on one line inside the entry.
+        expect(button.clipped).toBe(false);
+        expect(button.height).toBe(44);
+        expect(button.left).toBeGreaterThanOrEqual(box.x);
+        expect(button.right).toBeLessThanOrEqual(box.x + box.width);
+      }
+      // Two rows of two.
+      const [first, second, third, fourth] = laid.map(({ top }) => top);
+      expect(second).toBe(first);
+      expect(fourth).toBe(third);
+      expect(third).toBeGreaterThan(first ?? 0);
     }
   });
 

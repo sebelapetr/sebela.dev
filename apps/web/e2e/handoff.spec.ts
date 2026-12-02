@@ -227,7 +227,7 @@ test.describe("the long name in the chat", () => {
         await page.goto(`${stack().url}/ask`);
         await hydrated(page);
         await expect(page.getByRole("heading", { level: 1 })).toContainText(longName);
-        const question = `What could ${longName} automate for my company?`;
+        const question = `What could ${longName} automate for my business?`;
         await page.getByRole("button", { name: question }).click();
         await answered(page);
         await expect(turns(page).last()).toContainText(question);
