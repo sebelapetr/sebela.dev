@@ -238,6 +238,24 @@ describe("toEducationSections", () => {
     expect(row?.verificationUrl).toMatch(/^https:\/\/ahttps\/\/a/u);
   });
 
+  it("reads a long description of unclosed links with spaces quickly", () => {
+    const pieces = ["[a](x ", "[a](<x> ", '[a](x "', "[a](x'"];
+    const hostile = [
+      ...pieces.map((piece) => piece.repeat(Math.floor(50_000 / piece.length))),
+      `[a](x${" ".repeat(25_000)}${"y".repeat(25_000)}`,
+    ];
+    const started = performance.now();
+
+    const rows = rowsOf(
+      hostile.map((description, index) =>
+        education(`hostile-${String(index)}`, "certification", { description }),
+      ),
+    );
+
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(rows.map((row) => row.verificationUrl)).toEqual([null, null, null, null, null]);
+  });
+
   it("gives no verification link outside the certifications", () => {
     const sections = toEducationSections([
       education("degree", "school", { description: "[Diploma](https://example.test/diploma)" }),
