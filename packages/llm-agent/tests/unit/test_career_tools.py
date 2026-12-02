@@ -7,8 +7,11 @@ from typing import Any
 
 import pytest
 
-from llm_agent import ChatAgent, ChatRequest, ChatResult, ExecutionLimits
+from llm_agent import ChatAgent, ChatExchange, ChatRequest, ChatResult, ExecutionLimits
+from llm_agent.context.tokens import request_tokens
+from llm_agent.pipelines.chat.stages.main_agent import DRAFT_SCHEMA
 from llm_agent.tools.content import PublicCaseStudy
+from llm_agent.tools.registry import TOOL_SPECS
 from tests.unit.fakes import (
     EDUCATION,
     EXPERIENCES,
@@ -20,6 +23,7 @@ from tests.unit.fakes import (
     ScriptedModels,
     calls,
     draft,
+    span,
     spans,
     tools,
     verdict,
@@ -151,6 +155,8 @@ async def test_a_project_keeps_its_experience_and_dates_and_its_own_source() -> 
     assert (first["started_on"], first["ended_on"]) == ("2021-06-01", "2023-04-30")
     assert first["has_case_study"] is True
     assert "case_study" not in first
+    # A list item is a compact summary; the narrative fields come from get_project only.
+    assert not {"problem", "work_done", "result"} & set(first)
     assert sources(result) == [
         (
             "project",
@@ -183,6 +189,9 @@ async def test_get_project_adds_the_case_study_to_the_same_source() -> None:
     }
     assert [e.ref for e in result.evidence] == ["src-1", "src-2"]
     assert result.evidence[0].data["case_study"]["role"] == "Lead engineer"
+    assert record["data"]["problem"] == PROJECTS[0].problem
+    assert record["data"]["work_done"] == PROJECTS[0].work_done
+    assert record["data"]["result"] == PROJECTS[0].result
     assert content.calls == ["read_projects", "read_project:support-answer-engine"]
 
 
@@ -396,27 +405,76 @@ async def test_an_oversized_list_result_is_rejected_not_truncated() -> None:
     assert result.evidence == []
 
 
-async def test_results_beyond_the_total_context_allowance_are_withheld() -> None:
-    # About 3500 tokens per list: two lists fit the tool context allowance and, with the chat
-    # prompt, the main stage's input cap; the third exceeds the tool context allowance.
-    big = "word " * 1_375
+def _big(words: int) -> str:
+    return "word " * words
+
+
+def main_inputs(models: ScriptedModels) -> list[int]:
+    """The estimated input of every Main decision, as the gateway admits it."""
+    return [
+        request_tokens(messages, TOOL_SPECS, DRAFT_SCHEMA)
+        for _, messages in models.stage_calls("main")
+    ]
+
+
+async def test_tool_results_never_push_the_main_input_over_its_cap() -> None:
+    # About 2200 tokens per list: three fit beside the chat prompt within the Main input cap, a
+    # fourth would not, so it is withheld instead of stopping the run as context_too_large.
+    big = _big(860)
+    content = FakeContent(
+        experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
+        explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
+        services=[SERVICES[0].model_copy(update={"summary": big})],
+        projects=[PROJECTS[0].model_copy(update={"summary": big})],
+    )
+    result, models = await run(
+        [
+            calls(
+                ("list_experiences", {}),
+                ("list_explorations", {}),
+                ("list_services", {}),
+                ("list_projects", {}),
+            ),
+            draft(refs=("src-1",)),
+        ],
+        content=content,
+    )
+    assert result.outcome == "answered"
+    statuses = [status for name, status in spans(result) if name.startswith("tool.")]
+    assert statuses == ["ok", "ok", "ok", "context_full"]
+    assert [r.get("error") for r in tool_results(models)] == [None, None, None, "context_full"]
+    assert [e.kind for e in result.evidence] == ["experience", "exploration", "service"]
+    cap = ExecutionLimits().main_input_tokens
+    assert all(tokens <= cap for tokens in main_inputs(models))
+
+
+async def test_history_gives_way_to_tool_results_within_the_main_input_cap() -> None:
+    # About 2400 tokens of history: it fits the history cap but not beside three large lists,
+    # so the history is dropped before the next decision and every result is still used.
+    big = _big(940)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
         services=[SERVICES[0].model_copy(update={"summary": big})],
     )
-    result, models = await run(
-        [
+    history = (
+        ChatExchange(question="What does Ilsa do?", answer=_big(900).strip(), language="en"),
+    )
+    models = ScriptedModels(
+        security=[verdict()],
+        main=[
             calls(("list_experiences", {}), ("list_explorations", {}), ("list_services", {})),
             draft(refs=("src-1",)),
         ],
-        content=content,
     )
+    agent = ChatAgent(content=content, models=models)
+    result = await agent.run(ChatRequest(question=QUESTION, history=history))
+    assert result.outcome == "answered"
     statuses = [status for name, status in spans(result) if name.startswith("tool.")]
-    assert statuses == ["ok", "ok", "context_full"]
-    assert [r.get("error") for r in tool_results(models)] == [None, None, "context_full"]
-    assert [e.kind for e in result.evidence] == ["experience", "exploration"]
-    assert result.blocks == []  # the oversized summary does not fit an experience card
+    assert statuses == ["ok", "ok", "ok"]
+    cap = ExecutionLimits().main_input_tokens
+    assert all(tokens <= cap for tokens in main_inputs(models))
+    assert span(result, "stage.main").attributes["history_exchanges"] == 0
 
 
 async def test_duplicate_record_identities_make_the_read_unavailable() -> None:

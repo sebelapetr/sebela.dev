@@ -349,7 +349,9 @@ async def test_statistics_are_one_source_with_the_api_aggregates_formatted() -> 
     ]
     assert data["weeks"][0]["starts_on"] == "2026-03-09"
     assert data["areas"][0]["modules"][0]["total_time"] == "1h 30m"
-    assert data["resources"][0]["module"] == {"slug": "tool-use-basics", "name": "Tool use basics"}
+    # A resource names its module and area; their slugs stay out of the summary.
+    assert data["resources"][0]["module"] == "Tool use basics"
+    assert isinstance(data["resources"][0]["area"], str)
     assert data["events"][0]["total_time"] == "5h 30m"
     assert "days" not in data
     assert sources(result) == [

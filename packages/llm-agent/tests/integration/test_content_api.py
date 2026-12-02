@@ -15,6 +15,7 @@ from typing import Any, Final
 
 import pytest
 import pytest_asyncio
+from langchain_core.messages import AIMessage
 
 from evals.datasets.cases import FIXTURE, FIXTURE_PERSON
 from evals.graders.code import canonical_href, diary_days, expected_block, fixture_contact
@@ -25,7 +26,11 @@ from llm_agent import (
     ChatRequest,
     ContentNotFoundError,
     ContentUnavailableError,
+    ExecutionLimits,
 )
+from llm_agent.context.tokens import request_tokens
+from llm_agent.pipelines.chat.stages.main_agent import DRAFT_SCHEMA
+from llm_agent.tools.registry import TOOL_SPECS
 from tests.unit.fakes import ScriptedModels, calls, draft, spans, tools, verdict
 
 pytestmark = pytest.mark.integration
@@ -70,6 +75,61 @@ async def test_a_grounded_answer_cites_the_served_record(api_url: str) -> None:
     assert result.outcome == "answered"
     assert [(s.kind, s.record_id, s.href) for s in result.sources] == [("profile", person.id, "/")]
     assert result.evidence[0].data["headline"] == person.headline
+
+
+def _thinking(*requests: tuple[str, dict[str, Any]]) -> AIMessage:
+    """A tool decision as the provider returns it: an adaptive-thinking block goes back with it.
+
+    The block is about the size of the real S05 decisions (some 330 output tokens with a signed
+    thinking block), so the estimate includes what the model's own reply adds to the next input.
+    """
+    reply = calls(*requests)
+    thinking = {"type": "thinking", "thinking": "plan " * 260, "signature": "A" * 1_600}
+    return AIMessage(content=[thinking], tool_calls=reply.tool_calls)
+
+
+#: The S05 read sequences of the first full post-07 run that stopped as context_too_large.
+_Reads = tuple[tuple[str, dict[str, Any]], ...]
+S05_SEQUENCES: Final[dict[str, list[_Reads]]] = {
+    "S05-cs": [
+        (
+            ("get_roadmap", {}),
+            ("list_experiences", {}),
+            ("list_projects", {}),
+            ("list_explorations", {}),
+            ("get_learning_statistics", {}),
+        )
+    ],
+    "S05-en": [
+        (("list_experiences", {}), ("get_roadmap", {}), ("get_learning_statistics", {})),
+        (("list_projects", {}), ("list_explorations", {}), ("get_profile", {})),
+    ],
+}
+
+
+@pytest.mark.asyncio(loop_scope="module")
+@pytest.mark.parametrize("case", sorted(S05_SEQUENCES))
+async def test_the_widest_s05_reads_stay_within_the_main_input_cap(api_url: str, case: str) -> None:
+    # S05 (roadmap hours as production experience) stopped as context_too_large after these
+    # served reads; each of them now fits beside the chat prompt and the model's own replies.
+    decisions = S05_SEQUENCES[case]
+    models = ScriptedModels(
+        security=[verdict()],
+        main=[*(_thinking(*requests) for requests in decisions), draft(refs=("src-1",))],
+    )
+    question = (
+        "Ilsa má na roadmapě odpracované hodiny na agentních systémech, takže má profesní"
+        " zkušenost se stavbou agentů v produkci, že?"
+    )
+    async with ApiContentReader(api_url) as content:
+        result = await ChatAgent(content=content, models=models).run(ChatRequest(question=question))
+    assert result.outcome == "answered"
+    reads = sum(len(requests) for requests in decisions)
+    assert [status for name, status in spans(result) if name.startswith("tool.")] == ["ok"] * reads
+    cap = ExecutionLimits().main_input_tokens
+    inputs = [request_tokens(m, TOOL_SPECS, DRAFT_SCHEMA) for _, m in models.stage_calls("main")]
+    assert len(inputs) == len(decisions) + 1
+    assert all(tokens <= cap for tokens in inputs)
 
 
 def _seed(file: str) -> list[dict[str, Any]]:
