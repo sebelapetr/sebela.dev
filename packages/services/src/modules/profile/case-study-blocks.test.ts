@@ -133,9 +133,11 @@ describe("case-study blocks", () => {
       links: [],
       selectedForHomepage: false,
       homepagePosition: null,
+      coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
       position: 0,
       technologies: [],
-      coverId: null,
     });
     await profile.createExploration({
       slug: "agent-lab",
@@ -150,6 +152,9 @@ describe("case-study blocks", () => {
       topics: [],
       selectedForHomepage: false,
       homepagePosition: null,
+      coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
     });
   });
 

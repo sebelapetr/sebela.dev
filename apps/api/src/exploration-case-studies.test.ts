@@ -85,6 +85,9 @@ describe("the exploration case-study API", () => {
         topics: [],
         selectedForHomepage: false,
         homepagePosition: null,
+        coverId: null,
+        coverDarkId: null,
+        homepageCard: null,
       });
     }
   });

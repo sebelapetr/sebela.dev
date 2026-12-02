@@ -214,6 +214,8 @@ describe("the blocks of a case study over the API", () => {
     });
     await profile.createProject({
       coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
       slug: "routing-engine",
       experience: "northwind-lead",
       name: "Routing engine",
@@ -242,6 +244,9 @@ describe("the blocks of a case study over the API", () => {
       topics: [],
       selectedForHomepage: false,
       homepagePosition: null,
+      coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
     });
   });
 

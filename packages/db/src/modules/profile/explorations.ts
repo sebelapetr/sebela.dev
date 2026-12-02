@@ -86,6 +86,9 @@ export async function loadExplorations(
     technologies: linkedTechnologies.get(row.id) ?? [],
     topics: linkedTopics.get(row.id) ?? [],
     caseStudy: caseStudies.get(row.id) ?? null,
+    coverId: null,
+    coverDarkId: null,
+    homepageCard: null,
   }));
 }
 

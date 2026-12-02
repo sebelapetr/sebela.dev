@@ -838,6 +838,8 @@ describe("the generated API client", () => {
     });
     await profile.createProject({
       coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
       slug: "fictional-dock-planner",
       experience: "fictional-harbor-engineer",
       name: "Dock planner",
@@ -866,6 +868,9 @@ describe("the generated API client", () => {
       topics: [],
       selectedForHomepage: false,
       homepagePosition: null,
+      coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
     });
     const offer = {
       slug: "fictional-offer",
@@ -1132,6 +1137,8 @@ describe("the generated API client", () => {
     });
     await profile.createProject({
       coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
       slug: "lumen-console",
       experience: "lumen-builder",
       name: "Lumen console",

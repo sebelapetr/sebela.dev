@@ -58,6 +58,9 @@ const exploration: ExplorationCreate = {
   topics: ["agents"],
   selectedForHomepage: false,
   homepagePosition: null,
+  coverId: null,
+  coverDarkId: null,
+  homepageCard: null,
 };
 
 const technology = (

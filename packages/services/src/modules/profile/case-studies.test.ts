@@ -38,6 +38,8 @@ describe("case-study service", () => {
     position,
     technologies: [],
     coverId: null,
+    coverDarkId: null,
+    homepageCard: null,
   });
 
   beforeAll(async () => {

@@ -79,12 +79,16 @@ describe("the current-focus API", () => {
     };
     await profile.createProject({
       coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
       ...project,
       slug: "route-planner",
       name: "Route planner",
     });
     await profile.createProject({
       coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
       ...project,
       slug: "fleet-board",
       name: "Fleet board",

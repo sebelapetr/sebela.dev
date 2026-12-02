@@ -44,6 +44,9 @@ describe("the media API", () => {
     await profile.deletePerson().catch(() => undefined);
     for (const { slug } of await profile.listTestimonials()) await profile.deleteTestimonial(slug);
     for (const { slug } of await profile.listProjects()) await profile.deleteProject(slug);
+    for (const { slug } of await profile.listExplorations()) {
+      await profile.deleteExploration(slug);
+    }
     for (const { slug } of await profile.listExperiences()) await profile.deleteExperience(slug);
     for (const { slug } of await profile.listOrganizations()) {
       await profile.deleteOrganization(slug);
@@ -619,6 +622,132 @@ describe("the media API", () => {
         json({ coverId: null }, auth),
       );
       expect(await cleared.json()).toMatchObject({ coverId: null });
+    });
+
+    it("attaches a project's dark cover, refusing unknown and non-image media and its delete until cleared", async () => {
+      const cover = await uploaded(png, "A fictional route map");
+      const dark = await uploaded(png, "A fictional route map at night");
+      const document = await uploaded(pdf);
+      await backend.services.profile.createOrganization({
+        slug: "fabrikam",
+        name: "Fabrikam",
+        website: null,
+        description: null,
+        logoId: null,
+        logoDarkId: null,
+      });
+      await backend.services.profile.createExperience({
+        slug: "fabrikam-engineer",
+        organization: "fabrikam",
+        title: "Engineer",
+        kind: "main_job",
+        summary: "A fictional role.",
+        startedOn: "2021-03-01",
+        endedOn: null,
+        responsibilities: [],
+        technologies: [],
+        inCv: true,
+      });
+      const project = {
+        slug: "routing-engine",
+        experience: "fabrikam-engineer",
+        name: "Routing engine",
+        summary: "A fictional route planner.",
+        problem: "Routes were planned by hand.",
+        workDone: "Built the planner.",
+        result: "Routes are planned in minutes.",
+        startedOn: "2022-01-01",
+        position: 1,
+      };
+
+      const refused = await request(
+        "/v1/projects",
+        "POST",
+        json({ ...project, coverId: cover.id, coverDarkId: document.id }, auth),
+      );
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({
+        error: { code: "validation_failed", fields: [{ path: "coverDarkId" }] },
+      });
+
+      const created = await request(
+        "/v1/projects",
+        "POST",
+        json({ ...project, coverId: cover.id, coverDarkId: dark.id }, auth),
+      );
+      expect(created.status).toBe(201);
+      expect(await created.json()).toMatchObject({ coverId: cover.id, coverDarkId: dark.id });
+      expect((await request(`/v1/media/${dark.id}`, "DELETE", { headers: auth })).status).toBe(409);
+
+      const unknown = await request(
+        "/v1/projects/routing-engine",
+        "PATCH",
+        json({ coverDarkId: "00000000-0000-4000-8000-000000000000" }, auth),
+      );
+      expect(unknown.status).toBe(400);
+      expect(await unknown.json()).toMatchObject({ error: { fields: [{ path: "coverDarkId" }] } });
+
+      const cleared = await request(
+        "/v1/projects/routing-engine",
+        "PATCH",
+        json({ coverDarkId: null }, auth),
+      );
+      expect(await cleared.json()).toMatchObject({ coverId: cover.id, coverDarkId: null });
+      expect((await request(`/v1/media/${dark.id}`, "DELETE", { headers: auth })).status).toBe(204);
+    });
+
+    it("attaches an exploration's cover and dark cover, refusing unknown and non-image media", async () => {
+      const cover = await uploaded(png, "A fictional agent diagram");
+      const dark = await uploaded(png, "A fictional agent diagram at night");
+      const document = await uploaded(pdf);
+      const exploration = {
+        slug: "agent-lab",
+        name: "Agent lab",
+        summary: "A fictional playground for agents.",
+        status: "built",
+        startedOn: "2025-02-01",
+        position: 0,
+      };
+
+      const refused = await request(
+        "/v1/explorations",
+        "POST",
+        json({ ...exploration, coverId: document.id }, auth),
+      );
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({
+        error: { code: "validation_failed", fields: [{ path: "coverId" }] },
+      });
+      expect((await request("/v1/explorations/agent-lab")).status).toBe(404);
+
+      const created = await request(
+        "/v1/explorations",
+        "POST",
+        json({ ...exploration, coverId: cover.id, coverDarkId: dark.id }, auth),
+      );
+      expect(created.status).toBe(201);
+      expect(await created.json()).toMatchObject({ coverId: cover.id, coverDarkId: dark.id });
+      expect((await request(`/v1/media/${cover.id}`, "DELETE", { headers: auth })).status).toBe(
+        409,
+      );
+
+      const unknown = await request(
+        "/v1/explorations/agent-lab",
+        "PATCH",
+        json({ coverDarkId: "00000000-0000-4000-8000-000000000000" }, auth),
+      );
+      expect(unknown.status).toBe(400);
+      expect(await unknown.json()).toMatchObject({ error: { fields: [{ path: "coverDarkId" }] } });
+
+      const cleared = await request(
+        "/v1/explorations/agent-lab",
+        "PATCH",
+        json({ coverId: null, coverDarkId: null }, auth),
+      );
+      expect(await cleared.json()).toMatchObject({ coverId: null, coverDarkId: null });
+      expect((await request(`/v1/media/${cover.id}`, "DELETE", { headers: auth })).status).toBe(
+        204,
+      );
     });
 
     it("attaches a testimonial author photo, reads it publicly and refuses deleting it until cleared", async () => {

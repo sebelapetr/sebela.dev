@@ -11,6 +11,7 @@ import { DomainError } from "../../errors.js";
 import { toCaseStudy } from "./case-studies.js";
 import { toTechnology, toTopic } from "./catalogs.js";
 import { definedChanges } from "./changes.js";
+import { mediaRefused } from "./media-references.js";
 import type { ExplorationService } from "./types.js";
 
 const missing = (slug: string) =>
@@ -50,6 +51,9 @@ function refused(failure: ExplorationWriteFailure): DomainError {
         "selectedForHomepage",
         "A designed exploration cannot be selected for the homepage; only built or tested work can.",
       );
+    case "unknown_media":
+    case "unsuitable_media":
+      return mediaRefused(failure);
   }
 }
 

@@ -35,6 +35,9 @@ const exploration = (slug: string, position: number): ExplorationCreate => ({
   topics: [],
   selectedForHomepage: false,
   homepagePosition: null,
+  coverId: null,
+  coverDarkId: null,
+  homepageCard: null,
 });
 
 describe("exploration case-study service", () => {

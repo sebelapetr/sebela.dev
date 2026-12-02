@@ -7,14 +7,16 @@ import { createTemporaryDatabase, type TemporaryDatabase } from "../../testing.j
 import {
   createProfilePersistence,
   type ExplorationFields,
+  type ExplorationCard,
   type ExplorationHomepage,
+  type ExplorationMedia,
   type ExplorationRelations,
   type ExplorationStatus,
   type ProfilePersistence,
 } from "./index.js";
 
 type ExplorationInput = ExplorationFields &
-  Partial<ExplorationHomepage> &
+  Partial<ExplorationHomepage & ExplorationMedia & ExplorationCard> &
   ExplorationRelations & { slug: string };
 
 const agentLab: ExplorationInput = {
@@ -306,6 +308,34 @@ describe("exploration persistence", () => {
         ok: true,
         exploration: { status: "designed", selectedForHomepage: false },
       });
+    });
+
+    it("stores, replaces and clears the homepage card, null by default", async () => {
+      const card = {
+        category: "Applied AI · Research",
+        teaser: "A fictional playground for tool-calling agents.",
+        tags: ["Agents", "Evals"],
+        facts: [{ label: "Framework", value: "LangGraph" }],
+        link: { label: "Read the notes", url: "https://example.com/agent-lab" },
+      };
+      await profile.createExploration(exploration("agent-lab", 0, { selectedForHomepage: true }));
+      await expect(profile.findExploration("agent-lab")).resolves.toMatchObject({
+        homepageCard: null,
+      });
+
+      await expect(
+        profile.updateExploration("agent-lab", { homepageCard: card }),
+      ).resolves.toMatchObject({ ok: true, exploration: { homepageCard: card } });
+      await expect(profile.findExploration("agent-lab")).resolves.toMatchObject({
+        homepageCard: card,
+        status: "tested",
+      });
+      await expect(
+        profile.updateExploration("agent-lab", { homepageCard: null }),
+      ).resolves.toMatchObject({ ok: true, exploration: { homepageCard: null } });
+      await expect(
+        profile.createExploration(exploration("vector-notes", 1, { homepageCard: card })),
+      ).resolves.toMatchObject({ ok: true, exploration: { homepageCard: card } });
     });
 
     it("changes and clears the homepage position", async () => {

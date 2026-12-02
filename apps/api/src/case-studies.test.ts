@@ -100,6 +100,8 @@ describe("the case-study API", () => {
     for (const [position, slug] of ["routing-engine", "fleet-dashboard"].entries()) {
       await profile.createProject({
         coverId: null,
+        coverDarkId: null,
+        homepageCard: null,
         slug,
         experience: "northwind-lead",
         name: slug,

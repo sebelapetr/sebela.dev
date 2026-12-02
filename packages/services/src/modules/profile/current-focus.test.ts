@@ -77,6 +77,8 @@ describe("current-focus service", () => {
       position: 0,
       technologies: [],
       coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
     };
     await profile.createProject({ ...project, slug: "route-planner", name: "Route planner" });
     await profile.createProject({ ...project, slug: "fleet-board", name: "Fleet board" });

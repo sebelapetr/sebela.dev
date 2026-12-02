@@ -232,6 +232,8 @@ describe("the content audit", () => {
     });
     await profile.createProject({
       coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
       slug: "routing-engine",
       experience: "northwind-lead",
       name: "Routing engine",

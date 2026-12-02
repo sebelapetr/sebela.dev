@@ -82,6 +82,8 @@ describe("service service", () => {
         position,
         technologies: [],
         coverId: null,
+        coverDarkId: null,
+        homepageCard: null,
       });
     }
     for (const [position, slug] of ["agent-lab", "vector-notes"].entries()) {
@@ -98,6 +100,9 @@ describe("service service", () => {
         topics: [],
         selectedForHomepage: false,
         homepagePosition: null,
+        coverId: null,
+        coverDarkId: null,
+        homepageCard: null,
       });
     }
   });

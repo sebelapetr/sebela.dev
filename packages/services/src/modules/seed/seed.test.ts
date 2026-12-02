@@ -511,6 +511,8 @@ describe("seed service", () => {
       expect(byKey.get(planner?.coverId ?? "")).toMatchObject({ width: 60, height: 30 });
       expect(state.projects.find(({ slug }) => slug === "rate-sheet")).toMatchObject({
         coverId: null,
+        coverDarkId: null,
+        homepageCard: null,
         caseStudy: null,
         links: [],
       });

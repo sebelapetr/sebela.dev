@@ -26,6 +26,9 @@ const agentLab: ExplorationCreate = {
   topics: ["agents", "rag"],
   selectedForHomepage: false,
   homepagePosition: null,
+  coverId: null,
+  coverDarkId: null,
+  homepageCard: null,
 };
 
 const vectorNotes: ExplorationCreate = {

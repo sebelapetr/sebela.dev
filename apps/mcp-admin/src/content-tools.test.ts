@@ -223,6 +223,56 @@ describe("describe", () => {
     expect(work(api, before)).toEqual([]);
   });
 
+  it.each([
+    ["project", ["coverId", "coverDarkId"]],
+    ["exploration", ["coverId", "coverDarkId"]],
+  ])(
+    "describes the homepage card and both covers of a %s, the dark cover only for the dark theme",
+    async (entity, covers) => {
+      const { client, api } = await open();
+      const before = api.calls.length;
+
+      const outcome = await call(client, "describe", { entity });
+      await client.close();
+
+      const description = outcome.json as {
+        create: { properties: Record<string, unknown> };
+        update: { properties: Record<string, unknown> };
+        relationships: { field: string; target: string; rule: string }[];
+        notes: string[];
+      };
+      for (const field of ["homepageCard", ...covers]) {
+        expect(Object.keys(description.create.properties)).toContain(field);
+        expect(Object.keys(description.update.properties)).toContain(field);
+      }
+      const media = description.relationships
+        .filter(({ target }) => target === "media")
+        .map(({ field }) => field);
+      expect(media).toEqual(covers);
+      const dark = description.relationships.find(({ field }) => field === "coverDarkId");
+      expect(dark?.rule).toMatch(/media upload/);
+      expect(dark?.rule).toMatch(/dark/i);
+      const notes = description.notes.join(" ");
+      expect(notes).toMatch(/homepageCard/);
+      expect(notes).toMatch(/badge/);
+      expect(work(api, before)).toEqual([]);
+    },
+  );
+
+  it("describes that only a project's homepage card carries a badge, and only a true one", async () => {
+    const { client } = await open();
+
+    const project = await call(client, "describe", { entity: "project" });
+    const exploration = await call(client, "describe", { entity: "exploration" });
+    await client.close();
+
+    const notesOf = (outcome: { json: unknown }) =>
+      (outcome.json as { notes: string[] }).notes.join(" ");
+    expect(notesOf(project)).toMatch(/badge[^.]*true/i);
+    expect(notesOf(exploration)).toMatch(/no badge/i);
+    expect(notesOf(exploration)).toMatch(/stored status/i);
+  });
+
   it("describes a topic's optional engineering focus group", async () => {
     const { client } = await open();
 
