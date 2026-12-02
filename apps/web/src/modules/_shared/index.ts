@@ -44,4 +44,10 @@ export {
   technologyGroupOf,
   type TechnologyGroupKey,
 } from "./technology-group";
+export {
+  languageName,
+  testimonialQuote,
+  type TestimonialOriginal,
+  type TestimonialQuote,
+} from "./testimonial-quote";
 export { themeScript } from "./theme";

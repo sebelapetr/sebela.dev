@@ -7,6 +7,7 @@ import type {
   RoadmapCurrentArea,
   Service,
   Technology,
+  Testimonial,
   Topic,
 } from "@sebela/api-client";
 
@@ -17,6 +18,15 @@ import { readImage, type ImageMedia } from "./image";
 
 /** The person's photo, ready for an image element. */
 export type HomepagePhoto = ImageMedia;
+
+/** The testimonial selected for the homepage, with what the homepage shows beside it. */
+export interface SelectedTestimonial {
+  readonly testimonial: Testimonial;
+  /** The start of the experience it belongs to, `YYYY-MM-DD`. */
+  readonly experienceStartedOn: string;
+  /** The author's photo; null without one or when it cannot be shown. */
+  readonly authorPhoto: ImageMedia | null;
+}
 
 /** The content of the homepage, all of it from the API. */
 export interface HomepageProfile {
@@ -52,6 +62,8 @@ export interface HomepageProfile {
   readonly currentLearning: readonly RoadmapCurrentArea[];
   /** The current CV PDF; null without one or when it cannot be offered. */
   readonly cvPdf: CvPdf | null;
+  /** The one testimonial selected for the homepage; null when none is. */
+  readonly selectedTestimonial: SelectedTestimonial | null;
 }
 
 /**
@@ -147,6 +159,7 @@ export async function loadHomepage(
         services: services.data,
         currentLearning: currentLearning.data.areas,
         cvPdf,
+        selectedTestimonial: null,
       },
     };
   } catch {
