@@ -86,12 +86,13 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
  * Reads the homepage's content from the API's public routes: the person, the experiences (with
- * their projects), the technologies, the topics (kept are those in the engineering focus), the current focus, the explorations, the services, the AI Roadmap's current learning and, if the
+ * their projects), the technologies, the topics (kept are those in the engineering focus), the
+ * current focus, the explorations, the services, the AI Roadmap's current learning and, if the
  * person has them, its photo and its CV PDF, and the covers of the records selected for the
- * homepage (each image once; a dark variant only beside a cover). Every request is uncached and limited in time. A photo
- * cover or PDF that cannot be shown or offered leaves the profile without one; a person or a list that
- * cannot be read makes the whole content unavailable, so a failed read never looks like a section
- * with nothing to show.
+ * homepage (each image once; a dark variant only beside a cover). Every request is uncached and
+ * limited in time. A photo, cover or PDF that cannot be shown or offered leaves the profile without
+ * one; a person or a list that cannot be read makes the whole content unavailable, so a failed read
+ * never looks like a section with nothing to show.
  */
 export async function loadHomepage(
   client: ApiClient,

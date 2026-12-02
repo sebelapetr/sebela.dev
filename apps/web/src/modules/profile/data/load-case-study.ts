@@ -60,12 +60,13 @@ export interface LoadCaseStudyOptions {
 const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
- * Reads a case study's page from the API's public routes: the person, the project or exploration
- * it explains, its cover (a dark variant only beside a cover) and the images of its figures, uncached and limited in time. A record that does not
- * exist or has no case study, an address that is not a slug or a person that does not exist makes
- * the page missing; any other failed read of the person or the record makes it unavailable. A
- * cover or figure whose image cannot be shown is left out, and a dark variant that cannot be shown leaves
- * the image alone in both themes, so a missing image never takes the page down.
+ * Reads a case study's page from the API's public routes: the person, the project or exploration it
+ * explains, its cover (a dark variant only beside a cover) and the images of its figures, uncached
+ * and limited in time. A record that does not exist or has no case study, an address that is not a
+ * slug or a person that does not exist makes the page missing; any other failed read of the person
+ * or the record makes it unavailable. A cover or figure whose image cannot be shown is left out,
+ * and a dark variant that cannot be shown leaves the image alone in both themes, so a missing image
+ * never takes the page down.
  */
 export async function loadCaseStudy(
   client: ApiClient,
