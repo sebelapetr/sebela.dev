@@ -16,8 +16,9 @@ T = TypeVar("T", bound="EducationUpdate")
 class EducationUpdate:
     """
     Attributes:
-        kind (EducationUpdateKind | Unset): `school` (a formal study programme), `course`, `certification` or
-            `milestone` (any other learning achievement).
+        kind (EducationUpdateKind | Unset): `school` (a formal study programme), `certification` (an exam-based
+            credential), `course` (a completed course without an exam; a course completion badge is a `course`, never a
+            `certification`) or `milestone` (any other achievement: an award, a membership or a career first).
         title (str | Unset):
         institution (None | str | Unset): The school, provider or issuer; `null` when there is none.
         started_on (datetime.date | None | Unset): The first day, an ISO date; `null` when only the day of completion is

@@ -5938,7 +5938,7 @@
       "get": {
         "operationId": "listEducation",
         "summary": "List the education records",
-        "description": "Schools, courses, certifications and other learning milestones, by position, then slug. Each carries its kind exactly as stored.",
+        "description": "Schools, certifications, courses and milestones, by position, then slug. Each carries its kind exactly as stored.",
         "security": [],
         "responses": {
           "200": {
@@ -18022,7 +18022,7 @@
               "certification",
               "milestone"
             ],
-            "description": "`school` (a formal study programme), `course`, `certification` or `milestone` (any other learning achievement)."
+            "description": "`school` (a formal study programme), `certification` (an exam-based credential), `course` (a completed course without an exam; a course completion badge is a `course`, never a `certification`) or `milestone` (any other achievement: an award, a membership or a career first)."
           },
           "title": {
             "type": "string",
@@ -18111,7 +18111,7 @@
               "certification",
               "milestone"
             ],
-            "description": "`school` (a formal study programme), `course`, `certification` or `milestone` (any other learning achievement)."
+            "description": "`school` (a formal study programme), `certification` (an exam-based credential), `course` (a completed course without an exam; a course completion badge is a `course`, never a `certification`) or `milestone` (any other achievement: an award, a membership or a career first)."
           },
           "title": {
             "type": "string",
@@ -22109,7 +22109,7 @@
               "certification",
               "milestone"
             ],
-            "description": "`school` (a formal study programme), `course`, `certification` or `milestone` (any other learning achievement)."
+            "description": "`school` (a formal study programme), `certification` (an exam-based credential), `course` (a completed course without an exam; a course completion badge is a `course`, never a `certification`) or `milestone` (any other achievement: an award, a membership or a career first)."
           },
           "title": {
             "type": "string",

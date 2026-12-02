@@ -28,7 +28,7 @@ export function educationRoutes(profile: ProfileService): RouteDefinition[] {
       access: "public",
       summary: "List the education records",
       description:
-        "Schools, courses, certifications and other learning milestones, by position, then slug. Each carries its kind exactly as stored.",
+        "Schools, certifications, courses and milestones, by position, then slug. Each carries its kind exactly as stored.",
       response: {
         status: 200,
         description: "Every education record, in order.",
