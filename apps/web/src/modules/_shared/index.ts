@@ -1,12 +1,13 @@
 // The shared module: what the website's modules and routes have in common — the site header (the
 // navigation, its mobile menu, the skip link and the theme toggle) and the id of the `<main>` it
 // skips to, the theme's pre-paint script, the footer, the GitHub mark beside links to the public
-// repository, the CV's actions (the PDF's download and date, the live CV), the site's own
-// addresses, the anchors of items on its pages, the career's length in years, an exploration's
-// status and an experience's kind in words, the technology groups, mailto links, Markdown as plain
-// text, the education records in their sections (Education, Certifications, Courses, Milestones),
-// dates and periods in words, and safe Markdown prose. Importable from client components; imports
-// no other module.
+// repository, a work's cover in both themes, the CV's actions (the PDF's download and date, the
+// live CV), the site's own addresses, the anchors of items on its pages, the career's length in
+// years, an exploration's status and an experience's kind in words, the technology groups, mailto
+// links, Markdown as plain text, the education records in their sections (Education,
+// Certifications, Courses, Milestones), dates and periods in words, and safe Markdown prose.
+// Importable from client components; imports no other module.
+export { CoverImage } from "./components/cover-image";
 export { CvActions } from "./components/cv-actions";
 export { Footer } from "./components/footer";
 export { GitHubMark } from "./components/github-mark";

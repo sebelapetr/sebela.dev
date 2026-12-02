@@ -67,7 +67,7 @@ export function toCaseStudyPage(content: CaseStudyContent): CaseStudyPage {
             .map(({ label, url }) => ({ label, url }))
         : [],
     backHref: anchorHref({ kind: record.kind, slug: record.slug }),
-    cover: null,
+    cover: content.cover,
   };
 }
 

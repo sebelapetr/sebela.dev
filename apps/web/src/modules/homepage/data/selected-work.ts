@@ -34,7 +34,7 @@ export interface SelectedWorkItem {
   readonly linkLabel: string;
   /** The card's external `https` link, shown beside `href`; null without one. */
   readonly externalLink: { readonly label: string; readonly url: string } | null;
-  /** The external link's host, shown in the cover's browser frame; null draws no frame. */
+  /** The external link's host, shown in the cover's browser bar; null leaves the bar without one. */
   readonly frameAddress: string | null;
   readonly cover: Cover | null;
 }
