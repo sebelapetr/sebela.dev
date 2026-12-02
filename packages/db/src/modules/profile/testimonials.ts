@@ -1,9 +1,15 @@
-import { asc, eq, type SQL } from "drizzle-orm";
+import { and, asc, eq, ne, type SQL } from "drizzle-orm";
 
 import type { Database } from "../../database.js";
+import { breaksCheck, breaksUnique } from "./database-errors.js";
 import { checkMediaReferences, type MediaReference } from "./media.js";
 import { experienceOrder, type Executor, now, WriteRefused } from "./relations.js";
-import { experiences, testimonials } from "./schema.js";
+import {
+  experiences,
+  TESTIMONIAL_ONE_ON_HOMEPAGE,
+  TESTIMONIAL_TRANSLATION_NOT_ENGLISH,
+  testimonials,
+} from "./schema.js";
 import type {
   TestimonialMedia,
   TestimonialPersistence,
@@ -70,13 +76,59 @@ const authorPhoto = (fields: Partial<TestimonialMedia>): MediaReference[] => [
   { field: "authorPhotoId", id: fields.authorPhotoId, kind: "image" },
 ];
 
-/** Runs a write; a refusal rolls it back and becomes its failure. */
-async function refusable<T>(write: () => Promise<T>): Promise<T | TestimonialWriteFailure> {
+/** The slug of the testimonial selected for the homepage, other than `except`; `null` for none. */
+async function selectedSlug(db: Executor, except?: string): Promise<string | null> {
+  const [row] = await db
+    .select({ slug: testimonials.slug })
+    .from(testimonials)
+    .where(
+      and(
+        eq(testimonials.selectedForHomepage, true),
+        except === undefined ? undefined : ne(testimonials.id, except),
+      ),
+    );
+  return row?.slug ?? null;
+}
+
+/**
+ * Refuses a write that selects the testimonial `id` (or a new one) for the homepage while another
+ * is selected. A concurrent selection that passes this check is refused by the unique index.
+ */
+async function homepageFree(
+  tx: Executor,
+  selectedForHomepage: boolean | undefined,
+  id?: string,
+): Promise<void> {
+  if (selectedForHomepage !== true) return;
+  const selected = await selectedSlug(tx, id);
+  if (selected !== null) {
+    throw new WriteRefused<TestimonialWriteFailure>({
+      ok: false,
+      reason: "homepage_taken",
+      selected,
+    });
+  }
+}
+
+/**
+ * Runs a write; a refusal, a translation of an English quote or a second homepage selection rolls
+ * it back and becomes its failure.
+ */
+async function refusable<T>(
+  db: Database,
+  write: () => Promise<T>,
+): Promise<T | TestimonialWriteFailure> {
   try {
     return await write();
   } catch (error) {
     // Every refusal thrown by the testimonial writes is a `TestimonialWriteFailure`.
     if (error instanceof WriteRefused) return error.failure as TestimonialWriteFailure;
+    if (breaksCheck(error, TESTIMONIAL_TRANSLATION_NOT_ENGLISH)) {
+      return { ok: false, reason: "english_translation" };
+    }
+    if (breaksUnique(error, TESTIMONIAL_ONE_ON_HOMEPAGE)) {
+      return { ok: false, reason: "homepage_taken", selected: await selectedSlug(db) };
+    }
     throw error;
   }
 }
@@ -86,7 +138,9 @@ async function refusable<T>(write: () => Promise<T>): Promise<T | TestimonialWri
  * key without a cascade: a write locks it against a concurrent delete, and an experience with a
  * testimonial cannot be deleted. The optional author photo is an image, locked `FOR KEY SHARE`
  * while a write attaches it, so attached media cannot be deleted. Slugs are unique in the
- * database; each write runs in one transaction, so a refused move or photo changes nothing.
+ * database; each write runs in one transaction, so a refused move or photo changes nothing. The
+ * database refuses a translation of an English quote (a check) and a second testimonial selected
+ * for the homepage (a partial unique index); a write names the selected one when it refuses.
  */
 export function createTestimonialPersistence(db: Database): TestimonialPersistence {
   return {
@@ -98,9 +152,10 @@ export function createTestimonialPersistence(db: Database): TestimonialPersisten
       return record ?? null;
     },
     createTestimonial({ experience, ...fields }) {
-      return refusable(() =>
+      return refusable(db, () =>
         db.transaction(async (tx) => {
           await checkMediaReferences(tx, authorPhoto(fields));
+          await homepageFree(tx, fields.selectedForHomepage);
           const [row] = await tx
             .insert(testimonials)
             .values({ ...fields, experienceId: await experienceId(tx, experience) })
@@ -112,7 +167,7 @@ export function createTestimonialPersistence(db: Database): TestimonialPersisten
       );
     },
     updateTestimonial(slug, { experience, ...fields }) {
-      return refusable(() =>
+      return refusable(db, () =>
         db.transaction(async (tx) => {
           const [current] = await tx
             .select({ id: testimonials.id })
@@ -122,6 +177,7 @@ export function createTestimonialPersistence(db: Database): TestimonialPersisten
           if (!current) return { ok: false, reason: "not_found" } as const;
 
           await checkMediaReferences(tx, authorPhoto(fields));
+          await homepageFree(tx, fields.selectedForHomepage, current.id);
           const owner =
             experience === undefined ? {} : { experienceId: await experienceId(tx, experience) };
           await tx

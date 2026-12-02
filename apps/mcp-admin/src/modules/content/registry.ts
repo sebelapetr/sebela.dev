@@ -357,6 +357,14 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     },
     { create: TestimonialCreateSchema, update: TestimonialUpdateSchema },
     [slugOf("experience", "experience", true), media("authorPhotoId", "the author's photo")],
+    [
+      "`quote` always keeps the author's original wording in `quoteLanguage` (an ISO 639-1 code, " +
+        "default `en`); never replace it with a translation.",
+      "`translation` is an English translation of a non-English quote. Store it only once the " +
+        "author has approved it; an English quote has none.",
+      "At most one testimonial has `selectedForHomepage` true. To choose another, first set the " +
+        "current one's `selectedForHomepage` to false; a second selection is refused as a conflict.",
+    ],
   ),
   collection(
     "exploration",
