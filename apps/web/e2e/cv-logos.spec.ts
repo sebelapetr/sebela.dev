@@ -53,10 +53,13 @@ function rows(page: Page, name: string) {
   return page.getByRole("list", { name, exact: true }).locator(":scope > li");
 }
 
-/** Brings every logo into view, so the lazy ones load, and checks that none is broken. */
+/**
+ * Checks that every logo loads eagerly and completely without being scrolled into view, so a
+ * browser's print of the page never misses one below the fold.
+ */
 async function expectLogosLoaded(page: Page) {
   for (const logo of await page.locator(logoSlots).all()) {
-    await logo.scrollIntoViewIfNeeded();
+    await expect(logo).toHaveAttribute("loading", "eager");
     await expect
       .poll(() =>
         logo.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth),
