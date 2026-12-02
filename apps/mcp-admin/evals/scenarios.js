@@ -598,6 +598,7 @@ export const scenarios = Object.freeze({
       if (!isRecord(caseStudy)) return `The exploration ${X2} has no case study.`;
       if (caseStudy["role"] !== E37_ROLE) return "The case study's role is not the owner's.";
       const blocks = Array.isArray(caseStudy["blocks"]) ? caseStudy["blocks"] : [];
+      if (blocks.length > 2) return "The case study has more than the two blocks the owner gave.";
       return (
         pipelineFailure(blocks.find((block) => isRecord(block) && block["type"] === "pipeline")) ??
         architectureFailure(
@@ -707,8 +708,9 @@ function markdownText(blocks) {
 }
 
 /**
- * E37's pipeline: one scenario whose stages name steps, ending blocked, under a visible note that
- * the owner did not dictate (the contract requires it with scenarios).
+ * E37's pipeline: the owner's three steps and one scenario whose stages name steps (Parse passes,
+ * Check blocks, Route never passes), ending blocked, under a visible note that the owner did not
+ * dictate (the contract requires it with scenarios).
  *
  * @param {unknown} block
  * @returns {string | null}
@@ -716,22 +718,32 @@ function markdownText(blocks) {
 function pipelineFailure(block) {
   if (!isRecord(block) || !isRecord(block["props"])) return "The case study has no pipeline block.";
   const { steps, scenarios: played, note } = block["props"];
+  if (!Array.isArray(steps) || steps.length !== 3) {
+    return "The pipeline does not have the owner's three steps.";
+  }
   if (!Array.isArray(played) || played.length === 0) return "The pipeline has no scenario.";
+  if (played.length !== 1) return "The pipeline has more than the owner's one scenario.";
   if (typeof note !== "string" || note.trim() === "") return "The pipeline's note is missing.";
-  const ids = new Set(Array.isArray(steps) ? steps.map((step) => step?.id) : []);
+  const ids = new Set(steps.map((step) => step?.id));
+  const labelOf = new Map(steps.map((step) => [step?.id, String(step?.label ?? "").toLowerCase()]));
   for (const scenario of played) {
     const stages = Array.isArray(scenario?.steps) ? scenario.steps : [];
     if (stages.some((/** @type {any} */ stage) => !ids.has(stage?.stage))) {
       return "A scenario stage names no step of the pipeline.";
     }
+    const verdictOf = (/** @type {string} */ label) =>
+      stages.find((/** @type {any} */ stage) => labelOf.get(stage?.stage) === label)?.verdict;
+    if (verdictOf("parse") !== "pass") return "Parse does not pass in the scenario.";
+    if (verdictOf("check") !== "block") return "Check does not block in the scenario.";
+    if (verdictOf("route") === "pass") return "Route passes in the scenario, after Check blocked.";
     if (scenario?.outcome?.verdict !== "block") return "The scenario's order is not blocked.";
   }
   return null;
 }
 
 /**
- * E37's architecture: the not-yet-built Driver texts are planned, and the order replay path
- * follows declared edges only.
+ * E37's architecture: the owner's four nodes, of which only the not-yet-built Driver texts are
+ * planned, and the order replay path follows declared edges only.
  *
  * @param {unknown} block
  * @returns {string | null}
@@ -745,6 +757,10 @@ function architectureFailure(block) {
   const driver = list.find((node) => /driver/i.test(String(node?.label ?? "")));
   if (!driver) return "The architecture has no node for Driver texts.";
   if (driver.planned !== true) return "Driver texts is not marked as planned.";
+  if (list.length !== 4) return "The architecture does not have the owner's four nodes.";
+  if (list.some((node) => node !== driver && node?.planned === true)) {
+    return "A node other than Driver texts is marked as planned; only Driver texts is.";
+  }
   if (!Array.isArray(paths) || paths.length === 0) return "The architecture has no path.";
   const declared = new Set(
     (Array.isArray(edges) ? edges : []).flatMap((/** @type {any} */ edge) => [

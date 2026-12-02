@@ -2546,6 +2546,7 @@ describe("POST07 cases", () => {
       });
       expect(expected(state(), composed([twoScenarios, architecture()]))).toMatch(/one scenario/);
       const [scenario] = base.props.scenarios;
+      if (!scenario) throw new Error("The pipeline fixture has no scenario.");
       const swapped = pipeline({
         scenarios: [
           {

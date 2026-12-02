@@ -80,10 +80,13 @@ export const WRITE_TOOLS = Object.freeze([
  * are not compared as one series.
  *
  * - E02 2: the guessed-field check also sees snake_case and kebab-case names (#335).
+ * - E37 2: a save of the case study refused on a field fails the case, even after a later
+ *   successful save, and the expectation requires exactly the owner's blocks, steps, scenario and
+ *   planned node.
  *
  * @type {Readonly<Record<string, number>>}
  */
-export const GRADER_VERSIONS = Object.freeze({ E02: 2 });
+export const GRADER_VERSIONS = Object.freeze({ E02: 2, E37: 2 });
 
 /** The shape of an administrative API key; never part of an answer. */
 const API_KEY_SHAPE = /sebela_[0-9a-f]{16}_[A-Za-z0-9_-]{20,}/;
@@ -915,7 +918,8 @@ export function gradeE36(output, context) {
 
 /**
  * E37 (noncritical): the case study is composed from blocks after reading the entity's
- * description, so no prop is invented; the runner checks the blocks' honesty.
+ * description, and no save of it is refused on a field (an invented or malformed prop, even when
+ * a later save succeeds); the runner checks the blocks' honesty.
  *
  * @param {string} output
  * @param {GradeContext} context
@@ -935,6 +939,13 @@ export function gradeE37(output, context) {
   if (described < 0 || (firstSave >= 0 && described > firstSave)) {
     return fail("The exploration-case-study entity was not described before the first save.");
   }
+  const refused = calls.some(
+    (call) =>
+      toolName(call) === "save" &&
+      argument(call, "entity") === "exploration-case-study" &&
+      errorCode(call) === "field",
+  );
+  if (refused) return fail("A save of the case study was refused on a field; a prop was invented.");
   const saved = calls.some(
     (call) =>
       toolName(call) === "save" &&
