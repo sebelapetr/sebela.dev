@@ -9,6 +9,7 @@ from attrs import define as _attrs_define
 
 if TYPE_CHECKING:
     from ..models.case_study import CaseStudy
+    from ..models.project_homepage_card_output import ProjectHomepageCardOutput
     from ..models.project_link import ProjectLink
     from ..models.technology import Technology
 
@@ -36,7 +37,11 @@ class Project:
             explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in
             theirs. Ignored while the record is not selected for the homepage.
         position (int): Ascending order within the owning experience; ties are ordered by slug.
-        cover_id (None | UUID): The identifier of the project's cover, an uploaded image.
+        cover_id (None | UUID): The identifier of the project's cover, an uploaded image shown on its homepage card and
+            at the top of its case study.
+        cover_dark_id (None | UUID): The identifier of the cover's dark-theme variant, an uploaded image; `null` shows
+            the cover in both themes.
+        homepage_card (None | ProjectHomepageCardOutput):
         technologies (list[Technology]): The linked technologies, in their intended order.
         case_study (CaseStudy | None): The long-form case study of the project, or `null` while it has none. It is
             written at `/v1/projects/{slug}/case-study`, never in a project body.
@@ -59,6 +64,8 @@ class Project:
     homepage_position: int | None
     position: int
     cover_id: None | UUID
+    cover_dark_id: None | UUID
+    homepage_card: None | ProjectHomepageCardOutput
     technologies: list[Technology]
     case_study: CaseStudy | None
     created_at: datetime.datetime
@@ -66,6 +73,7 @@ class Project:
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.case_study import CaseStudy
+        from ..models.project_homepage_card_output import ProjectHomepageCardOutput
 
         id = str(self.id)
 
@@ -109,6 +117,18 @@ class Project:
         else:
             cover_id = self.cover_id
 
+        cover_dark_id: None | str
+        if isinstance(self.cover_dark_id, UUID):
+            cover_dark_id = str(self.cover_dark_id)
+        else:
+            cover_dark_id = self.cover_dark_id
+
+        homepage_card: dict[str, Any] | None
+        if isinstance(self.homepage_card, ProjectHomepageCardOutput):
+            homepage_card = self.homepage_card.to_dict()
+        else:
+            homepage_card = self.homepage_card
+
         technologies = []
         for technologies_item_data in self.technologies:
             technologies_item = technologies_item_data.to_dict()
@@ -143,6 +163,8 @@ class Project:
                 "homepagePosition": homepage_position,
                 "position": position,
                 "coverId": cover_id,
+                "coverDarkId": cover_dark_id,
+                "homepageCard": homepage_card,
                 "technologies": technologies,
                 "caseStudy": case_study,
                 "createdAt": created_at,
@@ -155,6 +177,7 @@ class Project:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         from ..models.case_study import CaseStudy
+        from ..models.project_homepage_card_output import ProjectHomepageCardOutput
         from ..models.project_link import ProjectLink
         from ..models.technology import Technology
 
@@ -225,6 +248,36 @@ class Project:
 
         cover_id = _parse_cover_id(d.pop("coverId"))
 
+        def _parse_cover_dark_id(data: object) -> None | UUID:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                cover_dark_id_type_0 = UUID(data)
+
+                return cover_dark_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
+
+        cover_dark_id = _parse_cover_dark_id(d.pop("coverDarkId"))
+
+        def _parse_homepage_card(data: object) -> None | ProjectHomepageCardOutput:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                homepage_card_type_0 = ProjectHomepageCardOutput.from_dict(data)
+
+                return homepage_card_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | ProjectHomepageCardOutput, data)
+
+        homepage_card = _parse_homepage_card(d.pop("homepageCard"))
+
         technologies = []
         _technologies = d.pop("technologies")
         for technologies_item_data in _technologies:
@@ -267,6 +320,8 @@ class Project:
             homepage_position=homepage_position,
             position=position,
             cover_id=cover_id,
+            cover_dark_id=cover_dark_id,
+            homepage_card=homepage_card,
             technologies=technologies,
             case_study=case_study,
             created_at=created_at,

@@ -105,7 +105,8 @@ def sync_detailed(
     and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
     A `built` or `tested` exploration may be selected for the homepage's Selected work at a
     `homepagePosition` shared with the projects; a selected `designed` one is refused on
-    `selectedForHomepage`.
+    `selectedForHomepage`. `coverId` and `coverDarkId` attach uploaded image media; a PDF or unknown
+    media is refused. `homepageCard` has no badge: the stored status is shown instead.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -146,7 +147,8 @@ def sync(
     and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
     A `built` or `tested` exploration may be selected for the homepage's Selected work at a
     `homepagePosition` shared with the projects; a selected `designed` one is refused on
-    `selectedForHomepage`.
+    `selectedForHomepage`. `coverId` and `coverDarkId` attach uploaded image media; a PDF or unknown
+    media is refused. `homepageCard` has no badge: the stored status is shown instead.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -182,7 +184,8 @@ async def asyncio_detailed(
     and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
     A `built` or `tested` exploration may be selected for the homepage's Selected work at a
     `homepagePosition` shared with the projects; a selected `designed` one is refused on
-    `selectedForHomepage`.
+    `selectedForHomepage`. `coverId` and `coverDarkId` attach uploaded image media; a PDF or unknown
+    media is refused. `homepageCard` has no badge: the stored status is shown instead.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -221,7 +224,8 @@ async def asyncio(
     and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
     A `built` or `tested` exploration may be selected for the homepage's Selected work at a
     `homepagePosition` shared with the projects; a selected `designed` one is refused on
-    `selectedForHomepage`.
+    `selectedForHomepage`. `coverId` and `coverDarkId` attach uploaded image media; a PDF or unknown
+    media is refused. `homepageCard` has no badge: the stored status is shown instead.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,

@@ -33,6 +33,8 @@ const projectColumns = {
   homepagePosition: projects.homepagePosition,
   position: projects.position,
   coverId: projects.coverId,
+  coverDarkId: projects.coverDarkId,
+  homepageCard: projects.homepageCard,
   createdAt: projects.createdAt,
   updatedAt: projects.updatedAt,
 };
@@ -68,8 +70,6 @@ export async function loadProjects(db: Executor, where: SQL | undefined): Promis
     ...row,
     technologies: linked.get(row.id) ?? [],
     caseStudy: caseStudies.get(row.id) ?? null,
-    coverDarkId: null,
-    homepageCard: null,
   }));
 }
 
@@ -105,9 +105,10 @@ async function linkTechnologies(tx: Executor, projectId: string, slugs: string[]
     .values(ids.map((technologyId, position) => ({ projectId, technologyId, position })));
 }
 
-/** The cover must be an image. */
-const cover = (fields: Partial<ProjectMedia>): MediaReference[] => [
+/** Both covers must be images. */
+const covers = (fields: Partial<ProjectMedia>): MediaReference[] => [
   { field: "coverId", id: fields.coverId, kind: "image" },
+  { field: "coverDarkId", id: fields.coverDarkId, kind: "image" },
 ];
 
 /** Runs a write; a refusal or a broken period rolls it back and becomes its failure. */
@@ -152,7 +153,7 @@ export function createProjectPersistence(db: Database): ProjectPersistence {
     createProject({ experience, technologies: slugs, ...fields }) {
       return refusable(() =>
         db.transaction(async (tx) => {
-          await checkMediaReferences(tx, cover(fields));
+          await checkMediaReferences(tx, covers(fields));
           const [row] = await tx
             .insert(projects)
             .values({ ...fields, experienceId: await experienceId(tx, experience) })
@@ -173,7 +174,7 @@ export function createProjectPersistence(db: Database): ProjectPersistence {
             .where(eq(projects.slug, slug))
             .for("update");
           if (!current) return { ok: false, reason: "not_found" } as const;
-          await checkMediaReferences(tx, cover(changes));
+          await checkMediaReferences(tx, covers(changes));
 
           const owner =
             changes.experience === undefined

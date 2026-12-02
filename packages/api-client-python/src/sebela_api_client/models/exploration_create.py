@@ -2,12 +2,17 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 
 from ..models.exploration_create_status import ExplorationCreateStatus
 from ..types import UNSET, Unset
+
+if TYPE_CHECKING:
+    from ..models.exploration_homepage_card import ExplorationHomepageCard
+
 
 T = TypeVar("T", bound="ExplorationCreate")
 
@@ -32,6 +37,11 @@ class ExplorationCreate:
         homepage_position (int | None | Unset): Ascending place in the homepage's Selected work, shared by projects and
             explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in
             theirs. Ignored while the record is not selected for the homepage.
+        cover_id (None | Unset | UUID): The identifier of the exploration's cover, an uploaded image shown on its
+            homepage card and at the top of its case study.
+        cover_dark_id (None | Unset | UUID): The identifier of the cover's dark-theme variant, an uploaded image; `null`
+            shows the cover in both themes.
+        homepage_card (ExplorationHomepageCard | None | Unset):
         technologies (list[str] | Unset): Slugs of existing technologies, each once, in their intended order. On an
             update the list replaces every link; an omitted list leaves the links unchanged.
         topics (list[str] | Unset): Slugs of existing topics, each once, in their intended order. On an update the list
@@ -48,10 +58,15 @@ class ExplorationCreate:
     ended_on: datetime.date | None | Unset = UNSET
     selected_for_homepage: bool | Unset = False
     homepage_position: int | None | Unset = UNSET
+    cover_id: None | Unset | UUID = UNSET
+    cover_dark_id: None | Unset | UUID = UNSET
+    homepage_card: ExplorationHomepageCard | None | Unset = UNSET
     technologies: list[str] | Unset = UNSET
     topics: list[str] | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.exploration_homepage_card import ExplorationHomepageCard
+
         slug = self.slug
 
         name = self.name
@@ -84,6 +99,30 @@ class ExplorationCreate:
         else:
             homepage_position = self.homepage_position
 
+        cover_id: None | str | Unset
+        if isinstance(self.cover_id, Unset):
+            cover_id = UNSET
+        elif isinstance(self.cover_id, UUID):
+            cover_id = str(self.cover_id)
+        else:
+            cover_id = self.cover_id
+
+        cover_dark_id: None | str | Unset
+        if isinstance(self.cover_dark_id, Unset):
+            cover_dark_id = UNSET
+        elif isinstance(self.cover_dark_id, UUID):
+            cover_dark_id = str(self.cover_dark_id)
+        else:
+            cover_dark_id = self.cover_dark_id
+
+        homepage_card: dict[str, Any] | None | Unset
+        if isinstance(self.homepage_card, Unset):
+            homepage_card = UNSET
+        elif isinstance(self.homepage_card, ExplorationHomepageCard):
+            homepage_card = self.homepage_card.to_dict()
+        else:
+            homepage_card = self.homepage_card
+
         technologies: list[str] | Unset = UNSET
         if not isinstance(self.technologies, Unset):
             technologies = self.technologies
@@ -112,6 +151,12 @@ class ExplorationCreate:
             field_dict["selectedForHomepage"] = selected_for_homepage
         if homepage_position is not UNSET:
             field_dict["homepagePosition"] = homepage_position
+        if cover_id is not UNSET:
+            field_dict["coverId"] = cover_id
+        if cover_dark_id is not UNSET:
+            field_dict["coverDarkId"] = cover_dark_id
+        if homepage_card is not UNSET:
+            field_dict["homepageCard"] = homepage_card
         if technologies is not UNSET:
             field_dict["technologies"] = technologies
         if topics is not UNSET:
@@ -121,6 +166,8 @@ class ExplorationCreate:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.exploration_homepage_card import ExplorationHomepageCard
+
         d = dict(src_dict)
         slug = d.pop("slug")
 
@@ -164,6 +211,59 @@ class ExplorationCreate:
 
         homepage_position = _parse_homepage_position(d.pop("homepagePosition", UNSET))
 
+        def _parse_cover_id(data: object) -> None | Unset | UUID:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                cover_id_type_0 = UUID(data)
+
+                return cover_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Unset | UUID, data)
+
+        cover_id = _parse_cover_id(d.pop("coverId", UNSET))
+
+        def _parse_cover_dark_id(data: object) -> None | Unset | UUID:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                cover_dark_id_type_0 = UUID(data)
+
+                return cover_dark_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Unset | UUID, data)
+
+        cover_dark_id = _parse_cover_dark_id(d.pop("coverDarkId", UNSET))
+
+        def _parse_homepage_card(
+            data: object,
+        ) -> ExplorationHomepageCard | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                homepage_card_type_0 = ExplorationHomepageCard.from_dict(data)
+
+                return homepage_card_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(ExplorationHomepageCard | None | Unset, data)
+
+        homepage_card = _parse_homepage_card(d.pop("homepageCard", UNSET))
+
         technologies = cast(list[str], d.pop("technologies", UNSET))
 
         topics = cast(list[str], d.pop("topics", UNSET))
@@ -179,6 +279,9 @@ class ExplorationCreate:
             ended_on=ended_on,
             selected_for_homepage=selected_for_homepage,
             homepage_position=homepage_position,
+            cover_id=cover_id,
+            cover_dark_id=cover_dark_id,
+            homepage_card=homepage_card,
             technologies=technologies,
             topics=topics,
         )

@@ -11,6 +11,7 @@ from ..models.exploration_status import ExplorationStatus
 
 if TYPE_CHECKING:
     from ..models.exploration_case_study import ExplorationCaseStudy
+    from ..models.exploration_homepage_card_output import ExplorationHomepageCardOutput
     from ..models.technology import Technology
     from ..models.topic import Topic
 
@@ -38,6 +39,11 @@ class Exploration:
         homepage_position (int | None): Ascending place in the homepage's Selected work, shared by projects and
             explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in
             theirs. Ignored while the record is not selected for the homepage.
+        cover_id (None | UUID): The identifier of the exploration's cover, an uploaded image shown on its homepage card
+            and at the top of its case study.
+        cover_dark_id (None | UUID): The identifier of the cover's dark-theme variant, an uploaded image; `null` shows
+            the cover in both themes.
+        homepage_card (ExplorationHomepageCardOutput | None):
         technologies (list[Technology]): The linked technologies, in their intended order.
         topics (list[Topic]): The linked topics, in their intended order.
         case_study (ExplorationCaseStudy | None): The long-form case study of the exploration, or `null` while it has
@@ -57,6 +63,9 @@ class Exploration:
     position: int
     selected_for_homepage: bool
     homepage_position: int | None
+    cover_id: None | UUID
+    cover_dark_id: None | UUID
+    homepage_card: ExplorationHomepageCardOutput | None
     technologies: list[Technology]
     topics: list[Topic]
     case_study: ExplorationCaseStudy | None
@@ -65,6 +74,9 @@ class Exploration:
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.exploration_case_study import ExplorationCaseStudy
+        from ..models.exploration_homepage_card_output import (
+            ExplorationHomepageCardOutput,
+        )
 
         id = str(self.id)
 
@@ -92,6 +104,24 @@ class Exploration:
 
         homepage_position: int | None
         homepage_position = self.homepage_position
+
+        cover_id: None | str
+        if isinstance(self.cover_id, UUID):
+            cover_id = str(self.cover_id)
+        else:
+            cover_id = self.cover_id
+
+        cover_dark_id: None | str
+        if isinstance(self.cover_dark_id, UUID):
+            cover_dark_id = str(self.cover_dark_id)
+        else:
+            cover_dark_id = self.cover_dark_id
+
+        homepage_card: dict[str, Any] | None
+        if isinstance(self.homepage_card, ExplorationHomepageCardOutput):
+            homepage_card = self.homepage_card.to_dict()
+        else:
+            homepage_card = self.homepage_card
 
         technologies = []
         for technologies_item_data in self.technologies:
@@ -128,6 +158,9 @@ class Exploration:
                 "position": position,
                 "selectedForHomepage": selected_for_homepage,
                 "homepagePosition": homepage_position,
+                "coverId": cover_id,
+                "coverDarkId": cover_dark_id,
+                "homepageCard": homepage_card,
                 "technologies": technologies,
                 "topics": topics,
                 "caseStudy": case_study,
@@ -141,6 +174,9 @@ class Exploration:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         from ..models.exploration_case_study import ExplorationCaseStudy
+        from ..models.exploration_homepage_card_output import (
+            ExplorationHomepageCardOutput,
+        )
         from ..models.technology import Technology
         from ..models.topic import Topic
 
@@ -184,6 +220,51 @@ class Exploration:
             return cast(int | None, data)
 
         homepage_position = _parse_homepage_position(d.pop("homepagePosition"))
+
+        def _parse_cover_id(data: object) -> None | UUID:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                cover_id_type_0 = UUID(data)
+
+                return cover_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
+
+        cover_id = _parse_cover_id(d.pop("coverId"))
+
+        def _parse_cover_dark_id(data: object) -> None | UUID:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                cover_dark_id_type_0 = UUID(data)
+
+                return cover_dark_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
+
+        cover_dark_id = _parse_cover_dark_id(d.pop("coverDarkId"))
+
+        def _parse_homepage_card(data: object) -> ExplorationHomepageCardOutput | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                homepage_card_type_0 = ExplorationHomepageCardOutput.from_dict(data)
+
+                return homepage_card_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(ExplorationHomepageCardOutput | None, data)
+
+        homepage_card = _parse_homepage_card(d.pop("homepageCard"))
 
         technologies = []
         _technologies = d.pop("technologies")
@@ -230,6 +311,9 @@ class Exploration:
             position=position,
             selected_for_homepage=selected_for_homepage,
             homepage_position=homepage_position,
+            cover_id=cover_id,
+            cover_dark_id=cover_dark_id,
+            homepage_card=homepage_card,
             technologies=technologies,
             topics=topics,
             case_study=case_study,

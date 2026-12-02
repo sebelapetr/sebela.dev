@@ -301,7 +301,7 @@ export interface paths {
         put?: never;
         /**
          * Create a project
-         * @description Stores the project in its experience together with its technology links, or nothing. The experience and the technologies are slugs of existing records; the slug is unique and stable across all experiences, a taken slug is a conflict. `coverId` attaches uploaded image media; a PDF or unknown media is refused.
+         * @description Stores the project in its experience together with its technology links, or nothing. The experience and the technologies are slugs of existing records; the slug is unique and stable across all experiences, a taken slug is a conflict. `coverId` and its dark-theme variant `coverDarkId` attach uploaded image media; a PDF or unknown media is refused. `homepageCard` is stored whole and may carry a `badge`.
          */
         post: operations["createProject"];
         delete?: never;
@@ -330,7 +330,7 @@ export interface paths {
         head?: never;
         /**
          * Update a project
-         * @description Changes only the fields sent, together or not at all; the slug cannot change. A sent `experience` moves the project to that existing experience, which then is its only owner. A sent `technologies` list replaces every link in its order; an omitted one keeps them. The period is checked against the stored start or end.
+         * @description Changes only the fields sent, together or not at all; the slug cannot change. A sent `experience` moves the project to that existing experience, which then is its only owner. A sent `technologies` list replaces every link in its order; an omitted one keeps them. The period is checked against the stored start or end. A sent `homepageCard` replaces the stored card and `null` removes it; a sent cover is checked like on create.
          */
         patch: operations["updateProject"];
         trace?: never;
@@ -431,7 +431,7 @@ export interface paths {
         put?: never;
         /**
          * Create an exploration
-         * @description Stores the exploration and its technology and topic links together or not at all. The technologies and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict. A `built` or `tested` exploration may be selected for the homepage's Selected work at a `homepagePosition` shared with the projects; a selected `designed` one is refused on `selectedForHomepage`.
+         * @description Stores the exploration and its technology and topic links together or not at all. The technologies and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict. A `built` or `tested` exploration may be selected for the homepage's Selected work at a `homepagePosition` shared with the projects; a selected `designed` one is refused on `selectedForHomepage`. `coverId` and `coverDarkId` attach uploaded image media; a PDF or unknown media is refused. `homepageCard` has no badge: the stored status is shown instead.
          */
         post: operations["createExploration"];
         delete?: never;
@@ -460,7 +460,7 @@ export interface paths {
         head?: never;
         /**
          * Update an exploration
-         * @description Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`, `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The period is checked against the stored start or end, and the homepage selection against the stored status: a write that would leave a `designed` exploration selected is refused on `selectedForHomepage`, never unselected silently.
+         * @description Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`, `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The period is checked against the stored start or end, and the homepage selection against the stored status: a write that would leave a `designed` exploration selected is refused on `selectedForHomepage`, never unselected silently. A sent `homepageCard` replaces the stored card and `null` removes it; a sent cover is checked like on create.
          */
         patch: operations["updateExploration"];
         trace?: never;
@@ -1914,10 +1914,17 @@ export interface components {
             /** @description Ascending order within the owning experience; ties are ordered by slug. */
             position: number;
             /**
-             * @description The identifier of the project's cover, an uploaded image.
+             * @description The identifier of the project's cover, an uploaded image shown on its homepage card and at the top of its case study.
              * @default null
              */
             coverId?: string | null;
+            /**
+             * @description The identifier of the cover's dark-theme variant, an uploaded image; `null` shows the cover in both themes.
+             * @default null
+             */
+            coverDarkId?: string | null;
+            /** @default null */
+            homepageCard?: components["schemas"]["ProjectHomepageCard"] | null;
             /** @description The slug of the existing experience the project belongs to. On an update it moves the project to that experience. */
             experience: string;
             /**
@@ -1930,6 +1937,45 @@ export interface components {
             /** @description What the link leads to, for example `Repository`. */
             label: string;
             /** Format: uri */
+            url: string;
+        };
+        /** @description How the project shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of the summary and the topics. */
+        ProjectHomepageCard: {
+            /** @description A short category shown above the name, for example `Applied AI · Open Source`. */
+            category: string;
+            /** @description One or two plain-text sentences under the name; no Markdown. */
+            teaser: string;
+            /** @description One to five plain labels shown as chips, in their intended order. They are not topics. */
+            tags: string[];
+            /**
+             * @description Up to three label–value facts; omitted means none.
+             * @default []
+             */
+            facts?: components["schemas"]["HomepageCardFact"][];
+            /**
+             * @description An external link shown beside the case-study link, `https` only; omitted or `null` means none.
+             * @default null
+             */
+            link?: components["schemas"]["HomepageCardLink"] | null;
+            /**
+             * @description A short claim shown under the name before the period, for example `In production`. Only a project carries one, and it must be true of the project.
+             * @default null
+             */
+            badge?: string | null;
+        };
+        HomepageCardFact: {
+            /** @description What the fact is about, for example `Framework`. */
+            label: string;
+            /** @description The fact itself, for example `LangGraph`. */
+            value: string;
+        };
+        HomepageCardLink: {
+            /** @description The link text, for example `Visit example.com`. */
+            label: string;
+            /**
+             * Format: uri
+             * @description An absolute `https` address.
+             */
             url: string;
         };
         ProjectUpdate: {
@@ -1957,8 +2003,11 @@ export interface components {
             homepagePosition?: number | null;
             /** @description Ascending order within the owning experience; ties are ordered by slug. */
             position?: number;
-            /** @description The identifier of the project's cover, an uploaded image. */
+            /** @description The identifier of the project's cover, an uploaded image shown on its homepage card and at the top of its case study. */
             coverId?: string | null;
+            /** @description The identifier of the cover's dark-theme variant, an uploaded image; `null` shows the cover in both themes. */
+            coverDarkId?: string | null;
+            homepageCard?: components["schemas"]["ProjectHomepageCard"] | null;
             /** @description The slug of the existing experience the project belongs to. On an update it moves the project to that experience. */
             experience?: string;
             /** @description Slugs of existing technologies, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged. */
@@ -2423,6 +2472,18 @@ export interface components {
              */
             homepagePosition?: number | null;
             /**
+             * @description The identifier of the exploration's cover, an uploaded image shown on its homepage card and at the top of its case study.
+             * @default null
+             */
+            coverId?: string | null;
+            /**
+             * @description The identifier of the cover's dark-theme variant, an uploaded image; `null` shows the cover in both themes.
+             * @default null
+             */
+            coverDarkId?: string | null;
+            /** @default null */
+            homepageCard?: components["schemas"]["ExplorationHomepageCard"] | null;
+            /**
              * @description Slugs of existing technologies, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged.
              * @default []
              */
@@ -2432,6 +2493,25 @@ export interface components {
              * @default []
              */
             topics?: string[];
+        };
+        /** @description How the exploration shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of the summary and the topics. It has no badge: the stored status is shown instead and is never upgraded. */
+        ExplorationHomepageCard: {
+            /** @description A short category shown above the name, for example `Applied AI · Open Source`. */
+            category: string;
+            /** @description One or two plain-text sentences under the name; no Markdown. */
+            teaser: string;
+            /** @description One to five plain labels shown as chips, in their intended order. They are not topics. */
+            tags: string[];
+            /**
+             * @description Up to three label–value facts; omitted means none.
+             * @default []
+             */
+            facts?: components["schemas"]["HomepageCardFact"][];
+            /**
+             * @description An external link shown beside the case-study link, `https` only; omitted or `null` means none.
+             * @default null
+             */
+            link?: components["schemas"]["HomepageCardLink"] | null;
         };
         ExplorationUpdate: {
             name?: string;
@@ -2457,6 +2537,11 @@ export interface components {
             selectedForHomepage?: boolean;
             /** @description Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage. */
             homepagePosition?: number | null;
+            /** @description The identifier of the exploration's cover, an uploaded image shown on its homepage card and at the top of its case study. */
+            coverId?: string | null;
+            /** @description The identifier of the cover's dark-theme variant, an uploaded image; `null` shows the cover in both themes. */
+            coverDarkId?: string | null;
+            homepageCard?: components["schemas"]["ExplorationHomepageCard"] | null;
             /** @description Slugs of existing technologies, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged. */
             technologies?: string[];
             /** @description Slugs of existing topics, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged. */
@@ -3411,8 +3496,11 @@ export interface components {
             homepagePosition: number | null;
             /** @description Ascending order within the owning experience; ties are ordered by slug. */
             position: number;
-            /** @description The identifier of the project's cover, an uploaded image. */
+            /** @description The identifier of the project's cover, an uploaded image shown on its homepage card and at the top of its case study. */
             coverId: string | null;
+            /** @description The identifier of the cover's dark-theme variant, an uploaded image; `null` shows the cover in both themes. */
+            coverDarkId: string | null;
+            homepageCard: components["schemas"]["ProjectHomepageCardOutput"] | null;
             /** @description The linked technologies, in their intended order. */
             technologies: components["schemas"]["Technology"][];
             /** @description The long-form case study of the project, or `null` while it has none. It is written at `/v1/projects/{slug}/case-study`, never in a project body. */
@@ -3492,6 +3580,11 @@ export interface components {
             selectedForHomepage: boolean;
             /** @description Ascending place in the homepage's Selected work, shared by projects and explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in theirs. Ignored while the record is not selected for the homepage. */
             homepagePosition: number | null;
+            /** @description The identifier of the exploration's cover, an uploaded image shown on its homepage card and at the top of its case study. */
+            coverId: string | null;
+            /** @description The identifier of the cover's dark-theme variant, an uploaded image; `null` shows the cover in both themes. */
+            coverDarkId: string | null;
+            homepageCard: components["schemas"]["ExplorationHomepageCardOutput"] | null;
             /** @description The linked technologies, in their intended order. */
             technologies: components["schemas"]["Technology"][];
             /** @description The linked topics, in their intended order. */
@@ -4615,6 +4708,30 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        /** @description How the project shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of the summary and the topics. */
+        ProjectHomepageCardOutput: {
+            /** @description A short category shown above the name, for example `Applied AI · Open Source`. */
+            category: string;
+            /** @description One or two plain-text sentences under the name; no Markdown. */
+            teaser: string;
+            /** @description One to five plain labels shown as chips, in their intended order. They are not topics. */
+            tags: string[];
+            /**
+             * @description Up to three label–value facts; omitted means none.
+             * @default []
+             */
+            facts: components["schemas"]["HomepageCardFact"][];
+            /**
+             * @description An external link shown beside the case-study link, `https` only; omitted or `null` means none.
+             * @default null
+             */
+            link: components["schemas"]["HomepageCardLink"] | null;
+            /**
+             * @description A short claim shown under the name before the period, for example `In production`. Only a project carries one, and it must be true of the project.
+             * @default null
+             */
+            badge: string | null;
+        };
         ContentBlockOutput: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlockOutput"] | components["schemas"]["DiagramBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"] | components["schemas"]["MetricsBlock"] | components["schemas"]["ComparisonBlock"] | components["schemas"]["PipelineBlock"] | components["schemas"]["ArchitectureBlock"] | components["schemas"]["ChartBlock"];
         /** @description An uploaded image with alt text and a caption. */
         FigureBlockOutput: {
@@ -4646,6 +4763,25 @@ export interface components {
             alt: string;
             /** @description The visible caption under the image. */
             caption: string;
+        };
+        /** @description How the exploration shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of the summary and the topics. It has no badge: the stored status is shown instead and is never upgraded. */
+        ExplorationHomepageCardOutput: {
+            /** @description A short category shown above the name, for example `Applied AI · Open Source`. */
+            category: string;
+            /** @description One or two plain-text sentences under the name; no Markdown. */
+            teaser: string;
+            /** @description One to five plain labels shown as chips, in their intended order. They are not topics. */
+            tags: string[];
+            /**
+             * @description Up to three label–value facts; omitted means none.
+             * @default []
+             */
+            facts: components["schemas"]["HomepageCardFact"][];
+            /**
+             * @description An external link shown beside the case-study link, `https` only; omitted or `null` means none.
+             * @default null
+             */
+            link: components["schemas"]["HomepageCardLink"] | null;
         };
         ChatBlockOutput: {
             /** @constant */

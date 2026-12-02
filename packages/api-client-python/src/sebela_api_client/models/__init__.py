@@ -145,6 +145,8 @@ from .exploration import Exploration
 from .exploration_case_study import ExplorationCaseStudy
 from .exploration_create import ExplorationCreate
 from .exploration_create_status import ExplorationCreateStatus
+from .exploration_homepage_card import ExplorationHomepageCard
+from .exploration_homepage_card_output import ExplorationHomepageCardOutput
 from .exploration_status import ExplorationStatus
 from .exploration_update import ExplorationUpdate
 from .exploration_update_status import ExplorationUpdateStatus
@@ -153,6 +155,8 @@ from .figure_block_output import FigureBlockOutput
 from .figure_block_props import FigureBlockProps
 from .figure_block_props_output import FigureBlockPropsOutput
 from .health import Health
+from .homepage_card_fact import HomepageCardFact
+from .homepage_card_link import HomepageCardLink
 from .learning_time_area import LearningTimeArea
 from .learning_time_day import LearningTimeDay
 from .learning_time_event import LearningTimeEvent
@@ -198,6 +202,8 @@ from .portfolio_passage_provenance_content_kind import (
 )
 from .project import Project
 from .project_create import ProjectCreate
+from .project_homepage_card import ProjectHomepageCard
+from .project_homepage_card_output import ProjectHomepageCardOutput
 from .project_link import ProjectLink
 from .project_update import ProjectUpdate
 from .readiness import Readiness
@@ -439,6 +445,8 @@ __all__ = (
     "ExplorationCaseStudy",
     "ExplorationCreate",
     "ExplorationCreateStatus",
+    "ExplorationHomepageCard",
+    "ExplorationHomepageCardOutput",
     "ExplorationStatus",
     "ExplorationUpdate",
     "ExplorationUpdateStatus",
@@ -447,6 +455,8 @@ __all__ = (
     "FigureBlockProps",
     "FigureBlockPropsOutput",
     "Health",
+    "HomepageCardFact",
+    "HomepageCardLink",
     "LearningTimeArea",
     "LearningTimeDay",
     "LearningTimeEvent",
@@ -490,6 +500,8 @@ __all__ = (
     "PortfolioPassageProvenanceContentKind",
     "Project",
     "ProjectCreate",
+    "ProjectHomepageCard",
+    "ProjectHomepageCardOutput",
     "ProjectLink",
     "ProjectUpdate",
     "Readiness",

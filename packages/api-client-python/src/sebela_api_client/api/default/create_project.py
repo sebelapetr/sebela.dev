@@ -103,8 +103,9 @@ def sync_detailed(
 
      Stores the project in its experience together with its technology links, or nothing. The experience
     and the technologies are slugs of existing records; the slug is unique and stable across all
-    experiences, a taken slug is a conflict. `coverId` attaches uploaded image media; a PDF or unknown
-    media is refused.
+    experiences, a taken slug is a conflict. `coverId` and its dark-theme variant `coverDarkId` attach
+    uploaded image media; a PDF or unknown media is refused. `homepageCard` is stored whole and may
+    carry a `badge`.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -143,8 +144,9 @@ def sync(
 
      Stores the project in its experience together with its technology links, or nothing. The experience
     and the technologies are slugs of existing records; the slug is unique and stable across all
-    experiences, a taken slug is a conflict. `coverId` attaches uploaded image media; a PDF or unknown
-    media is refused.
+    experiences, a taken slug is a conflict. `coverId` and its dark-theme variant `coverDarkId` attach
+    uploaded image media; a PDF or unknown media is refused. `homepageCard` is stored whole and may
+    carry a `badge`.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -178,8 +180,9 @@ async def asyncio_detailed(
 
      Stores the project in its experience together with its technology links, or nothing. The experience
     and the technologies are slugs of existing records; the slug is unique and stable across all
-    experiences, a taken slug is a conflict. `coverId` attaches uploaded image media; a PDF or unknown
-    media is refused.
+    experiences, a taken slug is a conflict. `coverId` and its dark-theme variant `coverDarkId` attach
+    uploaded image media; a PDF or unknown media is refused. `homepageCard` is stored whole and may
+    carry a `badge`.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -216,8 +219,9 @@ async def asyncio(
 
      Stores the project in its experience together with its technology links, or nothing. The experience
     and the technologies are slugs of existing records; the slug is unique and stable across all
-    experiences, a taken slug is a conflict. `coverId` attaches uploaded image media; a PDF or unknown
-    media is refused.
+    experiences, a taken slug is a conflict. `coverId` and its dark-theme variant `coverDarkId` attach
+    uploaded image media; a PDF or unknown media is refused. `homepageCard` is stored whole and may
+    carry a `badge`.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
