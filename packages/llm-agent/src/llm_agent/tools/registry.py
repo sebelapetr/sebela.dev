@@ -262,13 +262,14 @@ _DETAIL_READS: Final = ("get_project", "get_exploration")
 #: The canonical site page of the profile and contact sources.
 CANONICAL_HREF: Final[dict[SourceKind, str]] = {"profile": "/", "contact": "/#contact"}
 #: The canonical site page of a record of each kind (`apps/web` routes and anchors); `{area}` is a
-#: module's area slug, `{year}` an event's start year and a diary day's slug is its date.
+#: module's area slug, `{year}` an event's start year, `{section}` an education record's section
+#: (`EDUCATION_SECTION`) and a diary day's slug is its date.
 RECORD_HREF: Final[dict[SourceKind, str]] = {
     "experience": "/experience#experience-{slug}",
     "project": "/experience#project-{slug}",
     "exploration": "/experience#exploration-{slug}",
     "service": "/services#service-{slug}",
-    "education": "/experience#education-heading",
+    "education": "/experience#{section}-heading",
     "current_focus": "/#now-heading",
     "roadmap": "/ai-roadmap",
     "roadmap_area": "/ai-roadmap/{slug}",
@@ -277,6 +278,14 @@ RECORD_HREF: Final[dict[SourceKind, str]] = {
     "statistics": "/ai-roadmap/diary/stats",
     "book": "/ai-roadmap/bookshelf/{slug}",
     "event": "/ai-roadmap/events#events-{year}",
+}
+#: The `/experience` section of each education kind; the page shows each section only when it has
+#: records, so a record links to its own section's heading (#513).
+EDUCATION_SECTION: Final[dict[str, str]] = {
+    "school": "education",
+    "certification": "certifications",
+    "course": "courses",
+    "milestone": "milestones",
 }
 #: The word a Czech turn reads for each stored exploration status: done, tried, designed. The
 #: stored value stays in the evidence and the cards; only the model's text is localised (#474).
@@ -396,7 +405,10 @@ def _explorations(items: Sequence[PublicExploration]) -> list[_Record]:
 
 
 def _education(items: Sequence[PublicEducation]) -> list[_Record]:
-    return [_record("education", e.slug, e.title, _dump(e)) for e in items]
+    return [
+        _record("education", e.slug, e.title, _dump(e), section=EDUCATION_SECTION[e.kind])
+        for e in items
+    ]
 
 
 def _focus(items: Sequence[PublicCurrentFocus]) -> list[_Record]:
