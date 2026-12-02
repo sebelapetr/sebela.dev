@@ -68,6 +68,8 @@ function project(slug: string, withCaseStudy: boolean): Project {
     homepagePosition: null,
     position: 0,
     coverId: null,
+    coverDarkId: null,
+    homepageCard: null,
     technologies: [],
     caseStudy: withCaseStudy
       ? {
@@ -96,6 +98,9 @@ function exploration(slug: string, withCaseStudy: boolean): Exploration {
     endedOn: null,
     selectedForHomepage: false,
     homepagePosition: null,
+    coverId: null,
+    coverDarkId: null,
+    homepageCard: null,
     position: 0,
     technologies: [],
     caseStudy: withCaseStudy

@@ -24,6 +24,8 @@ function project(overrides: Partial<Project> = {}): Project {
     homepagePosition: null,
     position: 0,
     coverId: null,
+    coverDarkId: null,
+    homepageCard: null,
     technologies: [
       {
         id: "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e70",
@@ -58,6 +60,9 @@ function exploration(overrides: Partial<Exploration> = {}): Exploration {
     position: 0,
     selectedForHomepage: true,
     homepagePosition: null,
+    coverId: null,
+    coverDarkId: null,
+    homepageCard: null,
     technologies: [],
     topics: [
       {
