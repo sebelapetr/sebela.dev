@@ -73,8 +73,8 @@ def sync_detailed(
 ) -> Response[ErrorResponse | list[Education]]:
     """List the education records
 
-     Schools, courses, certifications and other learning milestones, by position, then slug. Each carries
-    its kind exactly as stored.
+     Schools, certifications, courses and milestones, by position, then slug. Each carries its kind
+    exactly as stored.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -99,8 +99,8 @@ def sync(
 ) -> ErrorResponse | list[Education] | None:
     """List the education records
 
-     Schools, courses, certifications and other learning milestones, by position, then slug. Each carries
-    its kind exactly as stored.
+     Schools, certifications, courses and milestones, by position, then slug. Each carries its kind
+    exactly as stored.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -121,8 +121,8 @@ async def asyncio_detailed(
 ) -> Response[ErrorResponse | list[Education]]:
     """List the education records
 
-     Schools, courses, certifications and other learning milestones, by position, then slug. Each carries
-    its kind exactly as stored.
+     Schools, certifications, courses and milestones, by position, then slug. Each carries its kind
+    exactly as stored.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -145,8 +145,8 @@ async def asyncio(
 ) -> ErrorResponse | list[Education] | None:
     """List the education records
 
-     Schools, courses, certifications and other learning milestones, by position, then slug. Each carries
-    its kind exactly as stored.
+     Schools, certifications, courses and milestones, by position, then slug. Each carries its kind
+    exactly as stored.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

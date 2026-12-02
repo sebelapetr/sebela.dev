@@ -252,9 +252,9 @@ export interface ServiceService {
 }
 
 /**
- * Operations on the education records, addressed by slug: schools, courses, certifications and
- * other learning milestones. Results are in the contract shape, the kind exactly as stored;
- * expected failures are `DomainError`s:
+ * Operations on the education records, addressed by slug: schools, certifications, courses and
+ * milestones (awards, memberships, career firsts). Results are in the contract shape, the kind
+ * exactly as stored; expected failures are `DomainError`s:
  *
  * - `listEducation`: every education record, ordered by position, then slug.
  * - `getEducation`: the education record, or `not_found`.

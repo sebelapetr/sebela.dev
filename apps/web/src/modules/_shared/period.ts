@@ -26,6 +26,16 @@ export function formatDate(isoDate: string): string {
   return `${monthName} ${ordinal(day)}, ${String(year)}`;
 }
 
+/** A calendar date's month and year only, for example `December 2018`. */
+export function formatMonth(isoDate: string): string {
+  const [year, month] = isoDate.split("-").map(Number);
+  const monthName = MONTHS[(month ?? 0) - 1];
+  if (year === undefined || Number.isNaN(year) || monthName === undefined) {
+    throw new RangeError("Not a calendar date (YYYY-MM-DD).");
+  }
+  return `${monthName} ${String(year)}`;
+}
+
 /**
  * The period of an experience: both dates with an en dash between them, `present` for one that is
  * ongoing (`endedOn` is null), and a single date when it started and ended on the same day.

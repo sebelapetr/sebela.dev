@@ -15,8 +15,9 @@ import { CvStructuredData } from "../../seo";
 /**
  * The CV page: one column, top to bottom — the header with the contacts, the PDF's download and
  * date when there is a PDF, the summary, the experiences the API selected, the independent R&D,
- * the skills and the education, each section left out when it has nothing to show. It prints as
- * the same document, dark on white, without the download and the footer.
+ * the skills and the education as Education, Certifications, Courses and Milestones, each section
+ * left out when it has nothing to show. It prints as the same document, dark on white, without the
+ * download and the footer.
  */
 export function CvTemplate({ content }: { readonly content: CvContent }) {
   const cv = toCvDocument(content);
@@ -51,11 +52,11 @@ export function CvTemplate({ content }: { readonly content: CvContent }) {
               <CvSkills groups={cv.skills} />
             </CvSection>
           )}
-          {cv.education.length === 0 ? null : (
-            <CvSection id="education" heading="Education">
-              <CvEducation rows={cv.education} />
+          {cv.education.map((section) => (
+            <CvSection key={section.kind} id={section.anchor} heading={section.heading}>
+              <CvEducation section={section} />
             </CvSection>
-          )}
+          ))}
         </div>
       </main>
       <Footer name={cv.header.name} />

@@ -8,8 +8,10 @@ export const educationKinds = ["school", "course", "certification", "milestone"]
 
 const KindSchema = z.enum(educationKinds).meta({
   description:
-    "`school` (a formal study programme), `course`, `certification` or `milestone` (any other " +
-    "learning achievement).",
+    "`school` (a formal study programme), `certification` (an exam-based credential), `course` (a " +
+    "completed course without an exam; a course completion badge is a `course`, never a " +
+    "`certification`) or `milestone` (any other achievement: an award, a membership or a career " +
+    "first).",
 });
 
 /** Scalar fields of an education record, the same when written and when read. */
@@ -46,8 +48,9 @@ function periodIsDated(
 }
 
 /**
- * Education: a school, course, certification or other learning milestone. Its period is
- * flexible: a start and an end, a start alone (ongoing) or an end alone (completed on that day).
+ * Education: a school, certification, course or milestone (an award, a membership or a career
+ * first). Its period is flexible: a start and an end, a start alone (ongoing) or an end alone
+ * (completed on that day).
  */
 export const EducationSchema = z
   .object({ id: z.uuid(), slug: SlugSchema, ...scalarFields, ...timestamps })

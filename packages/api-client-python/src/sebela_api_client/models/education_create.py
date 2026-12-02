@@ -17,8 +17,9 @@ class EducationCreate:
     """
     Attributes:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
-        kind (EducationCreateKind): `school` (a formal study programme), `course`, `certification` or `milestone` (any
-            other learning achievement).
+        kind (EducationCreateKind): `school` (a formal study programme), `certification` (an exam-based credential),
+            `course` (a completed course without an exam; a course completion badge is a `course`, never a `certification`)
+            or `milestone` (any other achievement: an award, a membership or a career first).
         title (str):
         position (int): Ascending order in the list; ties are ordered by slug.
         institution (None | str | Unset): The school, provider or issuer; `null` when there is none.

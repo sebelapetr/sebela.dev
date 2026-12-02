@@ -555,7 +555,7 @@ export interface paths {
         };
         /**
          * List the education records
-         * @description Schools, courses, certifications and other learning milestones, by position, then slug. Each carries its kind exactly as stored.
+         * @description Schools, certifications, courses and milestones, by position, then slug. Each carries its kind exactly as stored.
          */
         get: operations["listEducation"];
         put?: never;
@@ -2529,7 +2529,7 @@ export interface components {
             /** @description The stable, unique address of the record, for example `northwind-freight`. */
             slug: string;
             /**
-             * @description `school` (a formal study programme), `course`, `certification` or `milestone` (any other learning achievement).
+             * @description `school` (a formal study programme), `certification` (an exam-based credential), `course` (a completed course without an exam; a course completion badge is a `course`, never a `certification`) or `milestone` (any other achievement: an award, a membership or a career first).
              * @enum {string}
              */
             kind: "school" | "course" | "certification" | "milestone";
@@ -2559,7 +2559,7 @@ export interface components {
         };
         EducationUpdate: {
             /**
-             * @description `school` (a formal study programme), `course`, `certification` or `milestone` (any other learning achievement).
+             * @description `school` (a formal study programme), `certification` (an exam-based credential), `course` (a completed course without an exam; a course completion badge is a `course`, never a `certification`) or `milestone` (any other achievement: an award, a membership or a career first).
              * @enum {string}
              */
             kind?: "school" | "course" | "certification" | "milestone";
@@ -3586,7 +3586,7 @@ export interface components {
             /** @description The stable, unique address of the record, for example `northwind-freight`. */
             slug: string;
             /**
-             * @description `school` (a formal study programme), `course`, `certification` or `milestone` (any other learning achievement).
+             * @description `school` (a formal study programme), `certification` (an exam-based credential), `course` (a completed course without an exam; a course completion badge is a `course`, never a `certification`) or `milestone` (any other achievement: an award, a membership or a career first).
              * @enum {string}
              */
             kind: "school" | "course" | "certification" | "milestone";

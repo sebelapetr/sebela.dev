@@ -26,6 +26,10 @@ You change the owner's website content only through the MCP tools of `sebela-adm
 6. **The owner reviews the change.** The owner's client shows every `save` and `delete` for review before it is sent. A `declined` result means the owner did not approve it: do not retry it or work around it, say what was not done.
 7. **Report what happened, not what you intended.** After a successful `save`, say which fields changed on which record. After an error, say what was not done.
 
+## Education kinds
+
+An education record's `kind` decides its section on the website and the CV: `school` is a formal study programme, `certification` an exam-based credential (put its verification link in the description), `course` a completed course without an exam, and `milestone` any other achievement (an award, a membership or a career first). A course completion badge is a `course`, never a `certification`.
+
 ## Results
 
 - `field`: the API or the tool refused named fields; `fields` lists each path and reason. Fix only that field when the reason tells you how and the owner's request still holds; otherwise explain the reason and ask. Never answer a field error by resetting or rewriting other fields.

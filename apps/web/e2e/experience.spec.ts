@@ -70,7 +70,7 @@ const career = [
 ] as const;
 
 // Below the timeline, in this order (the same fixture): the explorations with their stored
-// statuses, the technology groups and the education records.
+// statuses, the technology groups and the education records in their four sections.
 const explorations = [
   {
     anchor: "exploration-answer-checker",
@@ -104,26 +104,50 @@ const coreTechnologies = [
   { name: "Domain modelling", logo: null },
 ] as const;
 
-const education = [
+// The education in its sections, each in the API's order; a section's heading says what its
+// records are, so a row carries no kind label.
+const educationSections = [
   {
-    title: "Informatics, master's degree",
-    institution: "Example University",
-    period: "September 1st, 2010 – June 30th, 2015",
-    kind: "School",
+    anchor: "education",
+    heading: "Education",
+    rows: [
+      {
+        title: "Informatics, master's degree",
+        institution: "Example University",
+        period: "September 1st, 2010 – June 30th, 2015",
+      },
+    ],
   },
   {
-    title: "Example solutions architect",
-    institution: "Example Academy",
-    period: "May 14th, 2021",
-    kind: "Certification",
+    anchor: "certifications",
+    heading: "Certifications",
+    rows: [
+      {
+        title: "Example solutions architect",
+        institution: "Example Academy",
+        period: "May 14th, 2021",
+      },
+    ],
   },
   {
-    title: "First agent shipped",
-    institution: null,
-    period: "February 1st, 2025 – present",
-    kind: "Milestone",
+    anchor: "courses",
+    heading: "Courses",
+    rows: [
+      {
+        title: "Building fictional agents",
+        institution: "Example Learning",
+        period: "January 15th, 2024 – March 20th, 2024",
+      },
+    ],
+  },
+  {
+    anchor: "milestones",
+    heading: "Milestones",
+    rows: [{ title: "First agent shipped", institution: null, period: "February 2025" }],
   },
 ] as const;
+
+const educationHeadings = educationSections.map(({ heading }) => heading);
 
 const widths = [360, 768, 1280] as const;
 const schemes = ["light", "dark"] as const;
@@ -490,7 +514,7 @@ test.describe("experience page read from the API", () => {
     await expect(item(page, "experience-pinecrest-developer")).toBeInViewport();
   });
 
-  test("shows the timeline, independent R&D, engineering focus, technologies and education in this order", async ({
+  test("shows the timeline, independent R&D, engineering focus, technologies and the education sections in this order", async ({
     page,
   }) => {
     await page.goto(`${website.url}/experience`);
@@ -507,7 +531,7 @@ test.describe("experience page read from the API", () => {
       "Independent R&D",
       "Engineering focus",
       "Technologies",
-      "Education",
+      ...educationHeadings,
     ]);
   });
 
@@ -640,19 +664,40 @@ test.describe("experience page read from the API", () => {
     await expect(list).toBeHidden();
   });
 
-  test("shows the education records as compact rows in order", async ({ page }) => {
+  test("shows the education records as compact rows in their sections, without kind labels", async ({
+    page,
+  }) => {
     await page.goto(`${website.url}/experience`);
-    const rows = page
-      .getByRole("region", { name: "Education" })
-      .getByRole("list", { name: "Education" })
-      .locator(":scope > li");
-    await expect(rows).toHaveCount(education.length);
-    for (const [index, record] of education.entries()) {
-      const row = rows.nth(index);
-      await expect(row.getByRole("heading", { level: 3 })).toHaveText(record.title);
-      await expect(row).toContainText(record.period);
-      await expect(row).toContainText(record.kind);
-      if (record.institution !== null) await expect(row).toContainText(record.institution);
+    for (const section of educationSections) {
+      const region = page.getByRole("region", { name: section.heading, exact: true });
+      await expect(region).toHaveAttribute("id", section.anchor);
+      const rows = region
+        .getByRole("list", { name: section.heading, exact: true })
+        .locator(":scope > li");
+      await expect(rows).toHaveCount(section.rows.length);
+      for (const [index, record] of section.rows.entries()) {
+        const row = rows.nth(index);
+        await expect(row.getByRole("heading", { level: 3 })).toHaveText(record.title);
+        await expect(row).toContainText(record.period);
+        if (record.institution !== null) await expect(row).toContainText(record.institution);
+      }
+      // The heading says what the records are; no row repeats it as a tag.
+      for (const label of ["School", "Certification", "Course", "Milestone"]) {
+        await expect(region.getByText(label, { exact: true })).toHaveCount(0);
+      }
+    }
+    // A course is never shown as a certification.
+    await expect(
+      page.getByRole("region", { name: "Certifications", exact: true }),
+    ).not.toContainText("Building fictional agents");
+  });
+
+  test("links to each education section by its anchor", async ({ page }) => {
+    for (const section of educationSections) {
+      await page.goto(`${website.url}/experience#${section.anchor}`);
+      await expect(
+        page.getByRole("heading", { name: section.heading, exact: true }),
+      ).toBeInViewport();
     }
   });
 
@@ -730,7 +775,9 @@ test.describe("experience page read from the API", () => {
           ["independent-rd", page.locator("#independent-rd")],
           ["engineering-focus", page.getByRole("region", { name: "Engineering focus" })],
           ["technologies", page.getByRole("region", { name: "Technologies" })],
-          ["education", page.getByRole("region", { name: "Education" })],
+          ...educationSections.map(
+            ({ anchor }) => [anchor, page.locator(`[id="${anchor}"]`)] as const,
+          ),
         ] as const) {
           await section.screenshot({
             path: testInfo.outputPath(`experience-${name}-${String(width)}-${scheme}.png`),
@@ -749,10 +796,42 @@ test.describe("experience page without experiences", () => {
     await expect(page.locator("main")).toContainText("No experience is published yet.");
     await expect(page.locator('[data-slot="timeline"]')).toHaveCount(0);
     // Nor is there an empty section or a placeholder for what is not published.
-    for (const name of ["Independent R&D", "Engineering focus", "Technologies", "Education"]) {
+    for (const name of [
+      "Independent R&D",
+      "Engineering focus",
+      "Technologies",
+      ...educationHeadings,
+    ]) {
       await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);
     }
     await expect(page.locator("main section")).toHaveCount(0);
     await expectAccessible(page);
+  });
+});
+
+test.describe("experience page with schools only", () => {
+  let api: Started;
+  let website: Started;
+
+  test.beforeAll(async () => {
+    api = await startApi("with-long-content");
+    website = await startWebsite(api.url);
+  });
+
+  test.afterAll(async () => {
+    await website.stop();
+    await api.stop();
+  });
+
+  test("shows the Education section alone, without empty education sections", async ({ page }) => {
+    await page.goto(`${website.url}/experience`);
+    const region = page.getByRole("region", { name: "Education", exact: true });
+    await expect(region.getByRole("heading", { level: 3 })).toHaveText([
+      "Transport informatics and logistics systems engineering, master's degree",
+    ]);
+    for (const name of ["Certifications", "Courses", "Milestones"]) {
+      await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);
+    }
+    await expect(page.locator("#certifications, #courses, #milestones")).toHaveCount(0);
   });
 });

@@ -15,13 +15,24 @@
     "title": "Example solutions architect",
     "institution": "Example Academy",
     "endedOn": "2021-05-14",
+    "description": "Verification: https://verify.example.test/credentials/example-architect",
     "position": 1
+  },
+  {
+    "slug": "example-agents-course",
+    "kind": "course",
+    "title": "Building fictional agents",
+    "institution": "Example Learning",
+    "startedOn": "2024-01-15",
+    "endedOn": "2024-03-20",
+    "description": "A completion badge, without an exam.",
+    "position": 2
   },
   {
     "slug": "first-agent-shipped",
     "kind": "milestone",
     "title": "First agent shipped",
     "startedOn": "2025-02-01",
-    "position": 2
+    "position": 3
   }
 ]

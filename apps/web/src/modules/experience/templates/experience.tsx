@@ -4,12 +4,12 @@ import {
   careerYears,
   CvActions,
   Footer,
-  toEducationRows,
+  toEducationSections,
   mainContentId,
   SiteHeader,
 } from "../../_shared";
 import type { ExperienceContent } from "../../profile";
-import { EducationList } from "../components/education";
+import { EducationSectionList } from "../components/education";
 import { EngineeringFocus } from "../components/engineering-focus";
 import { ExperienceEntry } from "../components/experience-entry";
 import { IndependentRd } from "../components/independent-rd";
@@ -26,16 +26,16 @@ import { ExperienceStructuredData } from "../../seo";
  * The experience page: the person's headline and length of career, the CV's actions (the PDF's
  * download and its date when there is one, and the live CV), every published experience on one
  * timeline in the API's order with its projects and the links to their case studies' own pages,
- * then the independent R&D, the engineering focus topics, the technologies and the education, each
- * left out when there is nothing to show. A link to an experience, a project, an exploration or a
- * technology group opens what encloses it; a case study's old anchor goes on to its own page.
- * Without experiences the page says so.
+ * then the independent R&D, the engineering focus topics, the technologies and the education as
+ * Education, Certifications, Courses and Milestones, each left out when there is nothing to show.
+ * A link to an experience, a project, an exploration or a technology group opens what encloses it;
+ * a case study's old anchor goes on to its own page. Without experiences the page says so.
  */
 export function ExperienceTemplate({ content }: { readonly content: ExperienceContent }) {
   const entries = toTimelineEntries(content.experiences, content.logos, content.authorPhotos);
   const explorations = toExplorationRows(content.explorations);
   const technologies = toTechnologyGroups(content.technologies, TECHNOLOGY_LOGO_KEYS);
-  const education = toEducationRows(content.education);
+  const educationSections = toEducationSections(content.education);
   const years = careerYears(content.careerStartedOn, new Date());
   return (
     <>
@@ -80,7 +80,9 @@ export function ExperienceTemplate({ content }: { readonly content: ExperienceCo
           )}
           {technologies.length === 0 ? null : <Technologies groups={technologies} />}
         </DisclosuresProvider>
-        {education.length === 0 ? null : <EducationList rows={education} />}
+        {educationSections.map((section) => (
+          <EducationSectionList key={section.kind} section={section} />
+        ))}
       </main>
       <Footer name={content.name} />
     </>
