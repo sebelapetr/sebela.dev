@@ -196,6 +196,51 @@ describe("toEducationSections", () => {
     ]);
   });
 
+  it("takes a Markdown link's target, not its label, and keeps parentheses and spaces", () => {
+    const rows = rowsOf([
+      education("url-label", "certification", {
+        description:
+          "[https://verify.example.test/label](https://verify.example.test/credentials/target)",
+      }),
+      education("parentheses", "certification", {
+        description: "[Verify](https://verify.example.test/Badge_(cloud))",
+      }),
+      education("bare-parentheses", "certification", {
+        description: "Verification: https://verify.example.test/Badge_(cloud).",
+      }),
+      education("angle-space", "certification", {
+        description: "[Verify](<https://verify.example.test/a b>)",
+      }),
+      education("titled", "certification", {
+        description: '[Verify](https://verify.example.test/titled "The issuer")',
+      }),
+    ]);
+
+    expect(rows.map((row) => row.verificationUrl)).toEqual([
+      "https://verify.example.test/credentials/target",
+      "https://verify.example.test/Badge_(cloud)",
+      "https://verify.example.test/Badge_(cloud)",
+      "https://verify.example.test/a%20b",
+      "https://verify.example.test/titled",
+    ]);
+  });
+
+  it("reads a long, hostile description quickly", () => {
+    const hostile = ["](a", "[a](", "<a", "https://a", "[[", "(("]
+      .map((piece) => piece.repeat(Math.floor(5000 / piece.length)))
+      .join("");
+    const started = performance.now();
+
+    const [row] = rowsOf([
+      education("hostile", "certification", {
+        description: `${hostile} https://verify.example.test/after`,
+      }),
+    ]);
+
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(row?.verificationUrl).toBe("https://verify.example.test/after");
+  });
+
   it("gives no verification link outside the certifications", () => {
     const sections = toEducationSections([
       education("degree", "school", { description: "[Diploma](https://example.test/diploma)" }),
