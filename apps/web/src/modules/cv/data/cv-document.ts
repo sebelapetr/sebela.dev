@@ -39,12 +39,17 @@ export interface CvExplorationLine {
   readonly summary: string;
 }
 
-/** One group of skills. */
+/** One discipline of the skills: Software engineering or AI engineering. */
 export interface CvSkillGroup {
-  readonly key: "core" | "ai-engineering-focus" | "secondary";
+  readonly key: "software" | "ai";
+  /** `Software engineering` or `AI engineering`. */
   readonly label: string;
-  /** The technologies' names, in catalog order. */
-  readonly technologies: readonly string[];
+  /** The focus topics' names, in their order. */
+  readonly focus: readonly string[];
+  /** The primary technologies' names, in catalog order. */
+  readonly stack: readonly string[];
+  /** The secondary technologies' names, in catalog order; only Software engineering has any. */
+  readonly other: readonly string[];
 }
 
 /** The CV as the page prints it, top to bottom. */

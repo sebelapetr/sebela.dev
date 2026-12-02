@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CvExploration, Education, Experience, Technology } from "@sebela/api-client";
+import type { CvExploration, Education, Experience, Technology, Topic } from "@sebela/api-client";
 
 import type { CvContent } from "../../profile";
 
@@ -53,6 +53,18 @@ function technology(slug: string, name: string): Technology {
   };
 }
 
+function topic(slug: string, name: string, group: Topic["group"]): Topic {
+  return {
+    id: "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+    slug,
+    name,
+    position: 0,
+    group,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
 function exploration(slug: string, overrides: Partial<CvExploration> = {}): CvExploration {
   return {
     id: "8b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
@@ -99,6 +111,8 @@ function content(overrides: Partial<CvContent> = {}): CvContent {
     technologies: { primary: { core: [], aiEngineeringFocus: [] }, secondary: [] },
     education: [],
     explorations: [],
+    engineeringFocus: [],
+    aiEngineeringFocus: [],
     cvPdf: { updatedOn: "2026-03-14" },
     ...overrides,
   };
@@ -201,7 +215,7 @@ describe("toCvDocument", () => {
     ]);
   });
 
-  it("groups the skills as core, AI engineering focus and other, each in catalog order", () => {
+  it("groups the skills as Software engineering and AI engineering, each in catalog order", () => {
     const document = toCvDocument(
       content({
         technologies: {
@@ -211,27 +225,53 @@ describe("toCvDocument", () => {
           },
           secondary: [technology("docker", "Docker")],
         },
+        engineeringFocus: [
+          topic("web-platforms", "Web platforms", "engineering_focus"),
+          topic("api-design", "API design", "engineering_focus"),
+        ],
+        aiEngineeringFocus: [topic("agents", "Agents", "ai_engineering_focus")],
       }),
     );
 
     expect(document.skills).toEqual([
-      { key: "core", label: "Core", technologies: ["TypeScript", "PostgreSQL"] },
-      { key: "ai-engineering-focus", label: "AI engineering focus", technologies: ["Evals"] },
-      { key: "secondary", label: "Other technologies & tools", technologies: ["Docker"] },
+      {
+        key: "software",
+        label: "Software engineering",
+        focus: ["Web platforms", "API design"],
+        stack: ["TypeScript", "PostgreSQL"],
+        other: ["Docker"],
+      },
+      { key: "ai", label: "AI engineering", focus: ["Agents"], stack: ["Evals"], other: [] },
     ]);
   });
 
-  it("leaves out a skill group without technologies", () => {
+  it("leaves out a discipline with neither focus nor technologies", () => {
     const document = toCvDocument(
       content({
         technologies: {
-          primary: { core: [technology("typescript", "TypeScript")], aiEngineeringFocus: [] },
+          primary: { core: [], aiEngineeringFocus: [] },
           secondary: [],
+        },
+        aiEngineeringFocus: [topic("agents", "Agents", "ai_engineering_focus")],
+      }),
+    );
+
+    expect(document.skills).toEqual([
+      { key: "ai", label: "AI engineering", focus: ["Agents"], stack: [], other: [] },
+    ]);
+  });
+
+  it("keeps Software engineering for its other technologies alone", () => {
+    const document = toCvDocument(
+      content({
+        technologies: {
+          primary: { core: [], aiEngineeringFocus: [] },
+          secondary: [technology("docker", "Docker")],
         },
       }),
     );
 
-    expect(document.skills.map(({ key }) => key)).toEqual(["core"]);
+    expect(document.skills.map(({ key }) => key)).toEqual(["software"]);
   });
 
   it("groups the education in sections, a course never under the certifications", () => {

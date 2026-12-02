@@ -1,4 +1,4 @@
-import type { ApiClient, Cv } from "@sebela/api-client";
+import type { ApiClient, Cv, Topic } from "@sebela/api-client";
 
 import { toContact, type Contact } from "./contact";
 import { toCvPdf, type CvPdf } from "./cv-pdf";
@@ -22,6 +22,10 @@ export interface CvContent {
   readonly education: Cv["education"];
   /** The explorations (independent R&D) with their stored status, by position, then slug. */
   readonly explorations: Cv["explorations"];
+  /** The topics in the engineering focus, by position, then slug. */
+  readonly engineeringFocus: readonly Topic[];
+  /** The topics in the AI engineering focus, by position, then slug. */
+  readonly aiEngineeringFocus: readonly Topic[];
   /** The current, manually uploaded PDF; null without one or when it cannot be offered. */
   readonly cvPdf: CvPdf | null;
 }
@@ -76,6 +80,8 @@ export async function loadCv(client: ApiClient, options: LoadCvOptions = {}): Pr
       technologies: cv.technologies,
       education: cv.education,
       explorations: cv.explorations,
+      engineeringFocus: [],
+      aiEngineeringFocus: [],
       cvPdf: toCvPdf(cv.cvPdf),
     },
   };

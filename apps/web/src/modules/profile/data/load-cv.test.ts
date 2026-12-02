@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createApiClient, type Cv, type Media, type Person } from "@sebela/api-client";
+import { createApiClient, type Cv, type Media, type Person, type Topic } from "@sebela/api-client";
 
 import { loadCv } from "./load-cv";
 
@@ -61,6 +61,18 @@ function cv(overrides: Partial<Cv> = {}): Cv {
   };
 }
 
+function topic(slug: string, group: Topic["group"], position: number): Topic {
+  return {
+    id: "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+    slug,
+    name: `Fictional ${slug}`,
+    position,
+    group,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -72,13 +84,17 @@ function apiError(code: string, status: number): Response {
   return json({ error: { code, message: "A fictional failure." } }, status);
 }
 
-function clientAnswering(route: (request: Request) => Response | Promise<Response>) {
+/** A client whose CV route answers with `route` and whose topics route with `topics` (none by default). */
+function clientAnswering(
+  route: (request: Request) => Response | Promise<Response>,
+  topics: (request: Request) => Response | Promise<Response> = () => json([]),
+) {
   const requests: Request[] = [];
   const client = createApiClient({
     baseUrl: BASE,
     fetch: async (request) => {
       requests.push(request);
-      return route(request);
+      return new URL(request.url).pathname === "/v1/topics" ? topics(request) : route(request);
     },
   });
   return { client, requests };
@@ -102,7 +118,12 @@ describe("loadCv", () => {
         ],
       }),
     });
-    const { client } = clientAnswering(() => json(given));
+    const engineeringFocus = [topic("api-design", "engineering_focus", 0)];
+    const aiEngineeringFocus = [topic("evaluation", "ai_engineering_focus", 2)];
+    const { client } = clientAnswering(
+      () => json(given),
+      () => json([engineeringFocus[0], topic("tool-use", null, 1), ...aiEngineeringFocus]),
+    );
 
     expect(await loadCv(client)).toEqual({
       status: "ready",
@@ -122,18 +143,21 @@ describe("loadCv", () => {
         technologies: given.technologies,
         education: given.education,
         explorations: given.explorations,
+        engineeringFocus,
+        aiEngineeringFocus,
         cvPdf: { updatedOn: "2026-03-14" },
       },
     });
   });
 
-  it("reads only the public CV route, without credentials and without a cache", async () => {
+  it("reads only the public CV and topics routes, without credentials and without a cache", async () => {
     const { client, requests } = clientAnswering(() => json(cv()));
 
     await loadCv(client);
 
     expect(requests.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
       ["GET", "/v1/cv"],
+      ["GET", "/v1/topics"],
     ]);
     for (const request of requests) {
       expect(request.headers.get("Authorization")).toBeNull();
@@ -184,6 +208,15 @@ describe("loadCv", () => {
     ],
   ])("reports the content as unavailable when %s", async (_label, route) => {
     const { client } = clientAnswering(route);
+
+    expect(await loadCv(client)).toEqual({ status: "unavailable" });
+  });
+
+  it("reports the content as unavailable when the topics cannot be read", async () => {
+    const { client } = clientAnswering(
+      () => json(cv()),
+      () => apiError("internal_error", 500),
+    );
 
     expect(await loadCv(client)).toEqual({ status: "unavailable" });
   });
