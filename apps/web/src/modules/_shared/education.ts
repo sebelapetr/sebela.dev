@@ -99,11 +99,13 @@ function yearOf(isoDate: string): string {
 }
 
 // The first of: a Markdown link `[label](destination "title")`, whose destination may be wrapped
-// in angle brackets (and then hold spaces) or hold balanced parentheses; an autolink `<url>`; a
-// bare address. No part can repeat inside another, so a long, hostile description is read in
-// time proportional to its length.
+// in angle brackets (and then hold spaces) or hold balanced parentheses and whose optional title
+// is quoted or parenthesised; an autolink `<url>`; a bare address. Neighbouring parts never accept
+// the same character and each part stops at its own delimiter, so a long, hostile description is
+// read in time proportional to its length. Rarer forms are out of scope: a linked image gives the
+// image's address, and code spans are not recognised.
 const LINK =
-  /\[[^[\]]*\]\(\s*(?:<([^<>\n]*)>|((?:[^\s()]|\([^\s()]*\))+))(?:\s+[^)]*)?\)|<([^<>\s]+)>|(https?:\/\/(?:[^\s<>()[\]]|\([^\s<>()]*\))+)/giu;
+  /\[[^[\]]*\]\(\s*(?:<([^<>\n]*)>|((?:[^\s()]|\([^\s()]*\))+))\s*(?:(?:"[^"]*"|'[^']*'|\([^()]*\))\s*)?\)|<([^<>\s]+)>|(https?:\/\/(?:[^\s<>()[\]]|\([^\s<>()]*\))+)/giu;
 
 function firstWebLink(markdown: string): string | null {
   for (const match of markdown.matchAll(LINK)) {
