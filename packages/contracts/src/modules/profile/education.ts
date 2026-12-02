@@ -48,8 +48,9 @@ function periodIsDated(
 }
 
 /**
- * Education: a school, course, certification or other learning milestone. Its period is
- * flexible: a start and an end, a start alone (ongoing) or an end alone (completed on that day).
+ * Education: a school, certification, course or milestone (an award, a membership or a career
+ * first). Its period is flexible: a start and an end, a start alone (ongoing) or an end alone
+ * (completed on that day).
  */
 export const EducationSchema = z
   .object({ id: z.uuid(), slug: SlugSchema, ...scalarFields, ...timestamps })
