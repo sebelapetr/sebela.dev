@@ -48,7 +48,11 @@ def test_record_hrefs_follow_the_website_anchors() -> None:
         "/case-studies/explorations/reranking-trial"
     )
     assert canonical_href("service", "assistant-review") == "/services#service-assistant-review"
+    # #513: an education record is cited on the section of its kind.
     assert canonical_href("education", "retrieval-evaluation-course") == (
+        "/experience#courses-heading"
+    )
+    assert canonical_href("education", "port-wren-university-computer-science") == (
         "/experience#education-heading"
     )
     assert canonical_href("project", "invented-project") is None

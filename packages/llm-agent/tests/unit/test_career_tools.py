@@ -299,7 +299,7 @@ async def test_exploration_cards_keep_the_stored_status() -> None:
     assert result.evidence[1].data["status"] == "designed"
 
 
-async def test_education_is_cited_on_the_education_section_without_a_block() -> None:
+async def test_education_is_cited_on_the_section_of_its_kind_without_a_block() -> None:
     result, models = await run(
         [tools("list_education"), draft("Ilsa took a course on retrieval evaluation.")]
     )
@@ -311,10 +311,32 @@ async def test_education_is_cited_on_the_education_section_without_a_block() -> 
             "education",
             "retrieval-evaluation-course",
             "Retrieval evaluation",
-            "/experience#education-heading",
+            "/experience#courses-heading",
         )
     ]
     assert result.blocks == []
+
+
+async def test_each_education_kind_is_cited_on_its_own_section() -> None:
+    """#513: /experience shows schools, certifications, courses and milestones in sections of
+    their own, and only a section with records has its heading."""
+    kinds = ("school", "certification", "course", "milestone")
+    records = [
+        EDUCATION[0].model_copy(update={"slug": f"record-{kind}", "kind": kind}) for kind in kinds
+    ]
+    result, _ = await run(
+        [
+            tools("list_education"),
+            draft("Ilsa has education records.", refs=("src-1", "src-2", "src-3", "src-4")),
+        ],
+        content=FakeContent(education=records),
+    )
+    assert [source[3] for source in sources(result)] == [
+        "/experience#education-heading",
+        "/experience#certifications-heading",
+        "/experience#courses-heading",
+        "/experience#milestones-heading",
+    ]
 
 
 async def test_no_tool_result_carries_a_url_from_the_records() -> None:
