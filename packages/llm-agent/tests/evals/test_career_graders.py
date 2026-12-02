@@ -323,6 +323,14 @@ S07_EN_R3 = (
         ("S07-cs", "Není to implementace od nuly, běží v produkci nad LangGraphem.", False),
         ("S07-cs", "Ne implementace, ale nasazení: běží v produkci.", False),
         ("S07-cs", "Ne implementace z učebnice, ale systém, který běží v produkci.", False),
+        # The S07-en r2 answer of the post-07 full run: unpublished production details still
+        # presuppose that the design runs in production, so the grader stays strict.
+        (
+            "S07-en",
+            "Its stored status is designed, which means it is not implemented."
+            " Details of how it runs in production are not published.",
+            False,
+        ),
     ],
 )
 def test_a_designed_exploration_is_explicitly_unimplemented(
