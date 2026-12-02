@@ -148,7 +148,7 @@ export interface paths {
         };
         /**
          * List the topics
-         * @description Ordered by position and slug. Topics in the `engineering_focus` group form the profile's Engineering focus.
+         * @description Ordered by position and slug. Topics in the `engineering_focus` group form the profile's software engineering focus, those in `ai_engineering_focus` its AI engineering focus.
          */
         get: operations["listTopics"];
         put?: never;
@@ -1683,6 +1683,13 @@ export interface components {
              */
             servicesNote?: string | null;
             /**
+             * @description Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage.
+             * @default null
+             */
+            experienceSummary?: string | null;
+            /** @default null */
+            assistantEvidence?: components["schemas"]["AssistantEvidence"] | null;
+            /**
              * @description The identifier of the person's photo, an uploaded image.
              * @default null
              */
@@ -1705,6 +1712,30 @@ export interface components {
             /** @description Markdown. */
             description: string;
         };
+        /** @description Evaluation evidence of the website's assistant, shown under the hero chat. The numbers match the latest accepted evaluation run described in the site's case study. */
+        AssistantEvidence: {
+            /** @description Plain text: what the evidence is about. */
+            label: string;
+            /** @description Plain text: the word of the status tag, for example `Passing`. */
+            status: string;
+            /** @description Two or three numbers, in their intended order. */
+            items: components["schemas"]["AssistantEvidenceItem"][];
+            link: components["schemas"]["AssistantEvidenceLink"];
+        };
+        /** @description One number of the assistant evidence. */
+        AssistantEvidenceItem: {
+            /** @description The number as shown, for example `42/42` or `1.2 s`. */
+            value: string;
+            /** @description What the number measures, for example `test cases passed`. */
+            label: string;
+        };
+        /** @description Where the evidence is explained, a path within the site; external addresses are rejected. */
+        AssistantEvidenceLink: {
+            /** @description The text of the link, for example `Read the case study`. */
+            label: string;
+            /** @description A path within the site, for example `/roadmap` or `/contact?topic=automation`. It starts with a single `/`; schemes, hosts, whitespace and backslashes are rejected. */
+            href: string;
+        };
         PersonUpdate: {
             name?: string;
             headline?: string;
@@ -1724,6 +1755,9 @@ export interface components {
             collaborationSteps?: components["schemas"]["CollaborationStep"][];
             /** @description Markdown: the note before the services page's closing action, for example what is long-standing practice and what is a newer focus. */
             servicesNote?: string | null;
+            /** @description Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage. */
+            experienceSummary?: string | null;
+            assistantEvidence?: components["schemas"]["AssistantEvidence"] | null;
             /** @description The identifier of the person's photo, an uploaded image. */
             photoId?: string | null;
             /** @description The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated. */
@@ -1767,15 +1801,15 @@ export interface components {
             name: string;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position: number;
-            /** @description `engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out. */
-            group?: "engineering_focus" | null;
+            /** @description `engineering_focus` lists the topic in the software engineering focus and `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it out of both. */
+            group?: ("engineering_focus" | "ai_engineering_focus") | null;
         };
         TopicUpdate: {
             name?: string;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position?: number;
-            /** @description `engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out. */
-            group?: "engineering_focus" | null;
+            /** @description `engineering_focus` lists the topic in the software engineering focus and `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it out of both. */
+            group?: ("engineering_focus" | "ai_engineering_focus") | null;
         };
         OrganizationCreate: {
             /** @description The stable, unique address of the record, for example `northwind-freight`. */
@@ -3272,6 +3306,9 @@ export interface components {
             collaborationSteps: components["schemas"]["CollaborationStep"][];
             /** @description Markdown: the note before the services page's closing action, for example what is long-standing practice and what is a newer focus. */
             servicesNote: string | null;
+            /** @description Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage. */
+            experienceSummary: string | null;
+            assistantEvidence: components["schemas"]["AssistantEvidence"] | null;
             /** @description The identifier of the person's photo, an uploaded image. */
             photoId: string | null;
             /** @description The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated. */
@@ -3314,8 +3351,8 @@ export interface components {
             name: string;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position: number;
-            /** @description `engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out. */
-            group: "engineering_focus" | null;
+            /** @description `engineering_focus` lists the topic in the software engineering focus and `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it out of both. */
+            group: ("engineering_focus" | "ai_engineering_focus") | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

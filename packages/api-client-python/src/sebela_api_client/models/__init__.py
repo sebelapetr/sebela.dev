@@ -6,6 +6,9 @@ from .architecture_edge import ArchitectureEdge
 from .architecture_node import ArchitectureNode
 from .architecture_node_kind import ArchitectureNodeKind
 from .architecture_path import ArchitecturePath
+from .assistant_evidence import AssistantEvidence
+from .assistant_evidence_item import AssistantEvidenceItem
+from .assistant_evidence_link import AssistantEvidenceLink
 from .audit_change import AuditChange
 from .audit_change_action import AuditChangeAction
 from .audit_change_actor import AuditChangeActor
@@ -302,6 +305,9 @@ __all__ = (
     "ArchitectureNode",
     "ArchitectureNodeKind",
     "ArchitecturePath",
+    "AssistantEvidence",
+    "AssistantEvidenceItem",
+    "AssistantEvidenceLink",
     "AuditChange",
     "AuditChangeAction",
     "AuditChangeActor",
