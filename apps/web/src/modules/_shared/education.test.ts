@@ -271,4 +271,71 @@ describe("toEducationSections", () => {
       null,
     ]);
   });
+
+  describe("logos", () => {
+    const LOGO_ID = "7d2c4e6f-8a1b-4c3d-9e5f-0a1b2c3d4e5f";
+    const DARK_ID = "1e2d3c4b-5a69-4788-8a9b-0c1d2e3f4a5b";
+    const logo = {
+      url: "/media/logo.png",
+      altText: "The fictional Institute logo.",
+      width: 96,
+      height: 48,
+    };
+    const dark = { url: "/media/logo-dark.png", altText: "On dark.", width: 96, height: 48 };
+    const logos = new Map([
+      [LOGO_ID, logo],
+      [DARK_ID, dark],
+    ]);
+    const logosOf = (record: Education, map: ReadonlyMap<string, typeof logo> = logos) => {
+      const [row] = toEducationSections([record], map)[0]?.rows ?? [];
+      return { logo: row?.logo, logoDark: row?.logoDark };
+    };
+
+    it("gives a row its record's logo and dark variant, announced with the logo's alt text", () => {
+      expect(
+        logosOf(education("degree", "school", { logoId: LOGO_ID, logoDarkId: DARK_ID })),
+      ).toEqual({ logo, logoDark: { ...dark, altText: logo.altText } });
+    });
+
+    it("gives a logo in every section", () => {
+      const kinds: EducationKind[] = ["school", "certification", "course", "milestone"];
+      const sections = toEducationSections(
+        kinds.map((kind) => education(kind, kind, { logoId: LOGO_ID })),
+        logos,
+      );
+      expect(sections.flatMap((section) => section.rows.map((row) => row.logo))).toEqual([
+        logo,
+        logo,
+        logo,
+        logo,
+      ]);
+    });
+
+    it("has no logo when the record has none, or its logo could not be read", () => {
+      expect(logosOf(education("degree", "school"))).toEqual({ logo: null, logoDark: null });
+      expect(
+        logosOf(education("degree", "school", { logoId: LOGO_ID, logoDarkId: DARK_ID }), new Map()),
+      ).toEqual({ logo: null, logoDark: null });
+    });
+
+    it("has no dark variant without a logo, nor when the variant could not be read", () => {
+      expect(logosOf(education("degree", "school", { logoDarkId: DARK_ID }))).toEqual({
+        logo: null,
+        logoDark: null,
+      });
+      expect(
+        logosOf(
+          education("degree", "school", { logoId: LOGO_ID, logoDarkId: DARK_ID }),
+          new Map([[LOGO_ID, logo]]),
+        ),
+      ).toEqual({ logo, logoDark: null });
+    });
+
+    it("has no logos when none were read", () => {
+      const [row] =
+        toEducationSections([education("degree", "school", { logoId: LOGO_ID })])[0]?.rows ?? [];
+      expect(row?.logo).toBeNull();
+      expect(row?.logoDark).toBeNull();
+    });
+  });
 });

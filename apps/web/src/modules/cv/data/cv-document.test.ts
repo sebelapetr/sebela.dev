@@ -102,6 +102,7 @@ function content(overrides: Partial<CvContent> = {}): CvContent {
     education: [],
     explorations: [],
     cvPdf: { updatedOn: "2026-03-14" },
+    logos: new Map(),
     ...overrides,
   };
 }
@@ -145,6 +146,7 @@ describe("toCvDocument", () => {
         summary: "Fictional **work**.",
         responsibilities: ["Kept a fictional service running."],
         technologies: ["TypeScript", "React"],
+        logo: null,
       },
       {
         slug: "older",
@@ -155,6 +157,7 @@ describe("toCvDocument", () => {
         summary: "Fictional **work**.",
         responsibilities: ["Kept a fictional service running."],
         technologies: [],
+        logo: null,
       },
     ]);
   });
@@ -268,5 +271,77 @@ describe("toCvDocument", () => {
 
     expect(document.pdf).toBeNull();
     expect(document.header.name).toBe("Robin Example");
+  });
+  describe("logos", () => {
+    const LOGO_ID = "7d2c4e6f-8a1b-4c3d-9e5f-0a1b2c3d4e5f";
+    const DARK_ID = "1e2d3c4b-5a69-4788-8a9b-0c1d2e3f4a5b";
+    const logo = { url: "/media/logo.png", altText: "A fictional logo.", width: 96, height: 48 };
+    const dark = { url: "/media/dark.png", altText: "On dark.", width: 96, height: 48 };
+    const logos = new Map([
+      [LOGO_ID, logo],
+      [DARK_ID, dark],
+    ]);
+    const withOrganizationLogos = (
+      slug: string,
+      logoId: string | null,
+      logoDarkId: string | null,
+    ) => {
+      const base = experience(slug);
+      return experience(slug, { organization: { ...base.organization, logoId, logoDarkId } });
+    };
+
+    it("gives each experience its organization's logo, the light one only", () => {
+      const document = toCvDocument(
+        content({
+          experiences: [
+            withOrganizationLogos("current", LOGO_ID, DARK_ID),
+            withOrganizationLogos("plain", null, DARK_ID),
+            withOrganizationLogos("unread", "0f0e0d0c-0b0a-4908-8706-050403020100", null),
+          ],
+          logos,
+        }),
+      );
+
+      expect(document.experiences.map(({ slug, logo }) => ({ slug, logo }))).toEqual([
+        { slug: "current", logo },
+        { slug: "plain", logo: null },
+        { slug: "unread", logo: null },
+      ]);
+    });
+
+    it("gives each education row its light logo and never a dark variant, the CV being printed", () => {
+      const document = toCvDocument(
+        content({
+          education: [
+            education("degree", { logoId: LOGO_ID, logoDarkId: DARK_ID }),
+            education("master", { logoId: DARK_ID, logoDarkId: LOGO_ID }),
+            education("plain"),
+          ],
+          logos,
+        }),
+      );
+
+      expect(
+        document.education.flatMap(({ rows }) =>
+          rows.map(({ slug, logo, logoDark }) => ({ slug, logo, logoDark })),
+        ),
+      ).toEqual([
+        { slug: "degree", logo, logoDark: null },
+        { slug: "master", logo: dark, logoDark: null },
+        { slug: "plain", logo: null, logoDark: null },
+      ]);
+    });
+
+    it("shows no logo when none were read, as with the logos switched off", () => {
+      const document = toCvDocument(
+        content({
+          experiences: [withOrganizationLogos("current", LOGO_ID, DARK_ID)],
+          education: [education("degree", { logoId: LOGO_ID })],
+        }),
+      );
+
+      expect(document.experiences[0]?.logo).toBeNull();
+      expect(document.education[0]?.rows[0]?.logo).toBeNull();
+    });
   });
 });

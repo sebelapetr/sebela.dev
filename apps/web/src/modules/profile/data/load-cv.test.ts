@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { createApiClient, type Cv, type Media, type Person } from "@sebela/api-client";
+import {
+  createApiClient,
+  type Cv,
+  type Education,
+  type Experience,
+  type Media,
+  type Person,
+} from "@sebela/api-client";
 
 import { loadCv } from "./load-cv";
 
 const BASE = "https://api.example.test";
 const STAMP = "2026-01-01T00:00:00.000Z";
 const PDF_ID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+/** The configured media folder the fixtures' addresses are in. */
+const OPTIONS = { mediaBaseUrl: "https://media.example.test/files/test" };
+const ORG_LOGO_ID = "7d2c4e6f-8a1b-4c3d-9e5f-0a1b2c3d4e5f";
+const ORG_DARK_ID = "1e2d3c4b-5a69-4788-8a9b-0c1d2e3f4a5b";
+const SCHOOL_LOGO_ID = "5c4b3a29-1807-4f6e-9d5c-4b3a29180716";
+const SCHOOL_DARK_ID = "2f3e4d5c-6b7a-4891-a0b1-c2d3e4f5a6b7";
 
 function person(overrides: Partial<Person> = {}): Person {
   return {
@@ -60,6 +73,69 @@ function cv(overrides: Partial<Cv> = {}): Cv {
   };
 }
 
+function experience(slug: string, logoId: string | null, logoDarkId: string | null): Experience {
+  return {
+    id: "6a1f3c2e-0b4d-4e7a-9c11-2f8d5b6e7a01",
+    slug,
+    title: "Engineer",
+    kind: "main_job",
+    startedOn: "2020-01-01",
+    endedOn: null,
+    summary: "Fictional.",
+    responsibilities: [],
+    inCv: true,
+    organization: {
+      id: "3c9e1b7a-5d2f-4a6b-8e0c-1f2a3b4c5d60",
+      slug: `org-${slug}`,
+      name: "Fictional Org",
+      website: null,
+      description: null,
+      logoId,
+      logoDarkId,
+      createdAt: STAMP,
+      updatedAt: STAMP,
+    },
+    technologies: [],
+    projects: [],
+    testimonials: [],
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
+function education(slug: string, logoId: string | null, logoDarkId: string | null): Education {
+  return {
+    id: "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+    slug,
+    kind: "school",
+    title: "Fictional degree",
+    institution: "Fictional University",
+    startedOn: "2010-09-01",
+    endedOn: "2014-06-30",
+    description: null,
+    position: 0,
+    logoId,
+    logoDarkId,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
+function image(id: string, file: string): Media {
+  return {
+    id,
+    key: `test/${file}`,
+    mediaType: "image/png",
+    byteSize: 321,
+    width: 96,
+    height: 48,
+    altText: `The fictional ${file}.`,
+    url: `https://media.example.test/files/test/${file}`,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -103,7 +179,7 @@ describe("loadCv", () => {
     });
     const { client } = clientAnswering(() => json(given));
 
-    expect(await loadCv(client)).toEqual({
+    expect(await loadCv(client, OPTIONS)).toEqual({
       status: "ready",
       content: {
         name: "Robin Example",
@@ -122,6 +198,7 @@ describe("loadCv", () => {
         education: given.education,
         explorations: given.explorations,
         cvPdf: { updatedOn: "2026-03-14" },
+        logos: new Map(),
       },
     });
   });
@@ -129,7 +206,7 @@ describe("loadCv", () => {
   it("reads only the public CV route, without credentials and without a cache", async () => {
     const { client, requests } = clientAnswering(() => json(cv()));
 
-    await loadCv(client);
+    await loadCv(client, OPTIONS);
 
     expect(requests.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
       ["GET", "/v1/cv"],
@@ -145,14 +222,14 @@ describe("loadCv", () => {
       json(cv({ person: person({ cvPdfId: null }), cvPdf: null })),
     );
 
-    const result = await loadCv(client);
+    const result = await loadCv(client, OPTIONS);
     expect(result.status === "ready" && result.content.cvPdf).toBeNull();
   });
 
   it("has no PDF when its file has no web address", async () => {
     const { client } = clientAnswering(() => json(cv({ cvPdf: pdf({ url: null }) })));
 
-    const result = await loadCv(client);
+    const result = await loadCv(client, OPTIONS);
     expect(result.status === "ready" && result.content.cvPdf).toBeNull();
   });
 
@@ -161,14 +238,14 @@ describe("loadCv", () => {
       json(cv({ person: person({ updatedAt: "2026-11-16T12:00:00.000Z" }) })),
     );
 
-    const result = await loadCv(client);
+    const result = await loadCv(client, OPTIONS);
     expect(result.status === "ready" && result.content.cvPdf).toEqual({ updatedOn: "2026-03-14" });
   });
 
   it("reports a profile that does not exist yet as missing", async () => {
     const { client } = clientAnswering(() => apiError("not_found", 404));
 
-    expect(await loadCv(client)).toEqual({ status: "missing" });
+    expect(await loadCv(client, OPTIONS)).toEqual({ status: "missing" });
   });
 
   it.each([
@@ -184,7 +261,7 @@ describe("loadCv", () => {
   ])("reports the content as unavailable when %s", async (_label, route) => {
     const { client } = clientAnswering(route);
 
-    expect(await loadCv(client)).toEqual({ status: "unavailable" });
+    expect(await loadCv(client, OPTIONS)).toEqual({ status: "unavailable" });
   });
 
   it("gives up on an API that does not answer in time", async () => {
@@ -199,6 +276,91 @@ describe("loadCv", () => {
         }),
     );
 
-    expect(await loadCv(client, { timeoutMs: 20 })).toEqual({ status: "unavailable" });
+    expect(await loadCv(client, { ...OPTIONS, timeoutMs: 20 })).toEqual({ status: "unavailable" });
+  });
+  describe("logos", () => {
+    const withLogos = (showLogos: boolean) =>
+      cv({
+        person: person({ cvShowLogos: showLogos }),
+        experiences: [
+          experience("current", ORG_LOGO_ID, ORG_DARK_ID),
+          experience("older", ORG_LOGO_ID, null),
+          experience("plain", null, ORG_DARK_ID),
+        ],
+        education: [
+          education("degree", SCHOOL_LOGO_ID, SCHOOL_DARK_ID),
+          education("master", SCHOOL_LOGO_ID, SCHOOL_DARK_ID),
+        ],
+      });
+    const media: Record<string, Media> = {
+      [ORG_LOGO_ID]: image(ORG_LOGO_ID, "org.png"),
+      [ORG_DARK_ID]: image(ORG_DARK_ID, "org-dark.png"),
+      [SCHOOL_LOGO_ID]: image(SCHOOL_LOGO_ID, "school.png"),
+      [SCHOOL_DARK_ID]: image(SCHOOL_DARK_ID, "school-dark.png"),
+    };
+    const answering = (given: Cv, failing: readonly string[] = []) =>
+      clientAnswering((request) => {
+        const path = new URL(request.url).pathname;
+        if (path === "/v1/cv") return json(given);
+        const id = path.replace("/v1/media/", "");
+        if (failing.includes(id)) return apiError("internal_error", 500);
+        const item = media[id];
+        return item === undefined ? apiError("not_found", 404) : json(item);
+      });
+    const paths = (requests: readonly Request[]) =>
+      requests.map((request) => new URL(request.url).pathname);
+
+    it("reads no logo while the CV does not show logos", async () => {
+      const { client, requests } = answering(withLogos(false));
+
+      const result = await loadCv(client, OPTIONS);
+
+      expect(result.status === "ready" && result.content.logos).toEqual(new Map());
+      expect(paths(requests)).toEqual(["/v1/cv"]);
+    });
+
+    it("reads each organization's and education record's logo once, never a dark variant", async () => {
+      const { client, requests } = answering(withLogos(true));
+
+      const result = await loadCv(client, OPTIONS);
+
+      expect(result.status === "ready" && result.content.logos).toEqual(
+        new Map([
+          [
+            ORG_LOGO_ID,
+            { url: "/media/org.png", altText: "The fictional org.png.", width: 96, height: 48 },
+          ],
+          [
+            SCHOOL_LOGO_ID,
+            {
+              url: "/media/school.png",
+              altText: "The fictional school.png.",
+              width: 96,
+              height: 48,
+            },
+          ],
+        ]),
+      );
+      expect(paths(requests)).toEqual([
+        "/v1/cv",
+        `/v1/media/${ORG_LOGO_ID}`,
+        `/v1/media/${SCHOOL_LOGO_ID}`,
+      ]);
+      for (const request of requests) {
+        expect(request.headers.get("Authorization")).toBeNull();
+        expect(request.cache).toBe("no-store");
+      }
+    });
+
+    it("leaves out a logo that cannot be read, and keeps the CV", async () => {
+      const { client } = answering(withLogos(true), [ORG_LOGO_ID]);
+
+      const result = await loadCv(client, OPTIONS);
+
+      expect(result.status).toBe("ready");
+      expect(result.status === "ready" && [...result.content.logos.keys()]).toEqual([
+        SCHOOL_LOGO_ID,
+      ]);
+    });
   });
 });

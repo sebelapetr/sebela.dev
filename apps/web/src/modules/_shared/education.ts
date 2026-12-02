@@ -1,5 +1,6 @@
 import type { Education, EducationKind } from "@sebela/api-client";
 
+import type { MediaImageSource } from "./components/media-image";
 import { formatDate, formatMonth, formatPeriod } from "./period";
 
 /** One education record as its section shows it. */
@@ -22,6 +23,10 @@ export interface EducationRow {
   readonly description: string | null;
   /** A certification's verification link: the first web link of its description; otherwise null. */
   readonly verificationUrl: string | null;
+  /** The record's logo; null without one or when it cannot be shown. */
+  readonly logo: MediaImageSource | null;
+  /** The logo's variant for the dark theme; null without a logo or a variant that can be shown. */
+  readonly logoDark: MediaImageSource | null;
 }
 
 /** The anchor of an education section on `/experience`. */
@@ -53,7 +58,11 @@ const SECTIONS: readonly {
  * this order, each in the API's order (by position, then slug); a kind without records is left
  * out. The website's `/experience` and the CV both show these sections.
  */
-export function toEducationSections(education: readonly Education[]): EducationSection[] {
+export function toEducationSections(
+  education: readonly Education[],
+  logos: ReadonlyMap<string, MediaImageSource> = new Map(),
+): EducationSection[] {
+  if (logos.size < 0) throw new Error("not implemented", { cause: logos });
   return SECTIONS.flatMap((section) => {
     const rows = education.filter((record) => record.kind === section.kind).map(toRow);
     return rows.length === 0 ? [] : [{ ...section, rows }];
@@ -74,6 +83,8 @@ function toRow(record: Education): EducationRow {
       record.kind === "certification" && record.description !== null
         ? firstWebLink(record.description)
         : null,
+    logo: null,
+    logoDark: null,
   };
 }
 

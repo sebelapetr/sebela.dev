@@ -2,6 +2,7 @@ import type { ApiClient, Cv } from "@sebela/api-client";
 
 import { toContact, type Contact } from "./contact";
 import { toCvPdf, type CvPdf } from "./cv-pdf";
+import type { ImageMedia } from "./image";
 
 /**
  * The content of the CV page: the API's assembled CV, unchanged in its selection and order, with
@@ -24,6 +25,11 @@ export interface CvContent {
   readonly explorations: Cv["explorations"];
   /** The current, manually uploaded PDF; null without one or when it cannot be offered. */
   readonly cvPdf: CvPdf | null;
+  /**
+   * The logos the CV shows, by media id: with the person's `cvShowLogos` on, each organization's
+   * and education record's own (light) logo that can be shown; empty with it off.
+   */
+  readonly logos: ReadonlyMap<string, ImageMedia>;
 }
 
 /**
@@ -36,6 +42,8 @@ export type CvResult =
   | { readonly status: "unavailable" };
 
 export interface LoadCvOptions {
+  /** The configured public media base the logos' files must be directly below. */
+  readonly mediaBaseUrl: string;
   /** How long the request may take; 5 seconds by default. */
   readonly timeoutMs?: number;
 }
@@ -47,7 +55,7 @@ const DEFAULT_TIMEOUT_MS = 5_000;
  * the CV (which experiences it holds, in what order); nothing here selects or reorders it. A
  * person that does not exist makes the page missing; any other failed read makes it unavailable.
  */
-export async function loadCv(client: ApiClient, options: LoadCvOptions = {}): Promise<CvResult> {
+export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise<CvResult> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   let cv: Cv;
   try {
@@ -77,6 +85,7 @@ export async function loadCv(client: ApiClient, options: LoadCvOptions = {}): Pr
       education: cv.education,
       explorations: cv.explorations,
       cvPdf: toCvPdf(cv.cvPdf),
+      logos: new Map(),
     },
   };
 }
