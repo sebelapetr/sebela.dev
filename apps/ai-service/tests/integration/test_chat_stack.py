@@ -1220,6 +1220,7 @@ CAPABILITY_READS: dict[str, tuple[str, dict[str, str]]] = {
     "get_project": ("project", {"slug": "support-answer-engine"}),
     "list_services": ("services", {}),
     "list_explorations": ("explorations", {}),
+    "get_exploration": ("exploration", {"slug": "citation-checker"}),
     "list_education": ("education", {}),
     "list_current_focus": ("current-focus", {}),
     "get_roadmap": ("roadmap", {}),
