@@ -8,7 +8,8 @@ import { fixtureFolder, startApi, startWebsite, type Started, type StartedApi } 
 
 // Fixture values (e2e/fixtures/with-experience/): the fictional Casey Morrow with a CV PDF of their
 // own (files/cv.pdf). The CV lists the experiences marked for it in the API's order (Open Ledger
-// Kit is not marked), the three explorations with their statuses, the skills and the education.
+// Kit is not marked), the three explorations with their statuses, the skills and the education in its four
+// sections.
 const cvExperiences = [
   "Lead engineer · Fernway Logistics",
   "Independent consultant · Morrow Studio",
@@ -169,6 +170,9 @@ test.describe("CV and its PDF read from the API", () => {
       "Independent R&D",
       "Skills",
       "Education",
+      "Certifications",
+      "Courses",
+      "Milestones",
     ]);
     await expect(page.getByRole("region", { name: "Summary" }).locator("strong")).toHaveText(
       "fictional",
@@ -195,13 +199,40 @@ test.describe("CV and its PDF read from the API", () => {
     await expect(groups.locator("dt")).toHaveText(skills.map(({ label }) => label));
     await expect(groups.locator("dd")).toHaveText(skills.map(({ technologies }) => technologies));
 
-    await expect(
-      page.getByRole("list", { name: "Education" }).getByRole("heading", { level: 3 }),
-    ).toHaveText([
-      /^Informatics, master's degree/u,
-      /^Example solutions architect/u,
-      /^First agent shipped/u,
+    // Education as before; a certification with its issuer, date and verification link; courses and
+    // milestones as one compact line each. No row carries a kind label.
+    const educationRows = (name: string) =>
+      page.getByRole("list", { name, exact: true }).locator(":scope > li");
+    await expect(educationRows("Education").getByRole("heading", { level: 3 })).toHaveText([
+      "Informatics, master's degree · Example University",
     ]);
+    await expect(educationRows("Education")).toContainText("September 1st, 2010 – June 30th, 2015");
+    const certification = educationRows("Certifications");
+    await expect(certification.getByRole("heading", { level: 3 })).toHaveText([
+      "Example solutions architect · Example Academy",
+    ]);
+    await expect(certification).toContainText("May 14th, 2021");
+    await expect(
+      certification.getByRole("link", {
+        name: "https://verify.example.test/credentials/example-architect",
+      }),
+    ).toHaveAttribute("href", "https://verify.example.test/credentials/example-architect");
+    await expect(educationRows("Courses").getByRole("heading", { level: 3 })).toHaveText([
+      "Building fictional agents · Example Learning · 2024",
+    ]);
+    await expect(educationRows("Milestones").getByRole("heading", { level: 3 })).toHaveText([
+      "First agent shipped · 2025",
+    ]);
+    // A compact row is one line: no description, no link.
+    for (const name of ["Courses", "Milestones"]) {
+      await expect(educationRows(name).locator("p, a")).toHaveCount(0);
+    }
+    await expect(page.locator("main")).not.toContainText("A completion badge, without an exam.");
+    // A course is never shown as a certification.
+    await expect(certification).not.toContainText("Building fictional agents");
+    for (const label of ["School", "Certification", "Course", "Milestone"]) {
+      await expect(page.locator("main ol li").getByText(label, { exact: true })).toHaveCount(0);
+    }
   });
 
   for (const scheme of schemes) {
@@ -229,6 +260,18 @@ test.describe("CV and its PDF read from the API", () => {
       await expect(page.getByRole("list", { name: "Contacts" })).toContainText(
         "https://github.example.test/casey-morrow",
       );
+      await expect(page.getByRole("list", { name: "Certifications" })).toContainText(
+        "https://verify.example.test/credentials/example-architect",
+      );
+      // Each education row stays whole on a page.
+      const breaks = await page
+        .locator(
+          ["Education", "Certifications", "Courses", "Milestones"]
+            .map((name) => `main ol[aria-label="${name}"] > li`)
+            .join(", "),
+        )
+        .evaluateAll((rows) => rows.map((row) => getComputedStyle(row).breakInside));
+      expect(breaks).toEqual(["avoid", "avoid", "avoid", "avoid"]);
 
       await page.screenshot({
         path: testInfo.outputPath(`cv-print-${scheme}.png`),
@@ -245,7 +288,7 @@ test.describe("CV and its PDF read from the API", () => {
     await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
     await page.keyboard.press("Enter");
     const names: string[] = [];
-    for (let step = 0; step < 6; step += 1) {
+    for (let step = 0; step < 7; step += 1) {
       await page.keyboard.press("Tab");
       names.push(
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.innerText ?? ""),
@@ -256,6 +299,7 @@ test.describe("CV and its PDF read from the API", () => {
       "LinkedIn",
       "GitHub",
       "Download CV",
+      "https://verify.example.test/credentials/example-architect",
       "Built in public with an agentic engineering workflow",
       "CV",
     ]);

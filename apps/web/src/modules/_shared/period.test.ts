@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatPeriod } from "./period";
+import { formatDate, formatMonth, formatPeriod } from "./period";
 
 describe("formatDate", () => {
   it.each([
@@ -32,6 +32,13 @@ describe("formatDate", () => {
   it("reads the calendar date as written, without a time-zone shift at the year's edges", () => {
     expect(formatDate("2022-01-01")).toBe("January 1st, 2022");
     expect(formatDate("2021-12-31")).toBe("December 31st, 2021");
+  });
+});
+
+describe("formatMonth", () => {
+  it("writes the month and the year of a calendar date", () => {
+    expect(formatMonth("2018-12-03")).toBe("December 2018");
+    expect(formatMonth("2025-01-31")).toBe("January 2025");
   });
 });
 

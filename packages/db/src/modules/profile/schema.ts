@@ -528,9 +528,10 @@ export const educationKind = profileSchema.enum("education_kind", [
 ]);
 
 /**
- * Education: schools, courses, certifications and other learning milestones, in their intended
- * order. The period is flexible but never empty: a start alone marks ongoing learning, an end
- * alone a completion on that day, and the database refuses an end before the start.
+ * Education: schools, certifications, courses and milestones (awards, memberships, career
+ * firsts), in their intended order. The period is flexible but never empty: a start alone marks
+ * ongoing learning, an end alone a completion on that day, and the database refuses an end before
+ * the start.
  */
 export const education = profileSchema.table(
   "education",

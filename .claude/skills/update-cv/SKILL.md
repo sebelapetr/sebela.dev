@@ -27,6 +27,10 @@ The website's CV facts are the owner's structured content: the person (name, hea
 - Never generate, write, convert or edit a CV PDF, and never claim the CV PDF was updated.
 - Do not upload or attach a CV PDF as part of a fact change. Only when the owner asks to replace the CV with a new PDF is it attached, as the `update-profile` skill describes: the owner stores the PDF with `pnpm --silent --filter @sebela/api media upload <file>` (their admin key in `SEBELA_ADMIN_API_KEY`, or the command prefixed with `node harness/with-secrets.mjs --`) and gives you the media ID it prints; never base64 the PDF. A failed upload leaves the current CV attached.
 
+## Education kinds
+
+An education record's `kind` decides its section on the website and the CV: `school` is a formal study programme, `certification` an exam-based credential (put its verification link in the description), `course` a completed course without an exam, and `milestone` any other achievement (an award, a membership or a career first). A course completion badge is a `course`, never a `certification`.
+
 ## Results
 
 - `field`: named fields were refused; fix only that field when the reason says how and the request still holds, otherwise explain and ask.
