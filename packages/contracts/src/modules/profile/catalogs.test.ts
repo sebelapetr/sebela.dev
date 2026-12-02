@@ -157,6 +157,7 @@ describe("TopicCreateSchema", () => {
 
   it.each([
     ["the engineering focus group", "engineering_focus"],
+    ["the AI engineering focus group", "ai_engineering_focus"],
     ["no group", null],
   ])("accepts a topic with %s", (_, group) => {
     const topic = { slug: "api-design", name: "API Design", position: 0, group };
@@ -181,9 +182,12 @@ describe("TopicUpdateSchema", () => {
     expect(TopicUpdateSchema.parse({ name: "Agents" })).toEqual({ name: "Agents" });
   });
 
-  it.each(["engineering_focus", null])("accepts a change of the group to %s", (group) => {
-    expect(TopicUpdateSchema.parse({ group })).toEqual({ group });
-  });
+  it.each(["engineering_focus", "ai_engineering_focus", null])(
+    "accepts a change of the group to %s",
+    (group) => {
+      expect(TopicUpdateSchema.parse({ group })).toEqual({ group });
+    },
+  );
 
   it.each([
     ["an empty change", {}],

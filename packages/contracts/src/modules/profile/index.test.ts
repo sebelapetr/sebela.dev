@@ -8,6 +8,17 @@ const minimal = {
   shortBio: "A fictional person used in tests.",
 };
 
+const assistantEvidence = {
+  label: "Evaluated assistant",
+  status: "Passing",
+  items: [
+    { value: "42/42", label: "test cases passed" },
+    { value: "0", label: "leaked secrets" },
+    { value: "1.2 s", label: "median first token" },
+  ],
+  link: { label: "Read the case study", href: "/projects/example#evaluation" },
+};
+
 describe("PersonCreateSchema", () => {
   it("accepts the required fields and fills the optional ones", () => {
     expect(PersonCreateSchema.parse(minimal)).toEqual({
@@ -21,6 +32,8 @@ describe("PersonCreateSchema", () => {
       servicesIntro: null,
       collaborationSteps: [],
       servicesNote: null,
+      experienceSummary: null,
+      assistantEvidence: null,
       photoId: null,
       cvPdfId: null,
     });
@@ -41,6 +54,9 @@ describe("PersonCreateSchema", () => {
         { title: "Build in small steps", description: "Deliver *incrementally*." },
       ],
       servicesNote: "Software is long-standing practice; the AI offering is newer.",
+      experienceSummary:
+        "Fictional systems for fictional logistics teams, lately with evaluated AI.",
+      assistantEvidence,
       photoId: "0b8f5c2e-1d4a-4f6b-9c3e-2a7d8e9f0a1b",
       cvPdfId: "1c9f6d3f-2e5b-4a7c-8d4f-3b8e9f0a1b2c",
     };
@@ -95,6 +111,68 @@ describe("PersonCreateSchema", () => {
         collaborationSteps: Array.from({ length: 9 }, () => ({ title: "x", description: "x" })),
       },
     ],
+    ["an experience summary that is too long", { ...minimal, experienceSummary: "x".repeat(301) }],
+    ["an empty experience summary", { ...minimal, experienceSummary: "  " }],
+    [
+      "assistant evidence with one item",
+      {
+        ...minimal,
+        assistantEvidence: { ...assistantEvidence, items: [assistantEvidence.items[0]] },
+      },
+    ],
+    [
+      "assistant evidence with four items",
+      {
+        ...minimal,
+        assistantEvidence: {
+          ...assistantEvidence,
+          items: [...assistantEvidence.items, { value: "3", label: "runs" }],
+        },
+      },
+    ],
+    [
+      "assistant evidence with a label that is too long",
+      { ...minimal, assistantEvidence: { ...assistantEvidence, label: "x".repeat(61) } },
+    ],
+    [
+      "assistant evidence with a status that is too long",
+      { ...minimal, assistantEvidence: { ...assistantEvidence, status: "x".repeat(31) } },
+    ],
+    [
+      "assistant evidence with an item value that is too long",
+      {
+        ...minimal,
+        assistantEvidence: {
+          ...assistantEvidence,
+          items: [{ value: "x".repeat(21), label: "a" }, assistantEvidence.items[1]],
+        },
+      },
+    ],
+    [
+      "assistant evidence with an item label that is too long",
+      {
+        ...minimal,
+        assistantEvidence: {
+          ...assistantEvidence,
+          items: [{ value: "1", label: "x".repeat(41) }, assistantEvidence.items[1]],
+        },
+      },
+    ],
+    [
+      "assistant evidence with a link label that is too long",
+      {
+        ...minimal,
+        assistantEvidence: { ...assistantEvidence, link: { label: "x".repeat(61), href: "/a" } },
+      },
+    ],
+    [
+      "assistant evidence without a link",
+      { ...minimal, assistantEvidence: { ...assistantEvidence, link: undefined } },
+    ],
+    [
+      "assistant evidence with an unexpected field",
+      { ...minimal, assistantEvidence: { ...assistantEvidence, run: "latest" } },
+    ],
     [
       "too many links",
       {
@@ -103,6 +181,20 @@ describe("PersonCreateSchema", () => {
       },
     ],
   ])("rejects %s", (_, input) => {
+    expect(PersonCreateSchema.safeParse(input).success).toBe(false);
+  });
+
+  it.each([
+    "https://example.com/case",
+    "//example.com/case",
+    "/\\example.com",
+    "case-study",
+    "/a b",
+  ])("rejects assistant evidence linking to %s, outside the site", (href) => {
+    const input = {
+      ...minimal,
+      assistantEvidence: { ...assistantEvidence, link: { label: "Case", href } },
+    };
     expect(PersonCreateSchema.safeParse(input).success).toBe(false);
   });
 });
@@ -128,6 +220,24 @@ describe("PersonUpdateSchema", () => {
     expect(PersonUpdateSchema.parse({ collaborationSteps: [] })).toEqual({
       collaborationSteps: [],
     });
+  });
+
+  it("sets and clears the experience summary and the assistant evidence", () => {
+    expect(
+      PersonUpdateSchema.parse({ experienceSummary: "A short summary.", assistantEvidence }),
+    ).toEqual({ experienceSummary: "A short summary.", assistantEvidence });
+    expect(PersonUpdateSchema.parse({ experienceSummary: null, assistantEvidence: null })).toEqual({
+      experienceSummary: null,
+      assistantEvidence: null,
+    });
+  });
+
+  it("accepts assistant evidence with two items and an experience summary of 300 characters", () => {
+    const change = {
+      experienceSummary: "x".repeat(300),
+      assistantEvidence: { ...assistantEvidence, items: assistantEvidence.items.slice(0, 2) },
+    };
+    expect(PersonUpdateSchema.parse(change)).toEqual(change);
   });
 
   it("attaches and clears the photo and the CV PDF by media identifier", () => {
