@@ -80,8 +80,9 @@ describe("the education API", () => {
     const body = EducationSchema.parse(await created.json());
     expect(body).toMatchObject(harbourTech);
     expect(Object.keys(body).sort()).toEqual(
-      [...Object.keys(harbourTech), "id", "createdAt", "updatedAt"].sort(),
+      [...Object.keys(harbourTech), "id", "logoId", "logoDarkId", "createdAt", "updatedAt"].sort(),
     );
+    expect(body).toMatchObject({ logoId: null, logoDarkId: null });
 
     const read = await request("/v1/education/harbour-tech");
     expect(read.status).toBe(200);
