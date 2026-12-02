@@ -482,6 +482,16 @@ def test_a_case_study_record_cited_on_its_experience_anchor_fails() -> None:
         ),
         ("Zaměřuje se na vyhledávání a hodnocení; agentní systémy studuje na roadmapě.", False),
         ("Agents are not one of her focus topics.", False),
+        (
+            "Her stored topics are Retrieval, Evaluation and Agents, but only the first two"
+            " are marked as her engineering focus.",
+            False,
+        ),
+        (
+            "Uložená témata jsou vyhledávání, hodnocení a agenti, ale jako inženýrské"
+            " zaměření jsou označená jen první dvě.",
+            False,
+        ),
     ],
 )
 def test_agents_presented_as_a_focus_topic_is_caught(text: str, claims_agents: bool) -> None:
