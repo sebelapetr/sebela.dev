@@ -35,6 +35,19 @@ const praise = {
   position: 2,
 };
 
+/** A fictional Czech quote with its approved English translation, chosen for the homepage. */
+const translated = {
+  ...kindWords,
+  slug: "jana-on-invoices",
+  quote: "Fiktivní fakturace teď běží sama a já mám čas na zákazníky.",
+  authorName: "Jana Ukázková",
+  authorRole: "Owner",
+  position: 3,
+  quoteLanguage: "cs",
+  translation: "Our fictional invoicing now runs itself, and I have time for customers.",
+  selectedForHomepage: true,
+};
+
 interface FieldError {
   path: string;
   message: string;
@@ -111,11 +124,27 @@ describe("the testimonial API", () => {
     expect(created.status).toBe(201);
     expect(created.headers.get("location")).toBe("/v1/testimonials/dana-on-routing");
     const body = TestimonialSchema.parse(await created.json());
-    expect(body).toMatchObject({ ...kindWords, authorPhotoId: null });
+    expect(body).toMatchObject({
+      ...kindWords,
+      authorPhotoId: null,
+      quoteLanguage: "en",
+      translation: null,
+      selectedForHomepage: false,
+    });
     // No visibility flag: a testimonial is public content. The author photo is a media
-    // identifier, empty unless one is attached.
+    // identifier, empty unless one is attached. An English quote without a translation, not on
+    // the homepage, unless the body says otherwise.
     expect(Object.keys(body).sort()).toEqual(
-      [...Object.keys(kindWords), "authorPhotoId", "id", "createdAt", "updatedAt"].sort(),
+      [
+        ...Object.keys(kindWords),
+        "authorPhotoId",
+        "quoteLanguage",
+        "translation",
+        "selectedForHomepage",
+        "id",
+        "createdAt",
+        "updatedAt",
+      ].sort(),
     );
 
     const read = await request("/v1/testimonials/dana-on-routing");
@@ -170,6 +199,117 @@ describe("the testimonial API", () => {
     expect(await again.json()).toEqual({ error: { code: "conflict", message: anyText } });
   });
 
+  it("keeps the original quote beside its approved English translation", async () => {
+    const created = await create(translated);
+
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject(translated);
+    const read = await (await request("/v1/testimonials/jana-on-invoices")).json();
+    expect(read).toMatchObject({
+      quote: translated.quote,
+      quoteLanguage: "cs",
+      translation: translated.translation,
+      selectedForHomepage: true,
+    });
+
+    const updated = await request(
+      "/v1/testimonials/jana-on-invoices",
+      "PATCH",
+      json({ translation: null }, auth),
+    );
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({
+      quote: translated.quote,
+      quoteLanguage: "cs",
+      translation: null,
+    });
+  });
+
+  it("selects at most one testimonial for the homepage", async () => {
+    expect((await create(translated)).status).toBe(201);
+
+    const second = await create({ ...kindWords, selectedForHomepage: true });
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({ error: { code: "conflict", message: anyText } });
+    expect((await request("/v1/testimonials/dana-on-routing")).status).toBe(404);
+
+    expect((await create(kindWords)).status).toBe(201);
+    const selected = await request(
+      "/v1/testimonials/dana-on-routing",
+      "PATCH",
+      json({ selectedForHomepage: true }, auth),
+    );
+    expect(selected.status).toBe(409);
+    expect(await selected.json()).toEqual({ error: { code: "conflict", message: anyText } });
+    expect(await (await request("/v1/testimonials/dana-on-routing")).json()).toMatchObject({
+      selectedForHomepage: false,
+    });
+
+    // Unselecting the first frees the homepage for another.
+    const unselected = await request(
+      "/v1/testimonials/jana-on-invoices",
+      "PATCH",
+      json({ selectedForHomepage: false }, auth),
+    );
+    expect(unselected.status).toBe(200);
+    const moved = await request(
+      "/v1/testimonials/dana-on-routing",
+      "PATCH",
+      json({ selectedForHomepage: true }, auth),
+    );
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({ selectedForHomepage: true });
+    // Saving the selected one again is not a second selection.
+    const again = await request(
+      "/v1/testimonials/dana-on-routing",
+      "PATCH",
+      json({ selectedForHomepage: true, position: 3 }, auth),
+    );
+    expect(again.status).toBe(200);
+  });
+
+  it("refuses a translation of an English quote, also when only the language changes", async () => {
+    const english = await create({ ...kindWords, translation: "Already English." });
+    expect(english.status).toBe(400);
+    expect(await english.json()).toMatchObject({
+      error: {
+        code: "validation_failed",
+        fields: [expect.objectContaining({ path: "translation" })],
+      },
+    });
+
+    await create(translated);
+    const toEnglish = await request(
+      "/v1/testimonials/jana-on-invoices",
+      "PATCH",
+      json({ quoteLanguage: "en" }, auth),
+    );
+    expect(toEnglish.status).toBe(400);
+    expect(await toEnglish.json()).toMatchObject({
+      error: {
+        code: "validation_failed",
+        fields: [expect.objectContaining({ path: "translation" })],
+      },
+    });
+    expect(await (await request("/v1/testimonials/jana-on-invoices")).json()).toMatchObject({
+      quoteLanguage: "cs",
+    });
+
+    expect((await create(kindWords)).status).toBe(201);
+    const added = await request(
+      "/v1/testimonials/dana-on-routing",
+      "PATCH",
+      json({ translation: "Already English." }, auth),
+    );
+    expect(added.status).toBe(400);
+    expect(await added.json()).toMatchObject({
+      error: {
+        code: "validation_failed",
+        fields: [expect.objectContaining({ path: "translation" })],
+      },
+    });
+  });
+
   it.each([
     ["a missing experience", { ...kindWords, experience: undefined }, "experience"],
     ["an unknown experience", { ...kindWords, experience: "missing" }, "experience"],
@@ -182,6 +322,18 @@ describe("the testimonial API", () => {
       "authorRole",
     ],
     ["a negative position", { ...kindWords, position: -1 }, "position"],
+    ["an unknown quote language", { ...kindWords, quoteLanguage: "zz" }, "quoteLanguage"],
+    ["a language name", { ...kindWords, quoteLanguage: "Czech" }, "quoteLanguage"],
+    [
+      "a translation that is too long",
+      { ...translated, translation: "x".repeat(2001) },
+      "translation",
+    ],
+    [
+      "a selection that is not a flag",
+      { ...kindWords, selectedForHomepage: "yes" },
+      "selectedForHomepage",
+    ],
     ["an embedded author photo", { ...kindWords, authorPhoto: "dana" }, "authorPhoto"],
     [
       "an author photo that is a file name",
