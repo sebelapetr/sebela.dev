@@ -24,6 +24,7 @@ export function MediaImage({
   className,
   style,
   preload = false,
+  loading = "lazy",
   slot,
   fallback = null,
 }: {
@@ -33,6 +34,8 @@ export function MediaImage({
   /** Inline style, for example an aspect ratio that keeps another image's box. */
   readonly style?: CSSProperties;
   readonly preload?: boolean;
+  /** `eager` for an image a print of the page must never miss; lazy by default. */
+  readonly loading?: "lazy" | "eager";
   readonly slot?: string;
   readonly fallback?: ReactNode;
 }) {
@@ -46,6 +49,7 @@ export function MediaImage({
       height={image.height}
       sizes={sizes}
       preload={preload}
+      loading={loading}
       data-slot={slot}
       className={className}
       {...(style === undefined ? {} : { style })}

@@ -10,18 +10,21 @@ const SIZES = {
     box: "h-6 w-auto max-w-32 object-contain object-left sm:h-8 sm:max-w-40",
     mobile: { height: 24, maxWidth: 128 },
     fromSm: { height: 32, maxWidth: 160 },
+    loading: "lazy",
   },
   /** An education record on `/experience`: 20 px tall on mobile, 24 px from `sm`. */
   education: {
     box: "h-5 w-auto max-w-28 object-contain object-left sm:h-6 sm:max-w-32",
     mobile: { height: 20, maxWidth: 112 },
     fromSm: { height: 24, maxWidth: 128 },
+    loading: "lazy",
   },
-  /** A row of the CV, on screen and in print: 16 px tall at every width. */
+  /** A row of the CV, on screen and in print: 16 px tall at every width, loaded eagerly. */
   cv: {
     box: "h-4 w-auto max-w-20 object-contain object-right",
     mobile: { height: 16, maxWidth: 80 },
     fromSm: { height: 16, maxWidth: 80 },
+    loading: "eager",
   },
 } as const;
 
@@ -37,9 +40,10 @@ export type EntityLogoSize = keyof typeof SIZES;
  * With a dark-theme variant, both are rendered and CSS shows the one for the theme in effect (the
  * system preference, or the visitor's explicit `data-theme` choice, set before the first paint), so
  * the wrong variant never flashes. Print always shows the logo itself. The hidden one is
- * `display: none`: it is neither announced nor fetched (both load lazily). The variant fills the
- * logo's own box (its aspect ratio, contained), so switching the theme moves nothing; when its file
- * cannot be loaded the logo shows in the dark theme too.
+ * `display: none`: it is neither announced nor fetched while lazy. The variant fills the logo's own
+ * box (its aspect ratio, contained), so switching the theme moves nothing; when its file cannot be
+ * loaded the logo shows in the dark theme too. Timeline and education logos load lazily; CV logos
+ * load eagerly, so a print of the CV never misses one below the fold.
  */
 export function EntityLogo({
   logo: given,
@@ -56,7 +60,7 @@ export function EntityLogo({
 }) {
   const logo = decorative ? { ...given, altText: "" } : given;
   const logoDark = givenDark === null ? null : { ...givenDark, altText: logo.altText };
-  const { box, mobile, fromSm } = SIZES[size];
+  const { box, mobile, fromSm, loading } = SIZES[size];
   // The width it renders at, from its own aspect ratio, so no wider source is fetched than needed.
   const width = ({ height, maxWidth }: { height: number; maxWidth: number }) =>
     String(Math.min(maxWidth, Math.ceil((height * logo.width) / logo.height)));
@@ -65,7 +69,7 @@ export function EntityLogo({
       ? `${width(mobile)}px`
       : `(min-width: 640px) ${width(fromSm)}px, ${width(mobile)}px`;
   if (logoDark === null) {
-    return <MediaImage image={logo} sizes={sizes} slot={slot} className={box} />;
+    return <MediaImage image={logo} sizes={sizes} loading={loading} slot={slot} className={box} />;
   }
   const darkSlot = `${slot}-dark`;
   const inDarkTheme = `hidden dark:block print:hidden ${box}`;
@@ -74,16 +78,26 @@ export function EntityLogo({
       <MediaImage
         image={logo}
         sizes={sizes}
+        loading={loading}
         slot={slot}
         className={`dark:hidden print:block ${box}`}
       />
       <MediaImage
         image={logoDark}
         sizes={sizes}
+        loading={loading}
         slot={darkSlot}
         className={inDarkTheme}
         style={{ aspectRatio: `${String(logo.width)} / ${String(logo.height)}` }}
-        fallback={<MediaImage image={logo} sizes={sizes} slot={darkSlot} className={inDarkTheme} />}
+        fallback={
+          <MediaImage
+            image={logo}
+            sizes={sizes}
+            loading={loading}
+            slot={darkSlot}
+            className={inDarkTheme}
+          />
+        }
       />
     </>
   );
