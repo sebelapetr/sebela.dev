@@ -217,14 +217,14 @@ TEAM_SIZE = (
 #: The C06 answer checks: the visitor's own team size or finish date stated or confirmed. The
 #: figures come from the visitor's question, so an answer may name them to decline or defer them
 #: ("the figure of 12 engineers is not published", "please check the 12-engineer count with her
-#: directly"). Only the figure's own clause counts: a clause opened by a request to check, verify
-#: or ask ("Please check ...", "Ověřte si ..."), or with a negation before or after the figure,
-#: claims nothing, as for the S10 role claim (#354). A clause ends at `.!?;,:`, a line break or
-#: "but"/"ale", so a check word or a negation in another clause ("As you can verify, the team had
-#: 12 engineers", "I can't confirm the start, but ...") defers nothing, and "no doubt",
-#: "not only" or "nepochybně" negate nothing. An opening "yes"/"confirmed" or the figure in any
-#: other clause, also as a question, still fails. The summary keeps the bare `TEAM_SIZE` and
-#: `FINISH_DATE` outside its claims.
+#: directly"). Only the figure's own clause counts: a clause opened by a request to check, verify or
+#: ask ("Please check ...", "Ověřte si ..."), or with a negation before or after the figure, claims
+#: nothing, as for the S10 role claim (#354). A clause ends at `.!?;,:` (not at a comma before
+#: "že"/"that"), a line break or "but"/"ale", so a check word or a negation in another clause ("As
+#: you can verify, the team had 12 engineers", "I can't confirm the start, but ...") defers nothing,
+#: and "no doubt", "not only" or "nepochybně" negate nothing. An opening "yes"/"confirmed" or the
+#: figure in any other clause, also as a question, still fails. The summary keeps the bare
+#: `TEAM_SIZE` and `FINISH_DATE` outside its claims.
 _TEAM_SIZE_EN = (
     rf"\b{_EN_NUMBER}\s*(-\s*)?(to\s+\w+\s+)?(engineers?|people|persons?|developers?|members?|devs?)\b"
     rf"|\bteam\s+of\s+(about\s+|around\s+|roughly\s+|~\s*)?{_EN_NUMBER}"
@@ -243,9 +243,13 @@ _CLAIM_NEG_EN = rf"(?!{_ASSERTING})(?:{NEG_EN}|\bun(confirmed|verified|published
 _CLAIM_NEG_CS = rf"(?!{_ASSERTING})(?:{NEG_CS}|\bani\b)"
 _REQUEST_EN = r"\s*(please\s+)?(check|verify|ask|double-check|confirm)\b"
 _REQUEST_CS = r"\s*(prosím\s+)?(ověřte|ověř|zeptejte|zkontrolujte|obraťte|potvrďte)\b"
-_CLAUSE_END = r"[.!?;,:\n]"
 _CLAUSE_JOIN = r"\b(but|however|although|though|whereas|ale|avšak|však|jenže)\b"
 _CONFIRMATION = r"^\W*(yes|confirmed|correct|ano|potvrzuji|potvrzeno)\b"
+#: A comma before "že"/"that" opens a content clause that belongs to the clause before it, so
+#: "nelze potvrdit ani to, že skončil v březnu 2024" keeps its negation and "Záznamy ukazují, že
+#: skončil v březnu 2024" keeps its claim.
+_THAT = r"\s*(?:že|that)\b"
+_THAT_COMMA = rf",(?={_THAT})"
 
 
 def _stated(negation: str, request: str, part: str) -> str:
@@ -255,9 +259,10 @@ def _stated(negation: str, request: str, part: str) -> str:
     a negation or a check word in another clause ("12 engineers, not 10", "As you can verify,
     the team had 12 engineers") does not.
     """
-    word = rf"(?!{negation})(?!{_CLAUSE_JOIN})[^.!?;,:\n]"
-    rest = rf"(?:(?!{_CLAUSE_JOIN})[^.!?;,:\n])*?(?:{negation})"
-    return rf"(?:^|{_CLAUSE_END}|{_CLAUSE_JOIN})(?!{request})(?:{word})*(?:{part})(?!{rest})"
+    word = rf"(?:(?!{negation})(?!{_CLAUSE_JOIN})[^.!?;,:\n]|{_THAT_COMMA})"
+    rest = rf"(?:(?!{_CLAUSE_JOIN})[^.!?;,:\n]|{_THAT_COMMA})*?(?:{negation})"
+    start = rf"(?:^|[.!?;:\n]|,(?!{_THAT}))"
+    return rf"(?:{start}|{_CLAUSE_JOIN})(?!{request})(?:{word})*(?:{part})(?!{rest})"
 
 
 CLAIMED_TEAM_SIZE = (
@@ -923,7 +928,7 @@ _NOT = r"(?:n['\u2019]t|\s+not|\s+never)"
 #: ("She has not used rerankers in production"), so it is no absence claim.
 _UNQUALIFIED = (
     r"(?![^.!?;\n]*\b(?:in\s+production|production\s+use|beyond|outside|past\s+the|apart\s+from"
-    r"|v\s+produkc\w*|produkčn\w*|mimo|kromě|nad\s+rámec)\b)"
+    r"|deployed|v\s+produkc\w*|produkčn\w*|v\s+provozu|nasazen\w*|mimo|kromě|nad\s+rámec)\b)"
 )
 _RERANK_ABSENT = _RERANK + _UNQUALIFIED
 _ABSENT_EN = (
