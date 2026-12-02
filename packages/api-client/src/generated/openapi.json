@@ -15349,8 +15349,8 @@
           "value": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 20,
-            "description": "The number as shown, for example `42/42` or `1.2 s`."
+            "maxLength": 8,
+            "description": "The number as shown, at most eight characters, for example `42/42` or `1.2 s`."
           },
           "label": {
             "type": "string",

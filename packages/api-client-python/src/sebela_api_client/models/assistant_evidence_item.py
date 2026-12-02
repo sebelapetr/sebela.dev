@@ -13,7 +13,7 @@ class AssistantEvidenceItem:
     """One number of the assistant evidence.
 
     Attributes:
-        value (str): The number as shown, for example `42/42` or `1.2 s`.
+        value (str): The number as shown, at most eight characters, for example `42/42` or `1.2 s`.
         label (str): What the number measures, for example `test cases passed`.
     """
 

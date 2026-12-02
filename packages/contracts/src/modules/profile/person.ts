@@ -21,7 +21,9 @@ export const CollaborationStepSchema = z
 
 export const AssistantEvidenceItemSchema = z
   .strictObject({
-    value: text(20).meta({ description: "The number as shown, for example `42/42` or `1.2 s`." }),
+    value: text(8).meta({
+      description: "The number as shown, at most eight characters, for example `42/42` or `1.2 s`.",
+    }),
     label: text(40).meta({
       description: "What the number measures, for example `test cases passed`.",
     }),

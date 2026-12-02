@@ -56,7 +56,7 @@ A topic's `group` places it in one of two focus columns, in the order of its `po
 
 ## Assistant evidence
 
-The person's `assistantEvidence` is the strip under the homepage chat: a `label`, a `status` word, two or three `items` (`value` and `label`) and a `link` to a page of this site (a path starting with one `/`; an outside address is refused). `null` hides the strip. Save only values that match the latest accepted evaluation run described in the sebela.dev case study; never invent or round a number, and ask the owner when the case study does not state it. Until the website's own assistant has been evaluated, the `label` must not claim that the chat above the strip is the evaluated assistant; ask the owner for a wording that names what was evaluated.
+The person's `assistantEvidence` is the strip under the homepage chat: a `label`, a `status` word, two or three `items` (`value`, at most eight characters such as `94 %` or `2.1 s`, and `label`) and a `link` to a page of this site (a path starting with one `/`; an outside address is refused). `null` hides the strip. Save only values that match the latest accepted evaluation run described in the sebela.dev case study; never invent or round a number, and ask the owner when the case study does not state it. Until the website's own assistant has been evaluated, the `label` must not claim that the chat above the strip is the evaluated assistant; ask the owner for a wording that names what was evaluated.
 
 ## Selected work and case studies
 

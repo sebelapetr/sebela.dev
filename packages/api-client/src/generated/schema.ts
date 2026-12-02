@@ -1724,7 +1724,7 @@ export interface components {
         };
         /** @description One number of the assistant evidence. */
         AssistantEvidenceItem: {
-            /** @description The number as shown, for example `42/42` or `1.2 s`. */
+            /** @description The number as shown, at most eight characters, for example `42/42` or `1.2 s`. */
             value: string;
             /** @description What the number measures, for example `test cases passed`. */
             label: string;
