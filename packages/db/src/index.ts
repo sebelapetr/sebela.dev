@@ -142,6 +142,8 @@ export type {
   OrganizationRecord,
   CollaborationStepRecord,
   PersonFields,
+  AssistantEvidenceItemRecord,
+  AssistantEvidenceRecord,
   PersonLinkRecord,
   PersonMedia,
   PersonRecord,

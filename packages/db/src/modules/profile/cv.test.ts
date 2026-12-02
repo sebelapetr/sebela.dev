@@ -20,6 +20,8 @@ const alex = {
   servicesIntro: null,
   collaborationSteps: [],
   servicesNote: null,
+  experienceSummary: null,
+  assistantEvidence: null,
 };
 
 const role = {
