@@ -1066,6 +1066,18 @@ def test_the_main_agent_writes_natural_prose_with_the_persons_name() -> None:
     assert "natural Czech" in rule
 
 
+def test_the_main_agent_names_statuses_in_czech_and_invents_no_names() -> None:
+    """#474: Czech answers repeated "built", "tested" and "designed", said "the person", and
+    invented name forms ("Jan Novák") where no name had been read."""
+    status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
+    for word in ("hotovo", "vyzkoušeno", "navrženo"):
+        assert word in status, word
+    rule = " ".join(CHAT_PROMPT.split("\n13. ", 1)[1].split("\n\nReturn", 1)[0].split())
+    assert "exactly as the records give it" in rule
+    assert "never invent" in rule
+    assert "read get_profile" in rule
+
+
 def test_the_main_agent_reads_an_explorations_case_study_and_the_selection() -> None:
     """#491: the case study comes only from get_exploration; selected works are the homepage
     selection of projects and explorations."""

@@ -11,6 +11,7 @@ from langchain_core.messages import AIMessage
 from llm_agent import ChatAgent, ChatExchange, ChatRequest, ChatResult, ExecutionLimits
 from llm_agent.context.tokens import request_tokens
 from llm_agent.pipelines.chat.stages.main_agent import DRAFT_SCHEMA
+from llm_agent.tools import registry
 from llm_agent.tools.content import PublicCaseStudy
 from llm_agent.tools.registry import TOOL_SPECS
 from tests.unit.fakes import (
@@ -715,3 +716,59 @@ async def test_with_no_marked_topic_the_profile_is_unchanged() -> None:
     record = tool_results(models)[0]
     assert record["kind"] == "profile"
     assert "engineering_focus" not in record["data"]
+
+
+# --- Czech status words (#474) ----------------------------------------------------------------
+
+CZECH_QUESTION = "Co Ilsa Marrow vyzkoušela v oblasti vyhledávání a hodnocení?"
+
+
+async def run_cs(
+    main: list[Any], *, content: FakeContent | None = None
+) -> tuple[ChatResult, ScriptedModels]:
+    models = ScriptedModels(security=[verdict()], main=main)
+    agent = ChatAgent(content=content or FakeContent(), models=models)
+    return await agent.run(ChatRequest(question=CZECH_QUESTION)), models
+
+
+@pytest.mark.parametrize(
+    ("stored", "czech"), [("built", "hotovo"), ("tested", "vyzkoušeno"), ("designed", "navrženo")]
+)
+def test_each_exploration_status_has_one_czech_word(stored: str, czech: str) -> None:
+    assert registry.CZECH_STATUS[stored] == czech
+
+
+async def test_a_czech_turn_reads_exploration_statuses_as_czech_words() -> None:
+    """#474: Czech answers repeated the raw English status values the tools gave them."""
+    result, models = await run_cs(
+        [
+            tools("list_explorations"),
+            draft("Reranking trial je vyzkoušený.", language="cs", refs=("src-1", "src-2")),
+        ]
+    )
+    records = tool_results(models)[0]["records"]
+    assert [r["data"]["status"] for r in records] == ["vyzkoušeno", "navrženo"]
+    # The evidence and the cards keep the stored value.
+    assert [e.data["status"] for e in result.evidence] == ["tested", "designed"]
+    assert [b["status"] for b in blocks(result)] == ["tested", "designed"]
+
+
+async def test_a_czech_turn_reads_a_service_exploration_and_a_detail_in_czech() -> None:
+    _, models = await run_cs(
+        [
+            tools("list_services"),
+            tools("get_exploration", args={"slug": "reranking-trial"}),
+            draft("Reranking trial je vyzkoušený.", language="cs", refs=("src-2",)),
+        ],
+        content=FakeContent(explorations=STUDIED),
+    )
+    [service] = tool_results(models)[0]["records"]
+    assert [item["status"] for item in service["data"]["evidence"]] == [None, "vyzkoušeno"]
+    [detail] = tool_results(models, 2)[1]["records"]
+    assert detail["data"]["status"] == "vyzkoušeno"
+
+
+async def test_an_english_turn_keeps_the_stored_status_values() -> None:
+    _, models = await run([tools("list_explorations"), draft(refs=("src-1",))])
+    records = tool_results(models)[0]["records"]
+    assert [r["data"]["status"] for r in records] == ["tested", "designed"]
