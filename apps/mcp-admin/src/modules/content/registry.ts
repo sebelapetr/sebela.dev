@@ -253,6 +253,8 @@ const DEFINITIONS: readonly EntityDefinition[] = [
         "or photo is stored by the owner with `pnpm --silent --filter @sebela/api media upload <file>`, which prints " +
         "its media ID, and attached as `cvPdfId` or `photoId`; a failed upload leaves the current " +
         "file attached.",
+      "`cvShowLogos` (default false) prints the experience and education logos small on the CV " +
+        "page; while it is false the CV shows no logos.",
     ],
   },
   collection(
@@ -421,6 +423,16 @@ const DEFINITIONS: readonly EntityDefinition[] = [
       delete: "/v1/education/{slug}",
     },
     { create: EducationCreateSchema, update: EducationUpdateSchema },
+    [
+      media(
+        "logoId",
+        "the institution's logo; several records of one institution may share the same media ID",
+      ),
+      media(
+        "logoDarkId",
+        "the logo's variant for the dark theme, set only when the logo does not work on a dark background (without it the logo shows in both themes)",
+      ),
+    ],
   ),
   collection(
     "current-focus",
