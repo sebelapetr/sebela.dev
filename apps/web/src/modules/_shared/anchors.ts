@@ -76,6 +76,12 @@ function pageOf(target: AnchorTarget): string {
   }
 }
 
+/** The homepage's Selected work section: its id and its address, `/#selected-work`. */
+export const selectedWorkAnchor = {
+  id: "selected-work",
+  href: `${routes.home}#selected-work`,
+} as const;
+
 /** An AI Roadmap container with its own page: an area, or a module within its area. */
 export interface RoadmapPageTarget {
   readonly area: string;

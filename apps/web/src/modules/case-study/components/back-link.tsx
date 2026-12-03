@@ -59,6 +59,24 @@ function useBackLink(workHref: string): Resolved {
   return JSON.parse(snapshot) as Resolved;
 }
 
+/**
+ * Goes `delta` entries back: to that entry by its key where the Navigation API lists the
+ * entries, so the step cannot land elsewhere, otherwise through the session history.
+ */
+function goBack(delta: number) {
+  const api = browserNavigation();
+  const current = api?.currentEntry;
+  const target = api && current ? api.entries()[current.index + delta] : undefined;
+  if (api && target) {
+    // A traversal the browser cancels leaves the visitor on the case study; nothing to report.
+    const { committed, finished } = api.traverseTo(target.key);
+    committed?.catch(() => undefined);
+    finished?.catch(() => undefined);
+    return;
+  }
+  history.go(delta);
+}
+
 function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
@@ -86,7 +104,7 @@ export function BackLink({
   function onClick(event: MouseEvent<HTMLAnchorElement>) {
     if (link.historyDelta === null || !isPlainClick(event)) return;
     event.preventDefault();
-    history.go(link.historyDelta);
+    goBack(link.historyDelta);
   }
 
   return (

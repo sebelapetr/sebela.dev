@@ -123,6 +123,30 @@ test.describe("the way back from a case study", () => {
     });
   }
 
+  test("returns to the service it was opened from", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`${website.url}/services`);
+    const link = page
+      .locator('[id="service-process-automation"]')
+      .getByRole("link", { name: "Read the case study: Clinic scheduling" });
+    await link.scrollIntoViewIfNeeded();
+    const scrollY = await page.evaluate(() => window.scrollY);
+    expect(scrollY).toBeGreaterThan(0);
+    await link.click();
+    await expect(page).toHaveURL(`${website.url}${CLINIC}`);
+    const top = topLink(page);
+    await expect(top).toHaveText("Services");
+    await expect(top).toHaveAccessibleName("Back to services");
+    await expect(top).toHaveAttribute("href", "/services");
+    await expect(bottomLink(page)).toHaveText("Back to services");
+
+    await top.click();
+    await expect(page).toHaveURL(`${website.url}/services`);
+    await expect(link).toBeInViewport();
+    await expectScrollRestored(page, scrollY);
+    expect(await page.evaluate(() => navigation.canGoForward)).toBe(true);
+  });
+
   test("leads a direct visit to the work's place on the experience page", async ({ page }) => {
     await page.goto(`${website.url}${CLINIC}`);
     const top = topLink(page);

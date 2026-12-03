@@ -26,6 +26,7 @@ export {
   caseStudyHref,
   diaryHref,
   roadmapHref,
+  selectedWorkAnchor,
   type AnchorTarget,
   type CaseStudyTarget,
   type RoadmapPageTarget,

@@ -496,6 +496,7 @@ test.describe("a case study's page", () => {
     await expect(main.getByRole("region", { name: "Technologies" })).toContainText(
       "Retrieval-augmented generation",
     );
+    await expect(main.getByRole("link", { name: "Back to experience" })).toHaveCount(2);
     for (const back of await main.getByRole("link", { name: "Back to experience" }).all()) {
       await expect(back).toHaveAttribute("href", "/experience#exploration-chunk-comparison");
     }

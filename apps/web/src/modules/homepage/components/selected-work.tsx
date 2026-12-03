@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 
-import { CoverImage, routes } from "../../_shared";
+import { CoverImage, routes, selectedWorkAnchor } from "../../_shared";
 import type { SelectedWorkItem } from "../data/selected-work";
 
 const TEXT_LINK =
@@ -22,7 +22,7 @@ const COVER_SIZES = "(min-width: 768px) 520px, 100vw";
 export function SelectedWork({ items }: { readonly items: readonly SelectedWorkItem[] }) {
   return (
     <section
-      id="selected-work"
+      id={selectedWorkAnchor.id}
       aria-labelledby="selected-work-heading"
       className="anchor-target flex flex-col gap-10"
     >

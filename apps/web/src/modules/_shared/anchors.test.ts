@@ -7,6 +7,7 @@ import {
   caseStudyHref,
   diaryHref,
   roadmapHref,
+  selectedWorkAnchor,
 } from "./anchors";
 
 describe("anchorId", () => {
@@ -168,5 +169,11 @@ describe("caseStudyHref", () => {
     expect(caseStudyHref({ kind: "exploration", slug: "a?b#c" })).toBe(
       "/case-studies/explorations/a%3Fb%23c",
     );
+  });
+});
+
+describe("selectedWorkAnchor", () => {
+  it("addresses the homepage's Selected work section", () => {
+    expect(selectedWorkAnchor).toEqual({ id: "selected-work", href: "/#selected-work" });
   });
 });

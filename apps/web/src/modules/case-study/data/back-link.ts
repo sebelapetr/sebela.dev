@@ -1,3 +1,5 @@
+import { routes, selectedWorkAnchor } from "../../_shared";
+
 /** Where a case study's back link leads and what it says. */
 export interface BackLink {
   /** The visible name of the page the link returns to, such as "Selected work". */
@@ -33,9 +35,9 @@ const EXPERIENCE: Origin = { name: "Experience", href: (workHref) => workHref };
 
 /** The pages a case study is opened from, by exact pathname. */
 const ORIGINS: Readonly<Record<string, Origin>> = {
-  "/": { name: "Selected work", href: () => "/#selected-work" },
-  "/experience": EXPERIENCE,
-  "/services": { name: "Services", href: () => "/services" },
+  [routes.home]: { name: "Selected work", href: () => selectedWorkAnchor.href },
+  [routes.experience]: EXPERIENCE,
+  [routes.services]: { name: "Services", href: () => routes.services },
 };
 
 function toLink(origin: Origin, workHref: string, historyDelta: number | null): BackLink {
