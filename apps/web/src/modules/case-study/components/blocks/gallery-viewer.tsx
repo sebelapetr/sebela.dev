@@ -89,8 +89,8 @@ export function GalleryViewer({
     setShown(next);
   }
 
-  // Escape closes the dialog natively; keep the state and focus in step. The dialog exists only
-  // once the page is interactive.
+  // Escape closes the dialog natively, and the browser may close it without a cancel event; keep
+  // the state and focus in step either way. The dialog exists only once the page is interactive.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog === null) return;
@@ -98,9 +98,14 @@ export function GalleryViewer({
       event.preventDefault();
       close();
     };
+    const onClose = () => {
+      if (shownRef.current !== null) close();
+    };
     dialog.addEventListener("cancel", onCancel);
+    dialog.addEventListener("close", onClose);
     return () => {
       dialog.removeEventListener("cancel", onCancel);
+      dialog.removeEventListener("close", onClose);
     };
   }, [enhanced]);
 
@@ -114,7 +119,8 @@ export function GalleryViewer({
     }
   }
 
-  // A click on the dialog's empty space, outside the image and the controls, closes it.
+  // A click on the dialog's backdrop or on the stage around the image closes it; the controls and
+  // the space between them do not.
   function onClick(event: MouseEvent<HTMLDialogElement>): void {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -153,7 +159,7 @@ export function GalleryViewer({
                     type="button"
                     aria-haspopup="dialog"
                     data-slot="case-study-gallery-thumbnail"
-                    className="relative block cursor-zoom-in rounded-xl text-left"
+                    className="relative block cursor-zoom-in rounded-xl text-left print:outline-none"
                     onClick={() => {
                       show(index);
                     }}
@@ -209,7 +215,7 @@ export function GalleryViewer({
             )}
           </figure>
           {items.length < 2 ? null : (
-            <div data-gallery-outside className="flex justify-center gap-3 self-center">
+            <div className="flex justify-center gap-3 self-center">
               <Button
                 type="button"
                 variant="outline"
