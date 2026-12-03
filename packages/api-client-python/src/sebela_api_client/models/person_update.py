@@ -42,8 +42,9 @@ class PersonUpdate:
         photo_id (None | Unset | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | Unset | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is
             never generated.
-        cv_show_logos (bool | Unset): Whether the printable CV shows the organization and education logos, small and in
-            their light variant. Off by default; off keeps the CV without logos.
+        cv_show_logos (bool | Unset): Whether the printable CV shows the organization and education logos, small: on
+            screen in the variant of the current theme, in print always the light logo. Off by default; off keeps the CV
+            without logos.
     """
 
     name: str | Unset = UNSET

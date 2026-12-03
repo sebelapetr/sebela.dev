@@ -62,7 +62,8 @@ const DEFAULT_TIMEOUT_MS = 5_000;
  * other failed read, of either route, makes it unavailable.
  * With the person's `cvShowLogos` on, it then reads each organization's and education record's
  * logo and the logo's dark-theme variant once (a variant only beside a logo, for the dark theme on
- * screen; print shows the logo itself); a logo that cannot be read or shown is only left out. With it off, nothing else is read.
+ * screen; print shows the logo itself); a logo that cannot be read or shown is only left out.
+ * With it off, nothing else is read.
  */
 export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise<CvResult> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
