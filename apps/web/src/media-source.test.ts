@@ -130,7 +130,16 @@ describe("imageSettings", () => {
 
   it("offers only the widths the site renders, in WebP", () => {
     expect(settings.formats).toEqual(["image/webp"]);
-    expect(Math.max(...(settings.deviceSizes ?? []))).toBeLessThanOrEqual(1080);
-    expect(settings.qualities).toEqual([75]);
+    expect(Math.max(...(settings.deviceSizes ?? []))).toBeLessThanOrEqual(2048);
+  });
+
+  it("offers covers twice their widest rendered width (520 and 768 CSS px)", () => {
+    // A homepage cover at 520 CSS px needs 1040 device pixels on a 2x display, a case-study cover
+    // or figure at 768 CSS px needs 1536; 2048 serves wider stored covers on denser screens.
+    expect(settings.deviceSizes).toEqual(expect.arrayContaining([1080, 1280, 1536, 2048]));
+  });
+
+  it("offers the normal quality and a higher one for covers and figures", () => {
+    expect(settings.qualities).toEqual([75, 90]);
   });
 });
