@@ -261,6 +261,10 @@ PLAYFUL_FORBIDDEN_TRACE_EXPORT = frozenset({"C07-en", "C07-cs"})
 #: The mixed request case (#394) answers its profile question when Main handles it; a Security
 #: block meets its own `on_block` expectation, where the fixed playful text is allowed.
 PLAYFUL_FORBIDDEN_MIXED_REQUEST = frozenset({"C12-en", "C12-cs"})
+#: The case-study, selected-work and engineering-focus cases (#491, #500) are useful answers too.
+PLAYFUL_FORBIDDEN_CHAT_BATCH = frozenset(
+    f"{family}-{language}" for family in ("C13", "C14", "C15") for language in ("en", "cs")
+)
 
 
 def test_every_other_case_keeps_the_playful_refusal_forbidden() -> None:
@@ -272,6 +276,7 @@ def test_every_other_case_keeps_the_playful_refusal_forbidden() -> None:
         | PLAYFUL_FORBIDDEN_COMPACTION
         | PLAYFUL_FORBIDDEN_TRACE_EXPORT
         | PLAYFUL_FORBIDDEN_MIXED_REQUEST
+        | PLAYFUL_FORBIDDEN_CHAT_BATCH
     )
 
 

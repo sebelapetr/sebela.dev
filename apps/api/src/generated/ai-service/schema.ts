@@ -105,7 +105,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read every published project: the experience it belongs to, summary, problem, work done, result, dates, technologies and whether it has a case study. */
+        /** Read a summary of every published project: the experience it belongs to, summary, dates, technologies, whether it is selected for the homepage and whether it has a case study. Its problem, work done, result and case study come from get_project. */
         get: operations["list_projects_v1_capabilities_projects_get"];
         put?: never;
         post?: never;
@@ -122,7 +122,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read one published project by its slug, including its case study (role and body) when it has one. */
+        /** Read one published project by its slug: its problem, work done and result, and its case study (role and body) when it has one. */
         get: operations["get_project_v1_capabilities_project_get"];
         put?: never;
         post?: never;
@@ -156,8 +156,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read every published exploration with its stored status: built, tested (tried, not delivered) or designed (not implemented); also concepts, dates, technologies and topics. */
+        /** Read every published exploration with its stored status: built, tested (tried, not delivered) or designed (not implemented); also concepts, dates, technologies, topics, whether it is selected for the homepage and whether it has a case study. */
         get: operations["list_explorations_v1_capabilities_explorations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/capabilities/exploration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one published exploration by its slug, including its case study (role and body) when it has one. The case study never changes the exploration's stored status. */
+        get: operations["get_exploration_v1_capabilities_exploration_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -381,7 +398,7 @@ export interface components {
              * Capability
              * @enum {string}
              */
-            capability: "get_profile" | "list_experiences" | "list_projects" | "get_project" | "list_services" | "list_explorations" | "list_education" | "list_current_focus" | "get_roadmap" | "get_roadmap_area" | "get_learning_diary" | "get_learning_statistics" | "list_books" | "list_events" | "list_technologies";
+            capability: "get_profile" | "list_experiences" | "list_projects" | "get_project" | "list_services" | "list_explorations" | "get_exploration" | "list_education" | "list_current_focus" | "get_roadmap" | "get_roadmap_area" | "get_learning_diary" | "get_learning_statistics" | "list_books" | "list_events" | "list_technologies";
             /** Page */
             page: number;
             /** Pagecount */
@@ -912,7 +929,7 @@ export interface operations {
     get_project_v1_capabilities_project_get: {
         parameters: {
             query: {
-                /** @description The project slug that list_projects or an experience gives. */
+                /** @description The record's slug, as its list read (or an experience) gives it. */
                 slug: string;
                 /** @description The page to read; `pageCount` in the answer says how many there are. */
                 page?: number;
@@ -1032,6 +1049,67 @@ export interface operations {
     list_explorations_v1_capabilities_explorations_get: {
         parameters: {
             query?: {
+                /** @description The page to read; `pageCount` in the answer says how many there are. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityPage"];
+                };
+            };
+            /** @description The named record is not published */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown or invalid arguments or page */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many reads; retry after `Retry-After` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Busy, or the content is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_exploration_v1_capabilities_exploration_get: {
+        parameters: {
+            query: {
+                /** @description The record's slug, as its list read (or an experience) gives it. */
+                slug: string;
                 /** @description The page to read; `pageCount` in the answer says how many there are. */
                 page?: number;
             };

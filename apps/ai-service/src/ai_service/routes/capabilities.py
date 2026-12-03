@@ -38,6 +38,7 @@ ROUTES: Final[dict[CapabilityName, str]] = {
     "get_project": "project",
     "list_services": "services",
     "list_explorations": "explorations",
+    "get_exploration": "exploration",
     "list_education": "education",
     "list_current_focus": "current-focus",
     "get_roadmap": "roadmap",

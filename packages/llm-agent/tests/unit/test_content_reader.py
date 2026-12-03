@@ -46,14 +46,17 @@ def transport(status: int, body: object, seen: list[httpx2.Request]) -> httpx2.M
 
 async def test_the_reader_maps_the_public_person_and_sends_no_credentials() -> None:
     seen: list[httpx2.Request] = []
-    async with ApiContentReader(BASE_URL, transport=transport(200, PERSON_JSON, seen)) as reader:
+    person_routes = {"/v1/person": (200, PERSON_JSON), "/v1/topics": (200, [])}
+    async with ApiContentReader(BASE_URL, transport=routes(seen, **person_routes)) as reader:
         person = await reader.read_person()
     assert person.id == PERSON_ID
     assert person.links[0].url == "https://marrow.example.test/"
     assert person.collaboration_steps[0].title == "Call"
-    assert [(r.method, r.url.path) for r in seen] == [("GET", "/v1/person")]
-    assert "authorization" not in {key.lower() for key in seen[0].headers}
-    assert "x-api-key" not in {key.lower() for key in seen[0].headers}
+    assert person.engineering_focus == []
+    assert [(r.method, r.url.path) for r in seen] == [("GET", "/v1/person"), ("GET", "/v1/topics")]
+    for request in seen:
+        assert "authorization" not in {key.lower() for key in request.headers}
+        assert "x-api-key" not in {key.lower() for key in request.headers}
 
 
 @pytest.mark.parametrize(
@@ -723,8 +726,8 @@ async def test_the_learning_reads_map_the_public_records_and_send_no_credentials
     assert [day.date.isoformat() for day in diary] == ["2026-03-10", "2026-02-19"]
     session = diary[0].sessions[0]
     assert session.resource is not None
-    assert (session.resource.module, session.event, session.duration_seconds) == (
-        "tool-use-basics",
+    assert (session.resource.module_name, session.event, session.duration_seconds) == (
+        "Tool use basics",
         None,
         5400,
     )
@@ -742,7 +745,10 @@ async def test_the_learning_reads_map_the_public_records_and_send_no_credentials
         ["Agents"],
         19800,
     )
-    assert [r.url.path for r in seen] == list(LEARNING_ROUTES)
+    # The diary names a session's module and area from the roadmap, so it reads the roadmap too.
+    expected = list(LEARNING_ROUTES)
+    expected.insert(expected.index("/v1/roadmap/diary") + 1, "/v1/roadmap")
+    assert [r.url.path for r in seen] == expected
     assert all(r.method == "GET" for r in seen)
     for request in seen:
         headers = {key.lower() for key in request.headers}
@@ -856,3 +862,140 @@ async def test_a_case_study_reads_as_the_text_search_reads(case: dict[str, Any])
         read = await reader.read_project("support-answer-engine")
     assert read.case_study is not None
     assert read.case_study.body == case["text"]
+
+
+# --- Engineering focus, exploration case studies, selection and diary names --------------------
+
+
+def focus_topic(slug: str, name: str, position: int, group: str | None) -> dict[str, Any]:
+    return {**topic(name), "slug": slug, "position": position, "group": group}
+
+
+async def test_the_person_carries_the_engineering_focus_topics_in_the_api_order() -> None:
+    topics = [
+        focus_topic("agents", "Agents", 0, None),
+        focus_topic("retrieval", "Retrieval", 1, "engineering_focus"),
+        focus_topic("evaluation", "Evaluation", 2, "engineering_focus"),
+    ]
+    person_routes = {"/v1/person": (200, PERSON_JSON), "/v1/topics": (200, topics)}
+    async with ApiContentReader(BASE_URL, transport=routes([], **person_routes)) as reader:
+        person = await reader.read_person()
+    assert person.engineering_focus == ["Retrieval", "Evaluation"]
+
+
+@pytest.mark.parametrize(
+    "topics",
+    [
+        (500, {"error": {"code": "internal_error", "message": "Failed."}}),
+        (200, [{**topic("Agents"), "group": "favourites"}]),
+        (200, {"unexpected": True}),
+    ],
+)
+async def test_a_failed_or_malformed_topic_read_makes_the_person_unavailable(
+    topics: tuple[int, object],
+) -> None:
+    person_routes = {"/v1/person": (200, PERSON_JSON), "/v1/topics": topics}
+    async with ApiContentReader(BASE_URL, transport=routes([], **person_routes)) as reader:
+        with pytest.raises(ContentUnavailableError):
+            await reader.read_person()
+
+
+EXPLORATION_STUDY_JSON: dict[str, Any] = {
+    **EXPLORATION_JSON,
+    "selectedForHomepage": True,
+    "homepagePosition": 1,
+    "caseStudy": {
+        "id": "00000000-0000-4000-8000-0000000000f3",
+        "exploration": "reranking-trial",
+        "role": "Sole engineer",
+        "blocks": [
+            {"type": "markdown", "props": {"text": "## Context\n\nA fictional trial."}},
+            {
+                "type": "figure",
+                "props": {
+                    "imageId": "00000000-0000-4000-8000-0000000000f4",
+                    "imageDarkId": None,
+                    "alt": "A fictional recall chart.",
+                    "caption": "Recall on the fixed questions.",
+                },
+            },
+        ],
+        **STAMPS,
+    },
+}
+
+
+async def test_an_exploration_reads_with_its_case_study_and_homepage_selection() -> None:
+    seen: list[httpx2.Request] = []
+    exploration_routes = {
+        "/v1/explorations": (200, [EXPLORATION_STUDY_JSON]),
+        "/v1/explorations/reranking-trial": (200, EXPLORATION_STUDY_JSON),
+    }
+    async with ApiContentReader(BASE_URL, transport=routes(seen, **exploration_routes)) as reader:
+        listed = await reader.read_explorations()
+        exploration = await reader.read_exploration("reranking-trial")
+    assert listed[0] == exploration
+    assert (exploration.selected_for_homepage, exploration.homepage_position) == (True, 1)
+    assert exploration.case_study is not None
+    assert exploration.case_study.role == "Sole engineer"
+    # Figure captions and alt text are part of the body, as search reads them.
+    assert exploration.case_study.body == (
+        "## Context\n\nA fictional trial.\n\n"
+        "A fictional recall chart.\nRecall on the fixed questions."
+    )
+    assert [r.url.path for r in seen] == list(exploration_routes)
+
+
+async def test_a_project_carries_its_homepage_selection() -> None:
+    selected = {**PROJECT_JSON, "homepagePosition": 2}
+    path = "/v1/projects/support-answer-engine"
+    async with ApiContentReader(
+        BASE_URL, transport=routes([], **{path: (200, selected)})
+    ) as reader:
+        project = await reader.read_project("support-answer-engine")
+    assert (project.selected_for_homepage, project.homepage_position) == (True, 2)
+
+
+async def test_a_missing_exploration_is_not_found_and_a_bad_slug_is_never_requested() -> None:
+    seen: list[httpx2.Request] = []
+    async with ApiContentReader(BASE_URL, transport=routes(seen)) as reader:
+        with pytest.raises(ContentNotFoundError):
+            await reader.read_exploration("no-such-exploration")
+        for slug in ("../person", "UPPER", "a" * 101, "", "a/b", "a?b"):
+            with pytest.raises(ValueError, match="slug"):
+                await reader.read_exploration(slug)
+    assert [r.url.path for r in seen] == ["/v1/explorations/no-such-exploration"]
+
+
+async def test_a_failed_exploration_read_is_unavailable_not_missing() -> None:
+    failing = {
+        "/v1/explorations/reranking-trial": (
+            500,
+            {"error": {"code": "internal_error", "message": "Failed."}},
+        )
+    }
+    async with ApiContentReader(BASE_URL, transport=routes([], **failing)) as reader:
+        with pytest.raises(ContentUnavailableError) as raised:
+            await reader.read_exploration("reranking-trial")
+    assert not isinstance(raised.value, ContentNotFoundError)
+
+
+async def test_a_diary_session_names_its_module_and_area_and_carries_no_slug_of_them() -> None:
+    seen: list[httpx2.Request] = []
+    async with ApiContentReader(BASE_URL, transport=routes(seen, **LEARNING_ROUTES)) as reader:
+        diary = await reader.read_diary()
+    resource = diary[0].sessions[0].resource
+    assert resource is not None
+    assert (resource.module_name, resource.area_name) == ("Tool use basics", "Agent systems")
+    dumped = json.dumps(resource.model_dump(mode="json"))
+    assert "tool-use-basics" not in dumped
+    assert "agent-systems" not in dumped
+    assert [r.url.path for r in seen] == ["/v1/roadmap/diary", "/v1/roadmap"]
+
+
+async def test_a_diary_resource_outside_the_roadmap_tree_is_unavailable() -> None:
+    empty_tree = {**ROADMAP_JSON, "areas": []}
+    transport = routes([], **{**LEARNING_ROUTES, "/v1/roadmap": (200, empty_tree)})
+    async with ApiContentReader(BASE_URL, transport=transport) as reader:
+        with pytest.raises(ContentUnavailableError):
+            await reader.read_diary()

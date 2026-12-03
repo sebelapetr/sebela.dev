@@ -18,7 +18,7 @@ from typing import Any, Final
 
 from langsmith.run_helpers import tracing_context
 
-from llm_agent.context.compact import split, summarize, summary_tokens
+from llm_agent.context.compact import InvalidSummary, split, summarize, summary_tokens
 from llm_agent.context.history import history_block, select_context
 from llm_agent.context.tokens import text_tokens
 from llm_agent.guardrails.input import select_language
@@ -157,7 +157,10 @@ class ChatAgent:
         installed = await self._summary(
             request, selected_summary, folded, limits, budget, tracer, cancel
         )
-        labels: dict[str, int] = {"folded_exchanges": len(folded), "kept_exchanges": kept}
+        labels: dict[str, int | str] = {"folded_exchanges": len(folded), "kept_exchanges": kept}
+        if isinstance(installed, InvalidSummary):
+            labels["invalid_check"] = installed.check
+            installed = installed.reason
         if isinstance(installed, str):
             tracer.finish("compaction", installed, started, **labels)
             return result("failed", installed, request.summary, len(exchanges))
@@ -173,8 +176,8 @@ class ChatAgent:
         budget: Budget,
         tracer: Tracer,
         cancel: asyncio.Event | None,
-    ) -> ContextSummary | str:
-        """The validated summary, or the reason none can be installed."""
+    ) -> ContextSummary | InvalidSummary | str:
+        """The validated summary, or why none can be installed (the invalid one names its check)."""
         if cancel is not None and cancel.is_set():
             return "cancelled"
         deadline = Deadline(limits.deadline_s - request.admission_elapsed_s)
@@ -200,6 +203,8 @@ class ChatAgent:
             return task.result()
         except ModelUnavailable:
             return "model_unavailable"
+        except InvalidSummary as invalid:
+            return invalid
         except ExecutionStopped as stop:
             return stop.reason
         except Exception:
@@ -231,14 +236,15 @@ class ChatAgent:
         tracer = Tracer()
         budget = Budget(limits)
         deadline = Deadline(limits.deadline_s - request.admission_elapsed_s)
+        language = select_language(
+            request.question,
+            request.history,
+            request.summary.language if request.summary else None,
+        )
         return Execution(
             request=request,
             limits=limits,
-            language=select_language(
-                request.question,
-                request.history,
-                request.summary.language if request.summary else None,
-            ),
+            language=language,
             budget=budget,
             deadline=deadline,
             gateway=Gateway(self._models, budget, deadline, tracer),
@@ -248,6 +254,7 @@ class ChatAgent:
                 deadline=deadline,
                 call_s=limits.tool_call_s,
                 result_tokens=limits.tool_result_tokens,
+                language=language,
             ),
             tracer=tracer,
         )

@@ -194,6 +194,8 @@ class FakeApi:
             return httpx2.Response(200, json=PERSON)
         if path == "/v1/technologies" and request.method == "GET":
             return httpx2.Response(200, json=TECHNOLOGIES)
+        if path == "/v1/topics" and request.method == "GET":
+            return httpx2.Response(200, json=[])  # no engineering focus topic is marked
         if request.headers.get("authorization") != f"Bearer {CONTROL_TOKEN}":
             return httpx2.Response(401, json=error("unauthorized"))
         body = json.loads(request.content)

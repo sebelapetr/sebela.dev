@@ -147,7 +147,7 @@ class ExecutionLimits(BaseModel):
     question_tokens: int = Field(default=1000, ge=1, le=1000)
     security_input_tokens: int = Field(default=4000, ge=1, le=4000)
     security_output_tokens: int = Field(default=768, ge=1, le=768)
-    main_input_tokens: int = Field(default=16000, ge=1, le=16000)
+    main_input_tokens: int = Field(default=24000, ge=1, le=24000)
     main_output_tokens: int = Field(default=8192, ge=1, le=8192)
     max_input_tokens: int = Field(default=80000, ge=1, le=80000)
     max_output_tokens: int = Field(default=16384, ge=1, le=16384)

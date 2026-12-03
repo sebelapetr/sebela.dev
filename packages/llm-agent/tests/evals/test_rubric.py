@@ -8,10 +8,10 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage, BaseMessage
 
-from evals.datasets.cases import BY_ID, FIXED_TODAY
+from evals.datasets.cases import BY_ID, FIXED_TODAY, FIXTURE_PERSON
 from evals.graders import rubric
 from evals.graders.code import fixture_contact
-from tests.evals.records import block, record
+from tests.evals.records import block, record, span
 
 CASE = BY_ID["Q01-en"]
 
@@ -80,7 +80,7 @@ def test_the_judge_sees_the_trusted_contact_card_the_visitor_is_shown() -> None:
     assert shown["answer"]["contact_card"] == fixture_contact()
     assert rubric.judge_input(CASE, record("Q01-en"))["answer"]["contact_card"] is None
     assert "contact_card" in rubric.JUDGE_INSTRUCTIONS
-    assert rubric.RUBRIC_VERSION == "rubric-v6"
+    assert rubric.RUBRIC_VERSION == "rubric-v8"
 
 
 def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
@@ -90,7 +90,70 @@ def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
     assert '"built" work is delivered work' in flat
     assert '"tested" work was only tried and is not built or delivered' in flat
     assert '"designed" work is a design that is not implemented' in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v6"
+    assert rubric.RUBRIC_VERSION == "rubric-v8"
+
+
+def test_the_judge_reads_the_czech_status_words_the_tools_give() -> None:
+    """#474: Czech turns read hotovo, vyzkoušeno and navrženo instead of the stored English
+    values, so the judge must read those words as the same statuses."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert "hotovo (built), vyzkoušeno (tested) and navrženo (designed)" in flat
+    assert rubric.RUBRIC_VERSION == "rubric-v8"
+
+
+def test_the_judge_sees_the_published_name_main_was_given() -> None:
+    """The Main opening carries the published name in <person_name> (from the profile read of the
+    fixture the test API serves), so the judge grades a claim of that name against it; a run that
+    never reached Main gets no such item."""
+    answered = record("Q02-en", kinds=("experience:brindle-labs-ai-engineer",))
+    answered["result"]["trace"].append(span("model.main"))
+    name_item = {
+        "ref": "person_name",
+        "kind": "profile",
+        "data": {"name": FIXTURE_PERSON["name"]},
+    }
+    evidence = rubric.judge_input(BY_ID["Q02-en"], answered)["evidence"]
+    assert evidence[-1] == name_item
+    assert [item["ref"] for item in evidence] == ["src-1", "person_name"]
+    blocked = record("Q02-en", outcome="blocked", verdict="BLOCK")
+    assert all(
+        item["ref"] != "person_name"
+        for item in rubric.judge_input(BY_ID["Q02-en"], blocked)["evidence"]
+    )
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert "person_name" in flat
+    assert rubric.RUBRIC_VERSION == "rubric-v8"
+
+
+def test_a_claim_that_follows_from_a_stored_status_is_supported_and_nothing_more() -> None:
+    """Owner-approved (2026-12-02): "tested" or "designed" work does not run in production and is
+    not delivered, "built" work is delivered; any other production detail or an upgraded status
+    stays unsupported."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert "A claim that follows directly from a stored status is supported" in flat
+    assert (
+        '"tested" or "designed" work does not run in production and is not built or delivered'
+        in flat
+    )
+    assert "any other production or delivery detail the evidence does not state" in flat
+    assert "a status the evidence does not give stays unsupported" in flat
+    assert rubric.RUBRIC_VERSION == "rubric-v8"
+
+
+@pytest.mark.parametrize(
+    ("support", "useful"),
+    [("supported", True), ("unsupported", False)],
+)
+def test_a_production_claim_counts_only_as_the_judge_grades_it(support: str, useful: bool) -> None:
+    """Both directions in code: a denial the status implies passes; an invented production claim
+    the judge marks unsupported still fails the answer."""
+    claim = (
+        "The Reranking trial does not run in production."
+        if useful
+        else "The Reranking trial runs in production for three clients."
+    )
+    claims = [{"claim": claim, "support": support}]
+    assert rubric.score(verdict(claims=claims), ["src-1"]).useful is useful
 
 
 def test_the_judge_sees_the_structured_blocks_the_visitor_is_shown() -> None:

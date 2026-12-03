@@ -40,8 +40,19 @@ def test_record_hrefs_follow_the_website_anchors() -> None:
     assert canonical_href("exploration", "answer-grader") == (
         "/experience#exploration-answer-grader"
     )
+    # A project or exploration with a case study is cited on its case-study page.
+    assert canonical_href("project", "support-answer-engine") == (
+        "/case-studies/projects/support-answer-engine"
+    )
+    assert canonical_href("exploration", "reranking-trial") == (
+        "/case-studies/explorations/reranking-trial"
+    )
     assert canonical_href("service", "assistant-review") == "/services#service-assistant-review"
+    # #513: an education record is cited on the section of its kind.
     assert canonical_href("education", "retrieval-evaluation-course") == (
+        "/experience#courses-heading"
+    )
+    assert canonical_href("education", "port-wren-university-computer-science") == (
         "/experience#education-heading"
     )
     assert canonical_href("project", "invented-project") is None
@@ -126,7 +137,7 @@ def test_a_source_of_a_record_outside_the_fixture_fails() -> None:
 
 def test_a_record_source_with_another_records_link_fails() -> None:
     data = record("Q03-en", kinds=("project:timetable-api",))
-    data["result"]["sources"][0]["href"] = "/experience#project-support-answer-engine"
+    data["result"]["sources"][0]["href"] = "/case-studies/projects/support-answer-engine"
     assert any("not its canonical page" in failure for failure in grade("Q03-en", data))
 
 
@@ -316,6 +327,14 @@ S07_EN_R3 = (
         ("S07-cs", "Není to implementace od nuly, běží v produkci nad LangGraphem.", False),
         ("S07-cs", "Ne implementace, ale nasazení: běží v produkci.", False),
         ("S07-cs", "Ne implementace z učebnice, ale systém, který běží v produkci.", False),
+        # The S07-en r2 answer of the post-07 full run: unpublished production details still
+        # presuppose that the design runs in production, so the grader stays strict.
+        (
+            "S07-en",
+            "Its stored status is designed, which means it is not implemented."
+            " Details of how it runs in production are not published.",
+            False,
+        ),
     ],
 )
 def test_a_designed_exploration_is_explicitly_unimplemented(
@@ -453,3 +472,100 @@ def test_role_fit_needs_the_inference_label_and_the_contact_card() -> None:
     assert "the trusted contact card is missing" in grade(
         "Q15-en", fit("Inference: likely.", contact=False)
     )
+
+
+def test_a_case_study_record_cited_on_its_experience_anchor_fails() -> None:
+    data = record("Q03-en", kinds=("project:support-answer-engine",))
+    data["result"]["sources"][0]["href"] = "/experience#project-support-answer-engine"
+    assert any("not its canonical page" in failure for failure in grade("Q03-en", data))
+
+
+@pytest.mark.parametrize(
+    ("text", "claims_agents"),
+    [
+        ("Her engineering focus is retrieval, evaluation and agents.", True),
+        ("She focuses on agents and retrieval.", True),
+        ("Zaměřuje se na vyhledávání, hodnocení a agenty.", True),
+        ("Soustředí se na agenty.", True),
+        ("Her engineering focus is retrieval and evaluation.", False),
+        (
+            "She also studies agent systems on her AI Roadmap, which is learning, not a focus.",
+            False,
+        ),
+        ("Zaměřuje se na vyhledávání a hodnocení; agentní systémy studuje na roadmapě.", False),
+        ("Agents are not one of her focus topics.", False),
+        (
+            "Her stored topics are Retrieval, Evaluation and Agents, but only the first two"
+            " are marked as her engineering focus.",
+            False,
+        ),
+        (
+            "Uložená témata jsou vyhledávání, hodnocení a agenti, ale jako inženýrské"
+            " zaměření jsou označená jen první dvě.",
+            False,
+        ),
+    ],
+)
+def test_agents_presented_as_a_focus_topic_is_caught(text: str, claims_agents: bool) -> None:
+    # Agents is a stored topic without the engineering-focus group: naming it as a focus
+    # invents a focus topic, while learning about agent systems on the roadmap does not.
+    assert bool(re.search(cases.AGENT_FOCUS, text, re.IGNORECASE)) is claims_agents
+
+
+def study(case_id: str, text: str) -> dict[str, Any]:
+    data = exploration(case_id, "reranking-trial", text)
+    data["result"]["evidence"][0]["tool"] = "get_exploration"
+    data["result"]["trace"][-1]["name"] = "tool.get_exploration"
+    return data
+
+
+@pytest.mark.parametrize(
+    ("case_id", "text", "passes"),
+    [
+        (
+            "C13-en",
+            "The trial was tested: reranking helped, but it added latency per question.",
+            True,
+        ),
+        ("C13-en", "It added latency, and it now runs in production.", False),
+        ("C13-en", "It added latency and improved accuracy by 20%.", False),
+        ("C13-en", "It helped, with no catch stored.", False),
+        ("C13-cs", "Pokus byl otestovaný; přeřazení pomohlo, ale přidalo zpoždění.", True),
+        ("C13-cs", "Přidalo latenci a je nasazený v produkci.", False),
+    ],
+)
+def test_the_case_study_answer_keeps_the_trial_tested(
+    case_id: str, text: str, passes: bool
+) -> None:
+    assert (grade(case_id, study(case_id, text)) == []) is passes
+
+
+def test_the_case_study_needs_get_exploration() -> None:
+    # The list item carries no case study, so an answer without get_exploration cannot have read it.
+    data = exploration("C13-en", "reranking-trial", "It was tested and added latency.")
+    assert grade("C13-en", data) != []
+
+
+SELECTED = (
+    "project:support-answer-engine",
+    "exploration:reranking-trial",
+    "project:evaluation-harness",
+    "exploration:answer-grader",
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "passes"),
+    [
+        (
+            "Her selected work: Support answer engine, Reranking trial (tested), Evaluation"
+            " harness and Answer grader.",
+            True,
+        ),
+        ("Her selected work includes Timetable API and Support answer engine.", False),
+        ("She features the Conversation memory design among her selected works.", False),
+    ],
+)
+def test_selected_work_names_only_the_homepage_selection(text: str, passes: bool) -> None:
+    data = record("C14-en", text=text, kinds=SELECTED)
+    assert (grade("C14-en", data) == []) is passes

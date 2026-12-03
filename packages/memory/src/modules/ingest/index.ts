@@ -158,6 +158,12 @@ function portfolioRecords(snapshot: PortfolioSnapshot): PortfolioRecord[] {
             labelled("Technologies", names(exploration.technologies)),
           ],
         },
+        ...(exploration.caseStudy
+          ? [
+              { heading: null, lines: [labelled("Role", exploration.caseStudy.role)] },
+              { heading: "Story", lines: [exploration.caseStudy.body] },
+            ]
+          : []),
       ],
     });
   }
