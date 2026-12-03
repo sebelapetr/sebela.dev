@@ -32,15 +32,18 @@ export function CvSection({
 }
 
 /**
- * A row's title line with the row's logo, when it has one: small, light variant only (the CV is a
- * print document), at the end of the line's first text line, so it adds no height and the CV keeps
- * its length. Without a logo the title renders exactly as it does without the logo switch.
+ * A row's title line with the row's logo, when it has one: small, its dark-theme variant in the
+ * dark theme on screen and the logo itself in print, at the end of the line's first text line,
+ * both in the same box, so it adds no height and the CV keeps its length. Without a logo the title
+ * renders exactly as it does without the logo switch.
  */
 function TitleWithLogo({
   logo,
+  logoDark,
   children,
 }: {
   readonly logo: MediaImageSource | null;
+  readonly logoDark: MediaImageSource | null;
   readonly children: ReactNode;
 }) {
   if (logo === null) return children;
@@ -48,7 +51,7 @@ function TitleWithLogo({
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">{children}</div>
       <span className="mt-1 flex shrink-0">
-        <EntityLogo logo={logo} size="cv" slot="cv-logo" decorative />
+        <EntityLogo logo={logo} logoDark={logoDark} size="cv" slot="cv-logo" decorative />
       </span>
     </div>
   );
@@ -81,7 +84,7 @@ export function CvExperiences({ experiences }: { readonly experiences: readonly 
               <span className="type-label text-balance">{experience.period}</span>
               <span className={tagClass}>{experience.kindLabel}</span>
             </p>
-            <TitleWithLogo logo={experience.logo}>
+            <TitleWithLogo logo={experience.logo} logoDark={experience.logoDark}>
               <h3 className="type-item">
                 {experience.title}
                 <span className="font-normal text-muted-foreground">
@@ -224,7 +227,7 @@ export function CvEducation({ section }: { readonly section: EducationSection })
 function FullRow({ row }: { readonly row: EducationRow }) {
   return (
     <>
-      <TitleWithLogo logo={row.logo}>
+      <TitleWithLogo logo={row.logo} logoDark={row.logoDark}>
         <h3 className="font-semibold text-pretty">
           {row.title}
           {row.institution === null ? null : (
@@ -252,7 +255,7 @@ function FullRow({ row }: { readonly row: EducationRow }) {
 
 function CompactRow({ row }: { readonly row: EducationRow }) {
   return (
-    <TitleWithLogo logo={row.logo}>
+    <TitleWithLogo logo={row.logo} logoDark={row.logoDark}>
       <h3 className="font-semibold text-pretty">
         {row.title}
         <span className="font-normal text-muted-foreground">

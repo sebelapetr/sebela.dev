@@ -161,6 +161,7 @@ describe("toCvDocument", () => {
         responsibilities: ["Kept a fictional service running."],
         technologies: ["TypeScript", "React"],
         logo: null,
+        logoDark: null,
       },
       {
         slug: "older",
@@ -172,6 +173,7 @@ describe("toCvDocument", () => {
         responsibilities: ["Kept a fictional service running."],
         technologies: [],
         logo: null,
+        logoDark: null,
       },
     ]);
   });

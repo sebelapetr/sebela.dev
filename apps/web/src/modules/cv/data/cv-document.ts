@@ -4,6 +4,7 @@ import {
   experienceKindLabel,
   explorationStatusText,
   formatPeriod,
+  themeLogos,
   toEducationSections,
   type EducationSection,
   type MediaImageSource,
@@ -24,9 +25,12 @@ export interface CvExperience {
   readonly responsibilities: readonly string[];
   /** The technologies' names, in their order. */
   readonly technologies: readonly string[];
-  /** The organization's (light) logo when the CV shows logos; otherwise null. */
+  /** The organization's logo when the CV shows logos; otherwise null. */
   readonly logo: MediaImageSource | null;
-  /** Its dark-theme variant, when it has one that can be shown; otherwise null. */
+  /**
+   * The logo's variant for the dark theme on screen, announced with the logo's alt text; null
+   * without a logo, without a variant or when it cannot be shown. Print shows the logo itself.
+   */
   readonly logoDark: MediaImageSource | null;
 }
 
@@ -81,8 +85,8 @@ export interface CvDocument {
  * as independent R&D of their own with their stored status, never as experiences; the skills as
  * Software engineering (the engineering focus, the core and the other technologies) and AI
  * engineering (the AI engineering focus and its technologies), a discipline without any left out.
- * Each experience and education row has its (light) logo when the profile module read one (only
- * with the CV's logos switched on).
+ * Each experience and education row has its logo and the logo's dark-theme variant when the profile
+ * module read them (only with the CV's logos switched on); print shows the logo itself.
  */
 export function toCvDocument(content: CvContent): CvDocument {
   const { primary, secondary } = content.technologies;
@@ -122,11 +126,7 @@ export function toCvDocument(content: CvContent): CvDocument {
       summary: experience.summary,
       responsibilities: experience.responsibilities,
       technologies: experience.technologies.map(({ name }) => name),
-      logo:
-        experience.organization.logoId === null
-          ? null
-          : (content.logos.get(experience.organization.logoId) ?? null),
-      logoDark: null,
+      ...themeLogos(experience.organization, content.logos),
     })),
     explorations: content.explorations.map((exploration) => {
       const status = explorationStatusText(exploration.status);
@@ -141,11 +141,7 @@ export function toCvDocument(content: CvContent): CvDocument {
       };
     }),
     skills,
-    // The CV is a print document: each row shows its light logo only, never a dark variant.
-    education: toEducationSections(
-      content.education.map((record) => ({ ...record, logoDarkId: null })),
-      content.logos,
-    ),
+    education: toEducationSections(content.education, content.logos),
     pdf: content.cvPdf,
   };
 }

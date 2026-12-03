@@ -32,7 +32,7 @@ export interface CvContent {
   readonly cvPdf: CvPdf | null;
   /**
    * The logos the CV shows, by media id: with the person's `cvShowLogos` on, each organization's
-   * and education record's own (light) logo that can be shown; empty with it off.
+   * and education record's logo and its dark-theme variant that can be shown; empty with it off.
    */
   readonly logos: ReadonlyMap<string, ImageMedia>;
 }
@@ -61,8 +61,8 @@ const DEFAULT_TIMEOUT_MS = 5_000;
  * nothing here selects or reorders it. A person that does not exist makes the page missing; any
  * other failed read, of either route, makes it unavailable.
  * With the person's `cvShowLogos` on, it then reads each organization's and education record's
- * own logo once (never a dark-theme variant: the CV is a print document); a logo that cannot be
- * read or shown is only left out. With it off, nothing else is read.
+ * logo and the logo's dark-theme variant once (a variant only beside a logo, for the dark theme on
+ * screen; print shows the logo itself); a logo that cannot be read or shown is only left out. With it off, nothing else is read.
  */
 export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise<CvResult> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -85,10 +85,11 @@ export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise
   }
 
   const { person } = cv;
-  // A printed CV shows the light logo only, so a dark-theme variant is never read.
+  // A dark-theme variant is read only beside a logo: without one it is never shown.
   const logoIds = person.cvShowLogos
     ? [...cv.experiences.map(({ organization }) => organization), ...cv.education].flatMap(
-        ({ logoId }) => (logoId === null ? [] : [logoId]),
+        ({ logoId, logoDarkId }) =>
+          logoId === null ? [] : logoDarkId === null ? [logoId] : [logoId, logoDarkId],
       )
     : [];
   const logos = await readImages(
