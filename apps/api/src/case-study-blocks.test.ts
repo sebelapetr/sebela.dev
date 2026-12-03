@@ -421,4 +421,98 @@ describe("the blocks of a case study over the API", () => {
 
     expect((await request(`/v1/media/${darkId}`, "DELETE", { headers: auth })).status).toBe(409);
   });
+
+  describe("a gallery", () => {
+    const item = (at: number, overrides: Record<string, unknown> = {}) => ({
+      imageId: lightId,
+      imageDarkId: null,
+      alt: `Fictional screen ${String(at)}.`,
+      caption: `Screen ${String(at)}.`,
+      ...overrides,
+    });
+    const gallery = (items: Record<string, unknown>[]) => ({
+      type: "gallery",
+      props: { layout: "grid", items },
+    });
+
+    it("stores a gallery and returns it with the project and its defaults filled", async () => {
+      const sent = {
+        type: "gallery",
+        props: {
+          heading: "Screens",
+          items: [
+            { imageId: lightId, imageDarkId: darkId, alt: "One.", caption: "First." },
+            { imageId: darkId, alt: "Two." },
+          ],
+        },
+      };
+
+      const created = await request(PROJECT, "POST", json(narrative([sent]), auth));
+
+      expect(created.status).toBe(201);
+      const expected = [
+        {
+          type: "gallery",
+          props: {
+            heading: "Screens",
+            layout: "grid",
+            items: [
+              { imageId: lightId, imageDarkId: darkId, alt: "One.", caption: "First." },
+              { imageId: darkId, imageDarkId: null, alt: "Two." },
+            ],
+          },
+        },
+      ];
+      expect(CaseStudySchema.parse(await created.json()).blocks).toEqual(expected);
+      const project = ProjectSchema.parse(
+        await (await request("/v1/projects/routing-engine")).json(),
+      );
+      expect(project.caseStudy?.blocks).toEqual(expected);
+    });
+
+    it.each([
+      ["one item", () => [item(0)], ["blocks.0.props.items"]],
+      [
+        "nine items",
+        () => Array.from({ length: 9 }, (_, at) => item(at)),
+        ["blocks.0.props.items"],
+      ],
+      [
+        "an item without alt text",
+        () => [item(0), item(1, { alt: undefined })],
+        ["blocks.0.props.items.1.alt"],
+      ],
+      [
+        "a caption over 140 characters",
+        () => [item(0), item(1, { caption: "c".repeat(141) })],
+        ["blocks.0.props.items.1.caption"],
+      ],
+      ["a PDF", () => [item(0), item(1, { imageId: pdfId })], ["blocks.0.props.items.1.imageId"]],
+      [
+        "missing dark media",
+        () => [item(0, { imageDarkId: UNKNOWN_MEDIA }), item(1)],
+        ["blocks.0.props.items.0.imageDarkId"],
+      ],
+    ])(
+      "refuses %s, naming the field, and stores nothing",
+      async (_, items: () => Record<string, unknown>[], paths) => {
+        expect(
+          await refusedPaths(
+            await request(PROJECT, "POST", json(narrative([gallery(items())]), auth)),
+          ),
+        ).toEqual(paths);
+        expect((await request(PROJECT)).status).toBe(404);
+      },
+    );
+
+    it("keeps an image a gallery shows from being deleted", async () => {
+      await request(
+        EXPLORATION,
+        "POST",
+        json(narrative([gallery([item(0), item(1, { imageDarkId: darkId })])]), auth),
+      );
+
+      expect((await request(`/v1/media/${darkId}`, "DELETE", { headers: auth })).status).toBe(409);
+    });
+  });
 });

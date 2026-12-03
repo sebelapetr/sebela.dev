@@ -41,6 +41,7 @@ describe("migrateDatabase", () => {
       "profile.case_studies",
       "profile.case_study_blocks",
       "profile.case_study_figures",
+      "profile.case_study_gallery_images",
       "profile.current_focus",
       "profile.current_focus_topics",
       "profile.education",

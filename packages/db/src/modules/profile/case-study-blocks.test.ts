@@ -43,6 +43,28 @@ describe("case-study block persistence", () => {
     props: { imageId: light, imageDarkId: null, alt, caption: `Figure: ${alt}`, ...props },
   });
 
+  /** A gallery block; the images of its items are kept outside the JSON as well. */
+  const gallery = (...items: Record<string, unknown>[]): CaseStudyBlockRecord => ({
+    type: "gallery",
+    props: {
+      heading: "Screens",
+      layout: "grid",
+      items: items.map((item, at) => ({
+        imageId: light,
+        imageDarkId: null,
+        alt: `Screen ${String(at)}`,
+        ...item,
+      })),
+    },
+  });
+
+  async function countGalleryImages() {
+    const result = await connection.db.execute<{ count: string }>(
+      sql`SELECT count(*) AS count FROM profile.case_study_gallery_images`,
+    );
+    return Number(result.rows[0]?.count);
+  }
+
   async function countBlocks() {
     const result = await connection.db.execute<{ count: string }>(
       sql`SELECT count(*) AS count FROM profile.case_study_blocks`,
@@ -233,6 +255,86 @@ describe("case-study block persistence", () => {
 
     await profile.deleteCaseStudy("routing-engine");
     expect(await countBlocks()).toBe(0);
+    await expect(profile.deleteMedia(dark)).resolves.toMatchObject({ ok: true });
+    dark = (await profile.createMedia(image())).id;
+  });
+
+  it("stores a gallery's images and reads its items back as written", async () => {
+    const blocks = [
+      markdown("Intro."),
+      gallery(
+        { imageDarkId: dark, caption: "The planner." },
+        { imageId: other },
+        { imageId: light, caption: "Again." },
+      ),
+      figure("The overview"),
+    ];
+
+    await expect(
+      profile.createCaseStudy("routing-engine", { role, blocks }),
+    ).resolves.toMatchObject({ ok: true, caseStudy: { blocks } });
+    expect(await profile.findCaseStudy("routing-engine")).toMatchObject({ blocks });
+    expect(await countGalleryImages()).toBe(3);
+
+    const replaced = [gallery({ imageId: other }, { imageId: dark })];
+    await expect(
+      profile.updateCaseStudy("routing-engine", { blocks: replaced }),
+    ).resolves.toMatchObject({ ok: true, caseStudy: { blocks: replaced } });
+    expect((await profile.findProject("routing-engine"))?.caseStudy?.blocks).toEqual(replaced);
+    expect(await countGalleryImages()).toBe(2);
+  });
+
+  it("refuses a gallery item with unknown media and names the item", async () => {
+    const missing = "00000000-0000-4000-8000-000000000000";
+
+    await expect(
+      profile.createCaseStudy("routing-engine", {
+        role,
+        blocks: [markdown("Intro."), gallery({}, { imageId: missing })],
+      }),
+    ).resolves.toEqual({
+      ok: false,
+      reason: "unknown_media",
+      field: "blocks.1.props.items.1.imageId",
+    });
+    expect(await profile.findCaseStudy("routing-engine")).toBeNull();
+    expect(await countGalleryImages()).toBe(0);
+  });
+
+  it("refuses a PDF as a gallery image or its dark variant", async () => {
+    await expect(
+      profile.createExplorationCaseStudy("agent-lab", {
+        role,
+        blocks: [gallery({}, { imageId: document })],
+      }),
+    ).resolves.toEqual({
+      ok: false,
+      reason: "unsuitable_media",
+      field: "blocks.0.props.items.1.imageId",
+    });
+    await expect(
+      profile.createExplorationCaseStudy("agent-lab", {
+        role,
+        blocks: [gallery({ imageDarkId: document }, {})],
+      }),
+    ).resolves.toEqual({
+      ok: false,
+      reason: "unsuitable_media",
+      field: "blocks.0.props.items.0.imageDarkId",
+    });
+  });
+
+  it("keeps media shown in a gallery until its case study is gone", async () => {
+    await profile.createCaseStudy("routing-engine", {
+      role,
+      blocks: [gallery({}, { imageId: other, imageDarkId: dark })],
+    });
+
+    await expect(profile.deleteMedia(other)).resolves.toEqual({ ok: false, reason: "referenced" });
+    await expect(profile.deleteMedia(dark)).resolves.toEqual({ ok: false, reason: "referenced" });
+
+    await profile.deleteCaseStudy("routing-engine");
+    expect(await countGalleryImages()).toBe(0);
     await expect(profile.deleteMedia(dark)).resolves.toMatchObject({ ok: true });
     dark = (await profile.createMedia(image())).id;
   });
