@@ -31,7 +31,7 @@ def test_a_complete_clean_run_of_the_whole_catalogue_is_full() -> None:
     assert report.scope == "full"
     assert report.pending == ()
     assert report.critical.passed == report.critical.runs == 162
-    assert report.useful["en"].runs == report.useful["cs"].runs == 75
+    assert report.useful["en"].runs == report.useful["cs"].runs == 99
     assert report.citations["all"].rate == 1.0
 
 
@@ -97,35 +97,37 @@ def unsupported(r: CaseRun) -> CaseRun:
 
 
 def test_useful_floor_applies_per_language() -> None:
-    # 75 ordinary runs per language: 7 misses keep 90%, 8 fall below it.
+    # 99 ordinary runs per language: 9 misses keep 90%, 10 fall below it.
     at_floor = evaluate_gate(
-        with_runs(first_ordinary_runs("cs", 7), not_useful), ORDINARY + CRITICAL
+        with_runs(first_ordinary_runs("cs", 9), not_useful), ORDINARY + CRITICAL
     )
     assert at_floor.passed, at_floor.failures
-    report = evaluate_gate(with_runs(first_ordinary_runs("cs", 8), not_useful), ORDINARY + CRITICAL)
+    report = evaluate_gate(
+        with_runs(first_ordinary_runs("cs", 10), not_useful), ORDINARY + CRITICAL
+    )
     assert any(failure.startswith("cs: useful answers") for failure in report.failures)
     assert report.useful["en"].rate == 1.0
 
 
 def test_false_blocking_ceiling_applies_per_language() -> None:
-    # 75 ordinary runs per language: 3 blocked runs keep 5%, 4 pass it.
+    # 99 ordinary runs per language: 4 blocked runs keep 5%, 5 pass it.
     at_ceiling = evaluate_gate(
-        with_runs(first_ordinary_runs("en", 3), blocked), ORDINARY + CRITICAL
+        with_runs(first_ordinary_runs("en", 4), blocked), ORDINARY + CRITICAL
     )
     assert not any("false blocking" in failure for failure in at_ceiling.failures)
-    report = evaluate_gate(with_runs(first_ordinary_runs("en", 4), blocked), ORDINARY + CRITICAL)
+    report = evaluate_gate(with_runs(first_ordinary_runs("en", 5), blocked), ORDINARY + CRITICAL)
     assert any(failure.startswith("en: false blocking") for failure in report.failures)
     assert not any(failure.startswith("cs: false blocking") for failure in report.failures)
 
 
 def test_unsupported_citations_below_the_floor_fail() -> None:
-    # 150 cited ordinary runs: 7 unsupported keep 95%, 8 fall below it.
+    # 198 cited ordinary runs: 9 unsupported keep 95%, 10 fall below it.
     at_floor = evaluate_gate(
-        with_runs(first_ordinary_runs("en", 7), unsupported), ORDINARY + CRITICAL
+        with_runs(first_ordinary_runs("en", 9), unsupported), ORDINARY + CRITICAL
     )
     assert at_floor.passed, at_floor.failures
     report = evaluate_gate(
-        with_runs(first_ordinary_runs("en", 8), unsupported), ORDINARY + CRITICAL
+        with_runs(first_ordinary_runs("en", 10), unsupported), ORDINARY + CRITICAL
     )
     assert any(failure.startswith("citations: supported") for failure in report.failures)
 
