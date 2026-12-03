@@ -4,7 +4,7 @@ import { BlockFrame } from "./block-frame";
 
 /**
  * The figure's image is shown at its own size and narrows with the text's measure; it is never
- * enlarged, so a small image does not blur.
+ * enlarged, so a small image does not blur. It is served at the high quality, like a cover.
  */
 const SIZES = "(min-width: 768px) 768px, 100vw";
 const IMAGE_BOX = "h-auto max-w-full self-start rounded-md border border-border";
@@ -23,24 +23,33 @@ export function FigureBlock({ props }: { readonly props: CaseStudyFigureBlock["p
     <BlockFrame common={props} flow slot="case-study-figure-block">
       <figure className="flex flex-col gap-2">
         {imageDark === null ? (
-          <MediaImage image={image} sizes={SIZES} slot="case-study-figure" className={IMAGE_BOX} />
+          <MediaImage
+            image={image}
+            sizes={SIZES}
+            quality="high"
+            slot="case-study-figure"
+            className={IMAGE_BOX}
+          />
         ) : (
           <>
             <MediaImage
               image={image}
               sizes={SIZES}
+              quality="high"
               slot="case-study-figure"
               className={IN_LIGHT_THEME}
             />
             <MediaImage
               image={imageDark}
               sizes={SIZES}
+              quality="high"
               slot="case-study-figure-dark"
               className={IN_DARK_THEME}
               fallback={
                 <MediaImage
                   image={image}
                   sizes={SIZES}
+                  quality="high"
                   slot="case-study-figure-dark"
                   className={IN_DARK_THEME}
                 />

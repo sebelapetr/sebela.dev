@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -353,6 +354,33 @@ export const caseStudyBlocks = profileSchema.table(
   (table) => [
     primaryKey({ columns: [table.caseStudyId, table.position] }),
     check("case_study_blocks_position_not_negative", sql`${table.position} >= 0`),
+  ],
+);
+
+/**
+ * The images of a case study's gallery blocks, one row per item in its order: the item's image
+ * and dark variant, kept out of the block's props so the media they show cannot be deleted. The
+ * rest of the item (alt text, caption) stays in the props. They disappear with their block.
+ */
+export const caseStudyGalleryImages = profileSchema.table(
+  "case_study_gallery_images",
+  {
+    caseStudyId: uuid("case_study_id").notNull(),
+    blockPosition: integer("block_position").notNull(),
+    item: integer("item").notNull(),
+    imageId: uuid("image_id")
+      .notNull()
+      .references(() => media.id),
+    imageDarkId: uuid("image_dark_id").references(() => media.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.caseStudyId, table.blockPosition, table.item] }),
+    foreignKey({
+      name: "case_study_gallery_images_block_fk",
+      columns: [table.caseStudyId, table.blockPosition],
+      foreignColumns: [caseStudyBlocks.caseStudyId, caseStudyBlocks.position],
+    }).onDelete("cascade"),
+    check("case_study_gallery_images_item_not_negative", sql`${table.item} >= 0`),
   ],
 );
 

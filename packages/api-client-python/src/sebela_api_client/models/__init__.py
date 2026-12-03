@@ -157,6 +157,14 @@ from .figure_block import FigureBlock
 from .figure_block_output import FigureBlockOutput
 from .figure_block_props import FigureBlockProps
 from .figure_block_props_output import FigureBlockPropsOutput
+from .gallery_block import GalleryBlock
+from .gallery_block_output import GalleryBlockOutput
+from .gallery_block_props import GalleryBlockProps
+from .gallery_block_props_layout import GalleryBlockPropsLayout
+from .gallery_block_props_output import GalleryBlockPropsOutput
+from .gallery_block_props_output_layout import GalleryBlockPropsOutputLayout
+from .gallery_item import GalleryItem
+from .gallery_item_output import GalleryItemOutput
 from .health import Health
 from .homepage_card_fact import HomepageCardFact
 from .homepage_card_link import HomepageCardLink
@@ -460,6 +468,14 @@ __all__ = (
     "FigureBlockOutput",
     "FigureBlockProps",
     "FigureBlockPropsOutput",
+    "GalleryBlock",
+    "GalleryBlockOutput",
+    "GalleryBlockProps",
+    "GalleryBlockPropsLayout",
+    "GalleryBlockPropsOutput",
+    "GalleryBlockPropsOutputLayout",
+    "GalleryItem",
+    "GalleryItemOutput",
     "Health",
     "HomepageCardFact",
     "HomepageCardLink",

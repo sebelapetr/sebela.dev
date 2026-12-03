@@ -283,6 +283,133 @@ describe("case-study blocks", () => {
     ).resolves.toEqual({ code: "validation_failed", paths: ["blocks.0.props.imageId"] });
   });
 
+  describe("a gallery", () => {
+    const item = (at: number, overrides: Record<string, unknown> = {}) => ({
+      imageId: lightId,
+      imageDarkId: null,
+      alt: `Fictional screen ${String(at)}.`,
+      caption: `Screen ${String(at)}.`,
+      ...overrides,
+    });
+    const gallery = (items: Record<string, unknown>[], props: Record<string, unknown> = {}) => ({
+      type: "gallery",
+      props: { layout: "grid", items, ...props },
+    });
+
+    it("stores its items in order and reads them back, the dark variant optional", async () => {
+      const blocks = [
+        markdown("Intro."),
+        gallery(
+          [item(0, { imageDarkId: darkId }), item(1, { imageId: darkId, caption: undefined })],
+          {
+            layout: "row",
+            heading: "Screens",
+          },
+        ),
+      ];
+
+      const created = await profile.createCaseStudy("routing-engine", withBlocks(blocks));
+
+      expect(CaseStudySchema.parse(created)).toEqual(created);
+      expect(created.blocks).toEqual(JSON.parse(JSON.stringify(blocks)));
+      await expect(profile.getCaseStudy("routing-engine")).resolves.toEqual(created);
+    });
+
+    it("fills the defaults when the dark variant and layout are left out", async () => {
+      const created = await profile.createExplorationCaseStudy(
+        "agent-lab",
+        withBlocks([
+          {
+            type: "gallery",
+            props: {
+              items: [
+                { imageId: lightId, alt: "One." },
+                { imageId: darkId, alt: "Two." },
+              ],
+            },
+          },
+        ] as never),
+      );
+
+      expect(created.blocks).toEqual([
+        {
+          type: "gallery",
+          props: {
+            layout: "grid",
+            items: [
+              { imageId: lightId, imageDarkId: null, alt: "One." },
+              { imageId: darkId, imageDarkId: null, alt: "Two." },
+            ],
+          },
+        },
+      ]);
+    });
+
+    it.each([
+      ["one item", () => [item(0)], "blocks.0.props.items"],
+      ["nine items", () => Array.from({ length: 9 }, (_, at) => item(at)), "blocks.0.props.items"],
+      [
+        "an item without alt text",
+        () => [item(0), item(1, { alt: undefined })],
+        "blocks.0.props.items.1.alt",
+      ],
+      [
+        "a caption over 140 characters",
+        () => [item(0, { caption: "c".repeat(141) }), item(1)],
+        "blocks.0.props.items.0.caption",
+      ],
+    ])(
+      "refuses %s, naming the field, before anything is written",
+      async (_, items: () => Record<string, unknown>[], path) => {
+        await expect(
+          refusal(
+            profile.createCaseStudy("routing-engine", withBlocks([gallery(items())] as never)),
+          ),
+        ).resolves.toEqual({ code: "validation_failed", paths: [path] });
+        await expect(profile.getCaseStudy("routing-engine")).rejects.toMatchObject({
+          code: "not_found",
+        });
+      },
+    );
+
+    it("refuses a PDF or missing media in an item, naming the item's field", async () => {
+      await expect(
+        refusal(
+          profile.createCaseStudy(
+            "routing-engine",
+            withBlocks([
+              markdown("Intro."),
+              gallery([item(0), item(1, { imageId: pdfId })]),
+            ] as never),
+          ),
+        ),
+      ).resolves.toEqual({ code: "validation_failed", paths: ["blocks.1.props.items.1.imageId"] });
+      await expect(
+        refusal(
+          profile.createCaseStudy(
+            "routing-engine",
+            withBlocks([gallery([item(0, { imageDarkId: unknown }), item(1)])] as never),
+          ),
+        ),
+      ).resolves.toEqual({
+        code: "validation_failed",
+        paths: ["blocks.0.props.items.0.imageDarkId"],
+      });
+    });
+
+    it("keeps media a gallery shows from being deleted", async () => {
+      await profile.createCaseStudy(
+        "routing-engine",
+        withBlocks([gallery([item(0), item(1, { imageId: darkId })])] as never),
+      );
+
+      await expect(persistence.profile.deleteMedia(darkId)).resolves.toEqual({
+        ok: false,
+        reason: "referenced",
+      });
+    });
+  });
+
   it("keeps media a figure shows from being deleted", async () => {
     await profile.createCaseStudy("routing-engine", withBlocks([figure()]));
 

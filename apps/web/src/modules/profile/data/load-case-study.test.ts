@@ -304,6 +304,113 @@ describe("loadCaseStudy", () => {
     });
   });
 
+  it("reads a gallery's images as the site's own, with each item's alt text and caption", async () => {
+    const { client } = clientWith({
+      "/v1/person": () => json(person()),
+      [PROJECT_PATH]: () =>
+        json(
+          project({
+            caseStudy: projectCaseStudy({
+              blocks: [
+                {
+                  type: "gallery",
+                  props: {
+                    heading: "The screens",
+                    layout: "row",
+                    items: [
+                      {
+                        imageId: LIGHT_ID,
+                        imageDarkId: DARK_ID,
+                        alt: "The fictional map.",
+                        caption: "The map.",
+                      },
+                      { imageId: DARK_ID, imageDarkId: null, alt: "The fictional dark map." },
+                    ],
+                  },
+                },
+              ],
+            }),
+          }),
+        ),
+    });
+
+    const result = await loadCaseStudy(
+      client,
+      { kind: "project", slug: "fictional-route-planner" },
+      OPTIONS,
+    );
+
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    const light = {
+      url: "/media/route-map.png",
+      altText: "The media's own alt text.",
+      width: 1200,
+      height: 800,
+    };
+    const dark = { ...light, url: "/media/route-map-dark.png" };
+    expect(result.content.caseStudy.blocks).toEqual([
+      {
+        type: "gallery",
+        props: {
+          heading: "The screens",
+          layout: "row",
+          items: [
+            { image: light, imageDark: dark, alt: "The fictional map.", caption: "The map." },
+            { image: dark, imageDark: null, alt: "The fictional dark map." },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("leaves out gallery items that cannot be shown, and a gallery with none left", async () => {
+    const { client } = clientWith({
+      "/v1/person": () => json(person()),
+      [PROJECT_PATH]: () =>
+        json(
+          project({
+            caseStudy: projectCaseStudy({
+              blocks: [
+                {
+                  type: "gallery",
+                  props: {
+                    layout: "grid",
+                    items: [
+                      { imageId: BROKEN_ID, imageDarkId: null, alt: "Lost" },
+                      { imageId: LIGHT_ID, imageDarkId: BROKEN_ID, alt: "Half" },
+                    ],
+                  },
+                },
+                {
+                  type: "gallery",
+                  props: {
+                    layout: "grid",
+                    items: [
+                      { imageId: BROKEN_ID, imageDarkId: null, alt: "Gone" },
+                      { imageId: BROKEN_ID, imageDarkId: LIGHT_ID, alt: "Gone too" },
+                    ],
+                  },
+                },
+              ],
+            }),
+          }),
+        ),
+    });
+
+    const result = await loadCaseStudy(
+      client,
+      { kind: "project", slug: "fictional-route-planner" },
+      OPTIONS,
+    );
+
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.content.caseStudy.blocks).toMatchObject([
+      { type: "gallery", props: { items: [{ alt: "Half", imageDark: null }] } },
+    ]);
+  });
+
   it("is missing for a record without a case study", async () => {
     const { client } = clientWith({
       "/v1/person": () => json(person()),

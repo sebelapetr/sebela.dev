@@ -9,7 +9,8 @@ const DARK = "absolute inset-0 hidden size-full object-cover dark:block print:hi
  * A project's or exploration's cover: a 16:10 picture cropped to fill, in a rounded, bordered box
  * on the `card` colour while it loads. The dark theme shows `imageDark` when there is one (print
  * keeps the light image), and the light image when the dark one cannot be loaded. `frame`, when
- * given, is drawn above the picture inside the box, for example a browser's bar.
+ * given, is drawn above the picture inside the box, for example a browser's bar. Covers are served
+ * at the high quality, so the small text of a screenshot stays sharp.
  */
 export function CoverImage({
   image,
@@ -34,17 +35,25 @@ export function CoverImage({
           <MediaImage
             image={image}
             sizes={sizes}
+            quality="high"
             preload={preload}
             className="absolute inset-0 size-full object-cover"
           />
         ) : (
           <>
-            <MediaImage image={image} sizes={sizes} preload={preload} className={LIGHT} />
+            <MediaImage
+              image={image}
+              sizes={sizes}
+              quality="high"
+              preload={preload}
+              className={LIGHT}
+            />
             <MediaImage
               image={imageDark}
               sizes={sizes}
+              quality="high"
               className={DARK}
-              fallback={<MediaImage image={image} sizes={sizes} className={DARK} />}
+              fallback={<MediaImage image={image} sizes={sizes} quality="high" className={DARK} />}
             />
           </>
         )}

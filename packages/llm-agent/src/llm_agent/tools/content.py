@@ -629,6 +629,13 @@ def _own_text(kind: str, props: dict[str, Any]) -> list[str]:
         return [props["text"]]
     if kind == "figure":
         return [props["alt"], props["caption"]]
+    if kind == "gallery":
+        return [
+            line
+            for item in props["items"]
+            for line in (item["alt"], item.get("caption"))
+            if line is not None
+        ]
     if kind in ("diagram", "code"):
         source = props["mermaid"] if kind == "diagram" else props["code"]
         caption = props.get("caption")

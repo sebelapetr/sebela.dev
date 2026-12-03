@@ -2114,7 +2114,7 @@ export interface components {
             /** @description The page's content: one to 100 typed blocks in reading order. Each is `{ type, props }`; unknown types and props are refused. Together the blocks are at most 64000 characters long, counted as their JSON. */
             blocks: components["schemas"]["ContentBlock"][];
         };
-        ContentBlock: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlock"] | components["schemas"]["DiagramBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"] | components["schemas"]["MetricsBlock"] | components["schemas"]["ComparisonBlock"] | components["schemas"]["PipelineBlock"] | components["schemas"]["ArchitectureBlock"] | components["schemas"]["ChartBlock"];
+        ContentBlock: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlock"] | components["schemas"]["GalleryBlock"] | components["schemas"]["DiagramBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"] | components["schemas"]["MetricsBlock"] | components["schemas"]["ComparisonBlock"] | components["schemas"]["PipelineBlock"] | components["schemas"]["ArchitectureBlock"] | components["schemas"]["ChartBlock"];
         /** @description Prose in Markdown. */
         MarkdownBlock: {
             /**
@@ -2164,6 +2164,47 @@ export interface components {
             alt: string;
             /** @description The visible caption under the image. */
             caption: string;
+        };
+        /** @description Two to eight uploaded images as compact thumbnails, each opening large. */
+        GalleryBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "gallery";
+            props: components["schemas"]["GalleryBlockProps"];
+        };
+        GalleryBlockProps: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
+            /** @description Two to eight images in reading order; one image is a figure block. */
+            items: components["schemas"]["GalleryItem"][];
+            /**
+             * @description `grid` (the default) wraps the thumbnails into rows; `row` keeps them in one row.
+             * @default grid
+             * @enum {string}
+             */
+            layout?: "grid" | "row";
+        };
+        GalleryItem: {
+            /**
+             * Format: uuid
+             * @description The identifier of the uploaded image.
+             */
+            imageId: string;
+            /**
+             * @description The identifier of an uploaded image shown instead in the dark theme, or `null` to show the same image in both themes.
+             * @default null
+             */
+            imageDarkId?: string | null;
+            /** @description What the image shows, for readers who cannot see it. */
+            alt: string;
+            /** @description A short visible caption under the thumbnail. */
+            caption?: string;
         };
         /** @description A Mermaid diagram, drawn in both themes. */
         DiagramBlock: {
@@ -4823,7 +4864,7 @@ export interface components {
              */
             badge: string | null;
         };
-        ContentBlockOutput: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlockOutput"] | components["schemas"]["DiagramBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"] | components["schemas"]["MetricsBlock"] | components["schemas"]["ComparisonBlock"] | components["schemas"]["PipelineBlock"] | components["schemas"]["ArchitectureBlock"] | components["schemas"]["ChartBlock"];
+        ContentBlockOutput: components["schemas"]["MarkdownBlock"] | components["schemas"]["FigureBlockOutput"] | components["schemas"]["GalleryBlockOutput"] | components["schemas"]["DiagramBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"] | components["schemas"]["MetricsBlock"] | components["schemas"]["ComparisonBlock"] | components["schemas"]["PipelineBlock"] | components["schemas"]["ArchitectureBlock"] | components["schemas"]["ChartBlock"];
         /** @description An uploaded image with alt text and a caption. */
         FigureBlockOutput: {
             /**
@@ -4854,6 +4895,47 @@ export interface components {
             alt: string;
             /** @description The visible caption under the image. */
             caption: string;
+        };
+        /** @description Two to eight uploaded images as compact thumbnails, each opening large. */
+        GalleryBlockOutput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "gallery";
+            props: components["schemas"]["GalleryBlockPropsOutput"];
+        };
+        GalleryBlockPropsOutput: {
+            /** @description A short label above the heading, for example `Step two`. */
+            eyebrow?: string;
+            /** @description The block's heading. */
+            heading?: string;
+            /** @description A sentence or two under the heading. */
+            intro?: string;
+            /** @description Two to eight images in reading order; one image is a figure block. */
+            items: components["schemas"]["GalleryItemOutput"][];
+            /**
+             * @description `grid` (the default) wraps the thumbnails into rows; `row` keeps them in one row.
+             * @default grid
+             * @enum {string}
+             */
+            layout: "grid" | "row";
+        };
+        GalleryItemOutput: {
+            /**
+             * Format: uuid
+             * @description The identifier of the uploaded image.
+             */
+            imageId: string;
+            /**
+             * @description The identifier of an uploaded image shown instead in the dark theme, or `null` to show the same image in both themes.
+             * @default null
+             */
+            imageDarkId: string | null;
+            /** @description What the image shows, for readers who cannot see it. */
+            alt: string;
+            /** @description A short visible caption under the thumbnail. */
+            caption?: string;
         };
         /** @description How the exploration shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of an exploration's summary or a project's problem, and an exploration's topics. It has no badge: the stored status is shown instead and is never upgraded. */
         ExplorationHomepageCardOutput: {

@@ -180,12 +180,12 @@ const media = (field: string, what: string): Relationship => ({
   target: "media",
   rule: `The UUID of existing media to use as ${what}, or null to remove it. A new photo, logo or PDF is stored first by the owner with the API's command \`pnpm --silent --filter @sebela/api media upload <file>\`, which prints its media ID; use only a media ID the owner returned or a successful upload gave.`,
 });
-/** The media a case study's figure blocks show. */
+/** The media a case study's figure and gallery blocks show. */
 const figureBlockMedia: readonly Relationship[] = [
   {
     field: "blocks",
     target: "media",
-    rule: "A `figure` block's `props.imageId` is the UUID of an existing uploaded image (PNG, JPEG or WebP); its `props.imageDarkId` is another one shown instead in the dark theme, or null to show `imageId` in both. A new image is stored first by the owner with `pnpm --silent --filter @sebela/api media upload <file> --alt <text>`, which prints its media ID; use only a media ID the owner returned or a successful upload gave. Missing media or a PDF is refused on `blocks.<n>.props.imageId` or `blocks.<n>.props.imageDarkId`.",
+    rule: "A `figure` block's `props.imageId` is the UUID of an existing uploaded image (PNG, JPEG or WebP); its `props.imageDarkId` is another one shown instead in the dark theme, or null to show `imageId` in both. A new image is stored first by the owner with `pnpm --silent --filter @sebela/api media upload <file> --alt <text>`, which prints its media ID; use only a media ID the owner returned or a successful upload gave. Missing media or a PDF is refused on `blocks.<n>.props.imageId` or `blocks.<n>.props.imageDarkId`. A `gallery` block's `props.items` are two to eight screenshots in display order, each `{ imageId, imageDarkId, alt, caption? }` with the same media rule: missing media or a PDF is refused on `blocks.<n>.props.items.<m>.imageId` or `blocks.<n>.props.items.<m>.imageDarkId`.",
   },
 ];
 /** The shared order of the homepage's Selected work. */
@@ -209,7 +209,7 @@ const homepageCardNote =
 const caseStudyBlockNotes: readonly string[] = [
   `The narrative is \`blocks\`: an ordered list of one to ${String(contentBlocksMaxCount)} blocks, each \`{ "type", "props" }\`, at most ${String(contentBlocksMaxLength)} characters as JSON. A sent list replaces every block; an omitted one keeps them. An unknown type, an unknown or missing prop, HTML in a plain-text prop, a Markdown image or a diagram source with a directive, interaction, address or HTML is refused on \`blocks.<n>...\`; nothing is loaded from outside the site, and Markdown links may point anywhere. The JSON Schema above gives every prop.`,
   `Block types: ${contentBlockTypes.map((type) => `\`${type}\``).join(", ")}.`,
-  "`blockTypes` below lists each with the JSON Schema of its `props` and one complete example; copy an example's shape. Every block may carry the plain-text `eyebrow`, `heading` and `intro`; plain-text props refuse HTML, while Markdown (`markdown` and `callout` text) allows no images, drops HTML without rendering it and may link anywhere. Leave an optional prop out rather than sending null; only `figure.imageDarkId` takes null.",
+  "`blockTypes` below lists each with the JSON Schema of its `props` and one complete example; copy an example's shape. Every block may carry the plain-text `eyebrow`, `heading` and `intro`; plain-text props refuse HTML, while Markdown (`markdown` and `callout` text) allows no images, drops HTML without rendering it and may link anywhere. Leave an optional prop out rather than sending null; only `figure.imageDarkId` and a gallery item's `imageDarkId` take null. A `gallery` holds two to eight items, each with required plain-text `alt` (what the screenshot shows) and an optional plain-text `caption` of at most 140 characters; `layout` is `grid` (the default) or `row`.",
   "Ids inside a block (`pipeline` steps and scenarios, `architecture` nodes and paths) are lower-case words joined by hyphens, unique within the block. A scenario's `steps` name pipeline steps by `stage`, in the pipeline's order, and may stop early; the stages it does not reach show as not reached. An `architecture` edge and path name node ids, and a path follows declared edges in either direction. Chart values and the threshold stay at most `max`.",
   "Honesty: a `pipeline` with `scenarios` needs its visible `note` saying the scenarios are illustrative; mark a part that does not exist yet `planned` (drawn dashed, labelled planned); never describe something as more finished than the project's or exploration's stored status.",
 ];

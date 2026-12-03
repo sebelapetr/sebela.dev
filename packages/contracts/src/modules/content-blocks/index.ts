@@ -98,19 +98,43 @@ const MarkdownPropsSchema = props("MarkdownBlockProps", {
   ),
 });
 
+/** An uploaded image shown instead in the dark theme, or `null` for one image in both themes. */
+const darkImageId = z
+  .uuid()
+  .nullable()
+  .default(null)
+  .meta({
+    description:
+      "The identifier of an uploaded image shown instead in the dark theme, or `null` to show " +
+      "the same image in both themes.",
+  });
+
 const FigurePropsSchema = props("FigureBlockProps", {
   imageId: z.uuid().meta({ description: "The identifier of the uploaded image." }),
-  imageDarkId: z
-    .uuid()
-    .nullable()
-    .default(null)
-    .meta({
-      description:
-        "The identifier of an uploaded image shown instead in the dark theme, or `null` to show " +
-        "the same image in both themes.",
-    }),
+  imageDarkId: darkImageId,
   alt: plain(500, "What the image shows, for readers who cannot see it."),
   caption: plain(1000, "The visible caption under the image."),
+});
+
+const GalleryItemSchema = z
+  .strictObject({
+    imageId: z.uuid().meta({ description: "The identifier of the uploaded image." }),
+    imageDarkId: darkImageId,
+    alt: plain(500, "What the image shows, for readers who cannot see it."),
+    caption: plain(140, "A short visible caption under the thumbnail.").optional(),
+  })
+  .meta({ id: "GalleryItem" });
+
+const GalleryPropsSchema = props("GalleryBlockProps", {
+  items: z
+    .array(GalleryItemSchema)
+    .min(2)
+    .max(8)
+    .meta({ description: "Two to eight images in reading order; one image is a figure block." }),
+  layout: z.enum(["grid", "row"]).default("grid").meta({
+    description:
+      "`grid` (the default) wraps the thumbnails into rows; `row` keeps them in one row.",
+  }),
 });
 
 /** The Mermaid diagram types a diagram block may draw; the first line names one. */
@@ -513,6 +537,11 @@ export const ContentBlockSchema = z
   .discriminatedUnion("type", [
     block("markdown", MarkdownPropsSchema, "Prose in Markdown."),
     block("figure", FigurePropsSchema, "An uploaded image with alt text and a caption."),
+    block(
+      "gallery",
+      GalleryPropsSchema,
+      "Two to eight uploaded images as compact thumbnails, each opening large.",
+    ),
     block("diagram", DiagramPropsSchema, "A Mermaid diagram, drawn in both themes."),
     block("callout", CalloutPropsSchema, "A highlighted note, warning or result."),
     block("code", CodePropsSchema, "A code listing, shown and never run."),
@@ -598,6 +627,10 @@ function ownText(block: ContentBlock): string[] {
       return [block.props.text];
     case "figure":
       return [block.props.alt, block.props.caption];
+    case "gallery":
+      return block.props.items.flatMap((item) =>
+        item.caption === undefined ? [item.alt] : [item.alt, item.caption],
+      );
     case "diagram":
     case "code": {
       const source = block.type === "diagram" ? block.props.mermaid : block.props.code;

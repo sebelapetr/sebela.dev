@@ -1,7 +1,7 @@
 /**
  * One complete, valid example of every content-block type, shown by `describe` for a case study
- * (private to the content module). The content is fictional; the figure names a placeholder media
- * ID that the owner replaces with the ID an upload printed. The examples follow the honesty rules
+ * (private to the content module). The content is fictional; the figure and the gallery name a
+ * placeholder media ID that the owner replaces with the ID an upload printed. The examples follow the honesty rules
  * of `.claude/skills/update-profile/SKILL.md`: a simulated scenario carries a visible note and a
  * planned part is marked `planned`.
  */
@@ -24,6 +24,26 @@ export const blockExamples: { readonly [T in ContentBlockType]: Example<T> } = {
       imageDarkId: null,
       alt: "The planner's map with three coloured routes leaving one depot.",
       caption: "The fictional planner after the first week.",
+    },
+  },
+  gallery: {
+    type: "gallery",
+    props: {
+      heading: "The planner's screens",
+      layout: "grid",
+      items: [
+        {
+          imageId: "00000000-0000-4000-8000-000000000000",
+          imageDarkId: "00000000-0000-4000-8000-000000000000",
+          alt: "The route list with forty fictional stops sorted by arrival time.",
+          caption: "Routes sorted by arrival.",
+        },
+        {
+          imageId: "00000000-0000-4000-8000-000000000000",
+          imageDarkId: null,
+          alt: "A driver's phone showing the next three fictional stops.",
+        },
+      ],
     },
   },
   diagram: {

@@ -64,9 +64,9 @@ Each record has exactly the fields of the API's create request for its kind (the
   A media identifier in a seed record is refused.
 - **A project or an exploration may carry its case study** as `caseStudy: { "role": "…", "blocks": […] }` only,
   with the blocks of the API's case-study create request (`{ "type": "markdown", "props": { "text": "…" } }`,
-  metrics, pipeline, diagram and the other types). A seed case study declares no `figure` blocks: they name
+  metrics, pipeline, diagram and the other types). A seed case study declares no `figure` or `gallery` blocks: they name
   uploaded media by identifier, so they are attached over the API (`.claude/skills/update-profile/SKILL.md`),
-  and loading a seed again replaces the blocks with the seed's, without figures. The demo's
+  and loading a seed again replaces the blocks with the seed's, without figures or galleries. The demo's
   `reading-assistant` case study carries one block of every other type, including a pipeline
   scenario that stops early, an architecture with paths and a bar chart with gates; the demo person's
   `assistantEvidence` repeats three of its metrics and links to it.

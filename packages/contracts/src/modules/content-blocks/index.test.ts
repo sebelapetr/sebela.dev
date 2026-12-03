@@ -24,6 +24,33 @@ const figure = {
   },
 };
 
+const galleryItem = (index: number) => ({
+  imageId: "0f1e2d3c-4b5a-4c6d-8e7f-a0b1c2d3e4f5",
+  imageDarkId: null,
+  alt: `Screen ${String(index)} of the fictional planner.`,
+  caption: `Screen ${String(index)}.`,
+});
+
+const gallery = {
+  type: "gallery",
+  props: {
+    layout: "grid",
+    items: [
+      {
+        imageId: "0f1e2d3c-4b5a-4c6d-8e7f-a0b1c2d3e4f5",
+        imageDarkId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        alt: "The public planner page with today's routes.",
+        caption: "What a dispatcher sees.",
+      },
+      {
+        imageId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        imageDarkId: null,
+        alt: "The admin list of drivers and vehicles.",
+      },
+    ],
+  },
+};
+
 const diagram = {
   type: "diagram",
   props: {
@@ -164,6 +191,7 @@ const chart = {
 const every = [
   markdown,
   figure,
+  gallery,
   diagram,
   callout,
   code,
@@ -335,6 +363,64 @@ describe("ContentBlockSchema", () => {
       ["a caption that is too long", { caption: "c".repeat(1001) }],
     ])("rejects %s", (_, props) => {
       expect(valid(withProps(figure, props))).toBe(false);
+    });
+  });
+
+  describe("gallery", () => {
+    const items = (count: number) => Array.from({ length: count }, (_, at) => galleryItem(at));
+    const withItem = (item: object) => withProps(gallery, { items: [galleryItem(0), item] });
+
+    it.each([2, 8])("accepts %i items", (count) => {
+      expect(valid(withProps(gallery, { items: items(count) }))).toBe(true);
+    });
+
+    it.each([0, 1, 9])("rejects %i items", (count) => {
+      expect(valid(withProps(gallery, { items: items(count) }))).toBe(false);
+    });
+
+    it("shows the light image in both themes and lays out a grid unless told otherwise", () => {
+      const light = { imageId: galleryItem(1).imageId, alt: "A light-only screen." };
+      const uncaptioned = {
+        imageId: galleryItem(2).imageId,
+        imageDarkId: null,
+        alt: "No caption.",
+      };
+      expect(
+        ContentBlockSchema.parse({ type: "gallery", props: { items: [light, uncaptioned] } }),
+      ).toEqual({
+        type: "gallery",
+        props: { layout: "grid", items: [{ ...light, imageDarkId: null }, uncaptioned] },
+      });
+    });
+
+    it("accepts a row layout and the longest caption", () => {
+      expect(valid(withProps(gallery, { layout: "row" }))).toBe(true);
+      expect(valid(withItem({ ...galleryItem(1), caption: "c".repeat(140) }))).toBe(true);
+    });
+
+    it.each([
+      ["a missing image", { imageId: undefined }],
+      ["an image that is an address", { imageId: "https://example.com/a.png" }],
+      ["a dark variant that is a path", { imageDarkId: "../dark.png" }],
+      ["a missing alt text", { alt: undefined }],
+      ["an empty alt text", { alt: " " }],
+      ["an alt text that is too long", { alt: "a".repeat(501) }],
+      ["an empty caption", { caption: "" }],
+      ["a caption that is too long", { caption: "c".repeat(141) }],
+      ["HTML in a caption", { caption: "See <b>this</b>" }],
+      ["an address prop", { url: "https://example.com/a.png" }],
+    ])("rejects an item with %s", (_, item) => {
+      expect(valid(withItem({ ...galleryItem(1), ...item }))).toBe(false);
+    });
+
+    it("names the offending item", () => {
+      expect(paths(withItem({ ...galleryItem(1), alt: undefined }))).toEqual([
+        ["props", "items", 1, "alt"],
+      ]);
+    });
+
+    it("rejects an unknown layout", () => {
+      expect(valid(withProps(gallery, { layout: "carousel" }))).toBe(false);
     });
   });
 
@@ -720,6 +806,9 @@ describe("contentBlocksText", () => {
       "A **fictional** dispatcher.",
       figure.props.alt,
       figure.props.caption,
+      gallery.props.items[0]?.alt ?? "",
+      gallery.props.items[0]?.caption ?? "",
+      gallery.props.items[1]?.alt ?? "",
       "A[Order] --> B{Planner}",
       diagram.props.caption,
       "Lesson",
