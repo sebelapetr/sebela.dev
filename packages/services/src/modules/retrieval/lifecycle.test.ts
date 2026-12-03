@@ -509,6 +509,58 @@ describe("the lifecycle of supplemental sources", () => {
     expect(texts).not.toMatch(/"type"|"props"|\{"/);
   });
 
+  it("indexes a gallery's alt texts and captions after a change, never its images", async () => {
+    await loadDemoSeed();
+    const knowledge = open();
+    const image = async (key: string) =>
+      (
+        await persistence.profile.createMedia({
+          key,
+          mediaType: "image/png",
+          byteSize: 120,
+          width: 64,
+          height: 32,
+          altText: null,
+        })
+      ).id;
+    const light = await image("test/gallery-light.png");
+    const dark = await image("test/gallery-dark.png");
+    const profile = createProfileService(persistence.profile);
+    const { blocks } = await profile.getCaseStudy("reading-assistant");
+    await profile.updateCaseStudy("reading-assistant", {
+      blocks: [
+        ...blocks,
+        {
+          type: "gallery",
+          props: {
+            heading: "Screens of the reading assistant",
+            layout: "grid",
+            items: [
+              {
+                imageId: light,
+                imageDarkId: dark,
+                alt: "The answer panel quoting three archived articles.",
+                caption: "Answers always quote their articles.",
+              },
+              { imageId: dark, imageDarkId: null, alt: "The archive search results by year." },
+            ],
+          },
+        },
+      ],
+    });
+    await knowledge.reindexPortfolio();
+
+    const found = await knowledge.search({
+      query: "answer panel quoting archived articles answers always quote their articles",
+      kinds: ["case_study"],
+    });
+    const texts = found.passages.map((passage) => passage.text).join("\n");
+    expect(texts).toContain("Answers always quote their articles.");
+    expect(texts).toContain("The answer panel quoting three archived articles.");
+    expect(texts).not.toContain(light);
+    expect(texts).not.toContain(dark);
+  });
+
   it("indexes an exploration's case study inside the exploration as the text of its blocks", async () => {
     await loadDemoSeed();
     const knowledge = open();
