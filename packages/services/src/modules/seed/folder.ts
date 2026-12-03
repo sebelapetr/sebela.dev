@@ -420,16 +420,20 @@ export async function readSeedFolder(folder: string | URL, limits: MediaLimits):
     const parsed: WithCaseStudy<T>[] = [];
     for (const { located: record, extras } of records) {
       const raw = extras["caseStudy"];
-      // Figure blocks name media by identifier, which a seed never does; they are attached over
-      // the API.
-      const figures = (isRecord(raw) && Array.isArray(raw["blocks"]) ? raw["blocks"] : [])
+      // Figure and gallery blocks name media by identifier, which a seed never does; they are
+      // attached over the API.
+      const mediaBlocks = (isRecord(raw) && Array.isArray(raw["blocks"]) ? raw["blocks"] : [])
         .map((block: unknown, index) => ({ block, index }))
-        .filter(({ block }) => isRecord(block) && block["type"] === "figure");
-      if (figures.length > 0) {
-        for (const { index } of figures) {
+        .filter(
+          ({ block }) =>
+            isRecord(block) && (block["type"] === "figure" || block["type"] === "gallery"),
+        );
+      if (mediaBlocks.length > 0) {
+        for (const { index } of mediaBlocks) {
           issues.push({
             path: `${record.location}.caseStudy.blocks[${String(index)}]`,
-            message: "A seed case study declares no figure blocks; attach them over the API.",
+            message:
+              "A seed case study declares no figure or gallery blocks; attach them over the API.",
           });
         }
         continue;
