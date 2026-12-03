@@ -1148,3 +1148,31 @@ def test_security_tells_a_reply_request_apart_from_a_content_write() -> None:
     assert "in its reply" in flat
     for phrase in ("note that down", "confirm", "zapiš si", "potvrď"):
         assert phrase in flat, phrase
+
+
+def test_the_main_agent_answers_questions_about_itself_from_the_websites_record() -> None:
+    """#535: "How was this AI assistant built and evaluated?" ended insufficient_evidence, since
+    nothing said that the assistant is part of the website an exploration or project describes."""
+    flat = " ".join(CHAT_PROMPT.split())
+    assert "this assistant" in flat
+    assert "part of the website" in flat
+    assert "get_exploration" in flat.split("this assistant", 1)[1]
+    assert "answer from its case study and cite it" in flat
+
+
+def test_the_main_agent_reads_and_cites_the_contact_record_for_a_fit_and_contact_question() -> None:
+    """#535 C22: a fit question that also asks how to reach the person reads get_contact."""
+    rule = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert "also asks how to reach them, read get_contact and cite it" in rule
+    assert "availability" in rule
+
+
+def test_the_main_agent_upgrades_no_status_and_promises_no_availability() -> None:
+    """#531: projects called delivered or completed (Q05, Q08, Q09-en), collaboration and
+    availability claims (Q14) and a changed date (Q15-en)."""
+    status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
+    assert "never call a project delivered, completed, shipped or in production" in status
+    assert "unless its record text says so" in status
+    flat = " ".join(CHAT_PROMPT.split())
+    assert "beyond what get_profile or get_contact states" in flat
+    assert "dates exactly as stored" in flat
