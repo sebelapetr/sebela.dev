@@ -5,18 +5,27 @@ import { crc32, deflateSync } from "node:zlib";
 
 import { expect, test, type Locator } from "@playwright/test";
 
+import { figure } from "./case-study-blocks";
 import { startApi, startWebsite, type Started } from "./stack";
 
-// Covers on a 2x display: the reading assistant from the fictional demo seed gets wide generated
-// covers (a light and a dark one, 2400 px), so the optimizer has enough pixels to serve twice the
-// rendered width. A homepage cover is 520 CSS px wide and a case-study cover 768, so a 2x display
-// needs at least 1040 and 1536 device pixels. Covers and figures use the higher quality (90);
-// every other image keeps the standard one (75), and no image is enlarged beyond its stored width.
+// Covers and figures on 2x and 3x displays, on a desktop and on a phone: the reading assistant
+// from the fictional demo seed gets wide generated covers (a light and a dark one, 2880 px, as
+// covers are stored) and a figure made of them, so the optimizer has enough pixels to serve the
+// rendered width times the display's density. A homepage cover is 520 CSS px wide on a desktop and
+// the full width on a phone; a case-study cover or figure is at most 768, so a 3x desktop needs
+// 2304 device pixels. The browser picks by that width, not the largest file. Covers and figures
+// use the higher quality (90); every other image keeps the standard one (75), and no image is
+// enlarged beyond its stored width.
 const demoSeed = fileURLToPath(new URL("../../../packages/db/seed/demo", import.meta.url));
 const scratch = fileURLToPath(new URL("../../../.tmp/", import.meta.url));
-const COVER_WIDTH = 2400;
-const COVER_HEIGHT = 1500;
+const COVER_WIDTH = 2880;
+const COVER_HEIGHT = 1800;
 const schemes = ["light", "dark"] as const;
+const densities = [2, 3] as const;
+const screens = [
+  { name: "a desktop", viewport: { width: 1280, height: 900 } },
+  { name: "a phone", viewport: { width: 390, height: 844 } },
+] as const;
 
 /** A PNG chunk: length, type, data and the CRC of type and data. */
 function chunk(type: string, data: Buffer): Buffer {
@@ -66,6 +75,8 @@ interface Served {
   readonly pixels: number;
   /** The stored image's own width, as the page names it. */
   readonly storedWidth: number;
+  /** The width the image is rendered at, in CSS pixels. */
+  readonly rendered: number;
 }
 
 /**
@@ -76,7 +87,7 @@ async function served(image: Locator): Promise<Served> {
   await expect
     .poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0);
-  const { currentSrc, pixels, storedWidth } = await image.evaluate(async (element) => {
+  const { currentSrc, pixels, storedWidth, rendered } = await image.evaluate(async (element) => {
     const img = element as HTMLImageElement;
     const response = await fetch(img.currentSrc);
     const bitmap = await createImageBitmap(await response.blob());
@@ -84,6 +95,7 @@ async function served(image: Locator): Promise<Served> {
       currentSrc: img.currentSrc,
       pixels: bitmap.width,
       storedWidth: Number(img.getAttribute("width")),
+      rendered: img.getBoundingClientRect().width,
     };
   });
   const query = new URL(currentSrc).searchParams;
@@ -92,15 +104,26 @@ async function served(image: Locator): Promise<Served> {
     quality: Number(query.get("q")),
     pixels,
     storedWidth,
+    rendered,
   };
 }
 
-test.describe("covers on a 2x display", () => {
+/**
+ * The browser asked for at least the rendered width times the display's density, at the high
+ * quality, and got that many pixels; and it picked by that width, not the largest file offered.
+ */
+function expectSharp(image: Served, density: number): void {
+  const needed = Math.ceil(image.rendered * density);
+  expect(image.width).toBeGreaterThanOrEqual(needed);
+  expect(image.width).toBeLessThan(needed * 1.5);
+  expect(image.pixels).toBeGreaterThanOrEqual(needed);
+  expect(image.quality).toBe(90);
+}
+
+test.describe("covers and figures on dense displays", () => {
   let api: Started;
   let website: Started;
   let keyFile: string;
-
-  test.use({ deviceScaleFactor: 2, viewport: { width: 1280, height: 900 } });
 
   test.beforeAll(async () => {
     await mkdir(scratch, { recursive: true });
@@ -119,13 +142,24 @@ test.describe("covers on a 2x display", () => {
       stripedPng(COVER_WIDTH, COVER_HEIGHT, 0xf0, 0x20),
       "cover-dark.png",
     );
-    const response = await fetch(`${api.url}/v1/projects/reading-assistant`, {
+    const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+    const covers = await fetch(`${api.url}/v1/projects/reading-assistant`, {
       method: "PATCH",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ coverId, coverDarkId }),
     });
-    expect(response.ok, `the covers are attached (${String(response.status)})`).toBe(true);
-    // Started after the write, so its content cache holds the new covers from the first read.
+    expect(covers.ok, `the covers are attached (${String(covers.status)})`).toBe(true);
+    const blocks = await fetch(`${api.url}/v1/projects/reading-assistant/case-study`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({
+        blocks: [
+          { type: "figure", props: { imageId: coverId, imageDarkId: coverDarkId, ...figure } },
+        ],
+      }),
+    });
+    expect(blocks.ok, `the figure is stored (${String(blocks.status)})`).toBe(true);
+    // Started after the writes, so its content cache holds the new images from the first read.
     website = await startWebsite(api.url);
   });
 
@@ -135,50 +169,53 @@ test.describe("covers on a 2x display", () => {
     await rm(keyFile, { force: true });
   });
 
-  for (const scheme of schemes) {
-    test(`serves homepage covers twice their width at the high quality in ${scheme} mode`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto(website.url);
-      const work = page.getByRole("region", { name: "Selected work" });
-      const assistant = work
-        .locator('[data-slot="selected-work-item"]')
-        .filter({ has: page.getByRole("heading", { level: 3, name: "Reading assistant" }) });
-      const cover = await served(
-        assistant.locator('[data-slot="selected-work-cover"] img').filter({ visible: true }),
-      );
-      expect(cover.width).toBeGreaterThanOrEqual(1040);
-      expect(cover.pixels).toBeGreaterThanOrEqual(1040);
-      expect(cover.quality).toBe(90);
+  for (const screen of screens) {
+    for (const density of densities) {
+      test.describe(`on ${screen.name} at ${String(density)}x`, () => {
+        test.use({ deviceScaleFactor: density, viewport: screen.viewport });
 
-      // A small stored cover is asked for wide too, but never enlarged beyond its own pixels.
-      const workbench = work
-        .locator('[data-slot="selected-work-item"]')
-        .filter({ has: page.getByRole("heading", { level: 3, name: "Editorial workbench" }) });
-      const small = await served(
-        workbench.locator('[data-slot="selected-work-cover"] img').filter({ visible: true }),
-      );
-      expect(small.quality).toBe(90);
-      expect(small.pixels).toBe(small.storedWidth);
-      expect(small.pixels).toBeLessThan(small.width);
+        for (const scheme of schemes) {
+          test(`serves homepage covers sharp in ${scheme} mode`, async ({ page }) => {
+            await page.emulateMedia({ colorScheme: scheme });
+            await page.goto(website.url);
+            const work = page.getByRole("region", { name: "Selected work" });
+            const item = (name: string) =>
+              work
+                .locator('[data-slot="selected-work-item"]')
+                .filter({ has: page.getByRole("heading", { level: 3, name }) })
+                .locator('[data-slot="selected-work-cover"] img')
+                .filter({ visible: true });
+            expectSharp(await served(item("Reading assistant")), density);
 
-      // Other images keep the standard quality.
-      const portrait = await served(page.getByRole("img", { name: /placeholder portrait/u }));
-      expect(portrait.quality).toBe(75);
-    });
+            // A small stored cover is asked for wide too, but never enlarged beyond its pixels.
+            const small = await served(item("Editorial workbench"));
+            expect(small.quality).toBe(90);
+            expect(small.pixels).toBe(Math.min(small.width, small.storedWidth));
 
-    test(`serves the case-study cover twice its width at the high quality in ${scheme} mode`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto(`${website.url}/case-studies/projects/reading-assistant`);
-      const cover = await served(
-        page.locator('[data-slot="case-study-cover"] img').filter({ visible: true }),
-      );
-      expect(cover.width).toBeGreaterThanOrEqual(1536);
-      expect(cover.pixels).toBeGreaterThanOrEqual(1536);
-      expect(cover.quality).toBe(90);
-    });
+            // Other images keep the standard quality.
+            const portrait = await served(page.getByRole("img", { name: /placeholder portrait/u }));
+            expect(portrait.quality).toBe(75);
+          });
+
+          test(`serves the case-study cover and figure sharp in ${scheme} mode`, async ({
+            page,
+          }) => {
+            await page.emulateMedia({ colorScheme: scheme });
+            await page.goto(`${website.url}/case-studies/projects/reading-assistant`);
+            expectSharp(
+              await served(
+                page.locator('[data-slot="case-study-cover"] img').filter({ visible: true }),
+              ),
+              density,
+            );
+            const shown = page
+              .locator('[data-slot="case-study-figure"], [data-slot="case-study-figure-dark"]')
+              .filter({ visible: true });
+            await shown.scrollIntoViewIfNeeded();
+            expectSharp(await served(shown), density);
+          });
+        }
+      });
+    }
   }
 });

@@ -460,6 +460,20 @@ test.describe("a case study's page", () => {
       expect(new URL(src ?? "", website.url).searchParams.get("q")).toBe("90");
     }
     await expectImagesLoaded(page);
+    // The shown figure is asked for at least its rendered width in device pixels and gets that
+    // many, capped at the stored image's own width (the optimizer never enlarges it).
+    const shown = await dark.evaluate(async (element) => {
+      const img = element as HTMLImageElement;
+      const bitmap = await createImageBitmap(await (await fetch(img.currentSrc)).blob());
+      return {
+        width: Number(new URL(img.currentSrc).searchParams.get("w")),
+        needed: Math.ceil(img.getBoundingClientRect().width * window.devicePixelRatio),
+        pixels: bitmap.width,
+        storedWidth: Number(img.getAttribute("width")),
+      };
+    });
+    expect(shown.width).toBeGreaterThanOrEqual(shown.needed);
+    expect(shown.pixels).toBe(Math.min(shown.width, shown.storedWidth));
   });
 
   test("shows an exploration's case study with its status and its table", async ({ page }) => {
