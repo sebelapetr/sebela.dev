@@ -331,13 +331,14 @@ test.describe("optimized images in every width and mode", () => {
     await api.stop();
   });
 
+  // One test per page and scheme, each with its own budget (docs/testing.md, Per-test budget).
   for (const [name, path, home] of [
     ["homepage", "/", true],
     ["experience", "/experience", false],
   ] as const) {
-    test(`the ${name} page with its images`, async ({ page }) => {
-      const base = home ? (test.info().project.use.baseURL ?? "") : website.url;
-      for (const scheme of schemes) {
+    for (const scheme of schemes) {
+      test(`the ${name} page with its images in ${scheme} mode`, async ({ page }) => {
+        const base = home ? (test.info().project.use.baseURL ?? "") : website.url;
         await page.emulateMedia({ colorScheme: scheme });
         for (const width of widths) {
           await page.setViewportSize({ width, height: 900 });
@@ -366,8 +367,8 @@ test.describe("optimized images in every width and mode", () => {
           });
         }
         await expectAccessible(page);
-      }
-    });
+      });
+    }
   }
 
   test("images stay out of the keyboard order", async ({ page }) => {

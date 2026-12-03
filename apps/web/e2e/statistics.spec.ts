@@ -391,14 +391,18 @@ test.describe("the learning statistics", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Monday, March 2, 2026");
   });
 
-  test("fits every width and mode, accessible and with large targets", async ({ page }) => {
-    for (const scheme of schemes) {
-      await page.emulateMedia({ colorScheme: scheme });
-      for (const [label, path] of [
-        ["page", statistics],
-        ["diary", diary],
-        ["day", busyDay],
-      ] as const) {
+  // One test per scheme and page, each with its own budget (docs/testing.md, Per-test budget).
+  const fitPages = [
+    ["page", statistics],
+    ["diary", diary],
+    ["day", busyDay],
+  ] as const;
+  for (const scheme of schemes) {
+    for (const [label, path] of fitPages) {
+      test(`the ${label} page fits every width in ${scheme} mode, accessible and with large targets`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(`${website.url}${path}`);
         for (const width of widths) {
@@ -411,9 +415,9 @@ test.describe("the learning statistics", () => {
           });
           if (width === 360 || width === 1280) await expectAccessible(page);
         }
-      }
+      });
     }
-  });
+  }
 
   test("a time write reaches the warmed statistics and its removal takes it back", async () => {
     // Warm the page the write will change.

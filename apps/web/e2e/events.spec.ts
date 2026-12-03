@@ -297,15 +297,19 @@ test.describe("the roadmap's events", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wednesday, March 4, 2026");
   });
 
-  test("fits every width and mode, accessible and with large targets", async ({ page }) => {
-    for (const scheme of schemes) {
-      await page.emulateMedia({ colorScheme: scheme });
-      for (const [label, path] of [
-        ["list", eventsPage],
-        ["diary", diary],
-        ["event-only-day", eventOnlyDay],
-        ["mixed-day", mixedDay],
-      ] as const) {
+  // One test per scheme and page, each with its own budget (docs/testing.md, Per-test budget).
+  const fitPages = [
+    ["list", eventsPage],
+    ["diary", diary],
+    ["event-only-day", eventOnlyDay],
+    ["mixed-day", mixedDay],
+  ] as const;
+  for (const scheme of schemes) {
+    for (const [label, path] of fitPages) {
+      test(`the ${label} page fits every width in ${scheme} mode, accessible and with large targets`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(`${website.url}${path}`);
         for (const width of widths) {
@@ -318,9 +322,9 @@ test.describe("the roadmap's events", () => {
           });
           if (width === 360 || width === 1280) await expectAccessible(page);
         }
-      }
+      });
     }
-  });
+  }
 
   test("event writes reach the warmed events page and the old and new diary days", async () => {
     const oldDay = `${diary}/2025-11-05`;

@@ -485,26 +485,39 @@ test.describe("cached content without invalidation notifications", () => {
     expect((await read("/")).body).toContain(headline);
   });
 
-  test("an outage keeps cached content, and the next request after it is current", async ({
+  // One outage in three serial steps, each with its own budget (docs/testing.md, Per-test budget):
+  // a page read during the outage takes several seconds.
+  const cached = "Fictional engineer who restarted the website";
+  let cachedAt = 0;
+
+  test("during an outage a page with nothing cached shows its unavailable state", async ({
     page,
   }) => {
-    const cached = "Fictional engineer who restarted the website";
-    const recovered = "Fictional engineer who came back after the outage";
     expect((await read("/")).body).toContain(cached);
+    cachedAt = Date.now();
 
     proxy.mode = "down";
-    await new Promise((resolve) => setTimeout(resolve, (revalidateSeconds + 1) * 1_000));
+    // The CV reads a route the homepage does not: this website has nothing to fall back on.
+    const uncached = await page.goto(`${website.url}/cv`);
+    expect(uncached?.status()).toBe(500);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(unavailable);
+  });
+
+  test("during an outage an expired copy is served instead of an error", async ({ page }) => {
+    expect(proxy.mode).toBe("down");
+    // Wait until the copy read before the outage has expired, if the step before took less time.
+    const expiresAt = cachedAt + (revalidateSeconds + 1) * 1_000;
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, expiresAt - Date.now())));
 
     // The expired copy is served instead of an error or an empty page.
     const during = await page.goto(website.url);
     expect(during?.status()).toBe(200);
     await expect(page.getByText(cached).first()).toBeVisible();
     await expect(page.getByText(unavailable)).toHaveCount(0);
-    // The CV reads a route the homepage does not: this website has nothing to fall back on.
-    const uncached = await page.goto(`${website.url}/cv`);
-    expect(uncached?.status()).toBe(500);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(unavailable);
+  });
 
+  test("the next request after an outage is current", async ({ page }) => {
+    const recovered = "Fictional engineer who came back after the outage";
     proxy.mode = "up";
     await setHeadline(recovered);
 
