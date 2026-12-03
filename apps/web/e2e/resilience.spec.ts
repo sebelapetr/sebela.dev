@@ -189,7 +189,11 @@ test.describe("a profile without any optional content", () => {
     await expect(page.getByTestId("portrait-fallback")).toBeVisible();
     await expect(page.locator("main img")).toHaveCount(0);
     const snapshot = page.getByRole("region", { name: "Experience", exact: true });
-    await expect(snapshot).toContainText("Currently: Developer, Quietfield Transit");
+    // Only the years: no summary, no focus or stack, and the roles stay on the experience page.
+    await expect(snapshot).toContainText(/\d+ years of professional software development\./u);
+    await expect(snapshot).not.toContainText("Quietfield Transit");
+    await expect(snapshot.getByRole("heading", { level: 3 })).toHaveCount(0);
+    await expect(page.getByTestId("assistant-evidence")).toHaveCount(0);
     await expect(snapshot.getByRole("link", { name: "Read the CV" })).toHaveAttribute(
       "href",
       "/cv",
@@ -367,6 +371,9 @@ test.describe("images whose originals are gone", () => {
     "open-ledger-kit-dark.png",
     "pinecrest-health.png",
     "avatar-riley.png",
+    "example-university.png",
+    "example-university-dark.png",
+    "example-academy.png",
   ]);
 
   test("leave nothing in their place and the rows aligned, never a broken image", async ({
@@ -384,6 +391,14 @@ test.describe("images whose originals are gone", () => {
           .filter({ visible: true }),
       ).toHaveCount(0);
       await expect(page.locator('[data-slot="author-photo"]')).toHaveCount(0);
+      // The education logos load lazily below the fold: they fail, and vanish, once in view.
+      await page.locator("#milestones").scrollIntoViewIfNeeded();
+      await page.locator("#education").scrollIntoViewIfNeeded();
+      await expect(
+        page
+          .locator('[data-slot="education-logo"], [data-slot="education-logo-dark"]')
+          .filter({ visible: true }),
+      ).toHaveCount(0);
       await expect(page.getByRole("img", { name: fernwayAlt })).toHaveCount(0);
       await expect(page.getByRole("img", { name: rileyAlt })).toHaveCount(0);
 

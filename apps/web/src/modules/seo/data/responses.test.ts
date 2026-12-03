@@ -10,16 +10,20 @@ const PROFILE: HomepageProfile = {
   photo: null,
   contact: { email: null, links: [] },
   careerStartedOn: null,
+  experienceSummary: null,
+  assistantEvidence: null,
   experiences: [],
   projects: [],
   technologies: [],
   engineeringFocus: [],
+  aiEngineeringFocus: [],
   currentFocus: [],
   explorations: [],
   currentLearning: [],
   services: [],
   cvPdf: null,
   covers: { projects: new Map(), explorations: new Map() },
+  selectedTestimonial: null,
 };
 
 const TEXT = "text/plain; charset=utf-8";

@@ -3,17 +3,19 @@ import type {
   CurrentFocus,
   Experience,
   Exploration,
+  Person,
   Project,
   RoadmapCurrentArea,
   Service,
   Technology,
+  Testimonial,
   Topic,
 } from "@sebela/api-client";
 
 import { toContact, type Contact } from "./contact";
 import { coverFrom, type Cover } from "./cover";
 import { readCvPdf, type CvPdf } from "./cv-pdf";
-import { engineeringFocusOf } from "./engineering-focus";
+import { aiEngineeringFocusOf, engineeringFocusOf } from "./engineering-focus";
 import { readImage, readImages, type ImageMedia, type ReadInit } from "./image";
 
 /** The person's photo, ready for an image element. */
@@ -28,6 +30,18 @@ export interface HomepageCovers {
   readonly explorations: ReadonlyMap<string, Cover>;
 }
 
+/** The assistant's evaluation evidence shown under the hero's chat entry, as the API answered it. */
+export type AssistantEvidence = NonNullable<Person["assistantEvidence"]>;
+
+/** The testimonial selected for the homepage, with what the homepage shows beside it. */
+export interface SelectedTestimonial {
+  readonly testimonial: Testimonial;
+  /** The start of the experience it belongs to, `YYYY-MM-DD`. */
+  readonly experienceStartedOn: string;
+  /** The author's photo; null without one or when it cannot be shown. */
+  readonly authorPhoto: ImageMedia | null;
+}
+
 /** The content of the homepage, all of it from the API. */
 export interface HomepageProfile {
   readonly name: string;
@@ -38,6 +52,10 @@ export interface HomepageProfile {
   readonly contact: Contact;
   /** The date the career started, `YYYY-MM-DD`; null when the profile has none. */
   readonly careerStartedOn: string | null;
+  /** The one-sentence summary under the career's years; null without one. */
+  readonly experienceSummary: string | null;
+  /** The assistant's evaluation evidence; null leaves the hero without it. */
+  readonly assistantEvidence: AssistantEvidence | null;
   /** The published experiences in the API's order: current first, then the latest start. */
   readonly experiences: readonly Experience[];
   /**
@@ -49,6 +67,8 @@ export interface HomepageProfile {
   readonly technologies: readonly Technology[];
   /** The topics in the engineering focus, in the API's order: by position, then slug. */
   readonly engineeringFocus: readonly Topic[];
+  /** The topics in the AI engineering focus, in the API's order: by position, then slug. */
+  readonly aiEngineeringFocus: readonly Topic[];
   /** What is being worked on now, in the API's order: by position, then slug. */
   readonly currentFocus: readonly CurrentFocus[];
   /** The explorations (independent R&D) in the API's order: by position, then slug. */
@@ -64,6 +84,8 @@ export interface HomepageProfile {
   readonly cvPdf: CvPdf | null;
   /** The covers of the records selected for the homepage. */
   readonly covers: HomepageCovers;
+  /** The one testimonial selected for the homepage; null when none is. */
+  readonly selectedTestimonial: SelectedTestimonial | null;
 }
 
 /**
@@ -86,13 +108,14 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
  * Reads the homepage's content from the API's public routes: the person, the experiences (with
- * their projects), the technologies, the topics (kept are those in the engineering focus), the
- * current focus, the explorations, the services, the AI Roadmap's current learning and, if the
- * person has them, its photo and its CV PDF, and the covers of the records selected for the
- * homepage (each image once; a dark variant only beside a cover). Every request is uncached and
- * limited in time. A photo, cover or PDF that cannot be shown or offered leaves the profile without
- * one; a person or a list that cannot be read makes the whole content unavailable, so a failed read
- * never looks like a section with nothing to show.
+ * their projects and testimonials), the technologies, the topics (kept are those in the
+ * engineering and AI engineering focus), the current focus, the explorations, the services, the AI
+ * Roadmap's current learning and, if the person has them, its photo and its CV PDF, the photo of
+ * the author of the testimonial selected for the homepage, and the covers of the records selected
+ * for the homepage (each image once; a dark variant only beside a cover). Every request is
+ * uncached and limited in time. A photo, cover or PDF that cannot be shown or offered leaves the
+ * profile without one; a person or a list that cannot be read makes the whole content unavailable,
+ * so a failed read never looks like a section with nothing to show.
  */
 export async function loadHomepage(
   client: ApiClient,
@@ -138,12 +161,17 @@ export async function loadHomepage(
     }
 
     const projects = experiences.data.flatMap((experience) => experience.projects);
-    const [photo, cvPdf, covers] = await Promise.all([
+    const selected = selectedTestimonialOf(experiences.data);
+    const authorPhotoId = selected?.testimonial.authorPhotoId ?? null;
+    const [photo, cvPdf, covers, authorPhoto] = await Promise.all([
       person.photoId === null
         ? null
         : readImage(client, person.photoId, init(), options.mediaBaseUrl),
       person.cvPdfId === null ? null : readCvPdf(client, person.cvPdfId, init()),
       readCovers(client, projects, explorations.data, init, options.mediaBaseUrl),
+      authorPhotoId === null
+        ? null
+        : readImage(client, authorPhotoId, init(), options.mediaBaseUrl),
     ]);
     return {
       status: "ready",
@@ -154,16 +182,20 @@ export async function loadHomepage(
         photo,
         contact: toContact(person),
         careerStartedOn: person.careerStartedOn,
+        experienceSummary: person.experienceSummary,
+        assistantEvidence: person.assistantEvidence,
         experiences: experiences.data,
         projects,
         technologies: technologies.data,
         engineeringFocus: engineeringFocusOf(topics.data),
+        aiEngineeringFocus: aiEngineeringFocusOf(topics.data),
         currentFocus: currentFocus.data,
         explorations: explorations.data,
         services: services.data,
         currentLearning: currentLearning.data.areas,
         cvPdf,
         covers,
+        selectedTestimonial: selected === null ? null : { ...selected, authorPhoto },
       },
     };
   } catch {
@@ -205,4 +237,22 @@ async function readCovers(
     return covers;
   };
   return { projects: bySlug(selectedProjects), explorations: bySlug(selectedExplorations) };
+}
+
+/**
+ * The testimonial selected for the homepage, with the start of the experience it belongs to. The
+ * API keeps at most one selected; a testimonial embedded beside another experience is not taken.
+ */
+function selectedTestimonialOf(
+  experiences: readonly Experience[],
+): Omit<SelectedTestimonial, "authorPhoto"> | null {
+  for (const experience of experiences) {
+    const testimonial = experience.testimonials.find(
+      (candidate) => candidate.selectedForHomepage && candidate.experience === experience.slug,
+    );
+    if (testimonial !== undefined) {
+      return { testimonial, experienceStartedOn: experience.startedOn };
+    }
+  }
+  return null;
 }

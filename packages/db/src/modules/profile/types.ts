@@ -30,7 +30,7 @@ export type UpdateTechnologyResult =
 export type DeleteTechnologyResult =
   { ok: true } | { ok: false; reason: "not_found" | "referenced" };
 
-export type TopicGroup = "engineering_focus";
+export type TopicGroup = "engineering_focus" | "ai_engineering_focus";
 
 /** Writable fields of a topic. The slug is fixed when it is created. */
 export interface TopicFields {
@@ -770,8 +770,16 @@ export interface EducationFields {
   position: number;
 }
 
-/** An education record. It refers to no other record and none refers to it. */
-export interface EducationRecord extends EducationFields {
+/** Media attached to an education record, by media id; `null` while none is attached. */
+export interface EducationMedia {
+  /** An image: the logo of the school, provider or issuer; several records may share one. */
+  logoId: string | null;
+  /** An image: the logo's variant for the dark theme; `null` uses the logo in both themes. */
+  logoDarkId: string | null;
+}
+
+/** An education record. It refers to no other record but its logos; none refers to it. */
+export interface EducationRecord extends EducationFields, EducationMedia {
   id: string;
   slug: string;
   createdAt: Date;
@@ -791,12 +799,14 @@ export type EducationWriteFailure =
 export type CreateEducationResult =
   | { ok: true; education: EducationRecord }
   | { ok: false; reason: "conflict" }
-  | EducationWriteFailure;
+  | EducationWriteFailure
+  | MediaReferenceFailure;
 
 export type UpdateEducationResult =
   | { ok: true; education: EducationRecord }
   | { ok: false; reason: "not_found" }
-  | EducationWriteFailure;
+  | EducationWriteFailure
+  | MediaReferenceFailure;
 
 export type DeleteEducationResult = { ok: true } | { ok: false; reason: "not_found" };
 
@@ -806,13 +816,21 @@ export interface EducationPersistence {
   listEducation(): Promise<EducationRecord[]>;
   /** The education record with the slug, or `null`. */
   findEducation(slug: string): Promise<EducationRecord | null>;
-  /** `conflict` when the slug is taken, also for a racing create; see `EducationWriteFailure`. */
-  createEducation(fields: EducationFields & { slug: string }): Promise<CreateEducationResult>;
+  /**
+   * `conflict` when the slug is taken, also for a racing create; see `EducationWriteFailure` and
+   * `MediaReferenceFailure`. An omitted logo or dark logo variant is `null`.
+   */
+  createEducation(
+    fields: EducationFields & Partial<EducationMedia> & { slug: string },
+  ): Promise<CreateEducationResult>;
   /**
    * Changes only the given fields; the period is checked on the resulting record. `not_found`
-   * when there is no such record; see `EducationWriteFailure`.
+   * when there is no such record; see `EducationWriteFailure` and `MediaReferenceFailure`.
    */
-  updateEducation(slug: string, changes: Partial<EducationFields>): Promise<UpdateEducationResult>;
+  updateEducation(
+    slug: string,
+    changes: Partial<EducationFields & EducationMedia>,
+  ): Promise<UpdateEducationResult>;
   /** Deletes the education record; `not_found` when there is none. */
   deleteEducation(slug: string): Promise<DeleteEducationResult>;
 }
@@ -826,6 +844,12 @@ export interface TestimonialFields {
   authorRole: string;
   /** Ascending order within the experience; ties are ordered by slug. */
   position: number;
+  /** The ISO 639-1 code of the language the quote is written in; never changes `quote`. */
+  quoteLanguage: string;
+  /** The author's approved English translation; `null` without one or for an English quote. */
+  translation: string | null;
+  /** Shown on the homepage; at most one testimonial is selected. */
+  selectedForHomepage: boolean;
 }
 
 /** Relations of a testimonial as written: the slug of an existing experience. */
@@ -854,9 +878,15 @@ export interface TestimonialRecord
  *
  * - `unknown_experience`: no experience has the given slug.
  * - `unknown_media`, `unsuitable_media`: see `MediaReferenceFailure`.
+ * - `english_translation`: the testimonial would keep a translation of a quote in English.
+ * - `homepage_taken`: another testimonial, `selected` (its slug), is already selected for the
+ *   homepage; `null` when it was unselected again before it could be named.
  */
 export type TestimonialWriteFailure =
-  MediaReferenceFailure | { ok: false; reason: "unknown_experience" };
+  | MediaReferenceFailure
+  | { ok: false; reason: "unknown_experience" }
+  | { ok: false; reason: "english_translation" }
+  | { ok: false; reason: "homepage_taken"; selected: string | null };
 
 export type CreateTestimonialResult =
   | { ok: true; testimonial: TestimonialRecord }

@@ -369,8 +369,8 @@ LOOP = PublicDiaryResource(
     slug="agent-loop-walkthrough",
     name="Agent loop walkthrough",
     type="link",
-    module="tool-use-basics",
-    area="agent-systems",
+    module_name="Tool use basics",
+    area_name="Agent systems",
 )
 CONFERENCE = PublicDiaryEvent(
     slug="port-wren-agents-conference",
@@ -497,6 +497,10 @@ EVENTS = [
 ]
 
 
+#: The read Main makes before its first decision for the published name (`Tools.person_name`).
+NAME_READ = "read_person"
+
+
 class FakeContent:
     """The public reads over fixed fictional records, or scripted failures and delays."""
 
@@ -535,7 +539,7 @@ class FakeContent:
         self.events = list(events)
         self.delays = delays or {}
         self.reads = 0
-        #: Every read, in the order it started (`read_project` with its slug).
+        #: Every read, in the order it started (`read_project` and `read_exploration` with a slug).
         self.calls: list[str] = []
         #: The most reads that were in flight at once.
         self.peak = 0
@@ -582,6 +586,13 @@ class FakeContent:
     async def read_explorations(self) -> list[PublicExploration]:
         await self._read("read_explorations")
         return self.explorations
+
+    async def read_exploration(self, slug: str) -> PublicExploration:
+        await self._read(f"read_exploration:{slug}")
+        exploration = next((e for e in self.explorations if e.slug == slug), None)
+        if exploration is None:
+            raise ContentNotFoundError("no such exploration")
+        return exploration
 
     async def read_services(self) -> list[PublicService]:
         await self._read("read_services")

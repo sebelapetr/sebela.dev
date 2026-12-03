@@ -28,11 +28,12 @@ from llm_agent import (
 from llm_agent.observability.tracing import Tracer
 from llm_agent.reliability.timeouts import Deadline
 from llm_agent.tools.registry import TOOLS, Tools
-from tests.unit.fakes import AGENT_AREA, BOOKS, PROJECTS, TECHNOLOGIES, FakeContent
+from tests.unit.fakes import AGENT_AREA, BOOKS, EXPLORATIONS, PROJECTS, TECHNOLOGIES, FakeContent
 
 #: The arguments each capability is read with in the parity test.
 ARGUMENTS: dict[str, dict[str, str]] = {
     "get_project": {"slug": PROJECTS[0].slug},
+    "get_exploration": {"slug": EXPLORATIONS[0].slug},
     "get_roadmap_area": {"area": AGENT_AREA.slug},
 }
 

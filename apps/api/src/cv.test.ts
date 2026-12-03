@@ -183,6 +183,15 @@ describe("the CV API", () => {
     expect(cv.person.headline).toBe("Changed fictional headline");
   });
 
+  it("carries the logo switch, off until the person turns it on", async () => {
+    await write("/v1/person", person);
+    expect((await readCv()).person).toMatchObject({ cvShowLogos: false });
+
+    await write("/v1/person", { cvShowLogos: true }, "PATCH");
+
+    expect((await readCv()).person).toMatchObject({ cvShowLogos: true });
+  });
+
   it("offers no write to the CV", async () => {
     for (const method of ["POST", "PATCH", "PUT", "DELETE"]) {
       const response = await request("/v1/cv", method, json({}, auth));

@@ -34,8 +34,11 @@ function person(overrides: Partial<Person> = {}): Person {
     servicesIntro: null,
     collaborationSteps: [],
     servicesNote: null,
+    experienceSummary: null,
+    assistantEvidence: null,
     photoId: null,
     cvPdfId: null,
+    cvShowLogos: false,
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,
@@ -155,6 +158,8 @@ function education(slug: string): Education {
     endedOn: "2020-06-30",
     description: null,
     position: 0,
+    logoId: null,
+    logoDarkId: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };
@@ -217,13 +222,14 @@ describe("loadExperience", () => {
       topic("api-design", "engineering_focus", 0),
       topic("rag", "engineering_focus", 2),
     ];
+    const aiFocus = [topic("evaluation", "ai_engineering_focus", 3)];
     const { client } = clientWith({
       "/v1/person": () => json(person()),
       "/v1/experiences": () => json(twoExperiences),
       "/v1/explorations": () => json(explorations),
       "/v1/technologies": () => json(technologies),
       "/v1/education": () => json(educations),
-      "/v1/topics": () => json([focus[0], topic("tool-use", null, 1), focus[1]]),
+      "/v1/topics": () => json([focus[0], topic("tool-use", null, 1), focus[1], ...aiFocus]),
     });
 
     expect(await loadExperience(client, OPTIONS)).toEqual({
@@ -237,6 +243,7 @@ describe("loadExperience", () => {
         technologies,
         education: educations,
         engineeringFocus: focus,
+        aiEngineeringFocus: aiFocus,
         logos: new Map(),
         authorPhotos: new Map(),
         cvPdf: null,
@@ -298,7 +305,7 @@ describe("loadExperience", () => {
     expect(result.status === "ready" && result.content.careerStartedOn).toBeNull();
   });
 
-  it("is ready without explorations, technologies, education or an engineering focus", async () => {
+  it("is ready without explorations, technologies, education or a focus", async () => {
     const { client } = clientWith({
       "/v1/person": () => json(person()),
       "/v1/experiences": () => json(twoExperiences),
@@ -307,7 +314,13 @@ describe("loadExperience", () => {
 
     expect(await loadExperience(client, OPTIONS)).toMatchObject({
       status: "ready",
-      content: { explorations: [], technologies: [], education: [], engineeringFocus: [] },
+      content: {
+        explorations: [],
+        technologies: [],
+        education: [],
+        engineeringFocus: [],
+        aiEngineeringFocus: [],
+      },
     });
   });
 
@@ -603,6 +616,74 @@ describe("loadExperience", () => {
     });
   });
 
+  describe("education logos", () => {
+    const logoUrl = (id: string) => `/v1/media/${id}`;
+    const withLogos = (slug: string, logoId: string | null, logoDarkId: string | null) => ({
+      ...education(slug),
+      logoId,
+      logoDarkId,
+    });
+    const darkMedia = () =>
+      json(
+        media({
+          id: OTHER_LOGO_ID,
+          altText: "The fictional logo on dark.",
+          url: "https://media.example.test/files/test/logo-dark.png",
+        }),
+      );
+
+    it("reads each education record's logo and its dark variant once, beside the organizations' logos", async () => {
+      const { client, requests } = clientWith({
+        "/v1/person": () => json(person()),
+        "/v1/experiences": () => json([experience("current", null, LOGO_ID)]),
+        "/v1/education": () =>
+          json([
+            withLogos("degree", LOGO_ID, OTHER_LOGO_ID),
+            withLogos("master", LOGO_ID, OTHER_LOGO_ID),
+          ]),
+        [logoUrl(LOGO_ID)]: () => json(media()),
+        [logoUrl(OTHER_LOGO_ID)]: darkMedia,
+      });
+
+      const result = await loadExperience(client, OPTIONS);
+
+      expect(result.status === "ready" && [...result.content.logos.keys()].sort()).toEqual(
+        [LOGO_ID, OTHER_LOGO_ID].sort(),
+      );
+      expect(requests.filter(isMediaRead).map((request) => new URL(request.url).pathname)).toEqual([
+        logoUrl(LOGO_ID),
+        logoUrl(OTHER_LOGO_ID),
+      ]);
+    });
+
+    it("reads no dark variant of an education record without a logo", async () => {
+      const { client, requests } = clientWith({
+        "/v1/person": () => json(person()),
+        "/v1/experiences": () => json([]),
+        "/v1/education": () => json([withLogos("degree", null, OTHER_LOGO_ID)]),
+      });
+
+      const result = await loadExperience(client, OPTIONS);
+
+      expect(result.status === "ready" && result.content.logos).toEqual(new Map());
+      expect(requests.filter(isMediaRead)).toEqual([]);
+    });
+
+    it("leaves out an education logo that cannot be read, and keeps the page", async () => {
+      const { client } = clientWith({
+        "/v1/person": () => json(person()),
+        "/v1/experiences": () => json([]),
+        "/v1/education": () => json([withLogos("degree", LOGO_ID, null)]),
+        [logoUrl(LOGO_ID)]: () => apiError("internal_error", 500),
+      });
+
+      const result = await loadExperience(client, OPTIONS);
+
+      expect(result.status).toBe("ready");
+      expect(result.status === "ready" && result.content.logos).toEqual(new Map());
+    });
+  });
+
   describe("testimonial author photos", () => {
     const PHOTO_ID = "5c4b3a29-1807-4f6e-9d5c-4b3a29180716";
     const OTHER_PHOTO_ID = "2f3e4d5c-6b7a-4891-a0b1-c2d3e4f5a6b7";
@@ -614,6 +695,9 @@ describe("loadExperience", () => {
         slug,
         experience: "current",
         quote: "A fictional quote.",
+        quoteLanguage: "en",
+        translation: null,
+        selectedForHomepage: false,
         authorName: "Mira Example",
         authorRole: "Editor (fictional)",
         position: 0,

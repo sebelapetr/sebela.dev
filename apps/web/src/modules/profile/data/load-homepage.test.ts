@@ -10,6 +10,7 @@ import {
   type Project,
   type Service,
   type Technology,
+  type Testimonial,
   type Topic,
 } from "@sebela/api-client";
 
@@ -40,8 +41,11 @@ function person(overrides: Partial<Person> = {}): Person {
     servicesIntro: null,
     collaborationSteps: [],
     servicesNote: null,
+    experienceSummary: null,
+    assistantEvidence: null,
     photoId: PHOTO_ID,
     cvPdfId: null,
+    cvShowLogos: false,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...overrides,
@@ -120,6 +124,28 @@ function experience(overrides: Partial<Experience> = {}): Experience {
     testimonials: [],
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+const AUTHOR_PHOTO_ID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+
+/** A fictional testimonial of the fictional experience, as the experiences embed it. */
+function testimonial(overrides: Partial<Testimonial> = {}): Testimonial {
+  return {
+    id: "8e9f0a1b-2c3d-4e5f-9a0b-1c2d3e4f5a6b",
+    slug: "fictional-reference",
+    experience: "fictional-staff-engineer",
+    quote: "Fiktivní citát.",
+    quoteLanguage: "cs",
+    translation: "A fictional quote.",
+    selectedForHomepage: true,
+    authorName: "Mira Example",
+    authorRole: "Editor (fictional)",
+    position: 0,
+    authorPhotoId: null,
+    createdAt: STAMP,
+    updatedAt: STAMP,
     ...overrides,
   };
 }
@@ -291,16 +317,20 @@ describe("loadHomepage", () => {
           ],
         },
         careerStartedOn: null,
+        experienceSummary: null,
+        assistantEvidence: null,
         experiences: [],
         projects: [],
         technologies: [],
         engineeringFocus: [],
+        aiEngineeringFocus: [],
         currentFocus: [],
         explorations: [],
         services: [],
         currentLearning: [],
         cvPdf: null,
         covers: { projects: new Map(), explorations: new Map() },
+        selectedTestimonial: null,
       },
     });
   });
@@ -482,6 +512,108 @@ describe("loadHomepage", () => {
     });
   });
 
+  describe("the selected testimonial", () => {
+    const authorPhoto = media({
+      id: AUTHOR_PHOTO_ID,
+      key: "test/mira.png",
+      width: 160,
+      height: 160,
+      altText: "An illustrated portrait of Mira Example.",
+      url: "https://media.example.test/files/test/mira.png",
+    });
+
+    async function selectedFrom(experiences: Experience[], routes: Record<string, Route> = {}) {
+      const { client, requests } = clientWith({
+        "/v1/person": () => json(person({ photoId: null })),
+        "/v1/experiences": () => json(experiences),
+        ...routes,
+      });
+      const result = await loadHomepage(client, OPTIONS);
+      if (result.status !== "ready") throw new Error("not ready");
+      return { selected: result.profile.selectedTestimonial, requests };
+    }
+
+    it("is the one selected for the homepage, with its experience's start and author photo", async () => {
+      const chosen = testimonial({
+        slug: "chosen",
+        experience: "fictional-older-role",
+        authorPhotoId: AUTHOR_PHOTO_ID,
+      });
+      const { selected } = await selectedFrom(
+        [
+          experience({
+            testimonials: [testimonial({ slug: "not-chosen", selectedForHomepage: false })],
+          }),
+          experience({
+            slug: "fictional-older-role",
+            startedOn: "2019-05-06",
+            testimonials: [chosen],
+          }),
+        ],
+        { [`/v1/media/${AUTHOR_PHOTO_ID}`]: () => json(authorPhoto) },
+      );
+
+      expect(selected).toEqual({
+        testimonial: chosen,
+        experienceStartedOn: "2019-05-06",
+        authorPhoto: {
+          url: "/media/mira.png",
+          altText: "An illustrated portrait of Mira Example.",
+          width: 160,
+          height: 160,
+        },
+      });
+    });
+
+    it("is absent when no testimonial is selected, and no author photo is asked", async () => {
+      const { selected, requests } = await selectedFrom([
+        experience({
+          testimonials: [
+            testimonial({ selectedForHomepage: false, authorPhotoId: AUTHOR_PHOTO_ID }),
+          ],
+        }),
+      ]);
+
+      expect(selected).toBeNull();
+      expect(requests.map((request) => new URL(request.url).pathname)).not.toContain(
+        `/v1/media/${AUTHOR_PHOTO_ID}`,
+      );
+    });
+
+    it("ignores a testimonial embedded beside an experience it does not belong to", async () => {
+      const { selected } = await selectedFrom([
+        experience({ testimonials: [testimonial({ experience: "another-experience" })] }),
+      ]);
+
+      expect(selected).toBeNull();
+    });
+
+    it("has no author photo without one", async () => {
+      const { selected } = await selectedFrom([experience({ testimonials: [testimonial()] })]);
+
+      expect(selected?.authorPhoto).toBeNull();
+    });
+
+    it.each([
+      ["the media is gone", () => apiError("not_found", 404)],
+      ["the media has no dimensions", () => json({ ...authorPhoto, width: null, height: null })],
+      [
+        "the media request fails on the network",
+        () => {
+          throw new TypeError("fetch failed");
+        },
+      ],
+    ])("keeps the testimonial without its author photo when %s", async (_label, mediaRoute) => {
+      const { selected } = await selectedFrom(
+        [experience({ testimonials: [testimonial({ authorPhotoId: AUTHOR_PHOTO_ID })] })],
+        { [`/v1/media/${AUTHOR_PHOTO_ID}`]: mediaRoute },
+      );
+
+      expect(selected?.testimonial.slug).toBe("fictional-reference");
+      expect(selected?.authorPhoto).toBeNull();
+    });
+  });
+
   describe("the profile's records", () => {
     it("keeps every published record in the API's order", async () => {
       const technologies = [
@@ -495,6 +627,9 @@ describe("loadHomepage", () => {
       ];
       const services = [service({ slug: "one" }), service({ slug: "two", position: 1 })];
       const engineeringFocus = [topic({ slug: "api-design" }), topic({ slug: "rag", position: 2 })];
+      const aiEngineeringFocus = [
+        topic({ slug: "agents", group: "ai_engineering_focus", position: 3 }),
+      ];
       const { client } = clientWith({
         "/v1/person": () => json(person({ photoId: null, careerStartedOn: "2018-03-01" })),
         "/v1/technologies": () => json(technologies),
@@ -503,6 +638,7 @@ describe("loadHomepage", () => {
             engineeringFocus[0],
             topic({ slug: "tool-use", group: null, position: 1 }),
             engineeringFocus[1],
+            aiEngineeringFocus[0],
           ]),
         "/v1/current-focus": () => json(currentFocus),
         "/v1/explorations": () => json(explorations),
@@ -515,9 +651,38 @@ describe("loadHomepage", () => {
       expect(result.profile.careerStartedOn).toBe("2018-03-01");
       expect(result.profile.technologies).toEqual(technologies);
       expect(result.profile.engineeringFocus).toEqual(engineeringFocus);
+      expect(result.profile.aiEngineeringFocus).toEqual(aiEngineeringFocus);
       expect(result.profile.currentFocus).toEqual(currentFocus);
       expect(result.profile.explorations).toEqual(explorations);
       expect(result.profile.services).toEqual(services);
+    });
+
+    it("keeps the experience summary and the assistant evidence as the API answered them", async () => {
+      const assistantEvidence = {
+        label: "Fictional assistant evaluation",
+        status: "Passing",
+        items: [
+          { value: "40/40", label: "cases passed" },
+          { value: "0", label: "leaks" },
+        ],
+        link: { label: "How it is measured", href: "/case-studies/projects/fictional" },
+      };
+      const { client } = clientWith({
+        "/v1/person": () =>
+          json(
+            person({
+              photoId: null,
+              experienceSummary: "A fictional summary for tests.",
+              assistantEvidence,
+            }),
+          ),
+      });
+
+      const result = await loadHomepage(client, OPTIONS);
+      if (result.status !== "ready") throw new Error("not ready");
+
+      expect(result.profile.experienceSummary).toBe("A fictional summary for tests.");
+      expect(result.profile.assistantEvidence).toEqual(assistantEvidence);
     });
 
     it("keeps the roadmap's current learning as the API answered it", async () => {

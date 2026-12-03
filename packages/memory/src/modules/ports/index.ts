@@ -315,6 +315,8 @@ export interface PortfolioExploration {
   readonly summary: string;
   readonly concepts: readonly string[];
   readonly technologies: readonly Named[];
+  /** The exploration's case study, indexed inside the exploration's own source; absent or `null` when it has none. */
+  readonly caseStudy?: { readonly role: string; readonly body: string } | null;
 }
 
 export interface PortfolioService {

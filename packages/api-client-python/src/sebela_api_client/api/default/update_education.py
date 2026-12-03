@@ -107,7 +107,8 @@ def sync_detailed(
     """Update an education record
 
      Changes only the fields sent; the slug cannot change. The period is checked on the resulting record:
-    it keeps at least one date and the end is never before the start.
+    it keeps at least one date and the end is never before the start. `null` clears `logoId` or
+    `logoDarkId`; a PDF or unknown media is refused.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -148,7 +149,8 @@ def sync(
     """Update an education record
 
      Changes only the fields sent; the slug cannot change. The period is checked on the resulting record:
-    it keeps at least one date and the end is never before the start.
+    it keeps at least one date and the end is never before the start. `null` clears `logoId` or
+    `logoDarkId`; a PDF or unknown media is refused.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -184,7 +186,8 @@ async def asyncio_detailed(
     """Update an education record
 
      Changes only the fields sent; the slug cannot change. The period is checked on the resulting record:
-    it keeps at least one date and the end is never before the start.
+    it keeps at least one date and the end is never before the start. `null` clears `logoId` or
+    `logoDarkId`; a PDF or unknown media is refused.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -223,7 +226,8 @@ async def asyncio(
     """Update an education record
 
      Changes only the fields sent; the slug cannot change. The period is checked on the resulting record:
-    it keeps at least one date and the end is never before the start.
+    it keeps at least one date and the end is never before the start. `null` clears `logoId` or
+    `logoDarkId`; a PDF or unknown media is refused.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.

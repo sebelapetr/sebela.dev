@@ -30,7 +30,10 @@
   {
     "slug": "northwind-team-lead",
     "experience": "northwind-freight-developer",
-    "quote": "A junior who asked the right questions and shipped the tracking integration on time.",
+    "quote": "Junior, který se ptal na správné věci a sledování zásilek dodal včas.",
+    "quoteLanguage": "cs",
+    "translation": "A junior who asked the right questions and shipped the tracking integration on time.",
+    "selectedForHomepage": true,
     "authorName": "Hana Fictive",
     "authorRole": "Team lead, Northwind Freight (fictional)",
     "position": 0,

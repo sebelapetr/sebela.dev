@@ -7,16 +7,18 @@ import { Hero } from "../components/hero";
 import { Now } from "../components/now";
 import { SelectedWork } from "../components/selected-work";
 import { ServicesSummary } from "../components/services-summary";
+import { Testimonial } from "../components/testimonial";
 import { WhatIDo } from "../components/what-i-do";
 import { toExperienceSnapshot } from "../data/experience-snapshot";
 import { toNow } from "../data/now";
 import { toSelectedWork } from "../data/selected-work";
 import { toServicesSummary } from "../data/services-summary";
+import { toHomepageTestimonial } from "../data/testimonial";
 
 /**
  * The whole homepage in the PRD's order: the hero, What I do, the selected work, the experience
- * snapshot with the CV's actions, Now, the services in short, the closing contact block and the
- * footer, with the profile's structured data. Selected work, Now and the services are left out when they have no content; the
+ * snapshot with the CV's actions, the selected testimonial, Now, the services in short, the closing contact block and the
+ * footer, with the profile's structured data. Selected work, the testimonial, Now and the services are left out when they have no content; the
  * snapshot's career length is counted to today.
  */
 export function HomepageTemplate({ profile }: { readonly profile: HomepageProfile }) {
@@ -24,6 +26,7 @@ export function HomepageTemplate({ profile }: { readonly profile: HomepageProfil
   const snapshot = toExperienceSnapshot(profile, new Date());
   const now = toNow(profile.currentFocus, profile.explorations, profile.currentLearning);
   const services = toServicesSummary(profile.services);
+  const testimonial = toHomepageTestimonial(profile.selectedTestimonial);
   return (
     <>
       <ProfileStructuredData profile={profile} />
@@ -36,6 +39,7 @@ export function HomepageTemplate({ profile }: { readonly profile: HomepageProfil
         <WhatIDo />
         {selectedWork.length === 0 ? null : <SelectedWork items={selectedWork} />}
         <ExperienceSnapshot snapshot={snapshot} cvPdf={profile.cvPdf} />
+        {testimonial === null ? null : <Testimonial testimonial={testimonial} />}
         {now === null ? null : <Now now={now} />}
         {services.length === 0 ? null : <ServicesSummary services={services} />}
         <Contact contact={profile.contact} />

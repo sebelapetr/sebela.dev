@@ -20,8 +20,9 @@ class Topic:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
         name (str):
         position (int): Ascending order in the list; ties are ordered by slug.
-        group (None | TopicGroupType0): `engineering_focus` lists the topic in the profile's Engineering focus, in
-            position order; `null` leaves it out.
+        group (None | TopicGroupType0): `engineering_focus` lists the topic in the software engineering focus and
+            `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it out of
+            both.
         created_at (datetime.datetime):
         updated_at (datetime.datetime):
     """

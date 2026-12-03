@@ -15,7 +15,11 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import type { CollaborationStepRecord, PersonLinkRecord } from "./index.js";
+import type {
+  AssistantEvidenceRecord,
+  CollaborationStepRecord,
+  PersonLinkRecord,
+} from "./index.js";
 import type { HomepageCardRecord, ProjectHomepageCardRecord, ProjectLinkRecord } from "./types.js";
 
 export const profileSchema = pgSchema("profile");
@@ -84,8 +88,12 @@ export const persons = profileSchema.table(
       .notNull()
       .default([]),
     servicesNote: text("services_note"),
+    experienceSummary: text("experience_summary"),
+    assistantEvidence: jsonb("assistant_evidence").$type<AssistantEvidenceRecord>(),
     photoId: uuid("photo_id").references(() => media.id),
     cvPdfId: uuid("cv_pdf_id").references(() => media.id),
+    /** Whether the printable CV shows the organization and education logos. */
+    cvShowLogos: boolean("cv_show_logos").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -128,7 +136,10 @@ export const technologies = profileSchema.table(
 );
 
 /** The profile's group of a topic; a topic without one is not listed in the profile. */
-export const topicGroup = profileSchema.enum("topic_group", ["engineering_focus"]);
+export const topicGroup = profileSchema.enum("topic_group", [
+  "engineering_focus",
+  "ai_engineering_focus",
+]);
 
 /** The topic catalog: subjects that later profile records refer to. */
 export const topics = profileSchema.table(
@@ -551,6 +562,10 @@ export const education = profileSchema.table(
     startedOn: date("started_on", { mode: "string" }),
     endedOn: date("ended_on", { mode: "string" }),
     description: text("description"),
+    /** The logo of the school, provider or issuer; several records may share one. */
+    logoId: uuid("logo_id").references(() => media.id),
+    /** The logo's variant for the dark theme; `null` uses the logo in both themes. */
+    logoDarkId: uuid("logo_dark_id").references(() => media.id),
     position: integer("position").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -568,11 +583,19 @@ export const education = profileSchema.table(
   ],
 );
 
+/** The check that refuses a translation of a quote in English. */
+export const TESTIMONIAL_TRANSLATION_NOT_ENGLISH = "testimonials_translation_not_english";
+/** The unique index that lets at most one testimonial be selected for the homepage. */
+export const TESTIMONIAL_ONE_ON_HOMEPAGE = "testimonials_one_on_homepage";
+
 /**
  * Testimonials: quotes from clients and colleagues, each tied to the experience it is about. The
  * experience key is required and has no cascade, so every testimonial belongs to exactly one
  * experience and an experience is never deleted while a testimonial belongs to it. The optional
  * author photo refers to an uploaded image, also without a cascade, so referenced media is kept.
+ * `quote` keeps the original in `quote_language`; `translation` is the approved English
+ * translation, never stored for an English quote. A partial unique index lets at most one
+ * testimonial be selected for the homepage.
  */
 export const testimonials = profileSchema.table(
   "testimonials",
@@ -587,12 +610,22 @@ export const testimonials = profileSchema.table(
     authorRole: text("author_role").notNull(),
     position: integer("position").notNull(),
     authorPhotoId: uuid("author_photo_id").references(() => media.id),
+    quoteLanguage: text("quote_language").notNull().default("en"),
+    translation: text("translation"),
+    selectedForHomepage: boolean("selected_for_homepage").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("testimonials_experience_id_index").on(table.experienceId),
     check("testimonials_position_not_negative", sql`${table.position} >= 0`),
+    check(
+      TESTIMONIAL_TRANSLATION_NOT_ENGLISH,
+      sql`${table.translation} IS NULL OR ${table.quoteLanguage} <> 'en'`,
+    ),
+    uniqueIndex(TESTIMONIAL_ONE_ON_HOMEPAGE)
+      .on(sql`(true)`)
+      .where(sql`${table.selectedForHomepage}`),
   ],
 );
 

@@ -7,6 +7,14 @@
     "startedOn": "2010-09-01",
     "endedOn": "2015-06-30",
     "description": "A **fictional** programme.",
+    "logo": {
+      "file": "files/example-university.png",
+      "altText": "The crest of the fictional Example University."
+    },
+    "logoDark": {
+      "file": "files/example-university-dark.png",
+      "altText": "The crest of the fictional Example University for dark backgrounds."
+    },
     "position": 0
   },
   {
@@ -16,6 +24,10 @@
     "institution": "Example Academy",
     "endedOn": "2021-05-14",
     "description": "Verification: https://verify.example.test/credentials/example-architect",
+    "logo": {
+      "file": "files/example-academy.png",
+      "altText": "The mark of the fictional Example Academy."
+    },
     "position": 1
   },
   {
@@ -33,6 +45,14 @@
     "kind": "milestone",
     "title": "First agent shipped",
     "startedOn": "2025-02-01",
+    "logo": {
+      "file": "files/example-university.png",
+      "altText": "The crest of the fictional Example University."
+    },
+    "logoDark": {
+      "file": "files/example-university-dark.png",
+      "altText": "The crest of the fictional Example University for dark backgrounds."
+    },
     "position": 3
   }
 ]

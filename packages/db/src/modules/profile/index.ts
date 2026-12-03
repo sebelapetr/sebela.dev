@@ -67,6 +67,7 @@ export type {
   DeleteTopicResult,
   EducationFields,
   EducationKind,
+  EducationMedia,
   EducationPersistence,
   EducationRecord,
   EducationWriteFailure,
@@ -146,10 +147,13 @@ export type {
   CollaborationStepRecord,
   CreatePersonResult,
   PersonFields,
+  AssistantEvidenceItemRecord,
+  AssistantEvidenceRecord,
   PersonLinkRecord,
   PersonMedia,
   PersonPersistence,
   PersonRecord,
+  PersonSettings,
   UpdatePersonResult,
 } from "./person.js";
 

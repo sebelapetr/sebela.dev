@@ -287,6 +287,89 @@ describe("describe", () => {
     expect(description.create.required ?? []).not.toContain("group");
   });
 
+  it("describes the AI engineering focus group beside the software one", async () => {
+    const { client } = await open();
+
+    const outcome = await call(client, "describe", { entity: "topic" });
+
+    const description = outcome.json as {
+      create: { properties: Record<string, unknown> };
+      update: { properties: Record<string, unknown> };
+    };
+    for (const schema of [description.create, description.update]) {
+      const group = JSON.stringify(schema.properties["group"]);
+      expect(group).toContain("ai_engineering_focus");
+      expect(group).toMatch(/AI engineering/);
+    }
+  });
+
+  it("describes the person's experience summary and assistant evidence as optional", async () => {
+    const { client } = await open();
+
+    const outcome = await call(client, "describe", { entity: "person" });
+
+    const description = outcome.json as {
+      create: { properties: Record<string, unknown>; required?: string[] };
+      update: { properties: Record<string, unknown>; $defs?: Record<string, unknown> };
+    };
+    for (const field of ["experienceSummary", "assistantEvidence"]) {
+      expect(Object.keys(description.create.properties)).toContain(field);
+      expect(Object.keys(description.update.properties)).toContain(field);
+      expect(description.create.required ?? []).not.toContain(field);
+    }
+    expect(JSON.stringify(description.update.properties["assistantEvidence"])).toContain(
+      "AssistantEvidence",
+    );
+    const evidence = JSON.stringify(description.update.$defs?.["AssistantEvidence"]);
+    for (const key of ["label", "status", "items", "link"]) expect(evidence).toContain(key);
+    const link = JSON.stringify(description.update.$defs?.["AssistantEvidenceLink"]);
+    expect(link).toContain("href");
+  });
+
+  it("describes both education logo variants as media that several records may share", async () => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+
+    const outcome = await call(client, "describe", { entity: "education" });
+    await client.close();
+
+    const description = outcome.json as {
+      create: { properties: Record<string, unknown> };
+      update: { properties: Record<string, unknown> };
+      relationships: { field: string; target: string; rule: string }[];
+    };
+    for (const field of ["logoId", "logoDarkId"]) {
+      expect(Object.keys(description.create.properties)).toContain(field);
+      expect(Object.keys(description.update.properties)).toContain(field);
+    }
+    expect(description.relationships.map(({ field, target }) => ({ field, target }))).toEqual([
+      { field: "logoId", target: "media" },
+      { field: "logoDarkId", target: "media" },
+    ]);
+    const logo = description.relationships.find(({ field }) => field === "logoId");
+    expect(logo?.rule).toMatch(/media upload/);
+    expect(logo?.rule).toMatch(/shar/i);
+    const dark = description.relationships.find(({ field }) => field === "logoDarkId");
+    expect(dark?.rule).toMatch(/dark/i);
+    expect(work(api, before)).toEqual([]);
+  });
+
+  it("describes the person's CV logo switch", async () => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+
+    const outcome = await call(client, "describe", { entity: "person" });
+    await client.close();
+
+    const description = outcome.json as {
+      update: { properties: Record<string, unknown> };
+      notes?: string[];
+    };
+    expect(Object.keys(description.update.properties)).toContain("cvShowLogos");
+    expect((description.notes ?? []).join(" ")).toMatch(/cvShowLogos/);
+    expect(work(api, before)).toEqual([]);
+  });
+
   it("states what each entity supports", async () => {
     const { client } = await open();
 
@@ -453,6 +536,19 @@ describe("selected work and case-study blocks", () => {
 
     expect(description.create.properties).toHaveProperty("homepagePosition");
     expect(description.notes.join(" ")).toMatch(/homepagePosition/);
+  });
+
+  it("describes a testimonial's language, approved translation and single homepage choice", async () => {
+    const description = await described("testimonial");
+
+    for (const field of ["quoteLanguage", "translation", "selectedForHomepage"]) {
+      expect(description.create.properties).toHaveProperty(field);
+      expect(description.update.properties).toHaveProperty(field);
+    }
+    const notes = description.notes.join(" ");
+    expect(notes).toMatch(/approved/);
+    expect(notes).toMatch(/`quote`/);
+    expect(notes).toMatch(/selectedForHomepage/);
   });
 });
 
@@ -771,6 +867,75 @@ describe("updates", () => {
     const patch = api.calls.find((entry) => entry.method === "PATCH");
     expect(new URL(patch?.url ?? API_BASE).pathname).toBe("/v1/person");
     expect(JSON.parse(patch?.body ?? "null")).toEqual({ headline: "Fictional platform engineer" });
+  });
+
+  it("saves the person's experience summary and assistant evidence, and clears them with null", async () => {
+    const { client, api } = await open();
+    const fields = {
+      experienceSummary: "Ten fictional years of building harbour systems.",
+      assistantEvidence: {
+        label: "Fictional assistant evaluation",
+        status: "passing",
+        items: [
+          { value: "42", label: "cases" },
+          { value: "97 %", label: "pass rate" },
+          { value: "3", label: "suites" },
+        ],
+        link: { label: "Read the case study", href: "/projects/harbor-ledger/case-study" },
+      },
+    };
+
+    const saved = await call(client, "save", { entity: "person", action: "update", fields });
+    const cleared = await call(client, "save", {
+      entity: "person",
+      action: "update",
+      fields: { experienceSummary: null, assistantEvidence: null },
+    });
+
+    expect(saved.isError).toBe(false);
+    expect(cleared.isError).toBe(false);
+    const patches = api.calls.filter((entry) => entry.method === "PATCH");
+    expect(patches.map((entry): unknown => JSON.parse(entry.body ?? "null"))).toEqual([
+      fields,
+      { experienceSummary: null, assistantEvidence: null },
+    ]);
+  });
+
+  it.each([
+    [
+      "an outside link",
+      { href: "https://collector.example.test/x" },
+      "assistantEvidence.link.href",
+    ],
+    [
+      "a protocol-relative link",
+      { href: "//collector.example.test" },
+      "assistantEvidence.link.href",
+    ],
+    ["a script link", { href: "javascript:alert(1)" }, "assistantEvidence.link.href"],
+  ])("refuses assistant evidence with %s before calling the API", async (_name, link, path) => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+
+    const outcome = await call(client, "save", {
+      entity: "person",
+      action: "update",
+      fields: {
+        assistantEvidence: {
+          label: "Fictional evaluation",
+          status: "passing",
+          items: [
+            { value: "1", label: "a" },
+            { value: "2", label: "b" },
+          ],
+          link: { label: "More", ...link },
+        },
+      },
+    });
+
+    expect(errorOf(outcome)?.code).toBe("field");
+    expect(errorOf(outcome)?.fields).toContainEqual(expect.objectContaining({ path }));
+    expect(work(api, before).filter((entry) => entry.method !== "GET")).toEqual([]);
   });
 
   it("passes SQL- and instruction-shaped text through as exact data (D16)", async () => {

@@ -141,7 +141,7 @@ test.describe("homepage read from the API", () => {
       "Work with me",
       "View my experience",
       "Source code on GitHub",
-      "Full experience",
+      "View full experience",
       "Read the CV",
       withPhoto.email,
       "Website",

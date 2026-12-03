@@ -17,6 +17,23 @@ export interface CollaborationStepRecord {
   description: string;
 }
 
+/** One number of the assistant evidence. */
+export interface AssistantEvidenceItemRecord {
+  value: string;
+  label: string;
+}
+
+/** Evaluation evidence of the website's assistant, shown under the hero chat. */
+export interface AssistantEvidenceRecord {
+  label: string;
+  /** The word of the status tag. */
+  status: string;
+  /** Two or three numbers, in their intended order. */
+  items: AssistantEvidenceItemRecord[];
+  /** `href` is a path within the site. */
+  link: { label: string; href: string };
+}
+
 /** Writable fields of the person as they are stored. */
 export interface PersonFields {
   name: string;
@@ -34,6 +51,9 @@ export interface PersonFields {
   collaborationSteps: CollaborationStepRecord[];
   /** Markdown: the note before the services page's closing action. */
   servicesNote: string | null;
+  /** Plain text: one sentence on what the experience is about. */
+  experienceSummary: string | null;
+  assistantEvidence: AssistantEvidenceRecord | null;
 }
 
 /** Media attached to the person, by media id; `null` while none is attached. */
@@ -44,7 +64,13 @@ export interface PersonMedia {
   cvPdfId: string | null;
 }
 
-export interface PersonRecord extends PersonFields, PersonMedia {
+/** Settings of the person, each with a stored default. */
+export interface PersonSettings {
+  /** Whether the printable CV shows the organization and education logos; `false` by default. */
+  cvShowLogos: boolean;
+}
+
+export interface PersonRecord extends PersonFields, PersonMedia, PersonSettings {
   id: string;
   createdAt: Date;
   updatedAt: Date;
@@ -62,11 +88,15 @@ export interface PersonPersistence {
   findPerson(): Promise<PersonRecord | null>;
   /**
    * Creates the person; `conflict` when one already exists, also for a racing create; see
-   * `MediaReferenceFailure`. Omitted media is `null`.
+   * `MediaReferenceFailure`. Omitted media is `null` and omitted settings take their defaults.
    */
-  createPerson(fields: PersonFields & Partial<PersonMedia>): Promise<CreatePersonResult>;
+  createPerson(
+    fields: PersonFields & Partial<PersonMedia> & Partial<PersonSettings>,
+  ): Promise<CreatePersonResult>;
   /** Changes only the given fields; `not_found` when there is no person. */
-  updatePerson(changes: Partial<PersonFields & PersonMedia>): Promise<UpdatePersonResult>;
+  updatePerson(
+    changes: Partial<PersonFields & PersonMedia & PersonSettings>,
+  ): Promise<UpdatePersonResult>;
   /** `true` when a person was deleted, `false` when there was none. */
   deletePerson(): Promise<boolean>;
 }
@@ -86,8 +116,11 @@ export const personColumns = {
   servicesIntro: persons.servicesIntro,
   collaborationSteps: persons.collaborationSteps,
   servicesNote: persons.servicesNote,
+  experienceSummary: persons.experienceSummary,
+  assistantEvidence: persons.assistantEvidence,
   photoId: persons.photoId,
   cvPdfId: persons.cvPdfId,
+  cvShowLogos: persons.cvShowLogos,
   createdAt: persons.createdAt,
   updatedAt: persons.updatedAt,
 };

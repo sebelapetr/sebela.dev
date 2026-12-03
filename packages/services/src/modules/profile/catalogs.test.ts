@@ -166,6 +166,22 @@ describe("catalog service", () => {
       ]);
     });
 
+    it("moves a topic between the software and the AI engineering focus", async () => {
+      await profile.createTopic({
+        slug: "rag",
+        name: "RAG",
+        position: 0,
+        group: "ai_engineering_focus",
+      });
+
+      await expect(profile.getTopic("rag")).resolves.toMatchObject({
+        group: "ai_engineering_focus",
+      });
+      await expect(
+        profile.updateTopic("rag", { group: "engineering_focus" }),
+      ).resolves.toMatchObject({ group: "engineering_focus" });
+    });
+
     it("sets and clears the group and keeps it when other fields change", async () => {
       await profile.createTopic({ slug: "rag", name: "RAG", position: 0 });
 

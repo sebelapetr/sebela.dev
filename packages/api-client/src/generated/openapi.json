@@ -281,7 +281,7 @@
       "post": {
         "operationId": "createPerson",
         "summary": "Create the person",
-        "description": "There is at most one person; a second create is a conflict. `photoId` attaches uploaded image media and `cvPdfId` an uploaded, manually prepared PDF; the wrong kind or unknown media is refused.",
+        "description": "There is at most one person; a second create is a conflict. `photoId` attaches uploaded image media and `cvPdfId` an uploaded, manually prepared PDF; the wrong kind or unknown media is refused. `cvShowLogos` (default `false`) shows the organization and education logos on the CV.",
         "security": [
           {
             "bearerAuth": []
@@ -1186,7 +1186,7 @@
       "get": {
         "operationId": "listTopics",
         "summary": "List the topics",
-        "description": "Ordered by position and slug. Topics in the `engineering_focus` group form the profile's Engineering focus.",
+        "description": "Ordered by position and slug. Topics in the `engineering_focus` group form the profile's software engineering focus, those in `ai_engineering_focus` its AI engineering focus.",
         "security": [],
         "responses": {
           "200": {
@@ -3402,7 +3402,7 @@
       "post": {
         "operationId": "createTestimonial",
         "summary": "Create a testimonial",
-        "description": "The testimonial belongs to the existing experience named by `experience`; an unknown experience is refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId` attaches uploaded image media as the author photo; a PDF or unknown media is refused.",
+        "description": "The testimonial belongs to the existing experience named by `experience`; an unknown experience is refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId` attaches uploaded image media as the author photo; a PDF or unknown media is refused. `quote` keeps the original wording in `quoteLanguage` (default `en`); `translation` is an approved English translation, refused for an English quote. At most one testimonial is `selectedForHomepage`; selecting a second is a conflict.",
         "security": [
           {
             "bearerAuth": []
@@ -3623,7 +3623,7 @@
       "patch": {
         "operationId": "updateTestimonial",
         "summary": "Update a testimonial",
-        "description": "Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent `experience` moves the testimonial to that existing experience; an unknown one is refused and changes nothing.",
+        "description": "Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent `experience` moves the testimonial to that existing experience; an unknown one is refused and changes nothing. A translation of an English quote is refused on `translation`; selecting a testimonial for the homepage while another is selected is a conflict.",
         "security": [
           {
             "bearerAuth": []
@@ -3706,6 +3706,16 @@
           },
           "404": {
             "description": "`not_found`: the record does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the write contradicts existing content.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5994,7 +6004,7 @@
       "post": {
         "operationId": "createEducation",
         "summary": "Create an education record",
-        "description": "At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end alone a completion on that day, and the end is never before the start. The slug is unique and stable; a taken slug is a conflict.",
+        "description": "At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end alone a completion on that day, and the end is never before the start. The slug is unique and stable; a taken slug is a conflict. The optional `logoId` attaches uploaded image media and `logoDarkId` its variant for the dark theme; several records may share one logo, and a PDF or unknown media is refused.",
         "security": [
           {
             "bearerAuth": []
@@ -6215,7 +6225,7 @@
       "patch": {
         "operationId": "updateEducation",
         "summary": "Update an education record",
-        "description": "Changes only the fields sent; the slug cannot change. The period is checked on the resulting record: it keeps at least one date and the end is never before the start.",
+        "description": "Changes only the fields sent; the slug cannot change. The period is checked on the resulting record: it keeps at least one date and the end is never before the start. `null` clears `logoId` or `logoDarkId`; a PDF or unknown media is refused.",
         "security": [
           {
             "bearerAuth": []
@@ -15202,6 +15212,31 @@
             ],
             "description": "Markdown: the note before the services page's closing action, for example what is long-standing practice and what is a newer focus."
           },
+          "experienceSummary": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage."
+          },
+          "assistantEvidence": {
+            "default": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistantEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "photoId": {
             "default": null,
             "anyOf": [
@@ -15229,6 +15264,11 @@
               }
             ],
             "description": "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated."
+          },
+          "cvShowLogos": {
+            "default": false,
+            "type": "boolean",
+            "description": "Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos."
           }
         },
         "required": [
@@ -15280,6 +15320,89 @@
         ],
         "additionalProperties": false,
         "description": "One step of how the person works with a client, in its intended order."
+      },
+      "AssistantEvidence": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Plain text: what the evidence is about."
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "description": "Plain text: the word of the status tag, for example `Passing`."
+          },
+          "items": {
+            "minItems": 2,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantEvidenceItem"
+            },
+            "description": "Two or three numbers, in their intended order."
+          },
+          "link": {
+            "$ref": "#/components/schemas/AssistantEvidenceLink"
+          }
+        },
+        "required": [
+          "label",
+          "status",
+          "items",
+          "link"
+        ],
+        "additionalProperties": false,
+        "description": "Evaluation evidence of the website's assistant, shown under the hero chat. The numbers match the latest accepted evaluation run described in the site's case study."
+      },
+      "AssistantEvidenceItem": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8,
+            "description": "The number as shown, at most eight characters, for example `42/42` or `1.2 s`."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "What the number measures, for example `test cases passed`."
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "One number of the assistant evidence."
+      },
+      "AssistantEvidenceLink": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The text of the link, for example `Read the case study`."
+          },
+          "href": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^\\/(?!\\/)[^\\s\\\\\\p{Cc}]*$",
+            "description": "A path within the site, for example `/roadmap` or `/contact?topic=automation`. It starts with a single `/`; schemes, hosts, whitespace and backslashes are rejected."
+          }
+        },
+        "required": [
+          "label",
+          "href"
+        ],
+        "additionalProperties": false,
+        "description": "Where the evidence is explained, a path within the site; external addresses are rejected."
       },
       "PersonUpdate": {
         "type": "object",
@@ -15404,6 +15527,29 @@
             ],
             "description": "Markdown: the note before the services page's closing action, for example what is long-standing practice and what is a newer focus."
           },
+          "experienceSummary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage."
+          },
+          "assistantEvidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistantEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "photoId": {
             "anyOf": [
               {
@@ -15429,6 +15575,10 @@
               }
             ],
             "description": "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated."
+          },
+          "cvShowLogos": {
+            "type": "boolean",
+            "description": "Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos."
           }
         },
         "additionalProperties": false
@@ -15582,14 +15732,15 @@
               {
                 "type": "string",
                 "enum": [
-                  "engineering_focus"
+                  "engineering_focus",
+                  "ai_engineering_focus"
                 ]
               },
               {
                 "type": "null"
               }
             ],
-            "description": "`engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out."
+            "description": "`engineering_focus` lists the topic in the software engineering focus and `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it out of both."
           }
         },
         "required": [
@@ -15618,14 +15769,15 @@
               {
                 "type": "string",
                 "enum": [
-                  "engineering_focus"
+                  "engineering_focus",
+                  "ai_engineering_focus"
                 ]
               },
               {
                 "type": "null"
               }
             ],
-            "description": "`engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out."
+            "description": "`engineering_focus` lists the topic in the software engineering focus and `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it out of both."
           }
         },
         "additionalProperties": false
@@ -16408,7 +16560,32 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000,
-            "description": "What the author said, plain text without quotation marks."
+            "description": "What the author said, in the author's own words and language, plain text without quotation marks. A translation never replaces it."
+          },
+          "quoteLanguage": {
+            "default": "en",
+            "type": "string",
+            "pattern": "^[a-z]{2}$",
+            "description": "The ISO 639-1 code of the language the quote is written in, for example `cs`."
+          },
+          "translation": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`."
+          },
+          "selectedForHomepage": {
+            "default": false,
+            "type": "boolean",
+            "description": "Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected."
           },
           "authorName": {
             "type": "string",
@@ -16467,7 +16644,29 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000,
-            "description": "What the author said, plain text without quotation marks."
+            "description": "What the author said, in the author's own words and language, plain text without quotation marks. A translation never replaces it."
+          },
+          "quoteLanguage": {
+            "type": "string",
+            "pattern": "^[a-z]{2}$",
+            "description": "The ISO 639-1 code of the language the quote is written in, for example `cs`."
+          },
+          "translation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`."
+          },
+          "selectedForHomepage": {
+            "type": "boolean",
+            "description": "Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected."
           },
           "authorName": {
             "type": "string",
@@ -18378,6 +18577,34 @@
             ],
             "description": "Markdown; `null` when there is none."
           },
+          "logoId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of the logo of the school, provider or issuer, an uploaded image. Several records may share one logo."
+          },
+          "logoDarkId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes."
+          },
           "position": {
             "type": "integer",
             "minimum": 0,
@@ -18462,6 +18689,32 @@
               }
             ],
             "description": "Markdown; `null` when there is none."
+          },
+          "logoId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of the logo of the school, provider or issuer, an uploaded image. Several records may share one logo."
+          },
+          "logoDarkId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes."
           },
           "position": {
             "type": "integer",
@@ -21198,6 +21451,29 @@
             ],
             "description": "Markdown: the note before the services page's closing action, for example what is long-standing practice and what is a newer focus."
           },
+          "experienceSummary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage."
+          },
+          "assistantEvidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistantEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "photoId": {
             "anyOf": [
               {
@@ -21224,6 +21500,10 @@
             ],
             "description": "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated."
           },
+          "cvShowLogos": {
+            "type": "boolean",
+            "description": "Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -21249,8 +21529,11 @@
           "servicesIntro",
           "collaborationSteps",
           "servicesNote",
+          "experienceSummary",
+          "assistantEvidence",
           "photoId",
           "cvPdfId",
+          "cvShowLogos",
           "createdAt",
           "updatedAt"
         ],
@@ -21388,14 +21671,15 @@
               {
                 "type": "string",
                 "enum": [
-                  "engineering_focus"
+                  "engineering_focus",
+                  "ai_engineering_focus"
                 ]
               },
               {
                 "type": "null"
               }
             ],
-            "description": "`engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out."
+            "description": "`engineering_focus` lists the topic in the software engineering focus and `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it out of both."
           },
           "createdAt": {
             "type": "string",
@@ -21918,7 +22202,29 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000,
-            "description": "What the author said, plain text without quotation marks."
+            "description": "What the author said, in the author's own words and language, plain text without quotation marks. A translation never replaces it."
+          },
+          "quoteLanguage": {
+            "type": "string",
+            "pattern": "^[a-z]{2}$",
+            "description": "The ISO 639-1 code of the language the quote is written in, for example `cs`."
+          },
+          "translation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`."
+          },
+          "selectedForHomepage": {
+            "type": "boolean",
+            "description": "Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected."
           },
           "authorName": {
             "type": "string",
@@ -21967,6 +22273,9 @@
           "slug",
           "experience",
           "quote",
+          "quoteLanguage",
+          "translation",
+          "selectedForHomepage",
           "authorName",
           "authorRole",
           "position",
@@ -22525,6 +22834,32 @@
             ],
             "description": "Markdown; `null` when there is none."
           },
+          "logoId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of the logo of the school, provider or issuer, an uploaded image. Several records may share one logo."
+          },
+          "logoDarkId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes."
+          },
           "position": {
             "type": "integer",
             "minimum": 0,
@@ -22551,6 +22886,8 @@
           "startedOn",
           "endedOn",
           "description",
+          "logoId",
+          "logoDarkId",
           "position",
           "createdAt",
           "updatedAt"

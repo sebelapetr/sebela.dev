@@ -20,7 +20,11 @@ avatars for testimonial authors, never a photo of a real person. The owner's rea
 testimonial photos included, stays in the owner's private seed folder. Its sessions give the
 learning statistics all three categories (resource, book and event time), quiet weeks, a session
 across Prague midnight and one on the spring daylight-saving night (2025-03-30, 01:30 to 03:30 on
-the clock, one hour of elapsed time).
+the clock, one hour of elapsed time). One testimonial, `northwind-team-lead`, keeps a Czech
+original as `quote` with `quoteLanguage` `cs` and an English `translation`, and is the one
+`selectedForHomepage`, so the homepage shows its block and the "Show original" toggle.
+At most one testimonial is selected for the homepage; the loader writes the selected one last,
+so a seed that moves the selection loads in one go.
 
 ## Data files
 
@@ -55,7 +59,7 @@ Each record has exactly the fields of the API's create request for its kind (the
 `@sebela/contracts`, documented in the OpenAPI document), with these differences:
 
 - **Media are declared as files, not identifiers.** Instead of `photoId` and `cvPdfId` (person),
-  `logoId` and `logoDarkId` (organization), `coverId` (project, exploration and book), `coverDarkId` (project and exploration) and `authorPhotoId` (testimonial), a record declares
+  `logoId` and `logoDarkId` (organization and education), `coverId` (project, exploration and book), `coverDarkId` (project and exploration) and `authorPhotoId` (testimonial), a record declares
   `photo`, `cvPdf`, `logo`, `logoDark`, `cover`, `coverDark` or `authorPhoto` as `{ "file": "files/portrait.jpg", "altText": "…" }` or `null`. `altText` is optional. An absent key behaves exactly like `null`: the record has no such attachment, so loading it clears one that is set (see superseded media below).
   A media identifier in a seed record is refused.
 - **A project or an exploration may carry its case study** as `caseStudy: { "role": "…", "blocks": […] }` only,
@@ -64,7 +68,8 @@ Each record has exactly the fields of the API's create request for its kind (the
   uploaded media by identifier, so they are attached over the API (`.claude/skills/update-profile/SKILL.md`),
   and loading a seed again replaces the blocks with the seed's, without figures. The demo's
   `reading-assistant` case study carries one block of every other type, including a pipeline
-  scenario that stops early, an architecture with paths and a bar chart with gates.
+  scenario that stops early, an architecture with paths and a bar chart with gates; the demo person's
+  `assistantEvidence` repeats three of its metrics and links to it.
 - **A homepage card is plain data.** A project or an exploration may carry `homepageCard` exactly as the
   API takes it; only a project's card has a `badge`. The demo's `reading-assistant` carries a full card
   with a dark cover, `editorial-workbench` a short one, `citation-checker` an exploration's card without
@@ -165,7 +170,7 @@ A slug is unique within its file.
   another one, `null` or omits the key), the media it referred to before are deleted after the
   load, together with their stored files, unless anything still refers to them. This also applies
   to media attached by hand to a record the seed names: a rerun clears a photo, CV PDF, logo,
-  dark logo variant, cover (project, exploration or book), dark cover variant or author photo the seed does not declare and deletes that media if nothing else uses it.
+  dark logo variant (organization or education), cover (project, exploration or book), dark cover variant or author photo the seed does not declare and deletes that media if nothing else uses it.
 - **Reuse ignores the storage prefix.** A file is reused when any media record has identical
   content, even one stored under another environment or worktree prefix; such a record keeps its
   key, so its public address stays `null` in this environment.

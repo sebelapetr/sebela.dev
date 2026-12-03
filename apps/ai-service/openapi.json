@@ -334,7 +334,7 @@
     },
     "/v1/capabilities/projects": {
       "get": {
-        "summary": "Read every published project: the experience it belongs to, summary, problem, work done, result, dates, technologies and whether it has a case study.",
+        "summary": "Read a summary of every published project: the experience it belongs to, summary, dates, technologies, whether it is selected for the homepage and whether it has a case study. Its problem, work done, result and case study come from get_project.",
         "operationId": "list_projects_v1_capabilities_projects_get",
         "responses": {
           "200": {
@@ -406,7 +406,7 @@
     },
     "/v1/capabilities/project": {
       "get": {
-        "summary": "Read one published project by its slug, including its case study (role and body) when it has one.",
+        "summary": "Read one published project by its slug: its problem, work done and result, and its case study (role and body) when it has one.",
         "operationId": "get_project_v1_capabilities_project_get",
         "responses": {
           "200": {
@@ -470,7 +470,7 @@
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "maxLength": 100
             },
-            "description": "The project slug that list_projects or an experience gives."
+            "description": "The record's slug, as its list read (or an experience) gives it."
           },
           {
             "name": "page",
@@ -561,7 +561,7 @@
     },
     "/v1/capabilities/explorations": {
       "get": {
-        "summary": "Read every published exploration with its stored status: built, tested (tried, not delivered) or designed (not implemented); also concepts, dates, technologies and topics.",
+        "summary": "Read every published exploration with its stored status: built, tested (tried, not delivered) or designed (not implemented); also concepts, dates, technologies, topics, whether it is selected for the homepage and whether it has a case study.",
         "operationId": "list_explorations_v1_capabilities_explorations_get",
         "responses": {
           "200": {
@@ -616,6 +616,89 @@
           }
         },
         "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "default": 1
+            },
+            "description": "The page to read; `pageCount` in the answer says how many there are."
+          }
+        ]
+      }
+    },
+    "/v1/capabilities/exploration": {
+      "get": {
+        "summary": "Read one published exploration by its slug, including its case study (role and body) when it has one. The case study never changes the exploration's stored status.",
+        "operationId": "get_exploration_v1_capabilities_exploration_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The named record is not published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unknown or invalid arguments or page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many reads; retry after `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy, or the content is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "maxLength": 100
+            },
+            "description": "The record's slug, as its list read (or an experience) gives it."
+          },
           {
             "name": "page",
             "in": "query",
@@ -1365,6 +1448,7 @@
               "get_project",
               "list_services",
               "list_explorations",
+              "get_exploration",
               "list_education",
               "list_current_focus",
               "get_roadmap",

@@ -7,6 +7,23 @@ export const text = (max: number) => z.string().trim().min(1).max(max);
 /** An absolute `http` or `https` address with a domain host. */
 export const HttpUrlSchema = z.url({ protocol: /^https?$/, hostname: z.regexes.domain }).max(2048);
 
+/**
+ * A path within the site: it starts with a single `/` and has no whitespace, control characters or
+ * backslashes, so it can carry neither a scheme nor another host.
+ */
+export const SitePathSchema = z
+  .string()
+  .max(500)
+  .regex(
+    /^\/(?!\/)[^\s\\\p{Cc}]*$/u,
+    "Use a path within the site that starts with a single `/`, for example `/roadmap`.",
+  )
+  .meta({
+    description:
+      "A path within the site, for example `/roadmap` or `/contact?topic=automation`. It starts " +
+      "with a single `/`; schemes, hosts, whitespace and backslashes are rejected.",
+  });
+
 /** Lower-case letters and digits in words joined by single hyphens, for example `next-js`. */
 const KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 

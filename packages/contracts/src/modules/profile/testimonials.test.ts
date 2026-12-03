@@ -23,6 +23,19 @@ const kindWords = {
   authorRole: "Head of Operations",
   position: 1,
   authorPhotoId: "0b8f5c2e-1d4a-4f6b-9c3e-2a7d8e9f0a1b",
+  quoteLanguage: "en",
+  translation: null,
+  selectedForHomepage: false,
+};
+
+/** A fictional quote written in Czech, with an approved English translation. */
+const translated = {
+  ...kindWords,
+  slug: "jana-on-invoices",
+  quote: "Fiktivní fakturace teď běží sama a já mám čas na zákazníky.",
+  quoteLanguage: "cs",
+  translation: "Our fictional invoicing now runs by itself, and I have time for customers.",
+  selectedForHomepage: true,
 };
 
 describe("TestimonialCreateSchema", () => {
@@ -40,6 +53,39 @@ describe("TestimonialCreateSchema", () => {
       ...kindWords,
       authorPhotoId: null,
     });
+  });
+
+  it("keeps the original quote, its language, the English translation and the homepage choice", () => {
+    expect(TestimonialCreateSchema.parse(translated)).toEqual(translated);
+  });
+
+  it("takes a quote in English without a translation, not on the homepage, when none is sent", () => {
+    const plain = {
+      ...kindWords,
+      quoteLanguage: undefined,
+      translation: undefined,
+      selectedForHomepage: undefined,
+    };
+    expect(TestimonialCreateSchema.parse(plain)).toEqual(kindWords);
+  });
+
+  it("trims the translation and accepts the longest one", () => {
+    expect(
+      TestimonialCreateSchema.parse({ ...translated, translation: "  Great work.  " }),
+    ).toMatchObject({ translation: "Great work." });
+    const longest = { ...translated, translation: "t".repeat(2000) };
+    expect(TestimonialCreateSchema.parse(longest)).toEqual(longest);
+  });
+
+  it.each(["cs", "de", "sk", "en"])("accepts the language %s", (quoteLanguage) => {
+    expect(TestimonialCreateSchema.parse({ ...kindWords, quoteLanguage })).toMatchObject({
+      quoteLanguage,
+    });
+  });
+
+  it("refuses a translation of a quote that is already in English, naming the translation", () => {
+    const result = TestimonialCreateSchema.safeParse({ ...translated, quoteLanguage: "en" });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["translation"]]);
   });
 
   it("trims the quote, the author's name and the author's role", () => {
@@ -91,6 +137,18 @@ describe("TestimonialCreateSchema", () => {
     ["an author photo that is a file name", { ...kindWords, authorPhotoId: "dana.png" }],
     ["an embedded author photo", { ...kindWords, authorPhoto: { id: kindWords.authorPhotoId } }],
     ["a visibility flag", { ...kindWords, visible: true }],
+    ["no quote language", { ...kindWords, quoteLanguage: null }],
+    ["a language name", { ...kindWords, quoteLanguage: "Czech" }],
+    ["an upper-case language code", { ...kindWords, quoteLanguage: "CS" }],
+    ["a three-letter language code", { ...kindWords, quoteLanguage: "ces" }],
+    ["a language tag with a region", { ...kindWords, quoteLanguage: "cs-CZ" }],
+    ["a code that names no language", { ...kindWords, quoteLanguage: "zz" }],
+    ["a country code instead of a language", { ...kindWords, quoteLanguage: "cz" }],
+    ["an empty translation", { ...translated, translation: "  " }],
+    ["a translation that is too long", { ...translated, translation: "x".repeat(2001) }],
+    ["a translation that is not text", { ...translated, translation: 5 }],
+    ["a homepage choice that is not a boolean", { ...kindWords, selectedForHomepage: "yes" }],
+    ["no homepage choice", { ...kindWords, selectedForHomepage: null }],
   ])("rejects %s", (_, input) => {
     expect(TestimonialCreateSchema.safeParse(input).success).toBe(false);
   });
@@ -121,7 +179,30 @@ describe("TestimonialUpdateSchema", () => {
     expect(TestimonialUpdateSchema.parse({ authorPhotoId: null })).toEqual({ authorPhotoId: null });
   });
 
+  it("changes the language, sets or clears the translation and the homepage choice", () => {
+    expect(TestimonialUpdateSchema.parse({ quoteLanguage: "cs" })).toEqual({ quoteLanguage: "cs" });
+    expect(TestimonialUpdateSchema.parse({ translation: " Approved. " })).toEqual({
+      translation: "Approved.",
+    });
+    expect(TestimonialUpdateSchema.parse({ translation: null })).toEqual({ translation: null });
+    expect(TestimonialUpdateSchema.parse({ selectedForHomepage: true })).toEqual({
+      selectedForHomepage: true,
+    });
+    expect(TestimonialUpdateSchema.parse({ selectedForHomepage: false })).toEqual({
+      selectedForHomepage: false,
+    });
+  });
+
+  it("refuses a translation sent together with English as the quote's language", () => {
+    const result = TestimonialUpdateSchema.safeParse({ quoteLanguage: "en", translation: "Hi." });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["translation"]]);
+  });
+
   it.each([
+    ["clearing the quote language", { quoteLanguage: null }],
+    ["an unknown quote language", { quoteLanguage: "zz" }],
+    ["an empty translation", { translation: "" }],
+    ["clearing the homepage choice", { selectedForHomepage: null }],
     ["an author photo that is a path", { authorPhotoId: "../dana.png" }],
     ["an empty change", {}],
     ["a change of the slug", { slug: "renamed" }],
@@ -151,6 +232,20 @@ describe("TestimonialSchema and TestimonialListSchema", () => {
       false,
     );
   });
+
+  it("describe a translated testimonial selected for the homepage", () => {
+    const storedTranslation = { ...stored, ...translated };
+    expect(TestimonialSchema.parse(storedTranslation)).toEqual(storedTranslation);
+  });
+
+  it.each(["quoteLanguage", "translation", "selectedForHomepage"])(
+    "rejects a stored testimonial without %s",
+    (field) => {
+      expect(TestimonialSchema.safeParse({ ...testimonial, [field]: undefined }).success).toBe(
+        false,
+      );
+    },
+  );
 
   it("rejects a testimonial without an experience", () => {
     expect(TestimonialSchema.safeParse({ ...testimonial, experience: null }).success).toBe(false);

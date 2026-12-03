@@ -29,8 +29,11 @@ const person: PersonCreate = {
   servicesIntro: null,
   collaborationSteps: [],
   servicesNote: null,
+  experienceSummary: null,
+  assistantEvidence: null,
   photoId: null,
   cvPdfId: null,
+  cvShowLogos: false,
 };
 
 const UNKNOWN_KEY = "00000000-0000-4000-8000-000000000000";

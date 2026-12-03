@@ -103,6 +103,7 @@ def sync_detailed(
 
      There is at most one person; a second create is a conflict. `photoId` attaches uploaded image media
     and `cvPdfId` an uploaded, manually prepared PDF; the wrong kind or unknown media is refused.
+    `cvShowLogos` (default `false`) shows the organization and education logos on the CV.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -141,6 +142,7 @@ def sync(
 
      There is at most one person; a second create is a conflict. `photoId` attaches uploaded image media
     and `cvPdfId` an uploaded, manually prepared PDF; the wrong kind or unknown media is refused.
+    `cvShowLogos` (default `false`) shows the organization and education logos on the CV.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -174,6 +176,7 @@ async def asyncio_detailed(
 
      There is at most one person; a second create is a conflict. `photoId` attaches uploaded image media
     and `cvPdfId` an uploaded, manually prepared PDF; the wrong kind or unknown media is refused.
+    `cvShowLogos` (default `false`) shows the organization and education logos on the CV.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -210,6 +213,7 @@ async def asyncio(
 
      There is at most one person; a second create is a conflict. `photoId` attaches uploaded image media
     and `cvPdfId` an uploaded, manually prepared PDF; the wrong kind or unknown media is refused.
+    `cvShowLogos` (default `false`) shows the organization and education logos on the CV.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,

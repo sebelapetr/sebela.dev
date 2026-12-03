@@ -26,6 +26,16 @@ const fictional: PersonFields = {
   availability: null,
   careerStartedOn: "2010-09-01",
   ...servicesProse,
+  experienceSummary: "Fictional systems for fictional teams.",
+  assistantEvidence: {
+    label: "Evaluated assistant",
+    status: "Passing",
+    items: [
+      { value: "42/42", label: "test cases passed" },
+      { value: "0", label: "leaked secrets" },
+    ],
+    link: { label: "Read the case study", href: "/projects/example" },
+  },
 };
 
 describe("profile persistence", () => {
@@ -93,6 +103,42 @@ describe("profile persistence", () => {
     expect(updated.person.id).toBe(created.person.id);
     expect(updated.person.createdAt).toEqual(created.person.createdAt);
     expect(updated.person.updatedAt.getTime()).toBeGreaterThan(created.person.updatedAt.getTime());
+  });
+
+  it("clears the experience summary and the assistant evidence", async () => {
+    await profile.createPerson(fictional);
+
+    const updated = await profile.updatePerson({
+      experienceSummary: null,
+      assistantEvidence: null,
+    });
+
+    if (!updated.ok) throw new Error("expected the updated person");
+    expect(updated.person).toMatchObject({ experienceSummary: null, assistantEvidence: null });
+    await expect(profile.findPerson()).resolves.toMatchObject({
+      experienceSummary: null,
+      assistantEvidence: null,
+    });
+  });
+
+  it("keeps the CV logos off unless they are turned on", async () => {
+    await profile.createPerson(fictional);
+    await expect(profile.findPerson()).resolves.toMatchObject({ cvShowLogos: false });
+
+    const turnedOn = { headline: fictional.headline, cvShowLogos: true };
+    await expect(profile.updatePerson(turnedOn)).resolves.toMatchObject({
+      ok: true,
+      person: { cvShowLogos: true },
+    });
+    await expect(profile.findPerson()).resolves.toMatchObject({ cvShowLogos: true });
+  });
+
+  it("creates the person with the CV logos on", async () => {
+    const withLogos = { ...fictional, cvShowLogos: true };
+    await expect(profile.createPerson(withLogos)).resolves.toMatchObject({
+      ok: true,
+      person: { cvShowLogos: true },
+    });
   });
 
   it("updates nothing while there is no person", async () => {

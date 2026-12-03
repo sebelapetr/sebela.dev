@@ -56,6 +56,9 @@ function testimonial(overrides: Partial<Testimonial> = {}): Testimonial {
     slug: "fictional-editor",
     experience: "fictional-staff-engineer",
     quote: "A fictional quote.",
+    quoteLanguage: "en",
+    translation: null,
+    selectedForHomepage: false,
     authorName: "Mira Example",
     authorRole: "Editor (fictional)",
     position: 0,
@@ -367,12 +370,44 @@ describe("toTimelineEntries", () => {
       expect(entry?.testimonials).toEqual([
         {
           slug: "fictional-editor",
-          quote: "A fictional quote.",
+          quote: { text: "A fictional quote.", lang: "en", original: null },
           authorName: "Mira Example",
           authorRole: "Editor (fictional)",
           authorPhoto: photo,
         },
       ]);
+    });
+
+    it("shows an approved translation with the original one step away", () => {
+      const [entry] = toTimelineEntries([
+        experience({
+          testimonials: [
+            testimonial({
+              quote: "Fiktivní citát.",
+              quoteLanguage: "cs",
+              translation: "A fictional quote.",
+            }),
+          ],
+        }),
+      ]);
+      expect(entry?.testimonials[0]?.quote).toEqual({
+        text: "A fictional quote.",
+        lang: "en",
+        original: { text: "Fiktivní citát.", lang: "cs", languageName: "Czech" },
+      });
+    });
+
+    it("shows a quote without a translation in its own language", () => {
+      const [entry] = toTimelineEntries([
+        experience({
+          testimonials: [testimonial({ quote: "Fiktivní citát.", quoteLanguage: "cs" })],
+        }),
+      ]);
+      expect(entry?.testimonials[0]?.quote).toEqual({
+        text: "Fiktivní citát.",
+        lang: "cs",
+        original: null,
+      });
     });
 
     it("has no author photo when the testimonial has none", () => {

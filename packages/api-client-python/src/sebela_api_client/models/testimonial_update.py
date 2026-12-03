@@ -17,7 +17,13 @@ class TestimonialUpdate:
     Attributes:
         experience (str | Unset): The slug of the existing experience the testimonial belongs to. On an update it moves
             the testimonial to that experience.
-        quote (str | Unset): What the author said, plain text without quotation marks.
+        quote (str | Unset): What the author said, in the author's own words and language, plain text without quotation
+            marks. A translation never replaces it.
+        quote_language (str | Unset): The ISO 639-1 code of the language the quote is written in, for example `cs`.
+        translation (None | str | Unset): An English translation of the quote, stored only once the author has approved
+            it; `null` without one. Refused when `quoteLanguage` is `en`.
+        selected_for_homepage (bool | Unset): Shows the testimonial on the homepage. At most one testimonial is
+            selected: selecting a second is refused with a conflict until the first is unselected.
         author_name (str | Unset): The name of the client or colleague who said it.
         author_role (str | Unset): The author's role, for example `Head of Operations`; the organization comes from the
             experience.
@@ -28,6 +34,9 @@ class TestimonialUpdate:
 
     experience: str | Unset = UNSET
     quote: str | Unset = UNSET
+    quote_language: str | Unset = UNSET
+    translation: None | str | Unset = UNSET
+    selected_for_homepage: bool | Unset = UNSET
     author_name: str | Unset = UNSET
     author_role: str | Unset = UNSET
     position: int | Unset = UNSET
@@ -37,6 +46,16 @@ class TestimonialUpdate:
         experience = self.experience
 
         quote = self.quote
+
+        quote_language = self.quote_language
+
+        translation: None | str | Unset
+        if isinstance(self.translation, Unset):
+            translation = UNSET
+        else:
+            translation = self.translation
+
+        selected_for_homepage = self.selected_for_homepage
 
         author_name = self.author_name
 
@@ -59,6 +78,12 @@ class TestimonialUpdate:
             field_dict["experience"] = experience
         if quote is not UNSET:
             field_dict["quote"] = quote
+        if quote_language is not UNSET:
+            field_dict["quoteLanguage"] = quote_language
+        if translation is not UNSET:
+            field_dict["translation"] = translation
+        if selected_for_homepage is not UNSET:
+            field_dict["selectedForHomepage"] = selected_for_homepage
         if author_name is not UNSET:
             field_dict["authorName"] = author_name
         if author_role is not UNSET:
@@ -76,6 +101,19 @@ class TestimonialUpdate:
         experience = d.pop("experience", UNSET)
 
         quote = d.pop("quote", UNSET)
+
+        quote_language = d.pop("quoteLanguage", UNSET)
+
+        def _parse_translation(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        translation = _parse_translation(d.pop("translation", UNSET))
+
+        selected_for_homepage = d.pop("selectedForHomepage", UNSET)
 
         author_name = d.pop("authorName", UNSET)
 
@@ -103,6 +141,9 @@ class TestimonialUpdate:
         testimonial_update = cls(
             experience=experience,
             quote=quote,
+            quote_language=quote_language,
+            translation=translation,
+            selected_for_homepage=selected_for_homepage,
             author_name=author_name,
             author_role=author_role,
             position=position,

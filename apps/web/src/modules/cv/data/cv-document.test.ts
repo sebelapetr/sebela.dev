@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CvExploration, Education, Experience, Technology } from "@sebela/api-client";
+import type { CvExploration, Education, Experience, Technology, Topic } from "@sebela/api-client";
 
 import type { CvContent } from "../../profile";
 
@@ -53,6 +53,18 @@ function technology(slug: string, name: string): Technology {
   };
 }
 
+function topic(slug: string, name: string, group: Topic["group"]): Topic {
+  return {
+    id: "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
+    slug,
+    name,
+    position: 0,
+    group,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
 function exploration(slug: string, overrides: Partial<CvExploration> = {}): CvExploration {
   return {
     id: "8b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
@@ -79,6 +91,8 @@ function education(slug: string, overrides: Partial<Education> = {}): Education 
     endedOn: "2014-06-30",
     description: null,
     position: 0,
+    logoId: null,
+    logoDarkId: null,
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,
@@ -99,7 +113,10 @@ function content(overrides: Partial<CvContent> = {}): CvContent {
     technologies: { primary: { core: [], aiEngineeringFocus: [] }, secondary: [] },
     education: [],
     explorations: [],
+    engineeringFocus: [],
+    aiEngineeringFocus: [],
     cvPdf: { updatedOn: "2026-03-14" },
+    logos: new Map(),
     ...overrides,
   };
 }
@@ -143,6 +160,7 @@ describe("toCvDocument", () => {
         summary: "Fictional **work**.",
         responsibilities: ["Kept a fictional service running."],
         technologies: ["TypeScript", "React"],
+        logo: null,
       },
       {
         slug: "older",
@@ -153,6 +171,7 @@ describe("toCvDocument", () => {
         summary: "Fictional **work**.",
         responsibilities: ["Kept a fictional service running."],
         technologies: [],
+        logo: null,
       },
     ]);
   });
@@ -201,7 +220,7 @@ describe("toCvDocument", () => {
     ]);
   });
 
-  it("groups the skills as core, AI engineering focus and other, each in catalog order", () => {
+  it("groups the skills as Software engineering and AI engineering, each in catalog order", () => {
     const document = toCvDocument(
       content({
         technologies: {
@@ -211,27 +230,53 @@ describe("toCvDocument", () => {
           },
           secondary: [technology("docker", "Docker")],
         },
+        engineeringFocus: [
+          topic("web-platforms", "Web platforms", "engineering_focus"),
+          topic("api-design", "API design", "engineering_focus"),
+        ],
+        aiEngineeringFocus: [topic("agents", "Agents", "ai_engineering_focus")],
       }),
     );
 
     expect(document.skills).toEqual([
-      { key: "core", label: "Core", technologies: ["TypeScript", "PostgreSQL"] },
-      { key: "ai-engineering-focus", label: "AI engineering focus", technologies: ["Evals"] },
-      { key: "secondary", label: "Other technologies & tools", technologies: ["Docker"] },
+      {
+        key: "software",
+        label: "Software engineering",
+        focus: ["Web platforms", "API design"],
+        stack: ["TypeScript", "PostgreSQL"],
+        other: ["Docker"],
+      },
+      { key: "ai", label: "AI engineering", focus: ["Agents"], stack: ["Evals"], other: [] },
     ]);
   });
 
-  it("leaves out a skill group without technologies", () => {
+  it("leaves out a discipline with neither focus nor technologies", () => {
     const document = toCvDocument(
       content({
         technologies: {
-          primary: { core: [technology("typescript", "TypeScript")], aiEngineeringFocus: [] },
+          primary: { core: [], aiEngineeringFocus: [] },
           secondary: [],
+        },
+        aiEngineeringFocus: [topic("agents", "Agents", "ai_engineering_focus")],
+      }),
+    );
+
+    expect(document.skills).toEqual([
+      { key: "ai", label: "AI engineering", focus: ["Agents"], stack: [], other: [] },
+    ]);
+  });
+
+  it("keeps Software engineering for its other technologies alone", () => {
+    const document = toCvDocument(
+      content({
+        technologies: {
+          primary: { core: [], aiEngineeringFocus: [] },
+          secondary: [technology("docker", "Docker")],
         },
       }),
     );
 
-    expect(document.skills.map(({ key }) => key)).toEqual(["core"]);
+    expect(document.skills.map(({ key }) => key)).toEqual(["software"]);
   });
 
   it("groups the education in sections, a course never under the certifications", () => {
@@ -266,5 +311,77 @@ describe("toCvDocument", () => {
 
     expect(document.pdf).toBeNull();
     expect(document.header.name).toBe("Robin Example");
+  });
+  describe("logos", () => {
+    const LOGO_ID = "7d2c4e6f-8a1b-4c3d-9e5f-0a1b2c3d4e5f";
+    const DARK_ID = "1e2d3c4b-5a69-4788-8a9b-0c1d2e3f4a5b";
+    const logo = { url: "/media/logo.png", altText: "A fictional logo.", width: 96, height: 48 };
+    const dark = { url: "/media/dark.png", altText: "On dark.", width: 96, height: 48 };
+    const logos = new Map([
+      [LOGO_ID, logo],
+      [DARK_ID, dark],
+    ]);
+    const withOrganizationLogos = (
+      slug: string,
+      logoId: string | null,
+      logoDarkId: string | null,
+    ) => {
+      const base = experience(slug);
+      return experience(slug, { organization: { ...base.organization, logoId, logoDarkId } });
+    };
+
+    it("gives each experience its organization's logo, the light one only", () => {
+      const document = toCvDocument(
+        content({
+          experiences: [
+            withOrganizationLogos("current", LOGO_ID, DARK_ID),
+            withOrganizationLogos("plain", null, DARK_ID),
+            withOrganizationLogos("unread", "0f0e0d0c-0b0a-4908-8706-050403020100", null),
+          ],
+          logos,
+        }),
+      );
+
+      expect(document.experiences.map(({ slug, logo }) => ({ slug, logo }))).toEqual([
+        { slug: "current", logo },
+        { slug: "plain", logo: null },
+        { slug: "unread", logo: null },
+      ]);
+    });
+
+    it("gives each education row its light logo and never a dark variant, the CV being printed", () => {
+      const document = toCvDocument(
+        content({
+          education: [
+            education("degree", { logoId: LOGO_ID, logoDarkId: DARK_ID }),
+            education("master", { logoId: DARK_ID, logoDarkId: LOGO_ID }),
+            education("plain"),
+          ],
+          logos,
+        }),
+      );
+
+      expect(
+        document.education.flatMap(({ rows }) =>
+          rows.map(({ slug, logo, logoDark }) => ({ slug, logo, logoDark })),
+        ),
+      ).toEqual([
+        { slug: "degree", logo, logoDark: null },
+        { slug: "master", logo: dark, logoDark: null },
+        { slug: "plain", logo: null, logoDark: null },
+      ]);
+    });
+
+    it("shows no logo when none were read, as with the logos switched off", () => {
+      const document = toCvDocument(
+        content({
+          experiences: [withOrganizationLogos("current", LOGO_ID, DARK_ID)],
+          education: [education("degree", { logoId: LOGO_ID })],
+        }),
+      );
+
+      expect(document.experiences[0]?.logo).toBeNull();
+      expect(document.education[0]?.rows[0]?.logo).toBeNull();
+    });
   });
 });

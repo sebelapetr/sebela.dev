@@ -8,6 +8,7 @@ from uuid import UUID
 from attrs import define as _attrs_define
 
 if TYPE_CHECKING:
+    from ..models.assistant_evidence import AssistantEvidence
     from ..models.collaboration_step import CollaborationStep
     from ..models.person_link import PersonLink
 
@@ -34,9 +35,14 @@ class Person:
             order.
         services_note (None | str): Markdown: the note before the services page's closing action, for example what is
             long-standing practice and what is a newer focus.
+        experience_summary (None | str): Plain text: one sentence on what the experience is about, shown after the years
+            of experience on the homepage.
+        assistant_evidence (AssistantEvidence | None):
         photo_id (None | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never
             generated.
+        cv_show_logos (bool): Whether the printable CV shows the organization and education logos, small and in their
+            light variant. Off by default; off keeps the CV without logos.
         created_at (datetime.datetime):
         updated_at (datetime.datetime):
     """
@@ -54,12 +60,17 @@ class Person:
     services_intro: None | str
     collaboration_steps: list[CollaborationStep]
     services_note: None | str
+    experience_summary: None | str
+    assistant_evidence: AssistantEvidence | None
     photo_id: None | UUID
     cv_pdf_id: None | UUID
+    cv_show_logos: bool
     created_at: datetime.datetime
     updated_at: datetime.datetime
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.assistant_evidence import AssistantEvidence
+
         id = str(self.id)
 
         name = self.name
@@ -102,6 +113,15 @@ class Person:
         services_note: None | str
         services_note = self.services_note
 
+        experience_summary: None | str
+        experience_summary = self.experience_summary
+
+        assistant_evidence: dict[str, Any] | None
+        if isinstance(self.assistant_evidence, AssistantEvidence):
+            assistant_evidence = self.assistant_evidence.to_dict()
+        else:
+            assistant_evidence = self.assistant_evidence
+
         photo_id: None | str
         if isinstance(self.photo_id, UUID):
             photo_id = str(self.photo_id)
@@ -113,6 +133,8 @@ class Person:
             cv_pdf_id = str(self.cv_pdf_id)
         else:
             cv_pdf_id = self.cv_pdf_id
+
+        cv_show_logos = self.cv_show_logos
 
         created_at = self.created_at.isoformat()
 
@@ -135,8 +157,11 @@ class Person:
                 "servicesIntro": services_intro,
                 "collaborationSteps": collaboration_steps,
                 "servicesNote": services_note,
+                "experienceSummary": experience_summary,
+                "assistantEvidence": assistant_evidence,
                 "photoId": photo_id,
                 "cvPdfId": cv_pdf_id,
+                "cvShowLogos": cv_show_logos,
                 "createdAt": created_at,
                 "updatedAt": updated_at,
             }
@@ -146,6 +171,7 @@ class Person:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.assistant_evidence import AssistantEvidence
         from ..models.collaboration_step import CollaborationStep
         from ..models.person_link import PersonLink
 
@@ -231,6 +257,28 @@ class Person:
 
         services_note = _parse_services_note(d.pop("servicesNote"))
 
+        def _parse_experience_summary(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        experience_summary = _parse_experience_summary(d.pop("experienceSummary"))
+
+        def _parse_assistant_evidence(data: object) -> AssistantEvidence | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                assistant_evidence_type_0 = AssistantEvidence.from_dict(data)
+
+                return assistant_evidence_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(AssistantEvidence | None, data)
+
+        assistant_evidence = _parse_assistant_evidence(d.pop("assistantEvidence"))
+
         def _parse_photo_id(data: object) -> None | UUID:
             if data is None:
                 return data
@@ -261,6 +309,8 @@ class Person:
 
         cv_pdf_id = _parse_cv_pdf_id(d.pop("cvPdfId"))
 
+        cv_show_logos = d.pop("cvShowLogos")
+
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
         updated_at = datetime.datetime.fromisoformat(d.pop("updatedAt"))
@@ -279,8 +329,11 @@ class Person:
             services_intro=services_intro,
             collaboration_steps=collaboration_steps,
             services_note=services_note,
+            experience_summary=experience_summary,
+            assistant_evidence=assistant_evidence,
             photo_id=photo_id,
             cv_pdf_id=cv_pdf_id,
+            cv_show_logos=cv_show_logos,
             created_at=created_at,
             updated_at=updated_at,
         )

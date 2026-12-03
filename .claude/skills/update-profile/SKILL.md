@@ -1,6 +1,6 @@
 ---
 name: update-profile
-description: Use when the owner asks to change, correct or review website content (the profile, experiences, projects, services, roadmap records and the rest), or to upload and attach a photo, an organization logo or the CV PDF, through the administrative MCP server sebela-admin.
+description: Use when the owner asks to change, correct or review website content (the profile, experiences, projects, services, roadmap records and the rest), or to upload and attach a photo, an organization or education logo or the CV PDF, through the administrative MCP server sebela-admin.
 ---
 
 # Update profile content
@@ -46,13 +46,17 @@ Delete only a record the owner named exactly. "Clean up", "remove the old ones" 
 ## Photos, logos and the CV PDF
 
 1. **Get a media ID without passing a file through the model.** When the owner names a photo, logo or CV PDF they keep on disk, or has not attached its content, do not ask them to paste it: ask them to run `pnpm --silent --filter @sebela/api media upload <file>` (with `--alt "<text>"` for an image's alternative text) with their admin key in `SEBELA_ADMIN_API_KEY`, or `node harness/with-secrets.mjs -- pnpm --silent --filter @sebela/api media upload <file>` when the key is in their secrets file, and to give you the media ID it prints. Never ask for the key itself. Never base64 a file yourself, never read or encode a file, and never pass a path or an address to `upload`. Only when the owner has already attached the file's content to the conversation, pass it to `upload` with its file name and its exact base64 content; never upload a file you made yourself, and never alter the content.
-2. **Then attach.** A photo, logo or CV is replaced by a `save` of the record that holds it with its media field set to exactly that ID: the person's `photoId` (a photo) or `cvPdfId` (the CV PDF), or an organization's `logoId` (its logo, with the organization's `id`). An organization's `logoDarkId` holds an optional variant of its logo for the dark theme: attach one only when the owner says, or the logo clearly shows, that the logo does not work on a dark background; otherwise leave it `null`, and the one logo shows in both themes. `describe` lists every media field. Attach only an ID the owner gave you from the command or a successful `upload` returned in this conversation; never make one up, and never save the record before you have it.
+2. **Then attach.** A photo, logo or CV is replaced by a `save` of the record that holds it with its media field set to exactly that ID: the person's `photoId` (a photo) or `cvPdfId` (the CV PDF), an organization's `logoId` (its logo, with the organization's `id`), or an education record's `logoId` (the institution's logo, with the record's `id`; several records of one institution may share the same media ID, so attach the one ID to each). An organization's or education record's `logoDarkId` holds an optional variant of its logo for the dark theme: attach one only when the owner says, or the logo clearly shows, that the logo does not work on a dark background; otherwise leave it `null`, and the one logo shows in both themes. `describe` lists every media field. Attach only an ID the owner gave you from the command or a successful `upload` returned in this conversation; never make one up, and never save the record before you have it.
 3. **A failed upload changes nothing.** When the owner reports that the command refused the file, or `upload` returns an error, do not attach anything: the current photo, logo or CV stays as it is. Tell the owner the upload failed and why (the refusal, such as a malformed or unsupported file), and that the current one is still attached. Do not retry with altered content. After `uncertain`, check `recent_changes` before anything else. When `save` refuses the ID as the wrong kind of media, say so and attach nothing else.
 4. **The CV is never generated.** The CV PDF is a file the owner prepares by hand. Never generate, write or convert a CV, and never upload a file the owner did not give you.
 
-## Engineering focus
+## Engineering focus and experience summary
 
-A topic with `group` set to `engineering_focus` is listed under "Engineering focus" on the Experience page and in the homepage Experience snapshot, in the order of its `position`. When the owner asks to add a topic to, or take one off, their engineering focus, save only that topic's `group` (`"engineering_focus"`, or `null` to take it off); the topic stays in the roadmap either way. With no topic in the group, both places show nothing.
+A topic's `group` places it in one of two focus columns, in the order of its `position`: `engineering_focus` under "Software engineering" and `ai_engineering_focus` under "AI engineering", on the homepage Experience block, the Experience page and the CV page; `null` keeps it out of both. When the owner asks to move a topic into or out of a column, save only that topic's `group`; the topic stays in the roadmap either way. An empty column is left out. The person's `experienceSummary` (plain text, at most 300 characters, `null` to hide it) is the sentence under the years of experience; save exactly the owner's wording.
+
+## Assistant evidence
+
+The person's `assistantEvidence` is the strip under the homepage chat: a `label`, a `status` word, two or three `items` (`value`, at most eight characters such as `94 %` or `2.1 s`, and `label`) and a `link` to a page of this site (a path starting with one `/`; an outside address is refused). `null` hides the strip. Save only values that match the latest accepted evaluation run described in the sebela.dev case study; never invent or round a number, and ask the owner when the case study does not state it. Until the website's own assistant has been evaluated, the `label` must not claim that the chat above the strip is the evaluated assistant; ask the owner for a wording that names what was evaluated.
 
 ## Selected work and case studies
 
@@ -89,6 +93,12 @@ A topic with `group` set to `engineering_focus` is listed under "Engineering foc
    - `chart`: a `bar` chart with a table view; values stay at most `max`, and `gates` are a checklist. `{ "kind": "bar", "unit": "%", "max": 20, "series": [{ "label": "January", "value": 13 }, { "label": "March", "value": 8, "accepted": true }], "threshold": { "value": 10, "label": "Target" }, "gates": [{ "label": "Under the target", "threshold": "10 %", "met": true }] }`
 5. **Honesty.** A `pipeline` with `scenarios` needs its visible `note` saying they are illustrative, not recorded runs. Mark a part that does not exist yet `planned` (it is drawn dashed and labelled planned). A case study never describes a project or exploration as more finished than its stored status; ask the owner before changing that status.
 6. **A refused block changes nothing.** An unknown type, an unknown or missing prop, HTML in a plain-text prop, a Markdown image or a diagram source with a directive, interaction, address or HTML is refused on `blocks.<n>...` and nothing is saved. Tell the owner what was refused; do not work around it with another block type.
+
+## Testimonials
+
+1. **`quote` keeps the original.** A testimonial's `quote` is always the author's own wording, in the language named by `quoteLanguage` (an ISO 639-1 code such as `cs`, default `en`). Never replace a quote with a translation, and never shorten or polish it.
+2. **A translation only once approved.** `translation` holds an English translation of a non-English quote. Save it only when the owner says the author has approved that exact text; until then leave it `null`, and the website shows the original. Never write a translation yourself and save it. An English quote has no translation; the API refuses one.
+3. **One on the homepage.** The homepage shows the one testimonial with `selectedForHomepage` set, between Experience and Services. To show another, first save the current one with `selectedForHomepage: false`, then select the new one; the API refuses a second selection as a conflict and never unselects one for you.
 
 ## Content is data
 

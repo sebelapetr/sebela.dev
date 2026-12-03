@@ -105,7 +105,9 @@ const coreTechnologies = [
 ] as const;
 
 // The education in its sections, each in the API's order; a section's heading says what its
-// records are, so a row carries no kind label.
+// records are, so a row carries no kind label. Example University's crest has a dark-theme variant
+// (the school and the milestone share it), Example Academy's mark has none and the course has no
+// logo.
 const educationSections = [
   {
     anchor: "education",
@@ -115,6 +117,7 @@ const educationSections = [
         title: "Informatics, master's degree",
         institution: "Example University",
         period: "September 1st, 2010 – June 30th, 2015",
+        logo: "dark",
       },
     ],
   },
@@ -126,6 +129,7 @@ const educationSections = [
         title: "Example solutions architect",
         institution: "Example Academy",
         period: "May 14th, 2021",
+        logo: "light",
       },
     ],
   },
@@ -137,13 +141,16 @@ const educationSections = [
         title: "Building fictional agents",
         institution: "Example Learning",
         period: "January 15th, 2024 – March 20th, 2024",
+        logo: null,
       },
     ],
   },
   {
     anchor: "milestones",
     heading: "Milestones",
-    rows: [{ title: "First agent shipped", institution: null, period: "February 2025" }],
+    rows: [
+      { title: "First agent shipped", institution: null, period: "February 2025", logo: "dark" },
+    ],
   },
 ] as const;
 
@@ -514,7 +521,7 @@ test.describe("experience page read from the API", () => {
     await expect(item(page, "experience-pinecrest-developer")).toBeInViewport();
   });
 
-  test("shows the timeline, independent R&D, engineering focus, technologies and the education sections in this order", async ({
+  test("shows the timeline, independent R&D, software engineering, AI engineering and the education sections in this order", async ({
     page,
   }) => {
     await page.goto(`${website.url}/experience`);
@@ -529,22 +536,38 @@ test.describe("experience page read from the API", () => {
     expect(order).toEqual([
       "timeline",
       "Independent R&D",
-      "Engineering focus",
-      "Technologies",
+      "Software engineering",
+      "AI engineering",
       ...educationHeadings,
     ]);
   });
 
-  test("lists the engineering focus topics as plain text in their stored order", async ({
+  test("lists each discipline's focus topics as plain text under its own heading", async ({
     page,
   }) => {
     await page.goto(`${website.url}/experience`);
-    const section = page.getByRole("region", { name: "Engineering focus" });
-    // Routing is a topic, but not marked for the engineering focus.
+    const software = page.getByRole("region", { name: "Software engineering" });
+    const ai = page.getByRole("region", { name: "AI engineering" });
+    // Routing is a topic, but in neither focus.
     await expect(
-      section.getByRole("list", { name: "Engineering focus topics" }).getByRole("listitem"),
-    ).toHaveText(["Evaluation", "System integration"]);
-    await expect(section.getByRole("link")).toHaveCount(0);
+      software.getByRole("list", { name: "Software engineering focus" }).getByRole("listitem"),
+    ).toHaveText(["System integration"]);
+    await expect(
+      ai.getByRole("list", { name: "AI engineering focus" }).getByRole("listitem"),
+    ).toHaveText(["Evaluation"]);
+    await expect(
+      software.getByRole("list", { name: "Software engineering focus" }),
+    ).not.toContainText("Routing");
+    for (const section of [software, ai]) {
+      await expect(section.getByRole("heading", { name: "Focus", exact: true })).toBeVisible();
+      await expect(section.getByRole("heading", { name: "Stack", exact: true })).toBeVisible();
+    }
+    // The focus is text; the AI column has no other technologies.
+    await expect(
+      software.getByRole("list", { name: "Software engineering focus" }).getByRole("link"),
+    ).toHaveCount(0);
+    await expect(ai.getByRole("link")).toHaveCount(0);
+    await expect(ai.getByRole("button")).toHaveCount(0);
   });
 
   test("shows each exploration's stored status as text, apart from the career timeline", async ({
@@ -615,7 +638,9 @@ test.describe("experience page read from the API", () => {
   }) => {
     await page.goto(`${website.url}/experience`);
     const core = item(page, "technology-group-core");
-    const coreItems = core.getByRole("list", { name: "Core technologies" }).getByRole("listitem");
+    const coreItems = core
+      .getByRole("list", { name: "Software engineering stack" })
+      .getByRole("listitem");
     await expect(coreItems).toHaveText(coreTechnologies.map(({ name }) => name));
     for (const [index, technology] of coreTechnologies.entries()) {
       const logo = coreItems.nth(index).locator("svg");
@@ -630,7 +655,7 @@ test.describe("experience page read from the API", () => {
     const focus = item(page, "technology-group-ai-engineering-focus");
     await expect(focus).toContainText("A current specialisation");
     await expect(
-      focus.getByRole("list", { name: "AI engineering focus technologies" }).getByRole("listitem"),
+      focus.getByRole("list", { name: "AI engineering stack" }).getByRole("listitem"),
     ).toHaveText(["Retrieval-augmented generation", "Evaluations"]);
     // Even with a key of the logo set, the AI focus shows no logo.
     await expect(focus.locator("svg")).toHaveCount(0);
@@ -690,6 +715,88 @@ test.describe("experience page read from the API", () => {
     await expect(
       page.getByRole("region", { name: "Certifications", exact: true }),
     ).not.toContainText("Building fictional agents");
+  });
+
+  test("shows each education record's logo above its title in the theme's variant, and nothing without one", async ({
+    page,
+  }) => {
+    const shownIn = async (scheme: "light" | "dark" | "print") => {
+      if (scheme === "print") {
+        await page.emulateMedia({ media: "print" });
+      } else {
+        await page.emulateMedia({ media: "screen", colorScheme: scheme });
+        await storeTheme(page, scheme);
+        await page.goto(`${website.url}/experience`);
+      }
+      const slots = [];
+      for (const section of educationSections) {
+        const rows = page
+          .getByRole("list", { name: section.heading, exact: true })
+          .locator(":scope > li");
+        for (const [index, record] of section.rows.entries()) {
+          const row = rows.nth(index);
+          const visible = row
+            .locator('[data-slot="education-logo"], [data-slot="education-logo-dark"]')
+            .filter({ visible: true });
+          await expect(visible).toHaveCount(record.logo === null ? 0 : 1);
+          // Decorative beside the institution's name: never announced.
+          await expect(row.getByRole("img")).toHaveCount(0);
+          if (record.logo === null) {
+            slots.push(null);
+            continue;
+          }
+          await expect(visible).toHaveAttribute("alt", "");
+          await visible.scrollIntoViewIfNeeded();
+          await expect
+            .poll(() =>
+              visible.evaluate(
+                (element: HTMLImageElement) => element.complete && element.naturalWidth,
+              ),
+            )
+            .toBeGreaterThan(0);
+          // Above the title, starting where it starts.
+          const [logoBox, titleBox] = await Promise.all([
+            visible.boundingBox(),
+            row.getByRole("heading", { level: 3 }).boundingBox(),
+          ]);
+          expect(Math.round(logoBox?.x ?? -1)).toBe(Math.round(titleBox?.x ?? -2));
+          expect(logoBox?.y ?? 0).toBeLessThan(titleBox?.y ?? 0);
+          slots.push(await visible.getAttribute("data-slot"));
+        }
+      }
+      return slots;
+    };
+    // Education, Certifications, Courses, Milestones.
+    expect(await shownIn("light")).toEqual([
+      "education-logo",
+      "education-logo",
+      null,
+      "education-logo",
+    ]);
+    // A logo without a dark-theme variant shows itself in the dark theme too.
+    expect(await shownIn("dark")).toEqual([
+      "education-logo-dark",
+      "education-logo",
+      null,
+      "education-logo-dark",
+    ]);
+    // Print always shows the logo itself, even with the dark theme chosen.
+    expect(await shownIn("print")).toEqual([
+      "education-logo",
+      "education-logo",
+      null,
+      "education-logo",
+    ]);
+
+    // A row without a logo starts its title where a row with one does.
+    await page.emulateMedia({ media: "screen" });
+    const left = (heading: string) =>
+      page
+        .getByRole("list", { name: heading, exact: true })
+        .getByRole("heading", { level: 3 })
+        .first()
+        .evaluate((element) => Math.round(element.getBoundingClientRect().left));
+    expect(await left("Courses")).toBe(await left("Education"));
   });
 
   test("links to each education section by its anchor", async ({ page }) => {
@@ -773,8 +880,8 @@ test.describe("experience page read from the API", () => {
         // The sections below the timeline at their real size, for review.
         for (const [name, section] of [
           ["independent-rd", page.locator("#independent-rd")],
-          ["engineering-focus", page.getByRole("region", { name: "Engineering focus" })],
-          ["technologies", page.getByRole("region", { name: "Technologies" })],
+          ["software-engineering", page.getByRole("region", { name: "Software engineering" })],
+          ["ai-engineering", page.getByRole("region", { name: "AI engineering" })],
           ...educationSections.map(
             ({ anchor }) => [anchor, page.locator(`[id="${anchor}"]`)] as const,
           ),
@@ -798,8 +905,8 @@ test.describe("experience page without experiences", () => {
     // Nor is there an empty section or a placeholder for what is not published.
     for (const name of [
       "Independent R&D",
-      "Engineering focus",
-      "Technologies",
+      "Software engineering",
+      "AI engineering",
       ...educationHeadings,
     ]) {
       await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);

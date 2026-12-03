@@ -267,6 +267,8 @@ const DEFINITIONS: readonly EntityDefinition[] = [
         "or photo is stored by the owner with `pnpm --silent --filter @sebela/api media upload <file>`, which prints " +
         "its media ID, and attached as `cvPdfId` or `photoId`; a failed upload leaves the current " +
         "file attached.",
+      "`cvShowLogos` (default false) prints the experience and education logos small on the CV " +
+        "page; while it is false the CV shows no logos.",
     ],
   },
   collection(
@@ -375,6 +377,14 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     },
     { create: TestimonialCreateSchema, update: TestimonialUpdateSchema },
     [slugOf("experience", "experience", true), media("authorPhotoId", "the author's photo")],
+    [
+      "`quote` always keeps the author's original wording in `quoteLanguage` (an ISO 639-1 code, " +
+        "default `en`); never replace it with a translation.",
+      "`translation` is an English translation of a non-English quote. Store it only once the " +
+        "author has approved it; an English quote has none.",
+      "At most one testimonial has `selectedForHomepage` true. To choose another, first set the " +
+        "current one's `selectedForHomepage` to false; a second selection is refused as a conflict.",
+    ],
   ),
   collection(
     "exploration",
@@ -441,6 +451,16 @@ const DEFINITIONS: readonly EntityDefinition[] = [
       delete: "/v1/education/{slug}",
     },
     { create: EducationCreateSchema, update: EducationUpdateSchema },
+    [
+      media(
+        "logoId",
+        "the institution's logo; several records of one institution may share the same media ID",
+      ),
+      media(
+        "logoDarkId",
+        "the logo's variant for the dark theme, set only when the logo does not work on a dark background (without it the logo shows in both themes)",
+      ),
+    ],
   ),
   collection(
     "current-focus",

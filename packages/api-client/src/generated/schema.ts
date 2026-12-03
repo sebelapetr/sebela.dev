@@ -76,7 +76,7 @@ export interface paths {
         put?: never;
         /**
          * Create the person
-         * @description There is at most one person; a second create is a conflict. `photoId` attaches uploaded image media and `cvPdfId` an uploaded, manually prepared PDF; the wrong kind or unknown media is refused.
+         * @description There is at most one person; a second create is a conflict. `photoId` attaches uploaded image media and `cvPdfId` an uploaded, manually prepared PDF; the wrong kind or unknown media is refused. `cvShowLogos` (default `false`) shows the organization and education logos on the CV.
          */
         post: operations["createPerson"];
         /** Delete the person */
@@ -148,7 +148,7 @@ export interface paths {
         };
         /**
          * List the topics
-         * @description Ordered by position and slug. Topics in the `engineering_focus` group form the profile's Engineering focus.
+         * @description Ordered by position and slug. Topics in the `engineering_focus` group form the profile's software engineering focus, those in `ai_engineering_focus` its AI engineering focus.
          */
         get: operations["listTopics"];
         put?: never;
@@ -350,7 +350,7 @@ export interface paths {
         put?: never;
         /**
          * Create a testimonial
-         * @description The testimonial belongs to the existing experience named by `experience`; an unknown experience is refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId` attaches uploaded image media as the author photo; a PDF or unknown media is refused.
+         * @description The testimonial belongs to the existing experience named by `experience`; an unknown experience is refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId` attaches uploaded image media as the author photo; a PDF or unknown media is refused. `quote` keeps the original wording in `quoteLanguage` (default `en`); `translation` is an approved English translation, refused for an English quote. At most one testimonial is `selectedForHomepage`; selecting a second is a conflict.
          */
         post: operations["createTestimonial"];
         delete?: never;
@@ -379,7 +379,7 @@ export interface paths {
         head?: never;
         /**
          * Update a testimonial
-         * @description Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent `experience` moves the testimonial to that existing experience; an unknown one is refused and changes nothing.
+         * @description Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent `experience` moves the testimonial to that existing experience; an unknown one is refused and changes nothing. A translation of an English quote is refused on `translation`; selecting a testimonial for the homepage while another is selected is a conflict.
          */
         patch: operations["updateTestimonial"];
         trace?: never;
@@ -561,7 +561,7 @@ export interface paths {
         put?: never;
         /**
          * Create an education record
-         * @description At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end alone a completion on that day, and the end is never before the start. The slug is unique and stable; a taken slug is a conflict.
+         * @description At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end alone a completion on that day, and the end is never before the start. The slug is unique and stable; a taken slug is a conflict. The optional `logoId` attaches uploaded image media and `logoDarkId` its variant for the dark theme; several records may share one logo, and a PDF or unknown media is refused.
          */
         post: operations["createEducation"];
         delete?: never;
@@ -587,7 +587,7 @@ export interface paths {
         head?: never;
         /**
          * Update an education record
-         * @description Changes only the fields sent; the slug cannot change. The period is checked on the resulting record: it keeps at least one date and the end is never before the start.
+         * @description Changes only the fields sent; the slug cannot change. The period is checked on the resulting record: it keeps at least one date and the end is never before the start. `null` clears `logoId` or `logoDarkId`; a PDF or unknown media is refused.
          */
         patch: operations["updateEducation"];
         trace?: never;
@@ -1683,6 +1683,13 @@ export interface components {
              */
             servicesNote?: string | null;
             /**
+             * @description Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage.
+             * @default null
+             */
+            experienceSummary?: string | null;
+            /** @default null */
+            assistantEvidence?: components["schemas"]["AssistantEvidence"] | null;
+            /**
              * @description The identifier of the person's photo, an uploaded image.
              * @default null
              */
@@ -1692,6 +1699,11 @@ export interface components {
              * @default null
              */
             cvPdfId?: string | null;
+            /**
+             * @description Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos.
+             * @default false
+             */
+            cvShowLogos?: boolean;
         };
         /** @description A link of the person, in its intended order. */
         PersonLink: {
@@ -1704,6 +1716,30 @@ export interface components {
             title: string;
             /** @description Markdown. */
             description: string;
+        };
+        /** @description Evaluation evidence of the website's assistant, shown under the hero chat. The numbers match the latest accepted evaluation run described in the site's case study. */
+        AssistantEvidence: {
+            /** @description Plain text: what the evidence is about. */
+            label: string;
+            /** @description Plain text: the word of the status tag, for example `Passing`. */
+            status: string;
+            /** @description Two or three numbers, in their intended order. */
+            items: components["schemas"]["AssistantEvidenceItem"][];
+            link: components["schemas"]["AssistantEvidenceLink"];
+        };
+        /** @description One number of the assistant evidence. */
+        AssistantEvidenceItem: {
+            /** @description The number as shown, at most eight characters, for example `42/42` or `1.2 s`. */
+            value: string;
+            /** @description What the number measures, for example `test cases passed`. */
+            label: string;
+        };
+        /** @description Where the evidence is explained, a path within the site; external addresses are rejected. */
+        AssistantEvidenceLink: {
+            /** @description The text of the link, for example `Read the case study`. */
+            label: string;
+            /** @description A path within the site, for example `/roadmap` or `/contact?topic=automation`. It starts with a single `/`; schemes, hosts, whitespace and backslashes are rejected. */
+            href: string;
         };
         PersonUpdate: {
             name?: string;
@@ -1724,10 +1760,15 @@ export interface components {
             collaborationSteps?: components["schemas"]["CollaborationStep"][];
             /** @description Markdown: the note before the services page's closing action, for example what is long-standing practice and what is a newer focus. */
             servicesNote?: string | null;
+            /** @description Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage. */
+            experienceSummary?: string | null;
+            assistantEvidence?: components["schemas"]["AssistantEvidence"] | null;
             /** @description The identifier of the person's photo, an uploaded image. */
             photoId?: string | null;
             /** @description The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated. */
             cvPdfId?: string | null;
+            /** @description Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos. */
+            cvShowLogos?: boolean;
         };
         TechnologyCreate: {
             /** @description The stable, unique address of the record, for example `northwind-freight`. */
@@ -1767,15 +1808,15 @@ export interface components {
             name: string;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position: number;
-            /** @description `engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out. */
-            group?: "engineering_focus" | null;
+            /** @description `engineering_focus` lists the topic in the software engineering focus and `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it out of both. */
+            group?: ("engineering_focus" | "ai_engineering_focus") | null;
         };
         TopicUpdate: {
             name?: string;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position?: number;
-            /** @description `engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out. */
-            group?: "engineering_focus" | null;
+            /** @description `engineering_focus` lists the topic in the software engineering focus and `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it out of both. */
+            group?: ("engineering_focus" | "ai_engineering_focus") | null;
         };
         OrganizationCreate: {
             /** @description The stable, unique address of the record, for example `northwind-freight`. */
@@ -2018,8 +2059,23 @@ export interface components {
             slug: string;
             /** @description The slug of the existing experience the testimonial belongs to. On an update it moves the testimonial to that experience. */
             experience: string;
-            /** @description What the author said, plain text without quotation marks. */
+            /** @description What the author said, in the author's own words and language, plain text without quotation marks. A translation never replaces it. */
             quote: string;
+            /**
+             * @description The ISO 639-1 code of the language the quote is written in, for example `cs`.
+             * @default en
+             */
+            quoteLanguage?: string;
+            /**
+             * @description An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`.
+             * @default null
+             */
+            translation?: string | null;
+            /**
+             * @description Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected.
+             * @default false
+             */
+            selectedForHomepage?: boolean;
             /** @description The name of the client or colleague who said it. */
             authorName: string;
             /** @description The author's role, for example `Head of Operations`; the organization comes from the experience. */
@@ -2035,8 +2091,14 @@ export interface components {
         TestimonialUpdate: {
             /** @description The slug of the existing experience the testimonial belongs to. On an update it moves the testimonial to that experience. */
             experience?: string;
-            /** @description What the author said, plain text without quotation marks. */
+            /** @description What the author said, in the author's own words and language, plain text without quotation marks. A translation never replaces it. */
             quote?: string;
+            /** @description The ISO 639-1 code of the language the quote is written in, for example `cs`. */
+            quoteLanguage?: string;
+            /** @description An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`. */
+            translation?: string | null;
+            /** @description Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected. */
+            selectedForHomepage?: boolean;
             /** @description The name of the client or colleague who said it. */
             authorName?: string;
             /** @description The author's role, for example `Head of Operations`; the organization comes from the experience. */
@@ -2639,6 +2701,16 @@ export interface components {
              * @default null
              */
             description?: string | null;
+            /**
+             * @description The identifier of the logo of the school, provider or issuer, an uploaded image. Several records may share one logo.
+             * @default null
+             */
+            logoId?: string | null;
+            /**
+             * @description The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes.
+             * @default null
+             */
+            logoDarkId?: string | null;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position: number;
         };
@@ -2657,6 +2729,10 @@ export interface components {
             endedOn?: string | null;
             /** @description Markdown; `null` when there is none. */
             description?: string | null;
+            /** @description The identifier of the logo of the school, provider or issuer, an uploaded image. Several records may share one logo. */
+            logoId?: string | null;
+            /** @description The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes. */
+            logoDarkId?: string | null;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position?: number;
         };
@@ -3357,10 +3433,15 @@ export interface components {
             collaborationSteps: components["schemas"]["CollaborationStep"][];
             /** @description Markdown: the note before the services page's closing action, for example what is long-standing practice and what is a newer focus. */
             servicesNote: string | null;
+            /** @description Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage. */
+            experienceSummary: string | null;
+            assistantEvidence: components["schemas"]["AssistantEvidence"] | null;
             /** @description The identifier of the person's photo, an uploaded image. */
             photoId: string | null;
             /** @description The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated. */
             cvPdfId: string | null;
+            /** @description Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos. */
+            cvShowLogos: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -3399,8 +3480,8 @@ export interface components {
             name: string;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position: number;
-            /** @description `engineering_focus` lists the topic in the profile's Engineering focus, in position order; `null` leaves it out. */
-            group: "engineering_focus" | null;
+            /** @description `engineering_focus` lists the topic in the software engineering focus and `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it out of both. */
+            group: ("engineering_focus" | "ai_engineering_focus") | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -3531,8 +3612,14 @@ export interface components {
             slug: string;
             /** @description The slug of the experience the testimonial belongs to; every testimonial has exactly one. */
             experience: string;
-            /** @description What the author said, plain text without quotation marks. */
+            /** @description What the author said, in the author's own words and language, plain text without quotation marks. A translation never replaces it. */
             quote: string;
+            /** @description The ISO 639-1 code of the language the quote is written in, for example `cs`. */
+            quoteLanguage: string;
+            /** @description An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`. */
+            translation: string | null;
+            /** @description Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected. */
+            selectedForHomepage: boolean;
             /** @description The name of the client or colleague who said it. */
             authorName: string;
             /** @description The author's role, for example `Head of Operations`; the organization comes from the experience. */
@@ -3692,6 +3779,10 @@ export interface components {
             endedOn: string | null;
             /** @description Markdown; `null` when there is none. */
             description: string | null;
+            /** @description The identifier of the logo of the school, provider or issuer, an uploaded image. Several records may share one logo. */
+            logoId: string | null;
+            /** @description The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes. */
+            logoDarkId: string | null;
             /** @description Ascending order in the list; ties are ordered by slug. */
             position: number;
             /** Format: date-time */
@@ -7594,6 +7685,15 @@ export interface operations {
             };
             /** @description `not_found`: the record does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `conflict`: the write contradicts existing content. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

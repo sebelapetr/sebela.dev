@@ -288,6 +288,21 @@ def test_a_compaction_payload_has_its_own_root_and_a_chain_span() -> None:
     assert named["model.main"]["parentSpanId"] == named["compaction"]["spanId"]
 
 
+def test_a_failed_compaction_exports_the_check_it_failed() -> None:
+    spans = [
+        Span(
+            name="compaction",
+            status="invalid_summary",
+            start_ms=0,
+            duration_ms=31,
+            attributes={"folded_exchanges": 1, "kept_exchanges": 2, "invalid_check": "reference"},
+        ),
+    ]
+    named = by_name(build(record(spans, operation="compact", language=None)))
+    compaction = attributes(named["compaction"])
+    assert compaction["langfuse.observation.metadata.invalid_check"] == "reference"
+
+
 # --- Filtering by construction -------------------------------------------------------------------
 
 

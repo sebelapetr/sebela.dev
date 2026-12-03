@@ -23,6 +23,8 @@ const harbourTech: EducationCreate = {
   endedOn: "2012-06-30",
   description: "A **fictional** degree used in tests.",
   position: 1,
+  logoId: null,
+  logoDarkId: null,
 };
 
 /** A fictional certification awarded on one day. */
@@ -35,6 +37,8 @@ const cloudAssociate: EducationCreate = {
   endedOn: "2021-05-14",
   description: null,
   position: 0,
+  logoId: null,
+  logoDarkId: null,
 };
 
 describe("education service", () => {

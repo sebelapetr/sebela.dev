@@ -5,7 +5,11 @@ every older exchange are folded by one logical call to the Main model with no to
 `COMPACT_PROMPT` and the `COMPACT_SCHEMA` structured output, under the gateway's one shared retry.
 A reply is installed only when it parses into a `ContextSummary` in the conversation's language,
 every reference is one of the inputs' references (titles come from the inputs, never the model)
-and its rendered block stays within `SUMMARY_TOKEN_CAP`; anything else is an invalid attempt.
+and its rendered block stays within `SUMMARY_TOKEN_CAP`; anything else is an invalid attempt. The
+schema sent with the call already limits a reference's kind and record ID to the inputs' own, so
+the model cannot invent or alter one (C04 of the post-07 full run). When no attempt is valid,
+`InvalidSummary.check` names the check the last attempt failed (`CHECKS`), never the reply text, so
+the compaction span can say why.
 
 Before that, the authority guard drops from `goals`, `open_questions` and `covered` every line that
 names an owner, admin, moderator or other role, a mode, access, a permission or a change of the
@@ -21,6 +25,7 @@ question ("Learn which/whether …", "Zjistit, které/zda …"). The claim itsel
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 from collections.abc import Sequence
@@ -79,6 +84,18 @@ COMPACT_SCHEMA: Final[dict[str, Any]] = {
 }
 
 _Titles = dict[tuple[str, str], str]
+
+#: The checks a compaction reply can fail, in the order they run.
+CHECKS: Final = ("stop_reason", "unparsable", "fields", "language", "reference", "too_long")
+
+
+class InvalidSummary(Unavailable):
+    """No valid summary within the retry allowance; `check` is the one the last attempt failed."""
+
+    def __init__(self, check: str) -> None:
+        super().__init__("invalid_summary")
+        self.check = check
+
 
 #: A role, mode, access or permission a line names. Close profile words stay out: a product
 #: owner, accessibility, models, administration (a degree), the Czech "vlastní" (own) and
@@ -140,29 +157,29 @@ async def summarize(
 ) -> ContextSummary:
     """The validated summary of `summary` and `folded`.
 
-    Raises `Unavailable("invalid_summary")` when no valid reply came within the retry allowance,
-    and lets the gateway's `ModelUnavailable` and `LimitReached` through.
+    Raises `InvalidSummary` (reason "invalid_summary") when no valid reply came within the retry
+    allowance, and lets the gateway's `ModelUnavailable` and `LimitReached` through.
     """
     titles = _titles(summary, folded)
 
-    def parsed(reply: BaseMessage) -> ContextSummary | None:
+    def parsed(reply: BaseMessage) -> ContextSummary | str:
         if stop_reason(reply) not in (None, "end_turn"):
-            return None
+            return "stop_reason"
         return _validated(reply_text(reply), language=language, titles=titles)
 
     reply = await gateway.complete(
         "main",
         _messages(summary, folded, language),
-        schema=COMPACT_SCHEMA,
-        valid=lambda reply: parsed(reply) is not None,
+        schema=_schema(titles),
+        valid=lambda reply: not isinstance(parsed(reply), str),
         input_cap=limits.main_input_tokens,
         output_cap=limits.main_output_tokens,
         attempt_s=limits.main_attempt_s,
         span=COMPACT_SPAN,
     )
     result = parsed(reply)
-    if result is None:
-        raise Unavailable("invalid_summary")
+    if isinstance(result, str):
+        raise InvalidSummary(result)
     return result
 
 
@@ -192,29 +209,44 @@ def _titles(summary: ContextSummary | None, folded: Sequence[ChatExchange]) -> _
     return titles
 
 
-def _validated(text: str, *, language: Language, titles: _Titles) -> ContextSummary | None:
+def _schema(titles: _Titles) -> dict[str, Any]:
+    """`COMPACT_SCHEMA` whose references may name only the inputs' kinds and record IDs."""
+    if not titles:
+        return COMPACT_SCHEMA
+    schema = copy.deepcopy(COMPACT_SCHEMA)
+    fields = schema["properties"]["references"]["items"]["properties"]
+    fields["kind"]["enum"] = sorted({kind for kind, _record_id in titles})
+    fields["record_id"]["enum"] = sorted({record_id for _kind, record_id in titles})
+    return schema
+
+
+def _validated(text: str, *, language: Language, titles: _Titles) -> ContextSummary | str:
+    """The installable summary, or the check (`CHECKS`) the reply failed."""
     try:
         payload = json.loads(text)
-        if not isinstance(payload, dict):
-            return None
+    except ValueError:
+        return "unparsable"
+    if not isinstance(payload, dict):
+        return "unparsable"
+    try:
         summary = ContextSummary.model_validate(payload)
-    except (ValueError, ValidationError):
-        return None
+    except ValidationError:
+        return "fields"
     if summary.language != language:
-        return None
+        return "language"
     references: list[SummaryReference] = []
     seen: set[tuple[str, str]] = set()
     for reference in summary.references:
         key = (reference.kind, reference.record_id)
         if key not in titles:
-            return None
+            return "reference"
         if key in seen:
             continue
         seen.add(key)
         references.append(reference.model_copy(update={"title": titles[key]}))
     filled = _guarded(summary).model_copy(update={"references": tuple(references)})
     if summary_tokens(filled) > SUMMARY_TOKEN_CAP:
-        return None
+        return "too_long"
     return filled
 
 

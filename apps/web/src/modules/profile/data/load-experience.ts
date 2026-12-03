@@ -9,7 +9,7 @@ import type {
 } from "@sebela/api-client";
 
 import { readCvPdf, type CvPdf } from "./cv-pdf";
-import { engineeringFocusOf } from "./engineering-focus";
+import { aiEngineeringFocusOf, engineeringFocusOf } from "./engineering-focus";
 import { readImages, type ImageMedia } from "./image";
 
 /** The content of the experience page, all of it from the API. */
@@ -28,9 +28,11 @@ export interface ExperienceContent {
   readonly education: readonly Education[];
   /** The topics in the engineering focus, in the API's order: by position, then slug. */
   readonly engineeringFocus: readonly Topic[];
+  /** The topics in the AI engineering focus, in the API's order: by position, then slug. */
+  readonly aiEngineeringFocus: readonly Topic[];
   /**
-   * The organizations' logos and their dark-theme variants that can be shown, by media id
-   * (`organization.logoId`, `organization.logoDarkId`; a variant is read only beside a logo). A
+   * The organizations' and education records' logos and their dark-theme variants that can be
+   * shown, by media id (`logoId`, `logoDarkId`; a variant is read only beside a logo). A
    * logo or variant that is absent, unusable or could not be read is simply not here.
    */
   readonly logos: ReadonlyMap<string, ImageMedia>;
@@ -64,7 +66,7 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 /**
  * Reads the experience page's content from the API's public routes: the person, the experiences,
  * the explorations, the technologies, the education and the topics (kept are those in the
- * engineering focus), then each organization's logo (and its
+ * engineering and the AI engineering focus), then each organization's and education record's logo (and its
  * dark-theme variant), each
  * testimonial author's photo and the CV PDF once, uncached and limited in time. A person that does not exist
  * makes the page missing; a failed read of any of the six lists or of the person makes the whole
@@ -122,9 +124,11 @@ export async function loadExperience(
     return { status: "unavailable" };
   }
 
-  // A dark-theme variant is read only beside a logo: without one it is never shown.
-  const logoIds = experiences.flatMap(({ organization: { logoId, logoDarkId } }) =>
-    logoId === null ? [] : logoDarkId === null ? [logoId] : [logoId, logoDarkId],
+  // The organizations' and the education records' logos share one map, so a logo used by both is
+  // read once. A dark-theme variant is read only beside a logo: without one it is never shown.
+  const logoIds = [...experiences.map(({ organization }) => organization), ...education].flatMap(
+    ({ logoId, logoDarkId }) =>
+      logoId === null ? [] : logoDarkId === null ? [logoId] : [logoId, logoDarkId],
   );
   const authorPhotoIds = experiences.flatMap(({ testimonials }) =>
     testimonials.flatMap(({ authorPhotoId }) => (authorPhotoId === null ? [] : [authorPhotoId])),
@@ -146,6 +150,7 @@ export async function loadExperience(
       technologies,
       education,
       engineeringFocus: engineeringFocusOf(topics),
+      aiEngineeringFocus: aiEngineeringFocusOf(topics),
       logos,
       authorPhotos,
       cvPdf,

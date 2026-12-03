@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type {
+  EducationCreate,
   ExplorationCreate,
   PersonCreate,
   ProjectCreate,
@@ -52,8 +53,11 @@ const person: PersonCreate = {
   servicesIntro: null,
   collaborationSteps: [],
   servicesNote: null,
+  experienceSummary: null,
+  assistantEvidence: null,
   photoId: null,
   cvPdfId: null,
+  cvShowLogos: false,
 };
 
 const project: ProjectCreate = {
@@ -102,6 +106,22 @@ const testimonial: TestimonialCreate = {
   authorRole: "Head of Operations",
   position: 0,
   authorPhotoId: null,
+  quoteLanguage: "en",
+  translation: null,
+  selectedForHomepage: false,
+};
+
+const education: EducationCreate = {
+  slug: "harbour-school",
+  kind: "school",
+  title: "Fictional studies",
+  institution: "Harbour School",
+  startedOn: "2008-09-01",
+  endedOn: "2012-06-30",
+  description: null,
+  position: 0,
+  logoId: null,
+  logoDarkId: null,
 };
 
 async function refusal(operation: Promise<unknown>): Promise<DomainError> {
@@ -160,6 +180,9 @@ describe("profile records referring to media", () => {
 
   beforeEach(async () => {
     await persistence.profile.deletePerson();
+    for (const { slug } of await persistence.profile.listEducation()) {
+      await persistence.profile.deleteEducation(slug);
+    }
     for (const { slug } of await persistence.profile.listTestimonials()) {
       await persistence.profile.deleteTestimonial(slug);
     }
@@ -329,5 +352,39 @@ describe("profile records referring to media", () => {
     await expect(
       profile.updateTestimonial("dana-on-routing", { authorPhotoId: null }),
     ).resolves.toMatchObject({ authorPhotoId: null });
+  });
+
+  it("attaches, refuses and clears an education logo and its dark variant", async () => {
+    await expect(field(profile.createEducation({ ...education, logoId: pdfId }))).resolves.toEqual({
+      code: "validation_failed",
+      paths: ["logoId"],
+    });
+    await expect(
+      field(profile.createEducation({ ...education, logoDarkId: unknown })),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["logoDarkId"] });
+    await expect(profile.listEducation()).resolves.toEqual([]);
+
+    await expect(profile.createEducation({ ...education, logoId: photoId })).resolves.toMatchObject(
+      { logoId: photoId, logoDarkId: null },
+    );
+    await expect(
+      profile.createEducation({ ...education, slug: "harbour-course", logoId: photoId }),
+    ).resolves.toMatchObject({ logoId: photoId });
+    await expect(
+      profile.updateEducation("harbour-school", { logoDarkId: photoId }),
+    ).resolves.toMatchObject({ logoId: photoId, logoDarkId: photoId });
+    await expect(
+      field(profile.updateEducation("harbour-school", { logoId: pdfId })),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["logoId"] });
+    await expect(
+      field(profile.updateEducation("missing", { logoId: photoId })),
+    ).resolves.toMatchObject({ code: "not_found" });
+    await expect(profile.getEducation("harbour-school")).resolves.toMatchObject({
+      logoId: photoId,
+      logoDarkId: photoId,
+    });
+    await expect(
+      profile.updateEducation("harbour-school", { logoId: null, logoDarkId: null }),
+    ).resolves.toMatchObject({ logoId: null, logoDarkId: null });
   });
 });
