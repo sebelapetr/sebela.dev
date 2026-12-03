@@ -393,13 +393,13 @@ test.describe("the learning statistics", () => {
 
   // One test per scheme and page, each with its own budget (docs/testing.md, Per-test budget).
   const fitPages = [
-    ["page", statistics],
-    ["diary", diary],
-    ["day", busyDay],
+    ["statistics", "page", statistics],
+    ["diary", "diary", diary],
+    ["day", "day", busyDay],
   ] as const;
   for (const scheme of schemes) {
-    for (const [label, path] of fitPages) {
-      test(`the ${label} page fits every width in ${scheme} mode, accessible and with large targets`, async ({
+    for (const [name, label, path] of fitPages) {
+      test(`the ${name} page fits every width in ${scheme} mode, accessible and with large targets`, async ({
         page,
       }) => {
         await page.emulateMedia({ colorScheme: scheme });
