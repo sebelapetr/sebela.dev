@@ -143,6 +143,8 @@ describe("the project API", () => {
         "id",
         "homepagePosition",
         "coverId",
+        "coverDarkId",
+        "homepageCard",
         "caseStudy",
         "createdAt",
         "updatedAt",
@@ -186,6 +188,74 @@ describe("the project API", () => {
     );
     expect(refused.status).toBe(400);
   });
+
+  it("stores, replaces and clears a homepage card with a badge, and reads it publicly", async () => {
+    const card = {
+      category: "Software · Logistics",
+      teaser: "A fictional planner that routes delivery vans in minutes.",
+      tags: ["Routing", "Optimisation"],
+      facts: [{ label: "Live since", value: "2022" }],
+      badge: "In production",
+      link: { label: "Visit example.com", url: "https://example.com/routing" },
+    };
+    const created = ProjectSchema.parse(await (await create(routing)).json());
+    expect(created.homepageCard).toBeNull();
+
+    const carded = await request(
+      "/v1/projects/routing-engine",
+      "PATCH",
+      json({ homepageCard: card }, auth),
+    );
+    expect(carded.status).toBe(200);
+    expect(await carded.json()).toMatchObject({ homepageCard: card });
+    expect(await (await request("/v1/projects/routing-engine")).json()).toMatchObject({
+      homepageCard: card,
+    });
+
+    const minimal = { category: "Software", teaser: "Short.", tags: ["Routing"] };
+    const replaced = await request(
+      "/v1/projects/routing-engine",
+      "PATCH",
+      json({ homepageCard: minimal }, auth),
+    );
+    expect(await replaced.json()).toMatchObject({
+      homepageCard: { ...minimal, facts: [], badge: null, link: null },
+    });
+
+    const cleared = await request(
+      "/v1/projects/routing-engine",
+      "PATCH",
+      json({ homepageCard: null }, auth),
+    );
+    expect(await cleared.json()).toMatchObject({ homepageCard: null });
+  });
+
+  it.each([
+    ["a teaser over 240 characters", { teaser: "x".repeat(241) }, "homepageCard.teaser"],
+    ["six tags", { tags: ["a", "b", "c", "d", "e", "f"] }, "homepageCard.tags"],
+    [
+      "four facts",
+      { facts: [1, 2, 3, 4].map((n) => ({ label: `Fact ${String(n)}`, value: "Value" })) },
+      "homepageCard.facts",
+    ],
+    ["a badge over 30 characters", { badge: "x".repeat(31) }, "homepageCard.badge"],
+    [
+      "a plain http link",
+      { link: { label: "Visit", url: "http://example.com" } },
+      "homepageCard.link.url",
+    ],
+  ])(
+    "refuses a homepage card with %s, naming the field and writing nothing",
+    async (_, change, path) => {
+      const card = { category: "Software", teaser: "Short.", tags: ["Routing"], ...change };
+      const response = await create({ ...routing, homepageCard: card });
+
+      expect(response.status).toBe(400);
+      const { error } = (await response.json()) as { error: { fields?: FieldError[] } };
+      expect(error.fields?.map((field) => field.path)).toContain(path);
+      expect((await request("/v1/projects/routing-engine")).status).toBe(404);
+    },
+  );
 
   it("lists projects by experience order, then by position and slug", async () => {
     for (const project of [

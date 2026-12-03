@@ -20,7 +20,7 @@ import type {
   CollaborationStepRecord,
   PersonLinkRecord,
 } from "./index.js";
-import type { ProjectLinkRecord } from "./types.js";
+import type { HomepageCardRecord, ProjectHomepageCardRecord, ProjectLinkRecord } from "./types.js";
 
 export const profileSchema = pgSchema("profile");
 
@@ -236,6 +236,7 @@ export const experienceTechnologies = profileSchema.table(
  * Projects delivered within an experience. The experience key is required and has no cascade, so
  * every project has exactly one owner and an experience is never deleted while it owns a project.
  * A missing end marks an ongoing project, and the database refuses an end before the start.
+ * Both covers are optional images; the homepage card is stored whole as validated by the contract.
  */
 export const projects = profileSchema.table(
   "projects",
@@ -257,6 +258,8 @@ export const projects = profileSchema.table(
     homepagePosition: integer("homepage_position"),
     position: integer("position").notNull(),
     coverId: uuid("cover_id").references(() => media.id),
+    coverDarkId: uuid("cover_dark_id").references(() => media.id),
+    homepageCard: jsonb("homepage_card").$type<ProjectHomepageCardRecord>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -389,6 +392,7 @@ export const explorationStatus = profileSchema.enum("exploration_status", [
  * Explorations: independent work outside the career timeline, with an honest status. They refer
  * to no experience and no project. A missing end marks an ongoing exploration, and the database
  * refuses an end before the start. A `designed` exploration is never selected for the homepage.
+ * Both covers are optional images; the badge-free homepage card is stored whole.
  */
 export const explorations = profileSchema.table(
   "explorations",
@@ -404,6 +408,9 @@ export const explorations = profileSchema.table(
     position: integer("position").notNull(),
     selectedForHomepage: boolean("selected_for_homepage").notNull().default(false),
     homepagePosition: integer("homepage_position"),
+    coverId: uuid("cover_id").references(() => media.id),
+    coverDarkId: uuid("cover_dark_id").references(() => media.id),
+    homepageCard: jsonb("homepage_card").$type<HomepageCardRecord>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

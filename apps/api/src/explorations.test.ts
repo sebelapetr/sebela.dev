@@ -107,6 +107,9 @@ describe("the exploration API", () => {
         "id",
         "selectedForHomepage",
         "homepagePosition",
+        "coverId",
+        "coverDarkId",
+        "homepageCard",
         "caseStudy",
         "createdAt",
         "updatedAt",
@@ -192,6 +195,58 @@ describe("the exploration API", () => {
       json({ status: "designed", selectedForHomepage: false }, auth),
     );
     expect(both.status).toBe(200);
+  });
+
+  it("stores, replaces and clears a homepage card, keeping the stored status", async () => {
+    const card = {
+      category: "Applied AI · Research",
+      teaser: "A fictional playground for tool-calling agents.",
+      tags: ["Agents", "Evals"],
+      facts: [{ label: "Framework", value: "LangGraph" }],
+      link: { label: "Read the notes", url: "https://example.com/agent-lab" },
+    };
+    const created = await create({ ...agentLab, homepageCard: card });
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ homepageCard: card, status: "tested" });
+    expect(await (await request("/v1/explorations/agent-lab")).json()).toMatchObject({
+      homepageCard: card,
+      status: "tested",
+    });
+
+    const cleared = await request(
+      "/v1/explorations/agent-lab",
+      "PATCH",
+      json({ homepageCard: null }, auth),
+    );
+    expect(cleared.status).toBe(200);
+    expect(await cleared.json()).toMatchObject({ homepageCard: null });
+  });
+
+  it("refuses a homepage card with a badge, so it never claims more than the stored status", async () => {
+    await create(agentLab);
+    const card = { category: "Research", teaser: "Short.", tags: ["Agents"], badge: "Live" };
+
+    const response = await request(
+      "/v1/explorations/agent-lab",
+      "PATCH",
+      json({ homepageCard: card }, auth),
+    );
+
+    expect(response.status).toBe(400);
+    const { error } = (await response.json()) as { error: { fields?: FieldError[] } };
+    expect(error.fields?.map(({ path }) => path)).toContain("homepageCard");
+    expect(await (await request("/v1/explorations/agent-lab")).json()).toMatchObject({
+      homepageCard: null,
+    });
+  });
+
+  it("refuses a homepage card with too many tags, naming the field", async () => {
+    const card = { category: "Research", teaser: "Short.", tags: ["a", "b", "c", "d", "e", "f"] };
+    const response = await create({ ...agentLab, homepageCard: card });
+
+    expect(response.status).toBe(400);
+    const { error } = (await response.json()) as { error: { fields?: FieldError[] } };
+    expect(error.fields?.map(({ path }) => path)).toContain("homepageCard.tags");
   });
 
   it("refuses a negative homepage position with the field", async () => {

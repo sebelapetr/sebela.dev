@@ -10,6 +10,7 @@ from attrs import define as _attrs_define
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.project_homepage_card import ProjectHomepageCard
     from ..models.project_link import ProjectLink
 
 
@@ -34,7 +35,11 @@ class ProjectUpdate:
             explorations. `null` puts the record after the ordered ones: projects in their list order, then explorations in
             theirs. Ignored while the record is not selected for the homepage.
         position (int | Unset): Ascending order within the owning experience; ties are ordered by slug.
-        cover_id (None | Unset | UUID): The identifier of the project's cover, an uploaded image.
+        cover_id (None | Unset | UUID): The identifier of the project's cover, an uploaded image shown on its homepage
+            card and at the top of its case study.
+        cover_dark_id (None | Unset | UUID): The identifier of the cover's dark-theme variant, an uploaded image; `null`
+            shows the cover in both themes.
+        homepage_card (None | ProjectHomepageCard | Unset):
         experience (str | Unset): The slug of the existing experience the project belongs to. On an update it moves the
             project to that experience.
         technologies (list[str] | Unset): Slugs of existing technologies, each once, in their intended order. On an
@@ -53,10 +58,14 @@ class ProjectUpdate:
     homepage_position: int | None | Unset = UNSET
     position: int | Unset = UNSET
     cover_id: None | Unset | UUID = UNSET
+    cover_dark_id: None | Unset | UUID = UNSET
+    homepage_card: None | ProjectHomepageCard | Unset = UNSET
     experience: str | Unset = UNSET
     technologies: list[str] | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.project_homepage_card import ProjectHomepageCard
+
         name = self.name
 
         summary = self.summary
@@ -104,6 +113,22 @@ class ProjectUpdate:
         else:
             cover_id = self.cover_id
 
+        cover_dark_id: None | str | Unset
+        if isinstance(self.cover_dark_id, Unset):
+            cover_dark_id = UNSET
+        elif isinstance(self.cover_dark_id, UUID):
+            cover_dark_id = str(self.cover_dark_id)
+        else:
+            cover_dark_id = self.cover_dark_id
+
+        homepage_card: dict[str, Any] | None | Unset
+        if isinstance(self.homepage_card, Unset):
+            homepage_card = UNSET
+        elif isinstance(self.homepage_card, ProjectHomepageCard):
+            homepage_card = self.homepage_card.to_dict()
+        else:
+            homepage_card = self.homepage_card
+
         experience = self.experience
 
         technologies: list[str] | Unset = UNSET
@@ -137,6 +162,10 @@ class ProjectUpdate:
             field_dict["position"] = position
         if cover_id is not UNSET:
             field_dict["coverId"] = cover_id
+        if cover_dark_id is not UNSET:
+            field_dict["coverDarkId"] = cover_dark_id
+        if homepage_card is not UNSET:
+            field_dict["homepageCard"] = homepage_card
         if experience is not UNSET:
             field_dict["experience"] = experience
         if technologies is not UNSET:
@@ -146,6 +175,7 @@ class ProjectUpdate:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.project_homepage_card import ProjectHomepageCard
         from ..models.project_link import ProjectLink
 
         d = dict(src_dict)
@@ -222,6 +252,40 @@ class ProjectUpdate:
 
         cover_id = _parse_cover_id(d.pop("coverId", UNSET))
 
+        def _parse_cover_dark_id(data: object) -> None | Unset | UUID:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                cover_dark_id_type_0 = UUID(data)
+
+                return cover_dark_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Unset | UUID, data)
+
+        cover_dark_id = _parse_cover_dark_id(d.pop("coverDarkId", UNSET))
+
+        def _parse_homepage_card(data: object) -> None | ProjectHomepageCard | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                homepage_card_type_0 = ProjectHomepageCard.from_dict(data)
+
+                return homepage_card_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | ProjectHomepageCard | Unset, data)
+
+        homepage_card = _parse_homepage_card(d.pop("homepageCard", UNSET))
+
         experience = d.pop("experience", UNSET)
 
         technologies = cast(list[str], d.pop("technologies", UNSET))
@@ -239,6 +303,8 @@ class ProjectUpdate:
             homepage_position=homepage_position,
             position=position,
             cover_id=cover_id,
+            cover_dark_id=cover_dark_id,
+            homepage_card=homepage_card,
             experience=experience,
             technologies=technologies,
         )

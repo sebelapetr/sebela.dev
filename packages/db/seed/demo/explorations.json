@@ -12,6 +12,17 @@
     "homepagePosition": 1,
     "technologies": ["python", "langgraph"],
     "topics": ["retrieval", "guardrails"],
+    "homepageCard": {
+      "category": "Applied AI · Exploration",
+      "teaser": "A fictional checker that tests whether each cited passage supports the sentence that cites it.",
+      "tags": ["Citations", "Evals"],
+      "facts": [
+        {
+          "label": "Cases",
+          "value": "Fictional set"
+        }
+      ]
+    },
     "caseStudy": {
       "role": "Sole builder",
       "blocks": [

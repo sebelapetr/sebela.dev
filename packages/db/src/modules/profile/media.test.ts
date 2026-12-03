@@ -75,6 +75,7 @@ describe("media persistence", () => {
     for (const { slug } of await profile.listTestimonials()) await profile.deleteTestimonial(slug);
     for (const { slug } of await profile.listEducation()) await profile.deleteEducation(slug);
     for (const { slug } of await profile.listProjects()) await profile.deleteProject(slug);
+    for (const { slug } of await profile.listExplorations()) await profile.deleteExploration(slug);
     for (const { slug } of await profile.listExperiences()) await profile.deleteExperience(slug);
     for (const { slug } of await profile.listOrganizations()) {
       await profile.deleteOrganization(slug);
@@ -409,6 +410,177 @@ describe("media persistence", () => {
       await expect(profile.findOrganization("northwind")).resolves.toMatchObject({
         name: organization.name,
         logoDarkId: null,
+      });
+    });
+  });
+
+  describe("attached as the covers of selected work", () => {
+    const exploration = {
+      slug: "agent-lab",
+      name: "Agent lab",
+      summary: "Fictional.",
+      status: "built" as const,
+      concepts: [],
+      startedOn: "2025-01-01",
+      endedOn: null,
+      position: 0,
+      technologies: [],
+      topics: [],
+    };
+
+    const project = async (media: { coverId?: string | null; coverDarkId?: string | null }) => {
+      await profile.createOrganization({
+        slug: "northwind",
+        name: "Northwind Example",
+        website: null,
+        description: null,
+      });
+      await profile.createExperience({
+        slug: "northwind-lead",
+        title: "Lead",
+        kind: "main_job",
+        startedOn: "2021-01-01",
+        endedOn: null,
+        summary: "Fictional.",
+        responsibilities: [],
+        inCv: true,
+        organization: "northwind",
+        technologies: [],
+      });
+      return profile.createProject({
+        slug: "routing",
+        experience: "northwind-lead",
+        name: "Routing",
+        summary: "Fictional.",
+        problem: "Fictional.",
+        workDone: "Fictional.",
+        result: "Fictional.",
+        startedOn: "2021-01-01",
+        endedOn: null,
+        links: [],
+        selectedForHomepage: true,
+        position: 0,
+        technologies: [],
+        ...media,
+      });
+    };
+
+    it("keeps a project and an exploration without covers", async () => {
+      await expect(project({})).resolves.toMatchObject({
+        ok: true,
+        project: { coverId: null, coverDarkId: null },
+      });
+      await expect(profile.createExploration(exploration)).resolves.toMatchObject({
+        ok: true,
+        exploration: { coverId: null, coverDarkId: null },
+      });
+    });
+
+    it("attaches a project's dark cover, refuses its referenced delete and clears it", async () => {
+      const cover = await created(png());
+      const dark = await created(png());
+
+      await expect(project({ coverId: cover.id, coverDarkId: dark.id })).resolves.toMatchObject({
+        ok: true,
+        project: { coverId: cover.id, coverDarkId: dark.id },
+      });
+      await expect(profile.deleteMedia(dark.id)).resolves.toEqual({
+        ok: false,
+        reason: "referenced",
+      });
+      await expect(profile.updateProject("routing", { coverDarkId: null })).resolves.toMatchObject({
+        ok: true,
+        project: { coverId: cover.id, coverDarkId: null },
+      });
+      await expect(profile.deleteMedia(dark.id)).resolves.toMatchObject({ ok: true });
+    });
+
+    it("refuses a PDF or unknown media as a project's dark cover, changing nothing", async () => {
+      const document = await created(pdf());
+      const unknown = "00000000-0000-4000-8000-000000000000";
+
+      await expect(project({ coverDarkId: document.id })).resolves.toEqual({
+        ok: false,
+        reason: "unsuitable_media",
+        field: "coverDarkId",
+      });
+      await expect(profile.listProjects()).resolves.toEqual([]);
+
+      await profile.createProject({
+        slug: "routing",
+        experience: "northwind-lead",
+        name: "Routing",
+        summary: "Fictional.",
+        problem: "Fictional.",
+        workDone: "Fictional.",
+        result: "Fictional.",
+        startedOn: "2021-01-01",
+        endedOn: null,
+        links: [],
+        selectedForHomepage: true,
+        position: 0,
+        technologies: [],
+      });
+      await expect(
+        profile.updateProject("routing", { name: "Changed", coverDarkId: unknown }),
+      ).resolves.toEqual({ ok: false, reason: "unknown_media", field: "coverDarkId" });
+      await expect(profile.findProject("routing")).resolves.toMatchObject({
+        name: "Routing",
+        coverDarkId: null,
+      });
+    });
+
+    it("attaches an exploration's cover and dark cover, refuses referenced deletes and clears them", async () => {
+      const cover = await created(png());
+      const dark = await created(png());
+
+      await expect(
+        profile.createExploration({ ...exploration, coverId: cover.id, coverDarkId: dark.id }),
+      ).resolves.toMatchObject({
+        ok: true,
+        exploration: { coverId: cover.id, coverDarkId: dark.id },
+      });
+      await expect(profile.findExploration("agent-lab")).resolves.toMatchObject({
+        coverId: cover.id,
+        coverDarkId: dark.id,
+      });
+      for (const media of [cover, dark]) {
+        await expect(profile.deleteMedia(media.id)).resolves.toEqual({
+          ok: false,
+          reason: "referenced",
+        });
+      }
+
+      await expect(
+        profile.updateExploration("agent-lab", { coverId: null, coverDarkId: null }),
+      ).resolves.toMatchObject({ ok: true, exploration: { coverId: null, coverDarkId: null } });
+      await expect(profile.deleteMedia(cover.id)).resolves.toMatchObject({ ok: true });
+      await expect(profile.deleteMedia(dark.id)).resolves.toMatchObject({ ok: true });
+    });
+
+    it("refuses a PDF or unknown media as an exploration's cover, changing nothing", async () => {
+      const document = await created(pdf());
+      const unknown = "00000000-0000-4000-8000-000000000000";
+
+      await expect(
+        profile.createExploration({ ...exploration, coverId: document.id }),
+      ).resolves.toEqual({ ok: false, reason: "unsuitable_media", field: "coverId" });
+      await expect(
+        profile.createExploration({ ...exploration, coverDarkId: unknown }),
+      ).resolves.toEqual({ ok: false, reason: "unknown_media", field: "coverDarkId" });
+      await expect(profile.listExplorations()).resolves.toEqual([]);
+
+      await profile.createExploration(exploration);
+      await expect(
+        profile.updateExploration("agent-lab", { name: "Changed", coverId: unknown }),
+      ).resolves.toEqual({ ok: false, reason: "unknown_media", field: "coverId" });
+      await expect(
+        profile.updateExploration("agent-lab", { coverDarkId: document.id }),
+      ).resolves.toEqual({ ok: false, reason: "unsuitable_media", field: "coverDarkId" });
+      await expect(profile.findExploration("agent-lab")).resolves.toMatchObject({
+        name: "Agent lab",
+        coverId: null,
+        coverDarkId: null,
       });
     });
   });

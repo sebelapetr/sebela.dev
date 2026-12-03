@@ -511,6 +511,8 @@ describe("seed service", () => {
       expect(byKey.get(planner?.coverId ?? "")).toMatchObject({ width: 60, height: 30 });
       expect(state.projects.find(({ slug }) => slug === "rate-sheet")).toMatchObject({
         coverId: null,
+        coverDarkId: null,
+        homepageCard: null,
         caseStudy: null,
         links: [],
       });
@@ -841,6 +843,95 @@ describe("seed service", () => {
       });
       expect((await snapshot()).organizations[0]).toMatchObject({ logoDarkId: null });
       expect(await filesBelow(storageFolder)).toHaveLength(5);
+    });
+
+    it("attaches covers of selected work with their dark variants and homepage cards", async () => {
+      await load(fixture());
+      const changed = fixture();
+      const [planner, rateSheet] = changed["projects.json"] as Record<string, unknown>[];
+      const [agentLab, ragNotes] = changed["explorations.json"] as Record<string, unknown>[];
+      const projectCard = {
+        category: "Fictional logistics",
+        teaser: "A fictional planner for fictional docks.",
+        tags: ["Planning", "TypeScript"],
+        facts: [{ label: "Docks", value: "Twelve" }],
+        badge: "In production",
+        link: { label: "Visit example.com", url: "https://example.com/" },
+      };
+      const explorationCard = {
+        category: "Fictional agents",
+        teaser: "A fictional lab for fictional agents.",
+        tags: ["Agents"],
+      };
+      changed["projects.json"] = [
+        {
+          ...planner,
+          coverDark: { file: "files/cover-dark.png", altText: "A fictional dock at night." },
+          homepageCard: projectCard,
+        },
+        rateSheet,
+      ];
+      changed["explorations.json"] = [
+        {
+          ...agentLab,
+          cover: { file: "files/lab.png", altText: "A fictional lab." },
+          coverDark: { file: "files/lab-dark.png", altText: "A fictional lab at night." },
+          homepageCard: explorationCard,
+        },
+        ragNotes,
+      ];
+      changed["files/cover-dark.png"] = samplePng({ width: 62, height: 30 });
+      changed["files/lab.png"] = samplePng({ width: 63, height: 30 });
+      changed["files/lab-dark.png"] = samplePng({ width: 64, height: 30 });
+
+      await expect(load(changed)).resolves.toMatchObject({
+        media: { uploaded: 3, reused: 5, removed: 0 },
+      });
+      const after = await snapshot();
+      const byWidth = (width: number) => after.media.find((media) => media.width === width);
+      expect(byWidth(62)).toMatchObject({ altText: "A fictional dock at night." });
+      expect(after.projects.find(({ slug }) => slug === "dock-planner")).toMatchObject({
+        coverId: byWidth(60)?.id,
+        coverDarkId: byWidth(62)?.id,
+        homepageCard: projectCard,
+      });
+      expect(after.explorations.find(({ slug }) => slug === "agent-lab")).toMatchObject({
+        coverId: byWidth(63)?.id,
+        coverDarkId: byWidth(64)?.id,
+        homepageCard: { ...explorationCard, facts: [], link: null },
+      });
+
+      changed["projects.json"] = [{ ...planner, coverDark: null }, rateSheet];
+      changed["explorations.json"] = [agentLab, ragNotes];
+      await expect(load(changed)).resolves.toMatchObject({
+        media: { uploaded: 0, reused: 5, removed: 3 },
+      });
+      const cleared = await snapshot();
+      expect(cleared.projects.find(({ slug }) => slug === "dock-planner")).toMatchObject({
+        coverDarkId: null,
+        homepageCard: null,
+      });
+      expect(cleared.explorations.find(({ slug }) => slug === "agent-lab")).toMatchObject({
+        coverId: null,
+        coverDarkId: null,
+        homepageCard: null,
+      });
+      expect(await filesBelow(storageFolder)).toHaveLength(5);
+    });
+
+    it("refuses a badge on an exploration's homepage card", async () => {
+      const files = fixture();
+      const [agentLab, ragNotes] = files["explorations.json"] as Record<string, unknown>[];
+      files["explorations.json"] = [
+        {
+          ...agentLab,
+          homepageCard: { category: "Agents", teaser: "A lab.", tags: ["Agents"], badge: "Live" },
+        },
+        ragNotes,
+      ];
+      const error = await refusal(load(files));
+      expect(error.code).toBe("validation_failed");
+      expect(error.fields?.map(({ path }) => path)).toEqual(["explorations.json[0].homepageCard"]);
     });
 
     it("attaches education logos, sharing an organization's file, and clears removed ones", async () => {

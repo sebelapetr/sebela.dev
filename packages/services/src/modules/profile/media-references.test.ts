@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type {
   EducationCreate,
+  ExplorationCreate,
   PersonCreate,
   ProjectCreate,
   TestimonialCreate,
@@ -75,6 +76,26 @@ const project: ProjectCreate = {
   position: 0,
   technologies: [],
   coverId: null,
+  coverDarkId: null,
+  homepageCard: null,
+};
+
+const exploration: ExplorationCreate = {
+  slug: "agent-lab",
+  name: "Agent lab",
+  summary: "Fictional.",
+  status: "built",
+  concepts: [],
+  startedOn: "2025-02-01",
+  endedOn: null,
+  selectedForHomepage: false,
+  homepagePosition: null,
+  position: 0,
+  technologies: [],
+  topics: [],
+  coverId: null,
+  coverDarkId: null,
+  homepageCard: null,
 };
 
 const testimonial: TestimonialCreate = {
@@ -167,6 +188,9 @@ describe("profile records referring to media", () => {
     }
     for (const { slug } of await persistence.profile.listProjects()) {
       await persistence.profile.deleteProject(slug);
+    }
+    for (const { slug } of await persistence.profile.listExplorations()) {
+      await persistence.profile.deleteExploration(slug);
     }
     await persistence.profile.updateOrganization("northwind", { logoId: null, logoDarkId: null });
   });
@@ -273,6 +297,42 @@ describe("profile records referring to media", () => {
     await expect(profile.updateProject("routing", { coverId: null })).resolves.toMatchObject({
       coverId: null,
     });
+  });
+
+  it("attaches, refuses and clears a project's dark-theme cover", async () => {
+    await expect(field(profile.createProject({ ...project, coverDarkId: pdfId }))).resolves.toEqual(
+      { code: "validation_failed", paths: ["coverDarkId"] },
+    );
+    await expect(
+      profile.createProject({ ...project, coverDarkId: photoId }),
+    ).resolves.toMatchObject({ coverDarkId: photoId });
+    await expect(
+      field(profile.updateProject("routing", { coverDarkId: unknown })),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["coverDarkId"] });
+    await expect(profile.updateProject("routing", { coverDarkId: null })).resolves.toMatchObject({
+      coverDarkId: null,
+    });
+  });
+
+  it("attaches, refuses and clears an exploration's cover and dark-theme cover", async () => {
+    await expect(
+      field(profile.createExploration({ ...exploration, coverId: pdfId })),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["coverId"] });
+    await expect(
+      field(profile.createExploration({ ...exploration, coverDarkId: unknown })),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["coverDarkId"] });
+    await expect(
+      profile.createExploration({ ...exploration, coverId: photoId, coverDarkId: photoId }),
+    ).resolves.toMatchObject({ coverId: photoId, coverDarkId: photoId });
+    await expect(
+      field(profile.updateExploration("agent-lab", { coverId: unknown })),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["coverId"] });
+    await expect(
+      field(profile.updateExploration("agent-lab", { coverDarkId: pdfId })),
+    ).resolves.toEqual({ code: "validation_failed", paths: ["coverDarkId"] });
+    await expect(
+      profile.updateExploration("agent-lab", { coverId: null, coverDarkId: null }),
+    ).resolves.toMatchObject({ coverId: null, coverDarkId: null });
   });
 
   it("attaches, refuses and clears a testimonial author photo", async () => {

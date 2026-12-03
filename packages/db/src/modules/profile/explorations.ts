@@ -4,6 +4,7 @@ import type { Database } from "../../database.js";
 import { loadExplorationCaseStudies } from "./case-studies.js";
 import { technologyColumns, topicColumns } from "./catalogs.js";
 import { breaksCheck, isStillReferenced } from "./database-errors.js";
+import { checkMediaReferences, type MediaReference } from "./media.js";
 import { type Executor, now, technologyIds, topicIds, WriteRefused } from "./relations.js";
 import {
   EXPLORATION_DESIGNED_NOT_SELECTED,
@@ -15,7 +16,9 @@ import {
 } from "./schema.js";
 import type {
   ExplorationFields,
+  ExplorationCard,
   ExplorationHomepage,
+  ExplorationMedia,
   ExplorationPersistence,
   ExplorationRecord,
   ExplorationRelations,
@@ -36,6 +39,9 @@ const explorationColumns = {
   position: explorations.position,
   selectedForHomepage: explorations.selectedForHomepage,
   homepagePosition: explorations.homepagePosition,
+  coverId: explorations.coverId,
+  coverDarkId: explorations.coverDarkId,
+  homepageCard: explorations.homepageCard,
   createdAt: explorations.createdAt,
   updatedAt: explorations.updatedAt,
 };
@@ -95,6 +101,12 @@ async function loadExploration(db: Executor, id: string): Promise<ExplorationRec
   return record;
 }
 
+/** Both covers must be images. */
+const covers = (fields: Partial<ExplorationMedia>): MediaReference[] => [
+  { field: "coverId", id: fields.coverId, kind: "image" },
+  { field: "coverDarkId", id: fields.coverDarkId, kind: "image" },
+];
+
 /** Replaces the technology links of the exploration with the given slugs in their order. */
 async function linkTechnologies(tx: Executor, explorationId: string, slugs: string[]) {
   const ids = await technologyIds(tx, slugs);
@@ -135,13 +147,16 @@ async function refusable<T>(write: () => Promise<T>): Promise<T | ExplorationWri
   }
 }
 
+type ExplorationScalars = ExplorationFields &
+  ExplorationHomepage &
+  ExplorationMedia &
+  ExplorationCard;
+
 /** Scalar changes without the relations, which are written separately. */
 function scalarChanges(
-  changes: Partial<ExplorationFields & ExplorationHomepage & ExplorationRelations>,
-): Partial<ExplorationFields & ExplorationHomepage> {
-  const fields: Partial<ExplorationFields & ExplorationHomepage & ExplorationRelations> = {
-    ...changes,
-  };
+  changes: Partial<ExplorationScalars & ExplorationRelations>,
+): Partial<ExplorationScalars> {
+  const fields: Partial<ExplorationScalars & ExplorationRelations> = { ...changes };
   delete fields.technologies;
   delete fields.topics;
   return fields;
@@ -168,6 +183,7 @@ export function createExplorationPersistence(db: Database): ExplorationPersisten
     createExploration({ technologies: technologySlugs, topics: topicSlugs, ...fields }) {
       return refusable(() =>
         db.transaction(async (tx) => {
+          await checkMediaReferences(tx, covers(fields));
           const [row] = await tx
             .insert(explorations)
             .values(fields)
@@ -189,6 +205,7 @@ export function createExplorationPersistence(db: Database): ExplorationPersisten
             .where(eq(explorations.slug, slug))
             .for("update");
           if (!current) return { ok: false, reason: "not_found" } as const;
+          await checkMediaReferences(tx, covers(changes));
 
           await tx
             .update(explorations)

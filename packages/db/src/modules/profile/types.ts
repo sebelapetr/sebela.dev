@@ -293,10 +293,49 @@ export interface HomepageOrder {
 export interface ProjectMedia {
   /** An image. */
   coverId: string | null;
+  /** An image shown instead of the cover in the dark theme. */
+  coverDarkId: string | null;
+}
+
+/** One label–value fact of a homepage card. */
+export interface HomepageCardFactRecord {
+  label: string;
+  value: string;
+}
+
+/** The external link of a homepage card; the address is absolute `https`. */
+export interface HomepageCardLinkRecord {
+  label: string;
+  url: string;
+}
+
+/**
+ * How a selected project or exploration shows in the homepage's Selected work. It is stored and
+ * replaced as a whole; the contracts validate its fields.
+ */
+export interface HomepageCardRecord {
+  category: string;
+  /** Plain text. */
+  teaser: string;
+  /** One to five plain labels, in their intended order. */
+  tags: string[];
+  /** Up to three, in their intended order. */
+  facts: HomepageCardFactRecord[];
+  link: HomepageCardLinkRecord | null;
+}
+
+/** The homepage card of a project, which alone may carry a badge. */
+export interface ProjectHomepageCardRecord extends HomepageCardRecord {
+  badge: string | null;
+}
+
+/** The homepage card of a project; `null` while it has none. */
+export interface ProjectCard {
+  homepageCard: ProjectHomepageCardRecord | null;
 }
 
 /** A project with its owning experience (by slug) and its technologies (in link order). */
-export interface ProjectRecord extends ProjectFields, HomepageOrder, ProjectMedia {
+export interface ProjectRecord extends ProjectFields, HomepageOrder, ProjectMedia, ProjectCard {
   id: string;
   slug: string;
   /** The slug of the owning experience. */
@@ -345,7 +384,7 @@ export interface ProjectPersistence {
   /** `conflict` when the slug is taken, also for a racing create; see `ProjectWriteFailure`. */
   createProject(
     fields: ProjectFields &
-      Partial<HomepageOrder & ProjectMedia> &
+      Partial<HomepageOrder & ProjectMedia & ProjectCard> &
       ProjectRelations & { slug: string },
   ): Promise<CreateProjectResult>;
   /**
@@ -355,7 +394,7 @@ export interface ProjectPersistence {
    */
   updateProject(
     slug: string,
-    changes: Partial<ProjectFields & HomepageOrder & ProjectMedia & ProjectRelations>,
+    changes: Partial<ProjectFields & HomepageOrder & ProjectMedia & ProjectCard & ProjectRelations>,
   ): Promise<UpdateProjectResult>;
   /**
    * Deletes the project and its technology links, never its experience or technologies;
@@ -510,6 +549,19 @@ export interface ExplorationHomepage extends HomepageOrder {
   selectedForHomepage: boolean;
 }
 
+/** Media attached to an exploration, by media id; `null` while none is attached. */
+export interface ExplorationMedia {
+  /** An image. */
+  coverId: string | null;
+  /** An image shown instead of the cover in the dark theme. */
+  coverDarkId: string | null;
+}
+
+/** The homepage card of an exploration; `null` while it has none. It never carries a badge. */
+export interface ExplorationCard {
+  homepageCard: HomepageCardRecord | null;
+}
+
 /** Relations of an exploration as written: slugs of existing catalog records. */
 export interface ExplorationRelations {
   /** Slugs of the technologies, each once, in their intended order. */
@@ -522,7 +574,8 @@ export interface ExplorationRelations {
  * An exploration with its technologies and topics resolved in link order. It refers to no
  * experience and no project.
  */
-export interface ExplorationRecord extends ExplorationFields, ExplorationHomepage {
+export interface ExplorationRecord
+  extends ExplorationFields, ExplorationHomepage, ExplorationMedia, ExplorationCard {
   id: string;
   slug: string;
   technologies: TechnologyRecord[];
@@ -540,8 +593,10 @@ export interface ExplorationRecord extends ExplorationFields, ExplorationHomepag
  * - `repeated_technologies` / `repeated_topics`: a slug is given more than once.
  * - `invalid_period`: the end would be before the start.
  * - `designed_selected`: the exploration would be `designed` and selected for the homepage.
+ * - `unknown_media`, `unsuitable_media`: see `MediaReferenceFailure`.
  */
 export type ExplorationWriteFailure =
+  | MediaReferenceFailure
   | { ok: false; reason: "unknown_technologies"; slugs: string[] }
   | { ok: false; reason: "repeated_technologies" }
   | { ok: false; reason: "unknown_topics"; slugs: string[] }
@@ -574,7 +629,7 @@ export interface ExplorationPersistence {
   /** `conflict` when the slug is taken, also for a racing create; see `ExplorationWriteFailure`. */
   createExploration(
     fields: ExplorationFields &
-      Partial<ExplorationHomepage> &
+      Partial<ExplorationHomepage & ExplorationMedia & ExplorationCard> &
       ExplorationRelations & { slug: string },
   ): Promise<CreateExplorationResult>;
   /**
@@ -584,7 +639,13 @@ export interface ExplorationPersistence {
    */
   updateExploration(
     slug: string,
-    changes: Partial<ExplorationFields & ExplorationHomepage & ExplorationRelations>,
+    changes: Partial<
+      ExplorationFields &
+        ExplorationHomepage &
+        ExplorationMedia &
+        ExplorationCard &
+        ExplorationRelations
+    >,
   ): Promise<UpdateExplorationResult>;
   /**
    * Deletes the exploration and its links, never the technologies or topics; `not_found` when

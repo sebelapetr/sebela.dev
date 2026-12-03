@@ -83,6 +83,8 @@ describe("the service API", () => {
     for (const [position, slug] of ["routing-engine", "fleet-dashboard"].entries()) {
       await profile.createProject({
         coverId: null,
+        coverDarkId: null,
+        homepageCard: null,
         slug,
         experience: "northwind-lead",
         name: slug,
@@ -113,6 +115,9 @@ describe("the service API", () => {
         topics: [],
         selectedForHomepage: false,
         homepagePosition: null,
+        coverId: null,
+        coverDarkId: null,
+        homepageCard: null,
       });
     }
   });

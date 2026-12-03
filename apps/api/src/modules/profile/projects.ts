@@ -61,7 +61,7 @@ export function projectRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Create a project",
       description:
-        "Stores the project in its experience together with its technology links, or nothing. The experience and the technologies are slugs of existing records; the slug is unique and stable across all experiences, a taken slug is a conflict. `coverId` attaches uploaded image media; a PDF or unknown media is refused.",
+        "Stores the project in its experience together with its technology links, or nothing. The experience and the technologies are slugs of existing records; the slug is unique and stable across all experiences, a taken slug is a conflict. `coverId` and its dark-theme variant `coverDarkId` attach uploaded image media; a PDF or unknown media is refused. `homepageCard` is stored whole and may carry a `badge`.",
       body: ProjectCreateSchema,
       response: {
         status: 201,
@@ -80,7 +80,7 @@ export function projectRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Update a project",
       description:
-        "Changes only the fields sent, together or not at all; the slug cannot change. A sent `experience` moves the project to that existing experience, which then is its only owner. A sent `technologies` list replaces every link in its order; an omitted one keeps them. The period is checked against the stored start or end.",
+        "Changes only the fields sent, together or not at all; the slug cannot change. A sent `experience` moves the project to that existing experience, which then is its only owner. A sent `technologies` list replaces every link in its order; an omitted one keeps them. The period is checked against the stored start or end. A sent `homepageCard` replaces the stored card and `null` removes it; a sent cover is checked like on create.",
       params: SlugParamsSchema,
       body: ProjectUpdateSchema,
       response: {

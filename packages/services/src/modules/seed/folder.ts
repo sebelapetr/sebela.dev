@@ -142,10 +142,10 @@ export interface Located<T, MediaField extends string = never> {
 export type WithCaseStudy<T> = T & { readonly caseStudy: CaseStudyCreate | undefined };
 
 /** A project with the case study the seed declares for it, if any. */
-export type SeedProject = WithCaseStudy<Located<ProjectCreate, "coverId">>;
+export type SeedProject = WithCaseStudy<Located<ProjectCreate, "coverId" | "coverDarkId">>;
 
 /** An exploration with the case study the seed declares for it, if any. */
-export type SeedExploration = WithCaseStudy<Located<ExplorationCreate>>;
+export type SeedExploration = WithCaseStudy<Located<ExplorationCreate, "coverId" | "coverDarkId">>;
 
 /** A file the seed attaches, ready to upload. */
 export interface SeedFile {
@@ -366,6 +366,12 @@ export async function readSeedFolder(folder: string | URL, limits: MediaLimits):
     return records;
   };
 
+  /** The cover of a selected project or exploration and its dark-theme variant. */
+  const selectedWorkCovers: readonly MediaSlot<"coverId" | "coverDarkId">[] = [
+    { key: "cover", field: "coverId", expects: "image" },
+    { key: "coverDark", field: "coverDarkId", expects: "image" },
+  ];
+
   /** Parses an array file of records told apart by their slug. */
   const parseList = <T extends { slug: string }, Field extends string = never>(
     name: string,
@@ -443,15 +449,12 @@ export async function readSeedFolder(folder: string | URL, limits: MediaLimits):
     return parsed;
   };
   const projects: SeedProject[] = withCaseStudies(
-    await parseList(
-      dataFiles.projects,
-      ProjectCreateSchema,
-      [{ key: "cover", field: "coverId", expects: "image" }],
-      ["caseStudy"],
-    ),
+    await parseList(dataFiles.projects, ProjectCreateSchema, selectedWorkCovers, ["caseStudy"]),
   );
   const explorations: SeedExploration[] = withCaseStudies(
-    await parseList(dataFiles.explorations, ExplorationCreateSchema, [], ["caseStudy"]),
+    await parseList(dataFiles.explorations, ExplorationCreateSchema, selectedWorkCovers, [
+      "caseStudy",
+    ]),
   );
   const services = located(await parseList(dataFiles.services, ServiceCreateSchema));
   const education = located(

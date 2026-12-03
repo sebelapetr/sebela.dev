@@ -13,12 +13,22 @@ import type {
 } from "@sebela/api-client";
 
 import { toContact, type Contact } from "./contact";
+import { coverFrom, type Cover } from "./cover";
 import { readCvPdf, type CvPdf } from "./cv-pdf";
 import { aiEngineeringFocusOf, engineeringFocusOf } from "./engineering-focus";
-import { readImage, type ImageMedia } from "./image";
+import { readImage, readImages, type ImageMedia, type ReadInit } from "./image";
 
 /** The person's photo, ready for an image element. */
 export type HomepagePhoto = ImageMedia;
+
+/**
+ * The covers of the records in Selected work that have one that can be shown, by slug for each
+ * kind (a project and an exploration may share a slug).
+ */
+export interface HomepageCovers {
+  readonly projects: ReadonlyMap<string, Cover>;
+  readonly explorations: ReadonlyMap<string, Cover>;
+}
 
 /** The assistant's evaluation evidence shown under the hero's chat entry, as the API answered it. */
 export type AssistantEvidence = NonNullable<Person["assistantEvidence"]>;
@@ -72,6 +82,8 @@ export interface HomepageProfile {
   readonly currentLearning: readonly RoadmapCurrentArea[];
   /** The current CV PDF; null without one or when it cannot be offered. */
   readonly cvPdf: CvPdf | null;
+  /** The covers of the records selected for the homepage. */
+  readonly covers: HomepageCovers;
   /** The one testimonial selected for the homepage; null when none is. */
   readonly selectedTestimonial: SelectedTestimonial | null;
 }
@@ -96,12 +108,14 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
  * Reads the homepage's content from the API's public routes: the person, the experiences (with
- * their projects and testimonials), the technologies, the topics (kept are those in the engineering and AI engineering focus), the current focus, the explorations, the services, the AI Roadmap's current learning and, if the
- * person has them, its photo and its CV PDF, and the photo of the author of the testimonial selected
- * for the homepage. Every request is uncached and limited in time. A photo
- * or PDF that cannot be shown or offered leaves the profile without one; a person or a list that
- * cannot be read makes the whole content unavailable, so a failed read never looks like a section
- * with nothing to show.
+ * their projects and testimonials), the technologies, the topics (kept are those in the
+ * engineering and AI engineering focus), the current focus, the explorations, the services, the AI
+ * Roadmap's current learning and, if the person has them, its photo and its CV PDF, the photo of
+ * the author of the testimonial selected for the homepage, and the covers of the records selected
+ * for the homepage (each image once; a dark variant only beside a cover). Every request is
+ * uncached and limited in time. A photo, cover or PDF that cannot be shown or offered leaves the
+ * profile without one; a person or a list that cannot be read makes the whole content unavailable,
+ * so a failed read never looks like a section with nothing to show.
  */
 export async function loadHomepage(
   client: ApiClient,
@@ -146,13 +160,15 @@ export async function loadHomepage(
       return { status: "unavailable" };
     }
 
+    const projects = experiences.data.flatMap((experience) => experience.projects);
     const selected = selectedTestimonialOf(experiences.data);
     const authorPhotoId = selected?.testimonial.authorPhotoId ?? null;
-    const [photo, cvPdf, authorPhoto] = await Promise.all([
+    const [photo, cvPdf, covers, authorPhoto] = await Promise.all([
       person.photoId === null
         ? null
         : readImage(client, person.photoId, init(), options.mediaBaseUrl),
       person.cvPdfId === null ? null : readCvPdf(client, person.cvPdfId, init()),
+      readCovers(client, projects, explorations.data, init, options.mediaBaseUrl),
       authorPhotoId === null
         ? null
         : readImage(client, authorPhotoId, init(), options.mediaBaseUrl),
@@ -169,7 +185,7 @@ export async function loadHomepage(
         experienceSummary: person.experienceSummary,
         assistantEvidence: person.assistantEvidence,
         experiences: experiences.data,
-        projects: experiences.data.flatMap((experience) => experience.projects),
+        projects,
         technologies: technologies.data,
         engineeringFocus: engineeringFocusOf(topics.data),
         aiEngineeringFocus: aiEngineeringFocusOf(topics.data),
@@ -178,12 +194,49 @@ export async function loadHomepage(
         services: services.data,
         currentLearning: currentLearning.data.areas,
         cvPdf,
+        covers,
         selectedTestimonial: selected === null ? null : { ...selected, authorPhoto },
       },
     };
   } catch {
     return { status: "unavailable" };
   }
+}
+
+interface CoverIds {
+  readonly slug: string;
+  readonly coverId: string | null;
+  readonly coverDarkId: string | null;
+}
+
+/**
+ * The covers of the records Selected work can show: the selected projects and the selected
+ * explorations that are not designed. A record without a cover has no dark variant read.
+ */
+async function readCovers(
+  client: ApiClient,
+  projects: readonly Project[],
+  explorations: readonly Exploration[],
+  init: () => ReadInit,
+  mediaBaseUrl: string,
+): Promise<HomepageCovers> {
+  const selectedProjects = projects.filter((project) => project.selectedForHomepage);
+  const selectedExplorations = explorations.filter(
+    (exploration) => exploration.selectedForHomepage && exploration.status !== "designed",
+  );
+  const ids = [...selectedProjects, ...selectedExplorations].flatMap(({ coverId, coverDarkId }) =>
+    coverId === null ? [] : coverDarkId === null ? [coverId] : [coverId, coverDarkId],
+  );
+  const images = await readImages(client, ids, init, mediaBaseUrl);
+  const bySlug = (records: readonly CoverIds[]) => {
+    const covers = new Map<string, Cover>();
+    for (const { slug, coverId, coverDarkId } of records) {
+      const cover = coverFrom(images, coverId, coverDarkId);
+      if (cover !== null) covers.set(slug, cover);
+    }
+    return covers;
+  };
+  return { projects: bySlug(selectedProjects), explorations: bySlug(selectedExplorations) };
 }
 
 /**

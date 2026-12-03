@@ -164,6 +164,35 @@ describe("project persistence", () => {
     ).rejects.toThrow();
   });
 
+  it("stores, replaces and clears the homepage card of a project, null by default", async () => {
+    const card = {
+      category: "Software · Logistics",
+      teaser: "A fictional planner that routes delivery vans in minutes.",
+      tags: ["Routing", "Optimisation"],
+      facts: [{ label: "Live since", value: "2022" }],
+      badge: "In production",
+      link: { label: "Visit example.com", url: "https://example.com/routing" },
+    };
+    await profile.createProject(routing);
+    await expect(profile.findProject(routing.slug)).resolves.toMatchObject({ homepageCard: null });
+
+    await expect(
+      profile.updateProject(routing.slug, { homepageCard: card }),
+    ).resolves.toMatchObject({ ok: true, project: { homepageCard: card } });
+    await expect(profile.findProject(routing.slug)).resolves.toMatchObject({ homepageCard: card });
+
+    const plain = { ...card, facts: [], badge: null, link: null };
+    await expect(
+      profile.updateProject(routing.slug, { homepageCard: plain }),
+    ).resolves.toMatchObject({ ok: true, project: { homepageCard: plain } });
+    await expect(
+      profile.updateProject(routing.slug, { homepageCard: null }),
+    ).resolves.toMatchObject({ ok: true, project: { homepageCard: null } });
+    await expect(
+      profile.createProject({ ...routing, slug: "carded", homepageCard: card }),
+    ).resolves.toMatchObject({ ok: true, project: { homepageCard: card } });
+  });
+
   it("stores an ongoing project without links or technologies", async () => {
     await profile.createProject(
       project("fleet", "acme-founder", 0, { endedOn: null, links: [], selectedForHomepage: false }),

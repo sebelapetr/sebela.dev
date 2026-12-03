@@ -110,7 +110,8 @@ def sync_detailed(
     `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The
     period is checked against the stored start or end, and the homepage selection against the stored
     status: a write that would leave a `designed` exploration selected is refused on
-    `selectedForHomepage`, never unselected silently.
+    `selectedForHomepage`, never unselected silently. A sent `homepageCard` replaces the stored card and
+    `null` removes it; a sent cover is checked like on create.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -154,7 +155,8 @@ def sync(
     `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The
     period is checked against the stored start or end, and the homepage selection against the stored
     status: a write that would leave a `designed` exploration selected is refused on
-    `selectedForHomepage`, never unselected silently.
+    `selectedForHomepage`, never unselected silently. A sent `homepageCard` replaces the stored card and
+    `null` removes it; a sent cover is checked like on create.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -193,7 +195,8 @@ async def asyncio_detailed(
     `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The
     period is checked against the stored start or end, and the homepage selection against the stored
     status: a write that would leave a `designed` exploration selected is refused on
-    `selectedForHomepage`, never unselected silently.
+    `selectedForHomepage`, never unselected silently. A sent `homepageCard` replaces the stored card and
+    `null` removes it; a sent cover is checked like on create.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -235,7 +238,8 @@ async def asyncio(
     `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The
     period is checked against the stored start or end, and the homepage selection against the stored
     status: a write that would leave a `designed` exploration selected is refused on
-    `selectedForHomepage`, never unselected silently.
+    `selectedForHomepage`, never unselected silently. A sent `homepageCard` replaces the stored card and
+    `null` removes it; a sent cover is checked like on create.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.

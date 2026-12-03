@@ -56,11 +56,11 @@ file in the folder is refused, so a misspelt name does not silently load nothing
 | `roadmap-glossary-terms.json`   | an array of additional glossary terms                                | `slug`                                            |
 
 Each record has exactly the fields of the API's create request for its kind (the Zod schemas in
-`@sebela/contracts`, documented in the OpenAPI document), with three differences:
+`@sebela/contracts`, documented in the OpenAPI document), with these differences:
 
 - **Media are declared as files, not identifiers.** Instead of `photoId` and `cvPdfId` (person),
-  `logoId` and `logoDarkId` (organization and education), `coverId` (project and book) and `authorPhotoId` (testimonial), a record declares
-  `photo`, `cvPdf`, `logo`, `logoDark`, `cover` or `authorPhoto` as `{ "file": "files/portrait.jpg", "altText": "…" }` or `null`. `altText` is optional. An absent key behaves exactly like `null`: the record has no such attachment, so loading it clears one that is set (see superseded media below).
+  `logoId` and `logoDarkId` (organization and education), `coverId` (project, exploration and book), `coverDarkId` (project and exploration) and `authorPhotoId` (testimonial), a record declares
+  `photo`, `cvPdf`, `logo`, `logoDark`, `cover`, `coverDark` or `authorPhoto` as `{ "file": "files/portrait.jpg", "altText": "…" }` or `null`. `altText` is optional. An absent key behaves exactly like `null`: the record has no such attachment, so loading it clears one that is set (see superseded media below).
   A media identifier in a seed record is refused.
 - **A project or an exploration may carry its case study** as `caseStudy: { "role": "…", "blocks": […] }` only,
   with the blocks of the API's case-study create request (`{ "type": "markdown", "props": { "text": "…" } }`,
@@ -70,6 +70,10 @@ Each record has exactly the fields of the API's create request for its kind (the
   `reading-assistant` case study carries one block of every other type, including a pipeline
   scenario that stops early, an architecture with paths and a bar chart with gates; the demo person's
   `assistantEvidence` repeats three of its metrics and links to it.
+- **A homepage card is plain data.** A project or an exploration may carry `homepageCard` exactly as the
+  API takes it; only a project's card has a `badge`. The demo's `reading-assistant` carries a full card
+  with a dark cover, `editorial-workbench` a short one, `citation-checker` an exploration's card without
+  a cover, and `store-replatforming` none, so the homepage shows every variant.
 - **References are slugs**, as in the API: an experience names its `organization` and
   `technologies`, a project its `experience`, a service its evidence projects and explorations, a roadmap
   module its `area`, a roadmap resource its `module`, `topics` and optional `book`, an event its `topics`, and so on. A reference may name a record of the same folder or one already in the database.
@@ -166,7 +170,7 @@ A slug is unique within its file.
   another one, `null` or omits the key), the media it referred to before are deleted after the
   load, together with their stored files, unless anything still refers to them. This also applies
   to media attached by hand to a record the seed names: a rerun clears a photo, CV PDF, logo,
-  dark logo variant (organization or education), cover (project or book) or author photo the seed does not declare and deletes that media if nothing else uses it.
+  dark logo variant (organization or education), cover (project, exploration or book), dark cover variant or author photo the seed does not declare and deletes that media if nothing else uses it.
 - **Reuse ignores the storage prefix.** A file is reused when any media record has identical
   content, even one stored under another environment or worktree prefix; such a record keeps its
   key, so its public address stays `null` in this environment.

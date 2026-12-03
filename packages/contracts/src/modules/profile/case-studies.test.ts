@@ -125,6 +125,8 @@ describe("CaseStudySchema", () => {
       position: 0,
       technologies: [],
       coverId: null,
+      coverDarkId: null,
+      homepageCard: null,
       caseStudy,
     };
     expect(ProjectSchema.parse(project)).toEqual(project);
@@ -149,6 +151,9 @@ describe("ExplorationCaseStudySchema", () => {
     position: 0,
     selectedForHomepage: false,
     homepagePosition: null,
+    coverId: null,
+    coverDarkId: null,
+    homepageCard: null,
     technologies: [],
     topics: [],
     caseStudy,

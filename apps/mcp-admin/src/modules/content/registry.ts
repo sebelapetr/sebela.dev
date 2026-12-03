@@ -191,6 +191,20 @@ const figureBlockMedia: readonly Relationship[] = [
 /** The shared order of the homepage's Selected work. */
 const homepageOrderNote =
   "`homepagePosition` orders the homepage's Selected work, shared by selected projects and explorations: ascending, records without one last; at equal positions projects come before explorations. It does not change any other listing.";
+/** Both covers of a selected project or exploration. */
+const selectedWorkCovers: readonly Relationship[] = [
+  media(
+    "coverId",
+    "the cover image, shown 16:10 on the homepage card and at the top of the case study (its alt text is the image's description)",
+  ),
+  media(
+    "coverDarkId",
+    "the cover's variant for the dark theme, set only when the cover does not work on a dark background (without it the cover shows in both themes)",
+  ),
+];
+/** What a homepage card is; the same for projects and explorations except the badge. */
+const homepageCardNote =
+  "`homepageCard` is how the record shows in the homepage's Selected work: `category`, a plain-text `teaser` (at most 240 characters), one to five `tags` (plain labels, not topics), up to three `facts` (`{ label, value }`) and an optional external `link` (`{ label, url }`, https only). It is written whole: a sent card replaces the stored one, `null` removes it. Without a card the homepage shows the first sentence of an exploration's summary or a project's problem, and an exploration's topics. Active or Archived is never written: it follows `endedOn`.";
 /** How a case study is composed of blocks; the same for projects and explorations. */
 const caseStudyBlockNotes: readonly string[] = [
   `The narrative is \`blocks\`: an ordered list of one to ${String(contentBlocksMaxCount)} blocks, each \`{ "type", "props" }\`, at most ${String(contentBlocksMaxLength)} characters as JSON. A sent list replaces every block; an omitted one keeps them. An unknown type, an unknown or missing prop, HTML in a plain-text prop, a Markdown image or a diagram source with a directive, interaction, address or HTML is refused on \`blocks.<n>...\`; nothing is loaded from outside the site, and Markdown links may point anywhere. The JSON Schema above gives every prop.`,
@@ -327,9 +341,13 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     [
       slugOf("experience", "experience", true),
       slugsOf("technologies", "technology"),
-      media("coverId", "the cover image"),
+      ...selectedWorkCovers,
     ],
-    [homepageOrderNote],
+    [
+      homepageOrderNote,
+      homepageCardNote,
+      "Only a project's card may carry a `badge` (at most 30 characters), shown under the name before the period, for example `In production`. Write a badge only when it is true of the project; without one the period stands alone.",
+    ],
   ),
   {
     entity: "case-study",
@@ -379,10 +397,12 @@ const DEFINITIONS: readonly EntityDefinition[] = [
       delete: "/v1/explorations/{slug}",
     },
     { create: ExplorationCreateSchema, update: ExplorationUpdateSchema },
-    [slugsOf("technologies", "technology"), slugsOf("topics", "topic")],
+    [slugsOf("technologies", "technology"), slugsOf("topics", "topic"), ...selectedWorkCovers],
     [
       "`selectedForHomepage` puts a `built` or `tested` exploration in the homepage's Selected work beside the selected projects, with its status tag. A `designed` exploration is never selected: a write that would leave one selected is refused on `selectedForHomepage`; unselect it in the same write that sets `designed`.",
       homepageOrderNote,
+      homepageCardNote,
+      "An exploration's card has no badge, and a card with one is refused on `homepageCard`: the card always shows the stored status (`built` or `tested`) instead, so it never claims more than the record does.",
     ],
   ),
   {

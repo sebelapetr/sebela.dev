@@ -29,6 +29,8 @@ const routing: ProjectCreate = {
   position: 1,
   technologies: ["typescript", "postgres"],
   coverId: null,
+  coverDarkId: null,
+  homepageCard: null,
 };
 
 const fleet: ProjectCreate = {
@@ -41,6 +43,8 @@ const fleet: ProjectCreate = {
   position: 2,
   technologies: [],
   coverId: null,
+  coverDarkId: null,
+  homepageCard: null,
 };
 
 describe("project service", () => {

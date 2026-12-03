@@ -60,6 +60,8 @@ export type {
   CaseStudyResult,
 } from "./data/load-case-study";
 
+export type { Cover } from "./data/cover";
+
 export type { CvPdf } from "./data/cv-pdf";
 
 export type { CvContent, CvResult } from "./data/load-cv";
@@ -72,6 +74,7 @@ export type { ImageMedia } from "./data/image";
 
 export type {
   AssistantEvidence,
+  HomepageCovers,
   HomepagePhoto,
   HomepageProfile,
   HomepageResult,

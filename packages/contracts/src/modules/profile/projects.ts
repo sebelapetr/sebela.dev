@@ -12,6 +12,7 @@ import {
   text,
   timestamps,
 } from "./fields.js";
+import { ProjectHomepageCardSchema } from "./homepage-cards.js";
 
 /** A labelled outside link of a project, such as its product page or repository. */
 export const ProjectLinkSchema = z
@@ -43,7 +44,15 @@ const scalarFields = {
   position: PositionSchema.meta({
     description: "Ascending order within the owning experience; ties are ordered by slug.",
   }),
-  coverId: mediaReference("The identifier of the project's cover, an uploaded image."),
+  coverId: mediaReference(
+    "The identifier of the project's cover, an uploaded image shown on its homepage card and " +
+      "at the top of its case study.",
+  ),
+  coverDarkId: mediaReference(
+    "The identifier of the cover's dark-theme variant, an uploaded image; `null` shows the cover " +
+      "in both themes.",
+  ),
+  homepageCard: ProjectHomepageCardSchema.nullable(),
 };
 
 const ExperienceSlugSchema = SlugSchema.meta({
@@ -99,7 +108,8 @@ export const ProjectListSchema = z.array(ProjectSchema).meta({
 /**
  * Body of creating a project in an existing experience together with its technology links. An
  * omitted end means an ongoing project; omitted links and technologies are empty, an omitted
- * homepage selection is `false` and an omitted homepage position and cover are `null`.
+ * homepage selection is `false` and an omitted homepage position, covers and homepage card are
+ * `null`.
  */
 export const ProjectCreateSchema = z
   .strictObject({
@@ -111,6 +121,8 @@ export const ProjectCreateSchema = z
     selectedForHomepage: scalarFields.selectedForHomepage.default(false),
     homepagePosition: scalarFields.homepagePosition.default(null),
     coverId: scalarFields.coverId.default(null),
+    coverDarkId: scalarFields.coverDarkId.default(null),
+    homepageCard: scalarFields.homepageCard.default(null),
     technologies: relationFields.technologies.default([]),
   })
   .superRefine(endFollowsStart)

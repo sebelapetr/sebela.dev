@@ -520,9 +520,14 @@ export function createSeedService(
           (value) => profile.createProject(value),
           (slug, changes, existing) => {
             supersede(existing.coverId, changes.coverId);
+            supersede(existing.coverDarkId, changes.coverDarkId);
             return profile.updateProject(slug, changes);
           },
-          ({ value, files }) => ({ ...value, coverId: mediaId(files.coverId) }),
+          ({ value, files }) => ({
+            ...value,
+            coverId: mediaId(files.coverId),
+            coverDarkId: mediaId(files.coverDarkId),
+          }),
         );
         await upsertCaseStudies("caseStudies", data.projects, {
           get: (slug) => profile.getCaseStudy(slug),
@@ -534,7 +539,16 @@ export function createSeedService(
           data.explorations,
           (slug) => profile.getExploration(slug),
           (value) => profile.createExploration(value),
-          (slug, changes) => profile.updateExploration(slug, changes),
+          (slug, changes, existing) => {
+            supersede(existing.coverId, changes.coverId);
+            supersede(existing.coverDarkId, changes.coverDarkId);
+            return profile.updateExploration(slug, changes);
+          },
+          ({ value, files }) => ({
+            ...value,
+            coverId: mediaId(files.coverId),
+            coverDarkId: mediaId(files.coverDarkId),
+          }),
         );
         await upsertCaseStudies("explorationCaseStudies", data.explorations, {
           get: (slug) => profile.getExplorationCaseStudy(slug),

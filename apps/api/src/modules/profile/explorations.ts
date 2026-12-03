@@ -61,7 +61,7 @@ export function explorationRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Create an exploration",
       description:
-        "Stores the exploration and its technology and topic links together or not at all. The technologies and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict. A `built` or `tested` exploration may be selected for the homepage's Selected work at a `homepagePosition` shared with the projects; a selected `designed` one is refused on `selectedForHomepage`.",
+        "Stores the exploration and its technology and topic links together or not at all. The technologies and topics are slugs of existing records; the slug is unique and stable, a taken slug is a conflict. A `built` or `tested` exploration may be selected for the homepage's Selected work at a `homepagePosition` shared with the projects; a selected `designed` one is refused on `selectedForHomepage`. `coverId` and `coverDarkId` attach uploaded image media; a PDF or unknown media is refused. `homepageCard` has no badge: the stored status is shown instead.",
       body: ExplorationCreateSchema,
       response: {
         status: 201,
@@ -80,7 +80,7 @@ export function explorationRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Update an exploration",
       description:
-        "Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`, `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The period is checked against the stored start or end, and the homepage selection against the stored status: a write that would leave a `designed` exploration selected is refused on `selectedForHomepage`, never unselected silently.",
+        "Changes only the fields sent, together or not at all; the slug cannot change. A sent `concepts`, `technologies` or `topics` list replaces the whole list in its order; an omitted one keeps it. The period is checked against the stored start or end, and the homepage selection against the stored status: a write that would leave a `designed` exploration selected is refused on `selectedForHomepage`, never unselected silently. A sent `homepageCard` replaces the stored card and `null` removes it; a sent cover is checked like on create.",
       params: SlugParamsSchema,
       body: ExplorationUpdateSchema,
       response: {

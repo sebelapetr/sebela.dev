@@ -402,6 +402,8 @@ export function fakeApi(): FakeApi {
     "homepagePosition",
     "position",
     "coverId",
+    "coverDarkId",
+    "homepageCard",
     "experience",
     "technologies",
   ];

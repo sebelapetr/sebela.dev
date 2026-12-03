@@ -40,7 +40,7 @@ export async function readImage(
 
 /**
  * Reads each distinct media id once and keeps the images that can be shown, by id; the rest are
- * left out.
+ * left out. Never throws.
  */
 export async function readImages(
   client: ApiClient,

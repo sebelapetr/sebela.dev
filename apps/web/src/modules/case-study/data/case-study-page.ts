@@ -1,7 +1,7 @@
 // A case study's page as its template and its metadata show it: the work's name, period and (for
 // an exploration) stored status, the person's role, the summary as the lead, the blocks it is
 // composed of, the technologies, a project's outside links and the way back to the work's place
-// on the experience page.
+// on the experience page, and the work's cover.
 import {
   anchorHref,
   caseStudyHref,
@@ -9,7 +9,7 @@ import {
   formatPeriod,
   type ExplorationStatusText,
 } from "../../_shared";
-import type { CaseStudyBlock, CaseStudyContent } from "../../profile";
+import type { CaseStudyBlock, CaseStudyContent, Cover } from "../../profile";
 
 /** A case study's page as its template shows it. */
 export interface CaseStudyPage {
@@ -31,6 +31,8 @@ export interface CaseStudyPage {
   readonly links: readonly { readonly label: string; readonly url: string }[];
   /** The work's own place on the experience page. */
   readonly backHref: string;
+  /** The work's cover, shown under the header; null without one. */
+  readonly cover: Cover | null;
 }
 
 /** What the page's metadata rests on; the seo module's `CaseStudyPageFacts`. */
@@ -65,6 +67,7 @@ export function toCaseStudyPage(content: CaseStudyContent): CaseStudyPage {
             .map(({ label, url }) => ({ label, url }))
         : [],
     backHref: anchorHref({ kind: record.kind, slug: record.slug }),
+    cover: content.cover,
   };
 }
 

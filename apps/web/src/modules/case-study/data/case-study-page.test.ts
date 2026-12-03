@@ -40,6 +40,8 @@ function project(overrides: Partial<Project> = {}): Project {
     homepagePosition: null,
     position: 0,
     coverId: null,
+    coverDarkId: null,
+    homepageCard: null,
     technologies: [
       {
         id: "7f1e2d3c-4b5a-4968-8776-5a4b3c2d1e0f",
@@ -72,6 +74,9 @@ function exploration(overrides: Partial<Exploration> = {}): Exploration {
     endedOn: null,
     selectedForHomepage: false,
     homepagePosition: null,
+    coverId: null,
+    coverDarkId: null,
+    homepageCard: null,
     position: 0,
     technologies: [],
     caseStudy: null,
@@ -82,11 +87,12 @@ function exploration(overrides: Partial<Exploration> = {}): Exploration {
   };
 }
 
-function projectContent(): CaseStudyContent {
+function projectContent(cover: CaseStudyContent["cover"] = null): CaseStudyContent {
   return {
     name: "Robin Example",
     headline: "Fictional engineer for tests",
     record: { kind: "project", ...project() },
+    cover,
     caseStudy: { role: "Lead engineer", blocks: BLOCKS },
   };
 }
@@ -96,6 +102,7 @@ function explorationContent(overrides: Partial<Exploration> = {}): CaseStudyCont
     name: "Robin Example",
     headline: "Fictional engineer for tests",
     record: { kind: "exploration", ...exploration(overrides) },
+    cover: null,
     caseStudy: {
       role: "Sole builder",
       blocks: [{ type: "markdown", props: { text: "A fictional exploration story." } }],
@@ -116,7 +123,23 @@ describe("toCaseStudyPage", () => {
       technologies: [{ slug: "typescript", name: "TypeScript" }],
       links: [{ label: "Repository", url: "https://example.test/route-planner" }],
       backHref: "/experience#project-fictional-route-planner",
+      cover: null,
     });
+  });
+
+  it("shows the work's cover with its dark variant, and none without a cover", () => {
+    const image = {
+      url: "/media/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+      altText: "The fictional route planner's map",
+      width: 1600,
+      height: 1000,
+    };
+    const imageDark = { ...image, url: "/media/8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e" };
+    expect(toCaseStudyPage(projectContent({ image, imageDark })).cover).toEqual({
+      image,
+      imageDark,
+    });
+    expect(toCaseStudyPage(explorationContent()).cover).toBeNull();
   });
 
   it("shows an exploration's stored status and leads back to it on the experience page", () => {

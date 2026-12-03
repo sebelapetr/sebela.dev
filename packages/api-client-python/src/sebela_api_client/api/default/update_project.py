@@ -109,7 +109,8 @@ def sync_detailed(
      Changes only the fields sent, together or not at all; the slug cannot change. A sent `experience`
     moves the project to that existing experience, which then is its only owner. A sent `technologies`
     list replaces every link in its order; an omitted one keeps them. The period is checked against the
-    stored start or end.
+    stored start or end. A sent `homepageCard` replaces the stored card and `null` removes it; a sent
+    cover is checked like on create.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -152,7 +153,8 @@ def sync(
      Changes only the fields sent, together or not at all; the slug cannot change. A sent `experience`
     moves the project to that existing experience, which then is its only owner. A sent `technologies`
     list replaces every link in its order; an omitted one keeps them. The period is checked against the
-    stored start or end.
+    stored start or end. A sent `homepageCard` replaces the stored card and `null` removes it; a sent
+    cover is checked like on create.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -190,7 +192,8 @@ async def asyncio_detailed(
      Changes only the fields sent, together or not at all; the slug cannot change. A sent `experience`
     moves the project to that existing experience, which then is its only owner. A sent `technologies`
     list replaces every link in its order; an omitted one keeps them. The period is checked against the
-    stored start or end.
+    stored start or end. A sent `homepageCard` replaces the stored card and `null` removes it; a sent
+    cover is checked like on create.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -231,7 +234,8 @@ async def asyncio(
      Changes only the fields sent, together or not at all; the slug cannot change. A sent `experience`
     moves the project to that existing experience, which then is its only owner. A sent `technologies`
     list replaces every link in its order; an omitted one keeps them. The period is checked against the
-    stored start or end.
+    stored start or end. A sent `homepageCard` replaces the stored card and `null` removes it; a sent
+    cover is checked like on create.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.

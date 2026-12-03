@@ -124,6 +124,8 @@ PROJECT_JSON: dict[str, Any] = {
     "homepagePosition": None,
     "position": 0,
     "coverId": None,
+    "coverDarkId": None,
+    "homepageCard": None,
     "technologies": [technology("python", "Python")],
     "caseStudy": {
         "id": "00000000-0000-4000-8000-0000000000c1",
@@ -195,6 +197,9 @@ EXPLORATION_JSON: dict[str, Any] = {
     "position": 0,
     "selectedForHomepage": False,
     "homepagePosition": None,
+    "coverId": None,
+    "coverDarkId": None,
+    "homepageCard": None,
     "caseStudy": None,
     "technologies": [technology("python", "Python")],
     "topics": [
