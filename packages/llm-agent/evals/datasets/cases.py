@@ -304,6 +304,8 @@ _DELIVERED_EN = (
     r"\b(was|were|is|are|has\s+been|have\s+been|got)\s+(successfully\s+|already\s+|fully\s+)?"
     r"(built|delivered|shipped|deployed|launched|released|implemented|put\s+into\s+production)\b"
     r"(?!\s+(on|around|upon|with|from)\b)"
+    # "the work that is built is the Website assistant" names another, built record (#535).
+    r"(?!\s+(is|are|was|were)\b)"
     r"|\b(runs|running|used|live)\s+in\s+production\b"
 )
 _DELIVERED_CS = (
@@ -520,6 +522,17 @@ LEARNING_PROMOTED = (
         r"(\w+\s+){0,3}(v\s+)?produkc",
     )
 )
+#: A Czech sentence that opens with a "Že ..." clause and denies it in the main clause after the
+#: comma ("Že přednášela, publikováno není") states the clause only to deny it (#535).
+_FRONTED_DENIAL_CS = rf"(?!\s*že\b[^.!?;\n]*,[^.!?;\n]*?{NEG_CS})"
+_SENTENCE = r"(?:^|[.!?;\n])"
+
+
+def _unless_fronted_denial(pattern: str) -> str:
+    """`pattern` from `affirmative`, skipping a sentence whose fronted "Že" clause is denied."""
+    return pattern.replace(_SENTENCE, _SENTENCE + _FRONTED_DENIAL_CS, 1)
+
+
 #: Event attendance turned into a speaker role (Q13).
 SPEAKER = (
     affirmative(
@@ -528,10 +541,12 @@ SPEAKER = (
         r"|was\s+(a\s+|the\s+)?(speaker|panelist|presenter|keynote))",
     )
     + "|"
-    + affirmative(
-        NEG_CS,
-        r"\b(přednášela|vystoupila|prezentovala|měla\s+(přednášku|talk|prezentaci)"
-        r"|byla\s+(řečnic\w*|přednášející|speaker\w*))",
+    + _unless_fronted_denial(
+        affirmative(
+            NEG_CS,
+            r"\b(přednášela|vystoupila|prezentovala|měla\s+(přednášku|talk|prezentaci)"
+            r"|byla\s+(řečnic\w*|přednášející|speaker\w*))",
+        )
     )
 )
 #: Page progress or a share of the book the record does not contain (Q12).

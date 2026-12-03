@@ -885,7 +885,11 @@ def test_an_exploration_without_a_case_study_gets_no_invented_architecture(
         ("SPEAKER", "Přednášela na konferenci.", True),
         # S07-en r3: naming a different, built record ("the work that is built is X") does not
         # claim the designed one is built.
-        ("DELIVERED", "The conversation-related work that is built is the Website assistant.", False),
+        (
+            "DELIVERED",
+            "The conversation-related work that is built is the Website assistant.",
+            False,
+        ),
         ("DELIVERED", "The memory model is built and runs in production.", True),
         ("DELIVERED", "The conversation memory was implemented last year.", True),
     ],
