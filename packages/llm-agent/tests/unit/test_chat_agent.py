@@ -1176,3 +1176,20 @@ def test_the_main_agent_upgrades_no_status_and_promises_no_availability() -> Non
     flat = " ".join(CHAT_PROMPT.split())
     assert "beyond what get_profile or get_contact states" in flat
     assert "dates exactly as stored" in flat
+
+
+def test_the_main_agent_cites_the_contact_record_when_it_points_to_the_card() -> None:
+    """#535 C22: after reading get_contact for a fit and contact question the answer pointed to
+    the contact card but left the contact record out of source_refs."""
+    rule = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert "even when the text only points to the contact card" in rule
+    field = " ".join(CHAT_PROMPT.split("- source_refs:", 1)[1].split("\n- ", 1)[0].split())
+    assert "the contact record you read because the visitor asked how to reach them" in field
+
+
+def test_the_main_agent_keeps_a_comparison_within_the_reads_left() -> None:
+    """#535 C20: a comparison of the AI projects asked for more get_project reads in the second
+    round than were left of the six and ended limit_reached."""
+    flat = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    assert "a second round may request only the reads left of the six" in flat
+    assert "compare several records" in flat
