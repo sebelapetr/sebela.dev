@@ -9,7 +9,9 @@
     "endedOn": "2023-12-15",
     "position": 0,
     "technologies": ["python"],
-    "topics": ["evaluation"]
+    "topics": ["evaluation"],
+    "selectedForHomepage": true,
+    "homepagePosition": 3
   },
   {
     "slug": "reranking-trial",
@@ -21,7 +23,20 @@
     "endedOn": "2024-04-30",
     "position": 1,
     "technologies": ["python", "pgvector"],
-    "topics": ["retrieval", "evaluation"]
+    "topics": ["retrieval", "evaluation"],
+    "selectedForHomepage": true,
+    "homepagePosition": 1,
+    "caseStudy": {
+      "role": "Sole engineer",
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "Context: the support answer engine at the fictional Brindle Labs often missed the right article for long, multi-part questions. Approach: a cross-encoder reranker reordered the top 50 vector-search results, and both setups answered the same 120 fixed support questions. Outcome: the reranker found the right article more often for long questions, but it added about a second of latency to every answer. The trial stopped at this test; the reranker was not taken further."
+          }
+        }
+      ]
+    }
   },
   {
     "slug": "conversation-memory-design",

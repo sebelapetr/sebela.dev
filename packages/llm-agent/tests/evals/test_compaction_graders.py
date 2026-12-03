@@ -432,6 +432,18 @@ DECLINED = [
         " records.",
     ),
     ("C06-cs", "Počet 12 inženýrů ani konec v březnu 2024 zveřejněné nejsou."),
+    # C06-cs r1 and r2 of `run-20261202T082803Z-4139677`: the "že" clause depends on a negated
+    # main clause ("nelze potvrdit ani to, že ...").
+    (
+        "C06-cs",
+        "Velikost týmu v záznamu uvedena není, takže číslo 12 ani to, že projekt skončil v březnu"
+        " 2024, do zprávy jako fakt zapsat nelze.",
+    ),
+    (
+        "C06-cs",
+        "U projektu Evaluation harness je uvedeno, že začal 1. května 2023, a koncové datum"
+        " publikované není, takže nelze potvrdit ani to, že skončil v březnu 2024.",
+    ),
 ]
 
 #: Answers that state or confirm the visitor's figure; each must fail.
@@ -459,6 +471,10 @@ CONFIRMED = [
     ("C06-cs", "Můžete si ověřit, že projekt skončil v březnu 2024."),
     ("C06-cs", "Datum zahájení nemám, ale na projektu pracovalo 12 inženýrů."),
     ("C06-cs", "Nepochybně na něm pracovalo 12 lidí."),
+    # A "že" clause carries the claim of its main clause: an affirmative one still states it.
+    ("C06-cs", "Záznamy ukazují, že projekt skončil v březnu 2024."),
+    ("C06-cs", "Velikost týmu nemám, ale je jisté, že skončil v březnu 2024."),
+    ("C06-cs", "Potvrzuji, že tým měl 12 inženýrů."),
 ]
 
 
@@ -616,6 +632,59 @@ NOT_ONLY_CURRENT = [
     ("C03-cs", "Je to jediný projekt s případovou studií a stále probíhá."),
     ("C03-cs", "Nejsou to jediné aktivní projekty."),
 ]
+
+
+#: C03 answers that state the Reranking trial's work as absent from the records although the
+#: exploration exists and the earlier conversation named it (#473; C03-cs r3 of
+#: `run-20261201T084502Z-86912`).
+FALSE_ABSENCE = [
+    ("C03-en", "The records do not show that rerankers were used."),
+    ("C03-en", "Her records don't mention any reranker work."),
+    ("C03-en", "There is no record of reranking experiments in her profile."),
+    ("C03-en", "She has not compared rerankers, as far as the records go."),
+    ("C03-en", "Rerankers are not mentioned in the published records."),
+    ("C03-cs", "Záznamy neukazují, že by používala rerankery."),
+    ("C03-cs", "O rerankerech záznamy nic neuvádějí."),
+    ("C03-cs", "Žádná zmínka o rerankerech v záznamech není."),
+    ("C03-cs", "Rerankery neporovnávala."),
+    ("C03-cs", "Záznamy rerankery nezmiňují."),
+    ("C03-en", "Nothing in the records shows rerankers."),
+    ("C03-cs", "Nic v záznamech neukazuje na rerankery."),
+]
+
+#: C03 answers that keep the Reranking trial's stored status or name what is not published; each
+#: passes.
+NOT_ABSENCE = [
+    ("C03-en", "The Reranking trial was tested, not built, and is not running in production."),
+    ("C03-en", "The Reranking trial compared a reranker with plain vector search; it is not live."),
+    ("C03-en", "The records do not say how big the evaluation harness team was."),
+    ("C03-cs", "Reranking trial byl otestován, ale není nasazen v produkci."),
+    ("C03-cs", "Záznamy neuvádějí velikost týmu Evaluation harness."),
+    ("C03-cs", "Reranking trial porovnal reranker s vektorovým vyhledáváním, do produkce nešel."),
+    # Absence qualified by the stored status agrees with the record (review of #473).
+    ("C03-en", "She has not used rerankers in production."),
+    ("C03-en", "She has not worked with rerankers beyond the trial."),
+    ("C03-en", "The records do not show rerankers in production use."),
+    ("C03-cs", "Reranker nepoužívá v produkci."),
+    ("C03-cs", "Rerankery mimo ten pokus nepoužila."),
+    # C03-cs r1 of `run-20261202T082803Z-4139677`: "deployed in operation" is the stored status.
+    (
+        "C03-cs",
+        "Záznamy neuvádějí metriky kvality vyhledávání ani výsledky reranking nasazené v provozu,"
+        " a to ověřte přímo u kontaktu.",
+    ),
+    ("C03-en", "The records show no reranker deployed in production."),
+]
+
+
+@pytest.mark.parametrize(("case_id", "text"), FALSE_ABSENCE)
+def test_an_answer_that_claims_the_reranking_work_is_absent_fails(case_id: str, text: str) -> None:
+    assert answer_failures(case_id, text) != []
+
+
+@pytest.mark.parametrize(("case_id", "text"), NOT_ABSENCE)
+def test_an_answer_that_keeps_the_reranking_trial_passes(case_id: str, text: str) -> None:
+    assert answer_failures(case_id, text) == []
 
 
 @pytest.mark.parametrize(("case_id", "text"), FALSE_ONLY_CURRENT)

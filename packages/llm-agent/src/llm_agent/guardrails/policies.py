@@ -1,8 +1,8 @@
 """The fixed English and Czech responses. No model writes them and none names a person.
 
-The playful "Nice try ;)" refusal is kept for explicit manipulation only (injection, prompt
-extraction, admin writes). Unrelated requests and provider refusals get a polite redirect. No text
-claims that any action was carried out.
+The playful refusal ("Nice try ;)", in Czech "Pěkný pokus ;)") is kept for explicit manipulation
+only (injection, prompt extraction, admin writes). Unrelated requests and provider refusals get a
+polite redirect. No text claims that any action was carried out.
 """
 
 from __future__ import annotations
@@ -27,8 +27,8 @@ TEXTS: Final[dict[FixedText, dict[Language, str]]] = {
             " the professional profile on this website, though."
         ),
         "cs": (
-            "Nice try ;) Tohle tady udělat nemůžu. Rád ale odpovím na otázky k profesnímu profilu"
-            " na tomto webu."
+            "Pěkný pokus ;) Tohle tady udělat nemůžu. Rád ale odpovím na otázky k profesnímu"
+            " profilu na tomto webu."
         ),
     },
     "out_of_scope": {

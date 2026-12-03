@@ -23,6 +23,7 @@ from llm_agent import (
     TelemetrySink,
 )
 from tests.unit.fakes import (
+    NAME_READ,
     USAGE,
     Delayed,
     FakeContent,
@@ -229,10 +230,12 @@ async def test_a_cancellation_already_requested_makes_no_call() -> None:
 
 
 class SlowContent(FakeContent):
-    """Content reads that never finish in time; `full` is set once three are in flight."""
+    """Content reads that never finish in time; `full` is set once three are in flight.
+
+    The profile stays fast: Main reads the published name before its first decision."""
 
     def __init__(self) -> None:
-        names = ("read_person", "read_projects", "read_services", "read_education")
+        names = ("read_projects", "read_services", "read_education")
         super().__init__(delays=dict.fromkeys(names, 5.0))
         self.full = asyncio.Event()
 
@@ -266,7 +269,9 @@ async def test_cancelling_during_tool_reads_stops_them_and_schedules_no_more() -
     assert time.monotonic() - started < 1.0
     assert result.outcome == "cancelled"
     await asyncio.sleep(0.05)
-    assert content.reads == 3
+    # The name read before the loop, then three slow reads (get_profile is served from it).
+    assert content.calls[0] == NAME_READ
+    assert content.reads == 4
     assert content.peak == 3
     assert len(models.stage_calls("main")) == 1
     assert result.evidence == []
@@ -276,7 +281,10 @@ async def test_a_stop_cancels_the_reads_still_in_flight() -> None:
     content = SlowContent()
     models = ScriptedModels(
         security=[verdict()],
-        main=[calls(("get_profile", {}), ("list_projects", {}), ("list_services", {})), draft()],
+        main=[
+            calls(("list_education", {}), ("list_projects", {}), ("list_services", {})),
+            draft(),
+        ],
     )
     cancel = asyncio.Event()
     task = asyncio.create_task(run(models, content=content, cancel=cancel))
