@@ -35,7 +35,7 @@ export function ExperienceTemplate({ content }: { readonly content: ExperienceCo
   const entries = toTimelineEntries(content.experiences, content.logos, content.authorPhotos);
   const explorations = toExplorationRows(content.explorations);
   const technologies = toTechnologyGroups(content.technologies, TECHNOLOGY_LOGO_KEYS);
-  const educationSections = toEducationSections(content.education);
+  const educationSections = toEducationSections(content.education, content.logos);
   const years = careerYears(content.careerStartedOn, new Date());
   return (
     <>

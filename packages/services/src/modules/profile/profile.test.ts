@@ -22,6 +22,7 @@ const fictional: PersonCreate = {
   servicesNote: null,
   photoId: null,
   cvPdfId: null,
+  cvShowLogos: false,
 };
 
 describe("profile service", () => {
@@ -72,6 +73,17 @@ describe("profile service", () => {
     expect(updated.id).toBe(created.id);
     expect(updated.createdAt).toBe(created.createdAt);
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));
+  });
+
+  it("shows no logos on the CV until the switch is turned on", async () => {
+    const created = await profile.createPerson(fictional);
+    expect(created.cvShowLogos).toBe(false);
+
+    await expect(profile.updatePerson({ cvShowLogos: true })).resolves.toMatchObject({
+      cvShowLogos: true,
+      headline: fictional.headline,
+    });
+    await expect(profile.getPerson()).resolves.toMatchObject({ cvShowLogos: true });
   });
 
   it("reports updating or deleting a missing person as not found", async () => {

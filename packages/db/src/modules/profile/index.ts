@@ -67,6 +67,7 @@ export type {
   DeleteTopicResult,
   EducationFields,
   EducationKind,
+  EducationMedia,
   EducationPersistence,
   EducationRecord,
   EducationWriteFailure,
@@ -143,6 +144,7 @@ export type {
   PersonMedia,
   PersonPersistence,
   PersonRecord,
+  PersonSettings,
   UpdatePersonResult,
 } from "./person.js";
 

@@ -96,6 +96,7 @@ describe("validation and error handling", () => {
     await backend.services.profile.createPerson({
       photoId: null,
       cvPdfId: null,
+      cvShowLogos: false,
       ...person,
       ...emptyOptional,
     });

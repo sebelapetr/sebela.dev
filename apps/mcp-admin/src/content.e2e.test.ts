@@ -278,4 +278,58 @@ describe("content management against the real API", () => {
     });
     expect(updated?.provenance).toMatch(/^mcp-admin\/save\/[0-9a-f]{12}$/);
   });
+
+  it("attaches one uploaded logo to two education records and refuses an unknown one", async () => {
+    const client = await connect();
+
+    const uploaded = await call(client, "upload", {
+      fileName: "crest.png",
+      contentBase64: PNG,
+      altText: "A fictional university crest.",
+    });
+    const logoId = (uploaded.json as { id: string }).id;
+    const saves = [];
+    for (const [slug, position] of [
+      ["mcp-crest-master", 0],
+      ["mcp-crest-bachelor", 1],
+    ] as const) {
+      saves.push(
+        await call(client, "save", {
+          entity: "education",
+          action: "create",
+          fields: {
+            slug,
+            kind: "school",
+            title: "Fictional informatics",
+            institution: "Fictional University",
+            startedOn: null,
+            endedOn: "2015-06-30",
+            position,
+            logoId,
+          },
+        }),
+      );
+    }
+    const refused = await call(client, "save", {
+      entity: "education",
+      action: "update",
+      id: "mcp-crest-master",
+      fields: { logoDarkId: "00000000-0000-4000-8000-000000000000" },
+    });
+    const master = await call(client, "get", { entity: "education", id: "mcp-crest-master" });
+    const bachelor = await call(client, "get", { entity: "education", id: "mcp-crest-bachelor" });
+    for (const slug of ["mcp-crest-master", "mcp-crest-bachelor"]) {
+      await call(client, "delete", { entity: "education", id: slug });
+    }
+    await client.close();
+
+    expect(uploaded.isError).toBe(false);
+    for (const saved of saves) expect(saved.isError).toBe(false);
+    expect(refused.isError).toBe(true);
+    expect(refused.json).toMatchObject({
+      error: { code: "field", fields: [{ path: "logoDarkId" }] },
+    });
+    expect(master.json).toMatchObject({ logoId, logoDarkId: null });
+    expect(bachelor.json).toMatchObject({ logoId, logoDarkId: null });
+  });
 });

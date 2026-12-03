@@ -55,7 +55,7 @@ Each record has exactly the fields of the API's create request for its kind (the
 `@sebela/contracts`, documented in the OpenAPI document), with three differences:
 
 - **Media are declared as files, not identifiers.** Instead of `photoId` and `cvPdfId` (person),
-  `logoId` and `logoDarkId` (organization), `coverId` (project and book) and `authorPhotoId` (testimonial), a record declares
+  `logoId` and `logoDarkId` (organization and education), `coverId` (project and book) and `authorPhotoId` (testimonial), a record declares
   `photo`, `cvPdf`, `logo`, `logoDark`, `cover` or `authorPhoto` as `{ "file": "files/portrait.jpg", "altText": "…" }` or `null`. `altText` is optional. An absent key behaves exactly like `null`: the record has no such attachment, so loading it clears one that is set (see superseded media below).
   A media identifier in a seed record is refused.
 - **A project or an exploration may carry its case study** as `caseStudy: { "role": "…", "blocks": […] }` only,
@@ -161,7 +161,7 @@ A slug is unique within its file.
   another one, `null` or omits the key), the media it referred to before are deleted after the
   load, together with their stored files, unless anything still refers to them. This also applies
   to media attached by hand to a record the seed names: a rerun clears a photo, CV PDF, logo,
-  dark logo variant, cover (project or book) or author photo the seed does not declare and deletes that media if nothing else uses it.
+  dark logo variant (organization or education), cover (project or book) or author photo the seed does not declare and deletes that media if nothing else uses it.
 - **Reuse ignores the storage prefix.** A file is reused when any media record has identical
   content, even one stored under another environment or worktree prefix; such a record keeps its
   key, so its public address stays `null` in this environment.

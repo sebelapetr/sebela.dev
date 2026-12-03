@@ -36,6 +36,7 @@ function person(overrides: Partial<Person> = {}): Person {
     servicesNote: null,
     photoId: null,
     cvPdfId: null,
+    cvShowLogos: false,
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,
@@ -152,6 +153,8 @@ function education(slug: string): Education {
     endedOn: "2020-06-30",
     description: null,
     position: 0,
+    logoId: null,
+    logoDarkId: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };
@@ -596,6 +599,74 @@ describe("loadExperience", () => {
 
       const result = await loadExperience(client, OPTIONS);
 
+      expect(result.status === "ready" && result.content.logos).toEqual(new Map());
+    });
+  });
+
+  describe("education logos", () => {
+    const logoUrl = (id: string) => `/v1/media/${id}`;
+    const withLogos = (slug: string, logoId: string | null, logoDarkId: string | null) => ({
+      ...education(slug),
+      logoId,
+      logoDarkId,
+    });
+    const darkMedia = () =>
+      json(
+        media({
+          id: OTHER_LOGO_ID,
+          altText: "The fictional logo on dark.",
+          url: "https://media.example.test/files/test/logo-dark.png",
+        }),
+      );
+
+    it("reads each education record's logo and its dark variant once, beside the organizations' logos", async () => {
+      const { client, requests } = clientWith({
+        "/v1/person": () => json(person()),
+        "/v1/experiences": () => json([experience("current", null, LOGO_ID)]),
+        "/v1/education": () =>
+          json([
+            withLogos("degree", LOGO_ID, OTHER_LOGO_ID),
+            withLogos("master", LOGO_ID, OTHER_LOGO_ID),
+          ]),
+        [logoUrl(LOGO_ID)]: () => json(media()),
+        [logoUrl(OTHER_LOGO_ID)]: darkMedia,
+      });
+
+      const result = await loadExperience(client, OPTIONS);
+
+      expect(result.status === "ready" && [...result.content.logos.keys()].sort()).toEqual(
+        [LOGO_ID, OTHER_LOGO_ID].sort(),
+      );
+      expect(requests.filter(isMediaRead).map((request) => new URL(request.url).pathname)).toEqual([
+        logoUrl(LOGO_ID),
+        logoUrl(OTHER_LOGO_ID),
+      ]);
+    });
+
+    it("reads no dark variant of an education record without a logo", async () => {
+      const { client, requests } = clientWith({
+        "/v1/person": () => json(person()),
+        "/v1/experiences": () => json([]),
+        "/v1/education": () => json([withLogos("degree", null, OTHER_LOGO_ID)]),
+      });
+
+      const result = await loadExperience(client, OPTIONS);
+
+      expect(result.status === "ready" && result.content.logos).toEqual(new Map());
+      expect(requests.filter(isMediaRead)).toEqual([]);
+    });
+
+    it("leaves out an education logo that cannot be read, and keeps the page", async () => {
+      const { client } = clientWith({
+        "/v1/person": () => json(person()),
+        "/v1/experiences": () => json([]),
+        "/v1/education": () => json([withLogos("degree", LOGO_ID, null)]),
+        [logoUrl(LOGO_ID)]: () => apiError("internal_error", 500),
+      });
+
+      const result = await loadExperience(client, OPTIONS);
+
+      expect(result.status).toBe("ready");
       expect(result.status === "ready" && result.content.logos).toEqual(new Map());
     });
   });

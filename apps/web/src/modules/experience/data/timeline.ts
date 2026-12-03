@@ -8,6 +8,7 @@ import {
   experienceKindLabel,
   formatPeriod,
   plainText,
+  themeLogos,
 } from "../../_shared";
 
 export type ExperienceKind = Experience["kind"];
@@ -108,7 +109,7 @@ export function toTimelineEntries(
       name: experience.organization.name,
       website: experience.organization.website,
       description: organizationDescription(experience.organization.description),
-      ...organizationLogos(experience.organization, logos),
+      ...themeLogos(experience.organization, logos),
     },
     kind: experience.kind,
     kindLabel: experienceKindLabel(experience.kind),
@@ -138,26 +139,6 @@ export function toTimelineEntries(
 function organizationDescription(description: string | null): string | null {
   const words = description === null ? "" : plainText(description);
   return words === "" ? null : words;
-}
-
-/**
- * An organization's logo and its dark-theme variant. The variant belongs to the logo: without a
- * logo that can be shown there is no variant either, and nothing is shown in either theme. The
- * variant is announced with the logo's own alt text, so the organization is named the same in
- * both themes.
- */
-function organizationLogos(
-  organization: Experience["organization"],
-  logos: ReadonlyMap<string, ImageMedia>,
-): Pick<TimelineEntry["organization"], "logo" | "logoDark"> {
-  const logo = organization.logoId === null ? null : (logos.get(organization.logoId) ?? null);
-  const variant =
-    logo === null || organization.logoDarkId === null
-      ? undefined
-      : logos.get(organization.logoDarkId);
-  const logoDark =
-    logo === null || variant === undefined ? null : { ...variant, altText: logo.altText };
-  return { logo, logoDark };
 }
 
 function toTimelineProject(project: Project): TimelineProject {

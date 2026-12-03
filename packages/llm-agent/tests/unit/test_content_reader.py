@@ -30,6 +30,7 @@ PERSON_JSON: dict[str, Any] = {
     "servicesNote": None,
     "photoId": None,
     "cvPdfId": None,
+    "cvShowLogos": False,
     "createdAt": "2026-01-01T00:00:00.000Z",
     "updatedAt": "2026-01-01T00:00:00.000Z",
 }
@@ -249,6 +250,8 @@ EDUCATION_JSON: dict[str, Any] = {
     "endedOn": "2022-11-30",
     "description": None,
     "position": 0,
+    "logoId": None,
+    "logoDarkId": None,
     **STAMPS,
 }
 
