@@ -265,6 +265,9 @@ export interface ServiceService {
  * - Create and update refuse, as `validation_failed` writing nothing, a period judged on the
  *   resulting record: an `endedOn` before the start names `endedOn`, and a record left without
  *   any date names both `startedOn` and `endedOn`.
+ * - Create and update refuse, as `validation_failed` on `logoId` or `logoDarkId` and writing
+ *   nothing, a logo or dark logo variant that names no media or a PDF; `null` clears it. Several
+ *   records may share one logo.
  * - `deleteEducation`: removes the record; `not_found` for an unknown slug. Nothing refers to an
  *   education record, so a delete never conflicts.
  */

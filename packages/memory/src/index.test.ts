@@ -563,6 +563,31 @@ describe("keeping the index current after content writes", () => {
     ]);
   });
 
+  it("reindexes an exploration when its case study changes", async () => {
+    const { indexer, store, work, stale } = knowledgeBase();
+    const withExploration: PortfolioSnapshot = {
+      ...snapshot(),
+      explorations: [
+        {
+          slug: "agent-lab",
+          name: "Agent lab",
+          summary: "A trial of tool-using agents.",
+          concepts: ["Tool use"],
+          technologies: [],
+          caseStudy: { role: "Sole author", body: "The trial stopped after two prototypes." },
+        },
+      ],
+    };
+    await indexer.reindexPortfolio(withExploration);
+    await scheduleChanges(
+      store,
+      [{ domain: "exploration-case-study", record: "agent-lab", action: "updated" }],
+      withExploration,
+    );
+    expect(work.map((item) => item.sourceId)).toEqual(["portfolio:exploration:agent-lab"]);
+    expect([...stale]).toContain("portfolio:exploration:agent-lab");
+  });
+
   it("hides a record a deleted testimonial was indexed inside, until the run stores it again", async () => {
     const { indexer, retriever, store, stale } = knowledgeBase();
     await indexer.reindexPortfolio(snapshot());

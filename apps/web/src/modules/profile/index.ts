@@ -325,7 +325,9 @@ export const getAsk = cache((): Promise<AskResult> => loadAsk(apiClient()));
  * The CV page's content for the current request: the API's assembled CV and the PDF's upload day,
  * read once per request (React `cache`), from the content cache.
  */
-export const getCv = cache((): Promise<CvResult> => loadCv(apiClient()));
+export const getCv = cache((): Promise<CvResult> =>
+  loadCv(apiClient(), { mediaBaseUrl: mediaBaseUrl() }),
+);
 
 /**
  * The current CV PDF's file as stored, for a download: read fresh on every call, never cached.

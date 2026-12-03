@@ -105,7 +105,9 @@ const coreTechnologies = [
 ] as const;
 
 // The education in its sections, each in the API's order; a section's heading says what its
-// records are, so a row carries no kind label.
+// records are, so a row carries no kind label. Example University's crest has a dark-theme variant
+// (the school and the milestone share it), Example Academy's mark has none and the course has no
+// logo.
 const educationSections = [
   {
     anchor: "education",
@@ -115,6 +117,7 @@ const educationSections = [
         title: "Informatics, master's degree",
         institution: "Example University",
         period: "September 1st, 2010 – June 30th, 2015",
+        logo: "dark",
       },
     ],
   },
@@ -126,6 +129,7 @@ const educationSections = [
         title: "Example solutions architect",
         institution: "Example Academy",
         period: "May 14th, 2021",
+        logo: "light",
       },
     ],
   },
@@ -137,13 +141,16 @@ const educationSections = [
         title: "Building fictional agents",
         institution: "Example Learning",
         period: "January 15th, 2024 – March 20th, 2024",
+        logo: null,
       },
     ],
   },
   {
     anchor: "milestones",
     heading: "Milestones",
-    rows: [{ title: "First agent shipped", institution: null, period: "February 2025" }],
+    rows: [
+      { title: "First agent shipped", institution: null, period: "February 2025", logo: "dark" },
+    ],
   },
 ] as const;
 
@@ -690,6 +697,88 @@ test.describe("experience page read from the API", () => {
     await expect(
       page.getByRole("region", { name: "Certifications", exact: true }),
     ).not.toContainText("Building fictional agents");
+  });
+
+  test("shows each education record's logo above its title in the theme's variant, and nothing without one", async ({
+    page,
+  }) => {
+    const shownIn = async (scheme: "light" | "dark" | "print") => {
+      if (scheme === "print") {
+        await page.emulateMedia({ media: "print" });
+      } else {
+        await page.emulateMedia({ media: "screen", colorScheme: scheme });
+        await storeTheme(page, scheme);
+        await page.goto(`${website.url}/experience`);
+      }
+      const slots = [];
+      for (const section of educationSections) {
+        const rows = page
+          .getByRole("list", { name: section.heading, exact: true })
+          .locator(":scope > li");
+        for (const [index, record] of section.rows.entries()) {
+          const row = rows.nth(index);
+          const visible = row
+            .locator('[data-slot="education-logo"], [data-slot="education-logo-dark"]')
+            .filter({ visible: true });
+          await expect(visible).toHaveCount(record.logo === null ? 0 : 1);
+          // Decorative beside the institution's name: never announced.
+          await expect(row.getByRole("img")).toHaveCount(0);
+          if (record.logo === null) {
+            slots.push(null);
+            continue;
+          }
+          await expect(visible).toHaveAttribute("alt", "");
+          await visible.scrollIntoViewIfNeeded();
+          await expect
+            .poll(() =>
+              visible.evaluate(
+                (element: HTMLImageElement) => element.complete && element.naturalWidth,
+              ),
+            )
+            .toBeGreaterThan(0);
+          // Above the title, starting where it starts.
+          const [logoBox, titleBox] = await Promise.all([
+            visible.boundingBox(),
+            row.getByRole("heading", { level: 3 }).boundingBox(),
+          ]);
+          expect(Math.round(logoBox?.x ?? -1)).toBe(Math.round(titleBox?.x ?? -2));
+          expect(logoBox?.y ?? 0).toBeLessThan(titleBox?.y ?? 0);
+          slots.push(await visible.getAttribute("data-slot"));
+        }
+      }
+      return slots;
+    };
+    // Education, Certifications, Courses, Milestones.
+    expect(await shownIn("light")).toEqual([
+      "education-logo",
+      "education-logo",
+      null,
+      "education-logo",
+    ]);
+    // A logo without a dark-theme variant shows itself in the dark theme too.
+    expect(await shownIn("dark")).toEqual([
+      "education-logo-dark",
+      "education-logo",
+      null,
+      "education-logo-dark",
+    ]);
+    // Print always shows the logo itself, even with the dark theme chosen.
+    expect(await shownIn("print")).toEqual([
+      "education-logo",
+      "education-logo",
+      null,
+      "education-logo",
+    ]);
+
+    // A row without a logo starts its title where a row with one does.
+    await page.emulateMedia({ media: "screen" });
+    const left = (heading: string) =>
+      page
+        .getByRole("list", { name: heading, exact: true })
+        .getByRole("heading", { level: 3 })
+        .first()
+        .evaluate((element) => Math.round(element.getBoundingClientRect().left));
+    expect(await left("Courses")).toBe(await left("Education"));
   });
 
   test("links to each education section by its anchor", async ({ page }) => {

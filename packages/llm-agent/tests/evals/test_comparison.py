@@ -422,10 +422,10 @@ def test_the_haiku_candidates_keep_the_default_limits() -> None:
 def test_the_sonnet_limit_is_derived_from_its_pinned_prices_and_the_caps() -> None:
     limits = comparison.execution_limits("sonnet-medium")
     sonnet = comparison.CANDIDATES["sonnet-medium"].prices
-    # Three Main decisions (48,000 input tokens, 16,384 output tokens across them) at Sonnet's
+    # Three Main decisions (72,000 input tokens, 16,384 output tokens across them) at Sonnet's
     # prices plus one Security call.
     assert limits.max_cost_usd == pytest.approx(_worst_case(sonnet))
-    assert limits.max_cost_usd == pytest.approx((48_000 * 2.0 + 16_384 * 10.0) / 1e6 + 0.000784)
+    assert limits.max_cost_usd == pytest.approx((72_000 * 2.0 + 16_384 * 10.0) / 1e6 + 0.000784)
     assert isinstance(limits, ExecutionLimits)
     assert limits.model_dump(exclude={"max_cost_usd"}) == ExecutionLimits().model_dump(
         exclude={"max_cost_usd"}
@@ -513,7 +513,7 @@ def test_the_suggested_sonnet_slices_cover_the_subset_within_the_per_run_limit()
         for case_id in piece:
             args += ["--case", case_id]
         assert run.plan(args).cases == piece
-    assert len(pieces) == 7
+    assert len(pieces) == 8
 
 
 def test_a_haiku_subset_needs_no_slices() -> None:
@@ -885,7 +885,7 @@ def test_the_side_by_side_report_lists_every_candidate_with_its_figures() -> Non
     assert "3/4" in text
     assert "p50 4000" in text
     assert "0.3100" in text
-    assert "execution limit 0.2606 USD" in text
+    assert "execution limit 0.3086 USD" in text
     assert "case-runs 20 of 20" in text
 
 

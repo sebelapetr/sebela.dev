@@ -709,8 +709,16 @@ export interface EducationFields {
   position: number;
 }
 
-/** An education record. It refers to no other record and none refers to it. */
-export interface EducationRecord extends EducationFields {
+/** Media attached to an education record, by media id; `null` while none is attached. */
+export interface EducationMedia {
+  /** An image: the logo of the school, provider or issuer; several records may share one. */
+  logoId: string | null;
+  /** An image: the logo's variant for the dark theme; `null` uses the logo in both themes. */
+  logoDarkId: string | null;
+}
+
+/** An education record. It refers to no other record but its logos; none refers to it. */
+export interface EducationRecord extends EducationFields, EducationMedia {
   id: string;
   slug: string;
   createdAt: Date;
@@ -730,12 +738,14 @@ export type EducationWriteFailure =
 export type CreateEducationResult =
   | { ok: true; education: EducationRecord }
   | { ok: false; reason: "conflict" }
-  | EducationWriteFailure;
+  | EducationWriteFailure
+  | MediaReferenceFailure;
 
 export type UpdateEducationResult =
   | { ok: true; education: EducationRecord }
   | { ok: false; reason: "not_found" }
-  | EducationWriteFailure;
+  | EducationWriteFailure
+  | MediaReferenceFailure;
 
 export type DeleteEducationResult = { ok: true } | { ok: false; reason: "not_found" };
 
@@ -745,13 +755,21 @@ export interface EducationPersistence {
   listEducation(): Promise<EducationRecord[]>;
   /** The education record with the slug, or `null`. */
   findEducation(slug: string): Promise<EducationRecord | null>;
-  /** `conflict` when the slug is taken, also for a racing create; see `EducationWriteFailure`. */
-  createEducation(fields: EducationFields & { slug: string }): Promise<CreateEducationResult>;
+  /**
+   * `conflict` when the slug is taken, also for a racing create; see `EducationWriteFailure` and
+   * `MediaReferenceFailure`. An omitted logo or dark logo variant is `null`.
+   */
+  createEducation(
+    fields: EducationFields & Partial<EducationMedia> & { slug: string },
+  ): Promise<CreateEducationResult>;
   /**
    * Changes only the given fields; the period is checked on the resulting record. `not_found`
-   * when there is no such record; see `EducationWriteFailure`.
+   * when there is no such record; see `EducationWriteFailure` and `MediaReferenceFailure`.
    */
-  updateEducation(slug: string, changes: Partial<EducationFields>): Promise<UpdateEducationResult>;
+  updateEducation(
+    slug: string,
+    changes: Partial<EducationFields & EducationMedia>,
+  ): Promise<UpdateEducationResult>;
   /** Deletes the education record; `not_found` when there is none. */
   deleteEducation(slug: string): Promise<DeleteEducationResult>;
 }

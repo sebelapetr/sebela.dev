@@ -7,7 +7,15 @@
     "startedOn": "2013-09-01",
     "endedOn": "2015-06-30",
     "description": "A **fictional** programme; thesis on scheduling freight routes.",
-    "position": 0
+    "position": 0,
+    "logo": {
+      "file": "files/logo-harbour-university.png",
+      "altText": "The placeholder crest of the fictional Harbour City University."
+    },
+    "logoDark": {
+      "file": "files/logo-harbour-university-dark.png",
+      "altText": "The placeholder crest of the fictional Harbour City University."
+    }
   },
   {
     "slug": "harbour-university-bachelor",
@@ -16,7 +24,15 @@
     "institution": "Harbour City University",
     "startedOn": "2010-09-01",
     "endedOn": "2013-06-30",
-    "position": 1
+    "position": 1,
+    "logo": {
+      "file": "files/logo-harbour-university.png",
+      "altText": "The placeholder crest of the fictional Harbour City University."
+    },
+    "logoDark": {
+      "file": "files/logo-harbour-university-dark.png",
+      "altText": "The placeholder crest of the fictional Harbour City University."
+    }
   },
   {
     "slug": "cloud-architect-certification",

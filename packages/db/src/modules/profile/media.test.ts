@@ -71,6 +71,7 @@ describe("media persistence", () => {
   beforeEach(async () => {
     await profile.deletePerson();
     for (const { slug } of await profile.listTestimonials()) await profile.deleteTestimonial(slug);
+    for (const { slug } of await profile.listEducation()) await profile.deleteEducation(slug);
     for (const { slug } of await profile.listProjects()) await profile.deleteProject(slug);
     for (const { slug } of await profile.listExperiences()) await profile.deleteExperience(slug);
     for (const { slug } of await profile.listOrganizations()) {
@@ -490,6 +491,111 @@ describe("media persistence", () => {
       await expect(
         profile.updateTestimonial("missing", { authorPhotoId: unknown }),
       ).resolves.toEqual({ ok: false, reason: "not_found" });
+    });
+  });
+  describe("attached to an education record", () => {
+    const school = {
+      slug: "harbour-tech",
+      kind: "school" as const,
+      title: "Software engineering",
+      institution: "Harbour Technical College",
+      startedOn: "2008-09-01",
+      endedOn: "2012-06-30",
+      description: null,
+      position: 0,
+    };
+
+    it("keeps an education record without logos", async () => {
+      await expect(profile.createEducation(school)).resolves.toMatchObject({
+        ok: true,
+        education: { logoId: null, logoDarkId: null },
+      });
+    });
+
+    it("attaches both logo variants, shares one logo, refuses referenced deletes and clears them", async () => {
+      const logo = await created(png());
+      const dark = await created(png());
+      const withLogos = { ...school, logoId: logo.id, logoDarkId: dark.id };
+      const course = {
+        ...school,
+        slug: "harbour-course",
+        kind: "course" as const,
+        logoId: logo.id,
+      };
+
+      await expect(profile.createEducation(withLogos)).resolves.toMatchObject({
+        ok: true,
+        education: { logoId: logo.id, logoDarkId: dark.id },
+      });
+      await expect(profile.createEducation(course)).resolves.toMatchObject({
+        ok: true,
+        education: { logoId: logo.id, logoDarkId: null },
+      });
+      await expect(profile.findEducation(school.slug)).resolves.toMatchObject({
+        logoId: logo.id,
+        logoDarkId: dark.id,
+      });
+      await expect(profile.deleteMedia(logo.id)).resolves.toEqual({
+        ok: false,
+        reason: "referenced",
+      });
+      await expect(profile.deleteMedia(dark.id)).resolves.toEqual({
+        ok: false,
+        reason: "referenced",
+      });
+
+      const cleared = { title: school.title, logoDarkId: null };
+      await expect(profile.updateEducation(school.slug, cleared)).resolves.toMatchObject({
+        ok: true,
+        education: { logoId: logo.id, logoDarkId: null },
+      });
+      await expect(profile.deleteMedia(dark.id)).resolves.toMatchObject({ ok: true });
+      await profile.deleteEducation(course.slug);
+      await expect(profile.deleteMedia(logo.id)).resolves.toEqual({
+        ok: false,
+        reason: "referenced",
+      });
+    });
+
+    it("refuses a PDF or unknown media as a logo variant, changing nothing", async () => {
+      const document = await created(pdf());
+      const unknown = "00000000-0000-4000-8000-000000000000";
+      const withPdf = { ...school, logoId: document.id };
+
+      await expect(profile.createEducation(withPdf)).resolves.toEqual({
+        ok: false,
+        reason: "unsuitable_media",
+        field: "logoId",
+      });
+      await expect(profile.listEducation()).resolves.toEqual([]);
+
+      await profile.createEducation(school);
+      const unknownDark = { title: "Changed", logoDarkId: unknown };
+      await expect(profile.updateEducation(school.slug, unknownDark)).resolves.toEqual({
+        ok: false,
+        reason: "unknown_media",
+        field: "logoDarkId",
+      });
+      await expect(profile.findEducation(school.slug)).resolves.toMatchObject({
+        title: school.title,
+        logoDarkId: null,
+      });
+      const unknownLogo = { title: "Changed", logoId: unknown };
+      await expect(profile.updateEducation("missing", unknownLogo)).resolves.toEqual({
+        ok: false,
+        reason: "not_found",
+      });
+    });
+
+    it("still refuses an invalid period beside a valid logo", async () => {
+      const logo = await created(png());
+      const reversed = { ...school, endedOn: "2000-01-01", logoId: logo.id };
+
+      await expect(profile.createEducation(reversed)).resolves.toEqual({
+        ok: false,
+        reason: "invalid_period",
+      });
+      await expect(profile.listEducation()).resolves.toEqual([]);
     });
   });
 });

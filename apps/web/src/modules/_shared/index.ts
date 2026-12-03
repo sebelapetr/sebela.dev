@@ -4,13 +4,15 @@
 // repository, the CV's actions (the PDF's download and date, the live CV), the site's own
 // addresses, the anchors of items on its pages, the career's length in years, an exploration's
 // status and an experience's kind in words, the technology groups, mailto links, Markdown as plain
-// text, the education records in their sections (Education, Certifications, Courses, Milestones),
+// text, the education records in their sections (Education, Certifications, Courses, Milestones), a
+// record's logo and its dark-theme variant, and the one logo component that shows them,
 // dates and periods in words, safe Markdown prose, and a testimonial's quote with its approved
 // translation and the figure that shows it. Importable from client components; imports
 // no other module.
 export { CvActions } from "./components/cv-actions";
 export { Footer } from "./components/footer";
 export { GitHubMark } from "./components/github-mark";
+export { EntityLogo } from "./components/entity-logo";
 export { MediaImage, type MediaImageSource } from "./components/media-image";
 export { SiteHeader } from "./components/site-header";
 export { TestimonialFigure, type TestimonialFigureContent } from "./components/testimonial-figure";
@@ -52,4 +54,5 @@ export {
   type TestimonialOriginal,
   type TestimonialQuote,
 } from "./testimonial-quote";
+export { themeLogos, type ThemeLogos } from "./theme-logos";
 export { themeScript } from "./theme";

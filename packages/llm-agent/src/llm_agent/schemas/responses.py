@@ -44,6 +44,7 @@ ToolName = Literal[
     "get_project",
     "list_services",
     "list_explorations",
+    "get_exploration",
     "list_education",
     "list_current_focus",
     "get_roadmap",

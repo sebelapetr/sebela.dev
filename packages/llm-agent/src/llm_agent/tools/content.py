@@ -1,12 +1,15 @@
 """The public content the agent may read, over the generated client of the content API.
 
-This module is the handwritten allowlist: it calls only public read routes, sends no credential
-and maps the generated models to the package's own read models. Every failure (connection, status,
-malformed body) becomes `ContentUnavailableError`, so callers never see transport details; a
-missing project or roadmap area is the narrower `ContentNotFoundError`. A project or area slug is
-validated before any request. The read models carry no outside URL, id, ISBN or timestamp: project,
-focus, resource and event links, service link evidence, logos, covers and testimonials are not
-read. Learning progress, statuses and time totals are the API's own; nothing here recomputes them.
+This module is the handwritten allowlist: it calls only public read routes, sends no credential and
+maps the generated models to the package's own read models. Every failure (connection, status,
+malformed body) becomes `ContentUnavailableError`, so callers never see transport details; a missing
+project, exploration or roadmap area is the narrower `ContentNotFoundError`. A project, exploration
+or area slug is validated before any request. The read models carry no outside URL, id, ISBN or
+timestamp: project, focus, resource and event links, service link evidence, logos, covers and
+testimonials are not read. Learning progress, statuses and time totals are the API's own; nothing
+here recomputes them. A diary session names its resource's module and area by their names, never
+their slugs, so the model has no identifier to repeat; the names come from the roadmap tree, read
+beside the diary.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ import httpx2
 from pydantic import BaseModel, ConfigDict, Field
 from sebela_api_client import Client
 from sebela_api_client.api.default import (
+    get_exploration,
     get_person,
     get_project,
     get_roadmap,
@@ -37,6 +41,7 @@ from sebela_api_client.api.default import (
     list_roadmap_events,
     list_services,
     list_technologies,
+    list_topics,
 )
 from sebela_api_client.models.case_study import CaseStudy
 from sebela_api_client.models.current_focus import CurrentFocus
@@ -47,6 +52,7 @@ from sebela_api_client.models.diary_resource import DiaryResource
 from sebela_api_client.models.education import Education
 from sebela_api_client.models.experience import Experience
 from sebela_api_client.models.exploration import Exploration
+from sebela_api_client.models.exploration_case_study import ExplorationCaseStudy
 from sebela_api_client.models.learning_time_area import LearningTimeArea
 from sebela_api_client.models.learning_time_event import LearningTimeEvent
 from sebela_api_client.models.learning_time_resource import LearningTimeResource
@@ -69,13 +75,16 @@ from sebela_api_client.models.service_project_evidence import (
     ServiceProjectEvidence,
 )
 from sebela_api_client.models.technology import Technology
+from sebela_api_client.models.topic import Topic
+from sebela_api_client.models.topic_group_type_0 import TopicGroupType0
 from sebela_api_client.types import Response
 
 #: Transport timeout of one content read; the tool call timeout bounds it further.
 READ_TIMEOUT_S = 5.0
 
 
-#: A record slug as the content API defines it; also the bound of the `get_project` argument.
+#: A record slug as the content API defines it; also the bound of the `get_project` and
+#: `get_exploration` arguments.
 SLUG_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 SLUG_MAX_LENGTH: Final = 100
 _SLUG = re.compile(SLUG_PATTERN)
@@ -126,6 +135,9 @@ class PublicPerson(_Read):
     services_intro: str | None
     collaboration_steps: list[PublicStep]
     services_note: str | None
+    #: The names of the topics the profile lists as its engineering focus, in the API's order;
+    #: empty when no topic is marked.
+    engineering_focus: list[str] = Field(default_factory=list)
 
 
 class PublicProjectSummary(_Read):
@@ -175,10 +187,16 @@ class PublicProject(_Read):
     ended_on: datetime.date | None
     technologies: list[str]
     case_study: PublicCaseStudy | None
+    #: Whether the project is in the homepage's Selected work, and its place there.
+    selected_for_homepage: bool = False
+    homepage_position: int | None = None
 
 
 class PublicExploration(_Read):
-    """Exploratory work with its stored status: built, tested or only designed."""
+    """Exploratory work with its stored status: built, tested or only designed.
+
+    Its case study, when it has one, describes the trial; it never raises the stored status.
+    """
 
     id: str
     slug: Slug
@@ -190,6 +208,10 @@ class PublicExploration(_Read):
     ended_on: datetime.date | None
     technologies: list[str]
     topics: list[str]
+    case_study: PublicCaseStudy | None = None
+    #: Whether the exploration is in the homepage's Selected work, and its place there.
+    selected_for_homepage: bool = False
+    homepage_position: int | None = None
 
 
 class PublicServiceEvidence(_Read):
@@ -318,13 +340,13 @@ class PublicRoadmap(_Read):
 
 
 class PublicDiaryResource(_Read):
-    """The resource a session was logged on; `module` and `area` are slugs."""
+    """The resource a session was logged on, with the names of its module and area."""
 
     slug: Slug
     name: str
     type: str
-    module: Slug
-    area: Slug
+    module_name: str
+    area_name: str
 
 
 class PublicDiaryEvent(_Read):
@@ -490,6 +512,8 @@ class ContentReader(Protocol):
 
     async def read_explorations(self) -> list[PublicExploration]: ...
 
+    async def read_exploration(self, slug: str) -> PublicExploration: ...
+
     async def read_services(self) -> list[PublicService]: ...
 
     async def read_education(self) -> list[PublicEducation]: ...
@@ -511,7 +535,7 @@ class ContentReader(Protocol):
     async def read_events(self) -> list[PublicEvent]: ...
 
 
-def _person(person: Person) -> PublicPerson:
+def _person(person: Person, topics: list[Topic]) -> PublicPerson:
     return PublicPerson(
         id=str(person.id),
         name=person.name,
@@ -529,7 +553,24 @@ def _person(person: Person) -> PublicPerson:
             for step in person.collaboration_steps
         ],
         services_note=person.services_note,
+        engineering_focus=_engineering_focus(topics),
     )
+
+
+def _engineering_focus(topics: list[Topic]) -> list[str]:
+    """The names of the engineering focus topics in the order the API lists them.
+
+    The generated parser passes an unknown group through as a plain string; it is malformed data.
+    """
+    names: list[str] = []
+    for topic in topics:
+        if topic.group is None:
+            continue
+        if not isinstance(topic.group, TopicGroupType0):
+            raise ValueError("a topic has an unknown group")
+        if topic.group is TopicGroupType0.ENGINEERING_FOCUS:
+            names.append(topic.name)
+    return names
 
 
 def _status(value: object) -> ExplorationStatus:
@@ -665,7 +706,7 @@ def _own_text(kind: str, props: dict[str, Any]) -> list[str]:
     return []
 
 
-def _case_study_body(study: CaseStudy) -> str:
+def _case_study_body(study: CaseStudy | ExplorationCaseStudy) -> str:
     """The text of every block of a case study, as search reads it.
 
     Mirrors `contentBlocksText` in `@sebela/contracts`, held to the same shared cases
@@ -697,13 +738,18 @@ def _project(project: Project) -> PublicProject:
         started_on=project.started_on,
         ended_on=project.ended_on,
         technologies=[technology.name for technology in project.technologies],
-        case_study=PublicCaseStudy(role=study.role, body=_case_study_body(study))
-        if study
-        else None,
+        case_study=_case_study(study) if study else None,
+        selected_for_homepage=project.selected_for_homepage,
+        homepage_position=project.homepage_position,
     )
 
 
+def _case_study(study: CaseStudy | ExplorationCaseStudy) -> PublicCaseStudy:
+    return PublicCaseStudy(role=study.role, body=_case_study_body(study))
+
+
 def _exploration(exploration: Exploration) -> PublicExploration:
+    study = exploration.case_study
     return PublicExploration(
         id=str(exploration.id),
         slug=exploration.slug,
@@ -715,6 +761,9 @@ def _exploration(exploration: Exploration) -> PublicExploration:
         ended_on=exploration.ended_on,
         technologies=[technology.name for technology in exploration.technologies],
         topics=[topic.name for topic in exploration.topics],
+        case_study=_case_study(study) if study else None,
+        selected_for_homepage=exploration.selected_for_homepage,
+        homepage_position=exploration.homepage_position,
     )
 
 
@@ -867,23 +916,37 @@ def _diary_event(event: DiaryEvent) -> PublicDiaryEvent:
     )
 
 
-def _diary_resource(resource: DiaryResource) -> PublicDiaryResource:
+#: The names of the roadmap's areas and modules by slug, as a diary session names them.
+_Names = tuple[dict[str, str], dict[str, str]]
+
+
+def _roadmap_names(roadmap: Roadmap) -> _Names:
+    areas = {area.slug: area.name for area in roadmap.areas}
+    modules = {module.slug: module.name for area in roadmap.areas for module in area.modules}
+    return areas, modules
+
+
+def _diary_resource(resource: DiaryResource, names: _Names) -> PublicDiaryResource:
+    """The resource with its module's and area's names; one missing from the tree is malformed."""
+    areas, modules = names
+    if resource.module not in modules or resource.area not in areas:
+        raise ValueError("a diary resource outside the roadmap")
     return PublicDiaryResource(
         slug=resource.slug,
         name=resource.name,
         type=str(resource.type_),
-        module=resource.module,
-        area=resource.area,
+        module_name=modules[resource.module],
+        area_name=areas[resource.area],
     )
 
 
-def _diary_day(day: DiaryDay) -> PublicDiaryDay:
+def _diary_day(day: DiaryDay, names: _Names) -> PublicDiaryDay:
     return PublicDiaryDay(
         date=day.date,
         notes=day.notes,
         sessions=[
             PublicDiarySession(
-                resource=_diary_resource(entry.resource) if entry.resource else None,
+                resource=_diary_resource(entry.resource, names) if entry.resource else None,
                 event=_diary_event(entry.event) if entry.event else None,
                 duration_seconds=entry.duration_seconds,
             )
@@ -1033,7 +1096,8 @@ class ApiContentReader:
 
     async def read_person(self) -> PublicPerson:
         person = await self._fetch(get_person.asyncio_detailed(client=self._client), Person)
-        return self._map(_person, person)
+        topics = await self._fetch(list_topics.asyncio_detailed(client=self._client), list)
+        return self._map(lambda value: _person(value, topics), person)
 
     async def read_experiences(self) -> list[PublicExperience]:
         items = await self._fetch(list_experiences.asyncio_detailed(client=self._client), list)
@@ -1054,6 +1118,14 @@ class ApiContentReader:
     async def read_explorations(self) -> list[PublicExploration]:
         items = await self._fetch(list_explorations.asyncio_detailed(client=self._client), list)
         return self._map(lambda rows: [_exploration(row) for row in rows], items)
+
+    async def read_exploration(self, slug: str) -> PublicExploration:
+        if not valid_slug(slug):
+            raise ValueError("the exploration slug is not a valid slug")
+        exploration = await self._fetch(
+            get_exploration.asyncio_detailed(slug, client=self._client), Exploration, found=True
+        )
+        return self._map(_exploration, exploration)
 
     async def read_services(self) -> list[PublicService]:
         items = await self._fetch(list_services.asyncio_detailed(client=self._client), list)
@@ -1087,7 +1159,9 @@ class ApiContentReader:
 
     async def read_diary(self) -> list[PublicDiaryDay]:
         diary = await self._fetch(get_roadmap_diary.asyncio_detailed(client=self._client), Diary)
-        return self._map(lambda value: [_diary_day(day) for day in value.days], diary)
+        roadmap = await self._fetch(get_roadmap.asyncio_detailed(client=self._client), Roadmap)
+        names = self._map(_roadmap_names, roadmap)
+        return self._map(lambda value: [_diary_day(day, names) for day in value.days], diary)
 
     async def read_statistics(self) -> PublicLearningStatistics:
         statistics = await self._fetch(

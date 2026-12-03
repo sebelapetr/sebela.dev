@@ -804,7 +804,13 @@ async function snapshot({ profile, roadmap }: KnowledgeSources): Promise<Portfol
           ]
         : [],
     ),
-    explorations,
+    // An exploration's case study is indexed inside the exploration, read the same way.
+    explorations: explorations.map(({ caseStudy, ...exploration }) => ({
+      ...exploration,
+      caseStudy: caseStudy
+        ? { role: caseStudy.role, body: contentBlocksText(caseStudy.blocks) }
+        : null,
+    })),
     services,
     education,
     testimonials,

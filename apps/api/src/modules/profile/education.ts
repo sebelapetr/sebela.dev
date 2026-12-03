@@ -60,7 +60,7 @@ export function educationRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Create an education record",
       description:
-        "At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end alone a completion on that day, and the end is never before the start. The slug is unique and stable; a taken slug is a conflict.",
+        "At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end alone a completion on that day, and the end is never before the start. The slug is unique and stable; a taken slug is a conflict. The optional `logoId` attaches uploaded image media and `logoDarkId` its variant for the dark theme; several records may share one logo, and a PDF or unknown media is refused.",
       body: EducationCreateSchema,
       response: {
         status: 201,
@@ -79,7 +79,7 @@ export function educationRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Update an education record",
       description:
-        "Changes only the fields sent; the slug cannot change. The period is checked on the resulting record: it keeps at least one date and the end is never before the start.",
+        "Changes only the fields sent; the slug cannot change. The period is checked on the resulting record: it keeps at least one date and the end is never before the start. `null` clears `logoId` or `logoDarkId`; a PDF or unknown media is refused.",
       params: SlugParamsSchema,
       body: EducationUpdateSchema,
       response: {

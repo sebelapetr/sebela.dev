@@ -281,7 +281,7 @@
       "post": {
         "operationId": "createPerson",
         "summary": "Create the person",
-        "description": "There is at most one person; a second create is a conflict. `photoId` attaches uploaded image media and `cvPdfId` an uploaded, manually prepared PDF; the wrong kind or unknown media is refused.",
+        "description": "There is at most one person; a second create is a conflict. `photoId` attaches uploaded image media and `cvPdfId` an uploaded, manually prepared PDF; the wrong kind or unknown media is refused. `cvShowLogos` (default `false`) shows the organization and education logos on the CV.",
         "security": [
           {
             "bearerAuth": []
@@ -6004,7 +6004,7 @@
       "post": {
         "operationId": "createEducation",
         "summary": "Create an education record",
-        "description": "At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end alone a completion on that day, and the end is never before the start. The slug is unique and stable; a taken slug is a conflict.",
+        "description": "At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end alone a completion on that day, and the end is never before the start. The slug is unique and stable; a taken slug is a conflict. The optional `logoId` attaches uploaded image media and `logoDarkId` its variant for the dark theme; several records may share one logo, and a PDF or unknown media is refused.",
         "security": [
           {
             "bearerAuth": []
@@ -6225,7 +6225,7 @@
       "patch": {
         "operationId": "updateEducation",
         "summary": "Update an education record",
-        "description": "Changes only the fields sent; the slug cannot change. The period is checked on the resulting record: it keeps at least one date and the end is never before the start.",
+        "description": "Changes only the fields sent; the slug cannot change. The period is checked on the resulting record: it keeps at least one date and the end is never before the start. `null` clears `logoId` or `logoDarkId`; a PDF or unknown media is refused.",
         "security": [
           {
             "bearerAuth": []
@@ -15239,6 +15239,11 @@
               }
             ],
             "description": "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated."
+          },
+          "cvShowLogos": {
+            "default": false,
+            "type": "boolean",
+            "description": "Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos."
           }
         },
         "required": [
@@ -15439,6 +15444,10 @@
               }
             ],
             "description": "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated."
+          },
+          "cvShowLogos": {
+            "type": "boolean",
+            "description": "Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos."
           }
         },
         "additionalProperties": false
@@ -18142,6 +18151,34 @@
             ],
             "description": "Markdown; `null` when there is none."
           },
+          "logoId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of the logo of the school, provider or issuer, an uploaded image. Several records may share one logo."
+          },
+          "logoDarkId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes."
+          },
           "position": {
             "type": "integer",
             "minimum": 0,
@@ -18226,6 +18263,32 @@
               }
             ],
             "description": "Markdown; `null` when there is none."
+          },
+          "logoId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of the logo of the school, provider or issuer, an uploaded image. Several records may share one logo."
+          },
+          "logoDarkId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes."
           },
           "position": {
             "type": "integer",
@@ -20988,6 +21051,10 @@
             ],
             "description": "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated."
           },
+          "cvShowLogos": {
+            "type": "boolean",
+            "description": "Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -21015,6 +21082,7 @@
           "servicesNote",
           "photoId",
           "cvPdfId",
+          "cvShowLogos",
           "createdAt",
           "updatedAt"
         ],
@@ -22250,6 +22318,32 @@
             ],
             "description": "Markdown; `null` when there is none."
           },
+          "logoId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of the logo of the school, provider or issuer, an uploaded image. Several records may share one logo."
+          },
+          "logoDarkId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of an optional variant of the logo for the dark theme, an uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both themes."
+          },
           "position": {
             "type": "integer",
             "minimum": 0,
@@ -22276,6 +22370,8 @@
           "startedOn",
           "endedOn",
           "description",
+          "logoId",
+          "logoDarkId",
           "position",
           "createdAt",
           "updatedAt"

@@ -40,6 +40,7 @@ const person: PersonCreate = {
   servicesNote: null,
   photoId: null,
   cvPdfId: null,
+  cvShowLogos: false,
 };
 
 const png = (overrides: Partial<MediaUploadInput> = {}): MediaUploadInput => ({

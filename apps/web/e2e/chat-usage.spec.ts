@@ -79,7 +79,7 @@ test.describe("the visitor's usage over the real chat path", () => {
     await answered(page);
     await expect(panel.getByText("1 of 10 questions", { exact: true })).toBeVisible();
     await expect(panel.getByText("1 of 30 questions", { exact: true })).toBeVisible();
-    await expect(panel.getByText(/of 16,000 input tokens$/)).toBeVisible();
+    await expect(panel.getByText(/of 24,000 input tokens$/)).toBeVisible();
     const calls = (await stack().calls()).length;
     const redeemed = stack().redeemed().length;
 

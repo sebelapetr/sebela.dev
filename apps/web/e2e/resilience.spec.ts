@@ -367,6 +367,9 @@ test.describe("images whose originals are gone", () => {
     "open-ledger-kit-dark.png",
     "pinecrest-health.png",
     "avatar-riley.png",
+    "example-university.png",
+    "example-university-dark.png",
+    "example-academy.png",
   ]);
 
   test("leave nothing in their place and the rows aligned, never a broken image", async ({
@@ -384,6 +387,14 @@ test.describe("images whose originals are gone", () => {
           .filter({ visible: true }),
       ).toHaveCount(0);
       await expect(page.locator('[data-slot="author-photo"]')).toHaveCount(0);
+      // The education logos load lazily below the fold: they fail, and vanish, once in view.
+      await page.locator("#milestones").scrollIntoViewIfNeeded();
+      await page.locator("#education").scrollIntoViewIfNeeded();
+      await expect(
+        page
+          .locator('[data-slot="education-logo"], [data-slot="education-logo-dark"]')
+          .filter({ visible: true }),
+      ).toHaveCount(0);
       await expect(page.getByRole("img", { name: fernwayAlt })).toHaveCount(0);
       await expect(page.getByRole("img", { name: rileyAlt })).toHaveCount(0);
 

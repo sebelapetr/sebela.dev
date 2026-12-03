@@ -103,7 +103,9 @@ def sync_detailed(
 
      At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end
     alone a completion on that day, and the end is never before the start. The slug is unique and
-    stable; a taken slug is a conflict.
+    stable; a taken slug is a conflict. The optional `logoId` attaches uploaded image media and
+    `logoDarkId` its variant for the dark theme; several records may share one logo, and a PDF or
+    unknown media is refused.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -142,7 +144,9 @@ def sync(
 
      At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end
     alone a completion on that day, and the end is never before the start. The slug is unique and
-    stable; a taken slug is a conflict.
+    stable; a taken slug is a conflict. The optional `logoId` attaches uploaded image media and
+    `logoDarkId` its variant for the dark theme; several records may share one logo, and a PDF or
+    unknown media is refused.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -176,7 +180,9 @@ async def asyncio_detailed(
 
      At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end
     alone a completion on that day, and the end is never before the start. The slug is unique and
-    stable; a taken slug is a conflict.
+    stable; a taken slug is a conflict. The optional `logoId` attaches uploaded image media and
+    `logoDarkId` its variant for the dark theme; several records may share one logo, and a PDF or
+    unknown media is refused.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -213,7 +219,9 @@ async def asyncio(
 
      At least one of `startedOn` and `endedOn` is required: a start alone marks ongoing learning, an end
     alone a completion on that day, and the end is never before the start. The slug is unique and
-    stable; a taken slug is a conflict.
+    stable; a taken slug is a conflict. The optional `logoId` attaches uploaded image media and
+    `logoDarkId` its variant for the dark theme; several records may share one logo, and a PDF or
+    unknown media is refused.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,

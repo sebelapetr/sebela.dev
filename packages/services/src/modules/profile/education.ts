@@ -1,6 +1,7 @@
 import type { Education } from "@sebela/contracts";
 import type {
   EducationFields,
+  EducationMedia,
   EducationRecord,
   EducationWriteFailure,
   ProfilePersistence,
@@ -8,6 +9,7 @@ import type {
 
 import { DomainError } from "../../errors.js";
 import { definedChanges } from "./changes.js";
+import { isMediaRefusal, mediaRefused } from "./media-references.js";
 import type { EducationService } from "./types.js";
 
 const missing = (slug: string) =>
@@ -40,8 +42,8 @@ function refused(failure: EducationWriteFailure): DomainError {
 }
 
 /**
- * The education records with their kind exactly as stored. Persistence judges the period and slug
- * uniqueness on the resulting row, so a refused write leaves nothing behind.
+ * The education records with their kind exactly as stored. Persistence judges the period, slug
+ * uniqueness and the optional logo and dark logo variant, so a refused write leaves nothing behind.
  */
 export function createEducationService(persistence: ProfilePersistence): EducationService {
   return {
@@ -59,15 +61,17 @@ export function createEducationService(persistence: ProfilePersistence): Educati
       if (result.reason === "conflict") {
         throw new DomainError("conflict", `An education record "${input.slug}" already exists.`);
       }
+      if (isMediaRefusal(result)) throw mediaRefused(result);
       throw refused(result);
     },
     async updateEducation(slug, changes) {
       const result = await persistence.updateEducation(
         slug,
-        definedChanges<EducationFields>(changes),
+        definedChanges<EducationFields & EducationMedia>(changes),
       );
       if (result.ok) return toEducation(result.education);
       if (result.reason === "not_found") throw missing(slug);
+      if (isMediaRefusal(result)) throw mediaRefused(result);
       throw refused(result);
     },
     async deleteEducation(slug) {

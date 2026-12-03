@@ -86,6 +86,8 @@ export const persons = profileSchema.table(
     servicesNote: text("services_note"),
     photoId: uuid("photo_id").references(() => media.id),
     cvPdfId: uuid("cv_pdf_id").references(() => media.id),
+    /** Whether the printable CV shows the organization and education logos. */
+    cvShowLogos: boolean("cv_show_logos").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -544,6 +546,10 @@ export const education = profileSchema.table(
     startedOn: date("started_on", { mode: "string" }),
     endedOn: date("ended_on", { mode: "string" }),
     description: text("description"),
+    /** The logo of the school, provider or issuer; several records may share one. */
+    logoId: uuid("logo_id").references(() => media.id),
+    /** The logo's variant for the dark theme; `null` uses the logo in both themes. */
+    logoDarkId: uuid("logo_dark_id").references(() => media.id),
     position: integer("position").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

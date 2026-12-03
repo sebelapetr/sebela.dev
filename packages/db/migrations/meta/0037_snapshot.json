@@ -1,5 +1,5 @@
 {
-  "id": "4ebd742f-339a-44c9-aade-00e168c0a831",
+  "id": "8a179e62-223c-4caf-b8fc-6434e75a9549",
   "prevId": "4a39aa69-d19b-4674-a384-78e69de03a79",
   "version": "7",
   "dialect": "postgresql",
@@ -573,6 +573,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "logo_id": {
+          "name": "logo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "logo_dark_id": {
+          "name": "logo_dark_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "position": {
           "name": "position",
           "type": "integer",
@@ -595,7 +607,36 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "education_logo_id_media_id_fk": {
+          "name": "education_logo_id_media_id_fk",
+          "tableFrom": "education",
+          "tableTo": "media",
+          "schemaTo": "profile",
+          "columnsFrom": [
+            "logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "education_logo_dark_id_media_id_fk": {
+          "name": "education_logo_dark_id_media_id_fk",
+          "tableFrom": "education",
+          "tableTo": "media",
+          "schemaTo": "profile",
+          "columnsFrom": [
+            "logo_dark_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "education_slug_unique": {
@@ -1419,6 +1460,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cv_show_logos": {
+          "name": "cv_show_logos",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2159,26 +2207,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "quote_language": {
-          "name": "quote_language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'en'"
-        },
-        "translation": {
-          "name": "translation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "selected_for_homepage": {
-          "name": "selected_for_homepage",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2206,22 +2234,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "testimonials_one_on_homepage": {
-          "name": "testimonials_one_on_homepage",
-          "columns": [
-            {
-              "expression": "(true)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"profile\".\"testimonials\".\"selected_for_homepage\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2272,10 +2284,6 @@
         "testimonials_position_not_negative": {
           "name": "testimonials_position_not_negative",
           "value": "\"profile\".\"testimonials\".\"position\" >= 0"
-        },
-        "testimonials_translation_not_english": {
-          "name": "testimonials_translation_not_english",
-          "value": "\"profile\".\"testimonials\".\"translation\" IS NULL OR \"profile\".\"testimonials\".\"quote_language\" <> 'en'"
         }
       },
       "isRLSEnabled": false

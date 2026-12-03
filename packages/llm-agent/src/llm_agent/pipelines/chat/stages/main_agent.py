@@ -8,11 +8,19 @@ cap as `tool_calls`.
 A provider refusal or a `refused` draft declines the request; anything that is not a valid draft
 stops as `invalid_output`.
 
+Before the loop the published name of the person is read from the profile (a deterministic read
+that adds no evidence and that a later get_profile shares) and given in `<person_name>`; when the
+profile cannot be read the opening has no name.
+
 The newest earlier exchanges (within the history caps, halved after `UNCERTAIN`), after the
 caller's installed summary when it fits too, precede the question as untrusted context. Before
 every decision the summary and then the oldest exchanges are dropped until the input fits the Main
-input cap; the instructions, the question and every tool call with its result are never dropped,
-so an input that still does not fit stops as `context_too_large`.
+input cap; the instructions, the question and every tool call with its result are never dropped.
+Tool results are admitted against the room the cap leaves beside the instructions, the bare
+question and the calls so far (history counts for nothing, as it is dropped first): a result that
+does not fit is withheld as `context_full`. While a later decision may still call tools, room is
+kept for its reply (assumed as large as the current one) and an error result of each call left, so
+tool results do not stop the run as `context_too_large`.
 """
 
 from __future__ import annotations
@@ -24,15 +32,15 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from pydantic import ValidationError
 
 from llm_agent.context.history import history_block, select_context
-from llm_agent.context.tokens import request_tokens
-from llm_agent.guardrails.input import visitor_block
+from llm_agent.context.tokens import REQUEST_OVERHEAD, message_tokens, request_tokens
+from llm_agent.guardrails.input import neutralized, visitor_block
 from llm_agent.guardrails.output import Draft
 from llm_agent.models.gateway import ModelUnavailable
 from llm_agent.models.replies import reply_text, stop_reason
 from llm_agent.pipelines.chat.state import Execution
 from llm_agent.prompts import CHAT_PROMPT, UNCERTAIN_RESTRICTION
 from llm_agent.reliability.stops import ExecutionStopped, LimitReached, Unavailable
-from llm_agent.tools.registry import TOOL_SPECS
+from llm_agent.tools.registry import RESULT_RESERVE, TOOL_SPECS
 
 DRAFT_SCHEMA: Final[dict[str, Any]] = {
     "type": "object",
@@ -57,7 +65,7 @@ async def answer(execution: Execution, *, uncertain: bool) -> Draft | None:
     """The draft for the Output Guard, or None when the request is declined as out of scope."""
     tracer = execution.tracer
     started = tracer.start()
-    context = _Context(execution, uncertain=uncertain)
+    context = _Context(execution, await execution.tools.person_name(), uncertain=uncertain)
     try:
         result = await _loop(execution, context, uncertain=uncertain)
     except ModelUnavailable as error:
@@ -77,9 +85,10 @@ async def answer(execution: Execution, *, uncertain: bool) -> Draft | None:
 
 
 class _Context:
-    """The opening of the Main conversation: the dated, language-tagged question and its history."""
+    """The opening of the Main conversation: the dated, language-tagged question, the published name
+    of the person and the question's history."""
 
-    def __init__(self, execution: Execution, *, uncertain: bool) -> None:
+    def __init__(self, execution: Execution, name: str | None, *, uncertain: bool) -> None:
         limits = execution.limits
         request = execution.request
         self._summary, self._history = select_context(
@@ -90,7 +99,9 @@ class _Context:
         )
         # The caller's Europe/Prague calendar day, so "this week" or "recently" has a fixed anchor.
         dated = f"<today>{request.today.isoformat()}</today>\n" if request.today else ""
-        self._head = dated + f"<visitor_language>{execution.language}</visitor_language>\n"
+        # The published profile name, so answers name the person without citing the profile.
+        named = f"<person_name>{neutralized(name)}</person_name>\n" if name else ""
+        self._head = dated + f"<visitor_language>{execution.language}</visitor_language>\n" + named
         self._question = visitor_block(request.question)
         self._cap = limits.main_input_tokens
 
@@ -105,6 +116,13 @@ class _Context:
     def opening(self) -> HumanMessage:
         history = history_block(self._history, summary=self._summary)
         return HumanMessage(self._head + (f"{history}\n" if history else "") + self._question)
+
+    def room(self, messages: list[BaseMessage]) -> int:
+        """The tokens tool results may still add once the history and summary are dropped."""
+        bare = HumanMessage(self._head + self._question)
+        return self._cap - request_tokens(
+            [messages[0], bare, *messages[2:]], TOOL_SPECS, DRAFT_SCHEMA
+        )
 
     def fit(self, messages: list[BaseMessage]) -> None:
         """Drops the summary, then the oldest exchanges, from `messages[1]` until the request fits
@@ -157,10 +175,16 @@ async def _loop(execution: Execution, context: _Context, *, uncertain: bool) -> 
         if executed + len(calls) > tool_cap:
             raise LimitReached("tool_calls")
         messages.append(reply)
-        contents = await execution.tools.call_many(
-            [(call["name"], call.get("args") or {}) for call in calls]
-        )
         executed += len(calls)
+        room = context.room(messages)
+        if decision + 1 < decisions and executed < tool_cap:
+            # A later decision may still call tools: keep room for its reply (assumed as large as
+            # this one) and an error result of each call it may still make.
+            room -= message_tokens([reply]) - REQUEST_OVERHEAD
+            room -= RESULT_RESERVE * (tool_cap - executed)
+        contents = await execution.tools.call_many(
+            [(call["name"], call.get("args") or {}) for call in calls], room=room
+        )
         for call, content in zip(calls, contents, strict=True):
             messages.append(ToolMessage(content=content, tool_call_id=str(call.get("id") or "")))
     raise LimitReached("main_decisions")  # pragma: no cover - the loop returns or raises
