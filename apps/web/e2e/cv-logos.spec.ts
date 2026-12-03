@@ -1,7 +1,8 @@
 // The CV's optional logos, switched by the person's `cvShowLogos`. Off (the default), the CV shows
 // no logo and reads no media; on, each experience's organization logo and each education record's
-// logo shows small at the end of its title line, in its light variant only, also in the dark theme
-// and in print, and the printed CV keeps its height and its page count. Checked on the fictional
+// logo shows small at the end of its title line: on screen the dark theme shows the dark-theme
+// variant where the record has one, the light theme the logo; print always shows the logo, in both
+// colour schemes, and the printed CV keeps its height and its page count. Checked on the fictional
 // e2e/fixtures/with-experience/ (Casey Morrow) and on the fictional demo seed. Each block switches
 // the logos on with a write between two websites it starts in turn, so a page never comes from a
 // cache filled before the write.
@@ -17,20 +18,24 @@ import { startApi, startWebsite, type Started } from "./stack";
 const scratch = fileURLToPath(new URL("../../../.tmp/", import.meta.url));
 const demoSeed = fileURLToPath(new URL("../../../packages/db/seed/demo", import.meta.url));
 
-// The fixture's CV rows in their lists' order, and whether each has a logo: Morrow Studio and Harbor
-// Clinic have none, and neither has the course. Example University's crest has a dark-theme
-// variant, which the CV never shows.
-const fixtureRows = {
-  Experience: [true, false, false, true, true],
-  Education: [true],
-  Certifications: [true],
-  Courses: [false],
-  Milestones: [true],
-} as const;
+// The fixture's CV rows in their lists' order, and what each has: no logo (Morrow Studio, Harbor
+// Clinic, the course), a logo only, or a logo with a dark-theme variant (Example University's
+// crest, the milestone). Open Ledger Kit's logo has a variant too; its experience is not on the CV
+// until the last test puts it there.
+type RowLogo = "none" | "logo" | "variant";
+const fixtureRows: Record<string, readonly RowLogo[]> = {
+  Experience: ["logo", "none", "none", "logo", "logo"],
+  Education: ["variant"],
+  Certifications: ["logo"],
+  Courses: ["none"],
+  Milestones: ["variant"],
+};
 
 const widths = [360, 768, 1280] as const;
 const schemes = ["light", "dark"] as const;
 const logoSlots = '[data-slot^="cv-logo"]';
+const lightSlot = '[data-slot="cv-logo"]';
+const darkSlot = '[data-slot="cv-logo-dark"]';
 
 test.describe.configure({ mode: "serial" });
 
@@ -114,13 +119,17 @@ function serveSwitchable(seedFolder?: string) {
     },
     /** Writes the switch, then serves a new website, so no page comes from the old one's cache. */
     async switchLogos(on: boolean) {
+      await this.write("/v1/person", { cvShowLogos: on });
+    },
+    /** Writes `body` to `path`, then serves a new website, so no page comes from an old cache. */
+    async write(path: string, body: Record<string, unknown>) {
       if (state.api === undefined || state.key === undefined) throw new Error("No API");
-      const response = await fetch(`${state.api.url}/v1/person`, {
+      const response = await fetch(`${state.api.url}${path}`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${state.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ cvShowLogos: on }),
+        body: JSON.stringify(body),
       });
-      expect(response.status, "PATCH /v1/person").toBe(200);
+      expect(response.status, `PATCH ${path}`).toBe(200);
       await state.website?.stop();
       state.website = undefined;
       state.website = await startWebsite(state.api.url);
@@ -147,27 +156,34 @@ test.describe("CV logos on the fictional fixture", () => {
     off = await printed(page, site.url, testInfo.outputPath("cv-logos-off.pdf"));
   });
 
-  test("with the switch on, shows each light logo small at the end of its title line", async ({
+  test("with the switch on, shows each logo small at the end of its title line, in the theme's variant", async ({
     page,
   }) => {
     await site.switchLogos(true);
+    // Where each row's visible logo sits, per scheme: switching the theme moves nothing.
+    const boxes = new Map<string, Map<string, unknown>>();
     for (const scheme of schemes) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(`${site.url}/cv`);
-      // The light variant only, in the dark theme too: never a dark one.
-      await expect(page.locator('[data-slot="cv-logo-dark"]')).toHaveCount(0);
+      const placed = new Map<string, unknown>();
+      boxes.set(scheme, placed);
       for (const [name, expected] of Object.entries(fixtureRows)) {
         const items = rows(page, name);
         await expect(items).toHaveCount(expected.length);
-        for (const [index, hasLogo] of expected.entries()) {
+        for (const [index, has] of expected.entries()) {
           const row = items.nth(index);
-          const logo = row.locator(logoSlots);
-          await expect(logo, `${name} ${String(index)}`).toHaveCount(hasLogo ? 1 : 0);
+          const label = `${name} ${String(index)} (${scheme})`;
+          // Both variants are rendered where there is one; CSS shows the theme's.
+          await expect(row.locator(lightSlot), label).toHaveCount(has === "none" ? 0 : 1);
+          await expect(row.locator(darkSlot), label).toHaveCount(has === "variant" ? 1 : 0);
           // Decorative beside the name it shows: never announced.
           await expect(row.getByRole("img")).toHaveCount(0);
-          if (!hasLogo) continue;
+          if (has === "none") continue;
+          const shown = scheme === "dark" && has === "variant" ? darkSlot : lightSlot;
+          const logo = row.locator(shown);
+          await expect(row.locator(logoSlots).filter({ visible: true }), label).toHaveCount(1);
+          await expect(logo, label).toBeVisible();
           await expect(logo).toHaveAttribute("alt", "");
-          await expect(logo).toBeVisible();
           // Small, on the title's first line and after it.
           const [logoBox, titleBox] = await Promise.all([
             logo.boundingBox(),
@@ -179,19 +195,54 @@ test.describe("CV logos on the fictional fixture", () => {
             (titleBox?.y ?? 0) + 28,
           );
           expect(logoBox?.x ?? 0).toBeGreaterThan(titleBox?.x ?? 0);
+          placed.set(`${name} ${String(index)}`, { box: logoBox, title: titleBox });
         }
       }
       await expectLogosLoaded(page);
     }
+    // The variant fills the logo's own box, so the dark theme moves nothing.
+    expect(boxes.get("dark")).toEqual(boxes.get("light"));
+    // The dark variant is another file than the logo.
+    await page.emulateMedia({ colorScheme: "dark" });
+    const variantRow = rows(page, "Education").nth(0);
+    expect(await variantRow.locator(darkSlot).getAttribute("src")).not.toBe(
+      await variantRow.locator(lightSlot).getAttribute("src"),
+    );
     // The titles read as before.
     await expect(rows(page, "Experience").getByRole("heading", { level: 3 }).first()).toHaveText(
       "Lead engineer · Fernway Logistics",
     );
   });
 
+  for (const scheme of schemes) {
+    test(`in print media in the ${scheme} scheme, shows each row's logo, never a dark variant`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ media: "screen", colorScheme: scheme });
+      await page.goto(`${site.url}/cv`);
+      await expectLogosLoaded(page);
+      await page.emulateMedia({ media: "print", colorScheme: scheme });
+      for (const [name, expected] of Object.entries(fixtureRows)) {
+        const items = rows(page, name);
+        for (const [index, has] of expected.entries()) {
+          const row = items.nth(index);
+          const label = `${name} ${String(index)}`;
+          await expect(row.locator(logoSlots).filter({ visible: true }), label).toHaveCount(
+            has === "none" ? 0 : 1,
+          );
+          if (has === "none") continue;
+          await expect(row.locator(lightSlot), label).toBeVisible();
+          expect((await row.locator(lightSlot).boundingBox())?.height).toBe(16);
+        }
+      }
+      await expect(page.locator(darkSlot).filter({ visible: true })).toHaveCount(0);
+    });
+  }
+
   test("prints the logos without adding height or pages", async ({ page }, testInfo) => {
     const on = await printed(page, site.url, testInfo.outputPath("cv-logos-on.pdf"));
     await expect(page.locator(logoSlots).filter({ visible: true })).toHaveCount(6);
+    await expect(page.locator(darkSlot).filter({ visible: true })).toHaveCount(0);
     expect(on).toEqual(off);
   });
 
@@ -217,6 +268,26 @@ test.describe("CV logos on the fictional fixture", () => {
       });
     }
   }
+
+  test("shows an experience's dark-theme variant in the dark theme, the logo in light and print", async ({
+    page,
+  }) => {
+    // Open Ledger Kit's logo has a dark-theme variant; its experience joins the CV for this test.
+    await site.write("/v1/experiences/open-ledger-kit-maintainer", { inCv: true });
+    const row = rows(page, "Experience").filter({ hasText: "Open Ledger Kit" });
+    for (const scheme of schemes) {
+      await page.emulateMedia({ media: "screen", colorScheme: scheme });
+      await page.goto(`${site.url}/cv`);
+      await expectLogosLoaded(page);
+      const shown = row.locator(scheme === "dark" ? darkSlot : lightSlot);
+      await expect(row.locator(logoSlots).filter({ visible: true })).toHaveCount(1);
+      await expect(shown).toBeVisible();
+      expect((await shown.boundingBox())?.height).toBe(16);
+      await page.emulateMedia({ media: "print", colorScheme: scheme });
+      await expect(row.locator(logoSlots).filter({ visible: true })).toHaveCount(1);
+      await expect(row.locator(lightSlot)).toBeVisible();
+    }
+  });
 });
 
 test.describe("CV logos on the demo seed", () => {
@@ -233,7 +304,8 @@ test.describe("CV logos on the demo seed", () => {
     await site.switchLogos(true);
     const on = await printed(page, site.url, testInfo.outputPath("demo-cv-logos-on.pdf"));
     await expect(page.locator(logoSlots).filter({ visible: true }).first()).toBeVisible();
-    await expect(page.locator('[data-slot="cv-logo-dark"]')).toHaveCount(0);
+    // Print shows the logo itself, never a dark variant.
+    await expect(page.locator(darkSlot).filter({ visible: true })).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath("demo-cv-print-on.png"),
       fullPage: true,

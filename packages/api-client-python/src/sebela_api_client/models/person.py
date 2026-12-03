@@ -41,8 +41,9 @@ class Person:
         photo_id (None | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never
             generated.
-        cv_show_logos (bool): Whether the printable CV shows the organization and education logos, small and in their
-            light variant. Off by default; off keeps the CV without logos.
+        cv_show_logos (bool): Whether the printable CV shows the organization and education logos, small: on screen in
+            the variant of the current theme, in print always the light logo. Off by default; off keeps the CV without
+            logos.
         created_at (datetime.datetime):
         updated_at (datetime.datetime):
     """

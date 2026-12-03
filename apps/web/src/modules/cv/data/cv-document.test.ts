@@ -161,6 +161,7 @@ describe("toCvDocument", () => {
         responsibilities: ["Kept a fictional service running."],
         technologies: ["TypeScript", "React"],
         logo: null,
+        logoDark: null,
       },
       {
         slug: "older",
@@ -172,6 +173,7 @@ describe("toCvDocument", () => {
         responsibilities: ["Kept a fictional service running."],
         technologies: [],
         logo: null,
+        logoDark: null,
       },
     ]);
   });
@@ -330,26 +332,35 @@ describe("toCvDocument", () => {
       return experience(slug, { organization: { ...base.organization, logoId, logoDarkId } });
     };
 
-    it("gives each experience its organization's logo, the light one only", () => {
+    it("gives each experience its organization's logo and dark-theme variant", () => {
       const document = toCvDocument(
         content({
           experiences: [
             withOrganizationLogos("current", LOGO_ID, DARK_ID),
             withOrganizationLogos("plain", null, DARK_ID),
             withOrganizationLogos("unread", "0f0e0d0c-0b0a-4908-8706-050403020100", null),
+            withOrganizationLogos("light", LOGO_ID, null),
+            withOrganizationLogos("lost", LOGO_ID, "0f0e0d0c-0b0a-4908-8706-050403020100"),
           ],
           logos,
         }),
       );
 
-      expect(document.experiences.map(({ slug, logo }) => ({ slug, logo }))).toEqual([
-        { slug: "current", logo },
-        { slug: "plain", logo: null },
-        { slug: "unread", logo: null },
+      expect(
+        document.experiences.map(({ slug, logo, logoDark }) => ({ slug, logo, logoDark })),
+      ).toEqual([
+        // The variant is announced with the logo's alt text, as on /experience.
+        { slug: "current", logo, logoDark: { ...dark, altText: logo.altText } },
+        // A variant without a logo is not shown.
+        { slug: "plain", logo: null, logoDark: null },
+        { slug: "unread", logo: null, logoDark: null },
+        { slug: "light", logo, logoDark: null },
+        // A variant that cannot be shown gives way to the logo.
+        { slug: "lost", logo, logoDark: null },
       ]);
     });
 
-    it("gives each education row its light logo and never a dark variant, the CV being printed", () => {
+    it("gives each education row its logo and dark-theme variant", () => {
       const document = toCvDocument(
         content({
           education: [
@@ -366,8 +377,8 @@ describe("toCvDocument", () => {
           rows.map(({ slug, logo, logoDark }) => ({ slug, logo, logoDark })),
         ),
       ).toEqual([
-        { slug: "degree", logo, logoDark: null },
-        { slug: "master", logo: dark, logoDark: null },
+        { slug: "degree", logo, logoDark: { ...dark, altText: logo.altText } },
+        { slug: "master", logo: dark, logoDark: { ...logo, altText: dark.altText } },
         { slug: "plain", logo: null, logoDark: null },
       ]);
     });
@@ -381,6 +392,8 @@ describe("toCvDocument", () => {
       );
 
       expect(document.experiences[0]?.logo).toBeNull();
+      expect(document.experiences[0]?.logoDark).toBeNull();
+      expect(document.education[0]?.rows[0]?.logoDark).toBeNull();
       expect(document.education[0]?.rows[0]?.logo).toBeNull();
     });
   });

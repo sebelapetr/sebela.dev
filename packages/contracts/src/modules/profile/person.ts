@@ -103,7 +103,7 @@ const optional = {
   ),
   cvShowLogos: z.boolean().meta({
     description:
-      "Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos.",
+      "Whether the printable CV shows the organization and education logos, small: on screen in the variant of the current theme, in print always the light logo. Off by default; off keeps the CV without logos.",
   }),
 };
 

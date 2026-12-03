@@ -1700,7 +1700,7 @@ export interface components {
              */
             cvPdfId?: string | null;
             /**
-             * @description Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos.
+             * @description Whether the printable CV shows the organization and education logos, small: on screen in the variant of the current theme, in print always the light logo. Off by default; off keeps the CV without logos.
              * @default false
              */
             cvShowLogos?: boolean;
@@ -1767,7 +1767,7 @@ export interface components {
             photoId?: string | null;
             /** @description The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated. */
             cvPdfId?: string | null;
-            /** @description Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos. */
+            /** @description Whether the printable CV shows the organization and education logos, small: on screen in the variant of the current theme, in print always the light logo. Off by default; off keeps the CV without logos. */
             cvShowLogos?: boolean;
         };
         TechnologyCreate: {
@@ -3440,7 +3440,7 @@ export interface components {
             photoId: string | null;
             /** @description The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated. */
             cvPdfId: string | null;
-            /** @description Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos. */
+            /** @description Whether the printable CV shows the organization and education logos, small: on screen in the variant of the current theme, in print always the light logo. Off by default; off keeps the CV without logos. */
             cvShowLogos: boolean;
             /** Format: date-time */
             createdAt: string;

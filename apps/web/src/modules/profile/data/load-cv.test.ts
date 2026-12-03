@@ -356,7 +356,7 @@ describe("loadCv", () => {
       expect(paths(requests)).toEqual(["/v1/cv", "/v1/topics"]);
     });
 
-    it("reads each organization's and education record's logo once, never a dark variant", async () => {
+    it("reads each organization's and education record's logo once, with its dark-theme variant", async () => {
       const { client, requests } = answering(withLogos(true));
 
       const result = await loadCv(client, OPTIONS);
@@ -368,10 +368,28 @@ describe("loadCv", () => {
             { url: "/media/org.png", altText: "The fictional org.png.", width: 96, height: 48 },
           ],
           [
+            ORG_DARK_ID,
+            {
+              url: "/media/org-dark.png",
+              altText: "The fictional org-dark.png.",
+              width: 96,
+              height: 48,
+            },
+          ],
+          [
             SCHOOL_LOGO_ID,
             {
               url: "/media/school.png",
               altText: "The fictional school.png.",
+              width: 96,
+              height: 48,
+            },
+          ],
+          [
+            SCHOOL_DARK_ID,
+            {
+              url: "/media/school-dark.png",
+              altText: "The fictional school-dark.png.",
               width: 96,
               height: 48,
             },
@@ -382,7 +400,9 @@ describe("loadCv", () => {
         "/v1/cv",
         "/v1/topics",
         `/v1/media/${ORG_LOGO_ID}`,
+        `/v1/media/${ORG_DARK_ID}`,
         `/v1/media/${SCHOOL_LOGO_ID}`,
+        `/v1/media/${SCHOOL_DARK_ID}`,
       ]);
       for (const request of requests) {
         expect(request.headers.get("Authorization")).toBeNull();
@@ -397,7 +417,9 @@ describe("loadCv", () => {
 
       expect(result.status).toBe("ready");
       expect(result.status === "ready" && [...result.content.logos.keys()]).toEqual([
+        ORG_DARK_ID,
         SCHOOL_LOGO_ID,
+        SCHOOL_DARK_ID,
       ]);
     });
   });
