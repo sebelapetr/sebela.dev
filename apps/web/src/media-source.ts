@@ -115,9 +115,18 @@ export function mediaPath(name: string): string {
 }
 
 /**
+ * The qualities the optimizer serves: `standard` for photos and logos, `high` for covers and
+ * case-study figures, which often show screenshots whose small text blurs at the standard one.
+ */
+export const IMAGE_QUALITY = { standard: 75, high: 90 } as const;
+
+/** Which of the optimizer's qualities an image is served at. */
+export type ImageQuality = keyof typeof IMAGE_QUALITY;
+
+/**
  * The image optimizer's settings: it reads only stored images on the site's own media path, without
  * a query and without following a redirect, and no other host at all. They depend on no setting,
- * so the build and every environment agree. One quality, WebP only and the widths the site renders.
+ * so the build and every environment agree. Two qualities, WebP only and the widths the site renders.
  */
 export function imageSettings(): ImageConfig {
   return {
@@ -126,10 +135,13 @@ export function imageSettings(): ImageConfig {
     maximumRedirects: 0,
     dangerouslyAllowLocalIP: false,
     formats: ["image/webp"],
-    qualities: [75],
+    qualities: [IMAGE_QUALITY.standard, IMAGE_QUALITY.high],
     // The portrait is at most 360 CSS px wide, a logo 160 and an author photo 48, so two device
-    // pixels per CSS pixel need no source wider than 750.
-    deviceSizes: [360, 480, 640, 750],
+    // pixels per CSS pixel need no source wider than 750 for them. A homepage cover is 520 CSS px
+    // wide and a case-study cover or figure 768, so a 2x display needs 1080 and 1536; 1280 and 2048
+    // fill the gaps and denser screens. The optimizer never enlarges an image, so a request wider
+    // than the stored file gets the file's own width.
+    deviceSizes: [360, 480, 640, 750, 1080, 1280, 1536, 2048],
     imageSizes: [48, 64, 96, 128, 160, 256, 320],
   };
 }
