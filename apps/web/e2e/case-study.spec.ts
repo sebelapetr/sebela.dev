@@ -180,10 +180,11 @@ test.describe("a case study's page", () => {
     await expectImagesLoaded(page);
 
     await expect(main.getByRole("region", { name: "Technologies" })).toContainText("TypeScript");
-    await expect(main.getByRole("link", { name: "Back to experience" })).toHaveAttribute(
-      "href",
-      "/experience#project-route-planner",
-    );
+    // A direct visit leads back, above the title and after the content, to the work's place.
+    await expect(main.getByRole("link", { name: "Back to experience" })).toHaveCount(2);
+    for (const back of await main.getByRole("link", { name: "Back to experience" }).all()) {
+      await expect(back).toHaveAttribute("href", "/experience#project-route-planner");
+    }
   });
 
   test("plays a pipeline's scenario step by step, only when asked, and stops it early", async ({
@@ -191,6 +192,7 @@ test.describe("a case study's page", () => {
   }) => {
     await page.clock.install();
     await page.goto(`${website.url}${PLANNER}`);
+    const entries = await page.evaluate(() => history.length);
     const pipeline = page.getByRole("region", { name: "From an order to a route" });
     const caption = pipeline.locator('[data-slot="pipeline-caption"]');
     const trace = pipeline.locator('[data-slot="pipeline-scenario"]');
@@ -246,6 +248,9 @@ test.describe("a case study's page", () => {
     await page.keyboard.press("Enter");
     await expect(steps.locator("li").nth(2)).toHaveAttribute("aria-current", "step");
     await expect(caption).toHaveText("Step 3 of 4: Order the route. Not reached.");
+    // Playback and selection add no history entry, so browser back leaves the case study.
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(page.url()).toBe(`${website.url}${PLANNER}`);
   });
 
   test("shows recognition tiers as a pipeline of steps without scenarios", async ({ page }) => {
@@ -491,10 +496,9 @@ test.describe("a case study's page", () => {
     await expect(main.getByRole("region", { name: "Technologies" })).toContainText(
       "Retrieval-augmented generation",
     );
-    await expect(main.getByRole("link", { name: "Back to experience" })).toHaveAttribute(
-      "href",
-      "/experience#exploration-chunk-comparison",
-    );
+    for (const back of await main.getByRole("link", { name: "Back to experience" }).all()) {
+      await expect(back).toHaveAttribute("href", "/experience#exploration-chunk-comparison");
+    }
   });
 
   test("never makes a designed exploration read as built, tried or delivered", async ({ page }) => {
@@ -513,7 +517,7 @@ test.describe("a case study's page", () => {
 
   test("leads back to the work on the experience page by keyboard", async ({ page }) => {
     await page.goto(`${website.url}/case-studies/projects/clinic-scheduling`);
-    const back = page.getByRole("link", { name: "Back to experience" });
+    const back = page.getByRole("link", { name: "Back to experience" }).last();
     await back.focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${website.url}/experience#project-clinic-scheduling`);

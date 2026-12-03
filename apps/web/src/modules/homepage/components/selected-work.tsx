@@ -21,7 +21,11 @@ const COVER_SIZES = "(min-width: 768px) 520px, 100vw";
  */
 export function SelectedWork({ items }: { readonly items: readonly SelectedWorkItem[] }) {
   return (
-    <section aria-labelledby="selected-work-heading" className="flex flex-col gap-10">
+    <section
+      id="selected-work"
+      aria-labelledby="selected-work-heading"
+      className="anchor-target flex flex-col gap-10"
+    >
       <h2 id="selected-work-heading" className="type-heading">
         Selected work
       </h2>

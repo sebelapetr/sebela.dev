@@ -24,10 +24,78 @@ export interface BackLinkSituation {
   referrer: string;
 }
 
-export function fallbackBackLink(workHref: string): BackLink {
-  throw new Error("not implemented", { cause: workHref });
+interface Origin {
+  name: string;
+  href: (workHref: string) => string;
 }
 
+const EXPERIENCE: Origin = { name: "Experience", href: (workHref) => workHref };
+
+/** The pages a case study is opened from, by exact pathname. */
+const ORIGINS: Readonly<Record<string, Origin>> = {
+  "/": { name: "Selected work", href: () => "/#selected-work" },
+  "/experience": EXPERIENCE,
+  "/services": { name: "Services", href: () => "/services" },
+};
+
+function toLink(origin: Origin, workHref: string, historyDelta: number | null): BackLink {
+  return {
+    name: origin.name,
+    phrase: `Back to ${origin.name.toLowerCase()}`,
+    href: origin.href(workHref),
+    historyDelta,
+  };
+}
+
+function parse(url: string | null): URL | null {
+  if (!url) return null;
+  try {
+    return new URL(url);
+  } catch {
+    return null;
+  }
+}
+
+function sameSite(url: URL | null, current: URL): url is URL {
+  return url?.origin === current.origin;
+}
+
+function samePage(url: URL | null, current: URL): boolean {
+  return sameSite(url, current) && url.pathname === current.pathname;
+}
+
+/** The known origin a same-site URL names, or null. */
+function originOf(url: URL | null, current: URL): Origin | null {
+  return sameSite(url, current) ? (ORIGINS[url.pathname] ?? null) : null;
+}
+
+/** The server-rendered link: the work's place on the experience page. */
+export function fallbackBackLink(workHref: string): BackLink {
+  return toLink(EXPERIENCE, workHref, null);
+}
+
+/**
+ * Decides where the back link leads. The nearest earlier history entry on another page wins:
+ * a known origin is returned to through history, anything else falls back. Without such an
+ * entry, a same-site referrer of the document loaded as this page names the origin, as a link.
+ */
 export function resolveBackLink(situation: BackLinkSituation): BackLink {
-  throw new Error("not implemented", { cause: situation });
+  const { workHref } = situation;
+  const current = parse(situation.currentUrl);
+  if (!current) return fallbackBackLink(workHref);
+
+  if (situation.earlierUrls) {
+    for (const [index, entry] of situation.earlierUrls.entries()) {
+      const url = parse(entry);
+      if (samePage(url, current)) continue;
+      const origin = originOf(url, current);
+      return origin ? toLink(origin, workHref, -(index + 1)) : fallbackBackLink(workHref);
+    }
+  }
+
+  if (samePage(parse(situation.documentUrl), current)) {
+    const origin = originOf(parse(situation.referrer), current);
+    if (origin) return toLink(origin, workHref, null);
+  }
+  return fallbackBackLink(workHref);
 }

@@ -256,6 +256,29 @@ test.describe("a case study's gallery", () => {
     await expect(second).toBeFocused();
   });
 
+  test("adds no history entry: after the dialog, one back leaves the case study", async ({
+    page,
+  }) => {
+    await page.goto(`${website.url}/experience`);
+    await page.goto(`${website.url}${CLINIC}`);
+    const before = await page.evaluate(() => history.length);
+    const dialog = page.getByRole("dialog", { name: GRID });
+    await thumbnails(page, GRID).first().click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await expect(dialog).toContainText("Image 2 of 4");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await thumbnails(page, GRID).nth(1).click();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => history.length)).toBe(before);
+    expect(page.url()).toBe(`${website.url}${CLINIC}`);
+
+    await page.goBack();
+    await expect(page).toHaveURL(`${website.url}/experience`);
+  });
+
   test("shows the dark variant in the dark theme, thumbnail and large", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto(`${website.url}${CLINIC}`);
