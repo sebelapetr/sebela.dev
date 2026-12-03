@@ -127,32 +127,56 @@ test.describe("a case study's gallery", () => {
     await rm(keyFile, { force: true });
   });
 
-  test("lays the thumbnails out at every width without horizontal scroll", async ({ page }) => {
-    const grid = gallery(page, GRID).locator('[data-slot="case-study-gallery"]');
-    const row = gallery(page, ROW).locator('[data-slot="case-study-gallery"]');
-    for (const [width, gridRows, rowRows] of [
-      [360, 4, 1],
-      [768, 2, 1],
-      [1280, 2, 1],
-    ] as const) {
-      await page.setViewportSize({ width, height: 900 });
-      if (width === 360) await page.goto(`${website.url}${CLINIC}`);
-      await expect(thumbnails(page, GRID)).toHaveCount(4);
-      await expectNoHorizontalScroll(page);
-      // One column on a phone; two columns for four thumbnails, three for three, from md.
-      expect(await rowsOf(grid)).toBe(gridRows);
-      expect(await rowsOf(row)).toBe(rowRows);
-      // A row scrolls sideways on a phone and fits from md.
-      const sideways = await row.evaluate((list) => list.scrollWidth > list.clientWidth);
-      expect(sideways).toBe(width === 360);
-    }
-    await expect(gallery(page, GRID).getByText(captions[0] ?? "")).toBeVisible();
-    await expect(
-      gallery(page, GRID).getByRole("img", { name: "The fictional ledger" }),
-    ).toBeVisible();
-    // No large image is asked for before a thumbnail is opened.
+  for (const scheme of ["light", "dark"] as const) {
+    test(`lays the thumbnails out at every width without horizontal scroll (${scheme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const grid = gallery(page, GRID).locator('[data-slot="case-study-gallery"]');
+      const row = gallery(page, ROW).locator('[data-slot="case-study-gallery"]');
+      const dialog = page.getByRole("dialog", { name: GRID });
+      const shot = (name: string) => test.info().outputPath(`case-study-gallery-${name}.png`);
+      for (const [width, gridRows, rowRows] of [
+        [360, 4, 1],
+        [768, 2, 1],
+        [1280, 2, 1],
+      ] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        if (width === 360) await page.goto(`${website.url}${CLINIC}`);
+        await expect(thumbnails(page, GRID)).toHaveCount(4);
+        await expectNoHorizontalScroll(page);
+        // One column on a phone; two columns for four thumbnails, three for three, from md.
+        expect(await rowsOf(grid)).toBe(gridRows);
+        expect(await rowsOf(row)).toBe(rowRows);
+        // A row scrolls sideways on a phone and fits from md.
+        const sideways = await row.evaluate((list) => list.scrollWidth > list.clientWidth);
+        expect(sideways).toBe(width === 360);
+        if (width !== 768) await expectAccessible(page);
+        await page.screenshot({ path: shot(`${String(width)}-${scheme}`), fullPage: true });
+
+        await thumbnails(page, GRID).nth(1).click();
+        await expect(dialog).toBeVisible();
+        await expectNoHorizontalScroll(page);
+        if (width === 360) await expectAccessible(page);
+        await page.screenshot({ path: shot(`dialog-${String(width)}-${scheme}`) });
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+
+        await page.emulateMedia({ media: "print" });
+        await page.screenshot({ path: shot(`print-${String(width)}-${scheme}`), fullPage: true });
+        await page.emulateMedia({ media: "screen" });
+      }
+      await expect(gallery(page, GRID).getByText(captions[0] ?? "")).toBeVisible();
+      await expect(
+        gallery(page, GRID).getByRole("img", { name: "The fictional ledger" }),
+      ).toBeVisible();
+    });
+  }
+
+  test("asks for no large image before a thumbnail is opened", async ({ page }) => {
+    await page.goto(`${website.url}${CLINIC}`);
+    await expect(thumbnails(page, GRID)).toHaveCount(4);
     await expect(page.locator('[data-slot^="case-study-gallery-large"]')).toHaveCount(0);
-    await expectAccessible(page);
   });
 
   test("opens an image large, moves with the arrow keys and closes with Escape", async ({
@@ -220,6 +244,10 @@ test.describe("a case study's gallery", () => {
     await expect(dialog).toBeVisible();
     // A click on the image itself keeps the dialog open.
     await dialog.locator('[data-slot="case-study-gallery-large"]').click();
+    await expect(dialog).toBeVisible();
+    // The space between Previous and Next is part of the controls and keeps the dialog open.
+    const controls = dialog.getByRole("button", { name: "Next image" }).locator("..");
+    await controls.click();
     await expect(dialog).toBeVisible();
     // The square logo leaves empty space above and below it on a phone.
     const stage = dialog.locator("[data-gallery-outside]").first();
