@@ -130,13 +130,22 @@ describe("imageSettings", () => {
 
   it("offers only the widths the site renders, in WebP", () => {
     expect(settings.formats).toEqual(["image/webp"]);
-    expect(Math.max(...(settings.deviceSizes ?? []))).toBeLessThanOrEqual(2048);
+    expect(Math.max(...(settings.deviceSizes ?? []))).toBeLessThanOrEqual(2304);
   });
 
-  it("offers covers twice their widest rendered width (520 and 768 CSS px)", () => {
-    // A homepage cover at 520 CSS px needs 1040 device pixels on a 2x display, a case-study cover
-    // or figure at 768 CSS px needs 1536; 2048 serves wider stored covers on denser screens.
-    expect(settings.deviceSizes).toEqual(expect.arrayContaining([1080, 1280, 1536, 2048]));
+  it("offers covers and figures two and three times their rendered width", () => {
+    // A homepage cover is 520 CSS px wide on a desktop and the full width (about 360 to 430) on a
+    // phone; a case-study cover or figure is at most 768. A 2x display needs 828, 1040 and 1536,
+    // a 3x display 1290, 1560 and 2304, each capped at the stored file's own width.
+    expect(settings.deviceSizes).toEqual(
+      expect.arrayContaining([828, 1080, 1290, 1560, 2048, 2304]),
+    );
+    // The widest rendered image at the densest screen fits within the widest width offered.
+    expect(Math.max(...(settings.deviceSizes ?? []))).toBeGreaterThanOrEqual(768 * 3);
+  });
+
+  it("keeps the optimizer's disk cache at 256 MiB, not half the free disk", () => {
+    expect(settings.maximumDiskCacheSize).toBe(256 * 1024 * 1024);
   });
 
   it("offers the normal quality and a higher one for covers and figures", () => {
