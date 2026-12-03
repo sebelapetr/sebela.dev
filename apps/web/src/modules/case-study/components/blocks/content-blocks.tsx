@@ -9,6 +9,7 @@ import { CodeBlock } from "./code-block";
 import { ComparisonBlock } from "./comparison-block";
 import { DiagramBlock } from "./diagram-block";
 import { FigureBlock } from "./figure-block";
+import { GalleryBlock } from "./gallery-block";
 import { MetricsBlock } from "./metrics-block";
 import { PipelineBlock } from "./pipeline-block";
 
@@ -34,6 +35,8 @@ function ContentBlock({ block }: { readonly block: CaseStudyBlock }) {
       );
     case "figure":
       return <FigureBlock props={block.props} />;
+    case "gallery":
+      return <GalleryBlock props={block.props} />;
     case "diagram":
       return <DiagramBlock props={block.props} />;
     case "callout":
