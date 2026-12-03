@@ -17,6 +17,23 @@ export interface CollaborationStepRecord {
   description: string;
 }
 
+/** One number of the assistant evidence. */
+export interface AssistantEvidenceItemRecord {
+  value: string;
+  label: string;
+}
+
+/** Evaluation evidence of the website's assistant, shown under the hero chat. */
+export interface AssistantEvidenceRecord {
+  label: string;
+  /** The word of the status tag. */
+  status: string;
+  /** Two or three numbers, in their intended order. */
+  items: AssistantEvidenceItemRecord[];
+  /** `href` is a path within the site. */
+  link: { label: string; href: string };
+}
+
 /** Writable fields of the person as they are stored. */
 export interface PersonFields {
   name: string;
@@ -34,6 +51,9 @@ export interface PersonFields {
   collaborationSteps: CollaborationStepRecord[];
   /** Markdown: the note before the services page's closing action. */
   servicesNote: string | null;
+  /** Plain text: one sentence on what the experience is about. */
+  experienceSummary: string | null;
+  assistantEvidence: AssistantEvidenceRecord | null;
 }
 
 /** Media attached to the person, by media id; `null` while none is attached. */
@@ -96,6 +116,8 @@ export const personColumns = {
   servicesIntro: persons.servicesIntro,
   collaborationSteps: persons.collaborationSteps,
   servicesNote: persons.servicesNote,
+  experienceSummary: persons.experienceSummary,
+  assistantEvidence: persons.assistantEvidence,
   photoId: persons.photoId,
   cvPdfId: persons.cvPdfId,
   cvShowLogos: persons.cvShowLogos,

@@ -17,8 +17,9 @@ class TopicUpdate:
     Attributes:
         name (str | Unset):
         position (int | Unset): Ascending order in the list; ties are ordered by slug.
-        group (None | TopicUpdateGroupType0 | Unset): `engineering_focus` lists the topic in the profile's Engineering
-            focus, in position order; `null` leaves it out.
+        group (None | TopicUpdateGroupType0 | Unset): `engineering_focus` lists the topic in the software engineering
+            focus and `ai_engineering_focus` in the AI engineering focus of the profile, in position order; `null` leaves it
+            out of both.
     """
 
     name: str | Unset = UNSET

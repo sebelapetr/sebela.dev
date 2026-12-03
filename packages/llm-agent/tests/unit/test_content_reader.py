@@ -28,6 +28,8 @@ PERSON_JSON: dict[str, Any] = {
     "servicesIntro": None,
     "collaborationSteps": [{"title": "Call", "description": "A short call."}],
     "servicesNote": None,
+    "experienceSummary": None,
+    "assistantEvidence": None,
     "photoId": None,
     "cvPdfId": None,
     "cvShowLogos": False,

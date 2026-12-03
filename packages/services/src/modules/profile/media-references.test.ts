@@ -52,6 +52,8 @@ const person: PersonCreate = {
   servicesIntro: null,
   collaborationSteps: [],
   servicesNote: null,
+  experienceSummary: null,
+  assistantEvidence: null,
   photoId: null,
   cvPdfId: null,
   cvShowLogos: false,

@@ -15,7 +15,11 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import type { CollaborationStepRecord, PersonLinkRecord } from "./index.js";
+import type {
+  AssistantEvidenceRecord,
+  CollaborationStepRecord,
+  PersonLinkRecord,
+} from "./index.js";
 import type { ProjectLinkRecord } from "./types.js";
 
 export const profileSchema = pgSchema("profile");
@@ -84,6 +88,8 @@ export const persons = profileSchema.table(
       .notNull()
       .default([]),
     servicesNote: text("services_note"),
+    experienceSummary: text("experience_summary"),
+    assistantEvidence: jsonb("assistant_evidence").$type<AssistantEvidenceRecord>(),
     photoId: uuid("photo_id").references(() => media.id),
     cvPdfId: uuid("cv_pdf_id").references(() => media.id),
     /** Whether the printable CV shows the organization and education logos. */
@@ -130,7 +136,10 @@ export const technologies = profileSchema.table(
 );
 
 /** The profile's group of a topic; a topic without one is not listed in the profile. */
-export const topicGroup = profileSchema.enum("topic_group", ["engineering_focus"]);
+export const topicGroup = profileSchema.enum("topic_group", [
+  "engineering_focus",
+  "ai_engineering_focus",
+]);
 
 /** The topic catalog: subjects that later profile records refer to. */
 export const topics = profileSchema.table(

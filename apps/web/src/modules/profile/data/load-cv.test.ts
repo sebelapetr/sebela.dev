@@ -7,6 +7,7 @@ import {
   type Experience,
   type Media,
   type Person,
+  type Topic,
 } from "@sebela/api-client";
 
 import { loadCv } from "./load-cv";
@@ -36,6 +37,8 @@ function person(overrides: Partial<Person> = {}): Person {
     servicesIntro: null,
     collaborationSteps: [],
     servicesNote: null,
+    experienceSummary: null,
+    assistantEvidence: null,
     photoId: null,
     cvPdfId: PDF_ID,
     cvShowLogos: false,
@@ -70,6 +73,18 @@ function cv(overrides: Partial<Cv> = {}): Cv {
     explorations: [],
     cvPdf: pdf(),
     ...overrides,
+  };
+}
+
+function topic(slug: string, group: Topic["group"], position: number): Topic {
+  return {
+    id: "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+    slug,
+    name: `Fictional ${slug}`,
+    position,
+    group,
+    createdAt: STAMP,
+    updatedAt: STAMP,
   };
 }
 
@@ -147,13 +162,17 @@ function apiError(code: string, status: number): Response {
   return json({ error: { code, message: "A fictional failure." } }, status);
 }
 
-function clientAnswering(route: (request: Request) => Response | Promise<Response>) {
+/** A client whose CV route answers with `route` and whose topics route with `topics` (none by default). */
+function clientAnswering(
+  route: (request: Request) => Response | Promise<Response>,
+  topics: (request: Request) => Response | Promise<Response> = () => json([]),
+) {
   const requests: Request[] = [];
   const client = createApiClient({
     baseUrl: BASE,
     fetch: async (request) => {
       requests.push(request);
-      return route(request);
+      return new URL(request.url).pathname === "/v1/topics" ? topics(request) : route(request);
     },
   });
   return { client, requests };
@@ -177,7 +196,12 @@ describe("loadCv", () => {
         ],
       }),
     });
-    const { client } = clientAnswering(() => json(given));
+    const engineeringFocus = [topic("api-design", "engineering_focus", 0)];
+    const aiEngineeringFocus = [topic("evaluation", "ai_engineering_focus", 2)];
+    const { client } = clientAnswering(
+      () => json(given),
+      () => json([engineeringFocus[0], topic("tool-use", null, 1), ...aiEngineeringFocus]),
+    );
 
     expect(await loadCv(client, OPTIONS)).toEqual({
       status: "ready",
@@ -197,19 +221,22 @@ describe("loadCv", () => {
         technologies: given.technologies,
         education: given.education,
         explorations: given.explorations,
+        engineeringFocus,
+        aiEngineeringFocus,
         cvPdf: { updatedOn: "2026-03-14" },
         logos: new Map(),
       },
     });
   });
 
-  it("reads only the public CV route, without credentials and without a cache", async () => {
+  it("reads only the public CV and topics routes, without credentials and without a cache", async () => {
     const { client, requests } = clientAnswering(() => json(cv()));
 
     await loadCv(client, OPTIONS);
 
     expect(requests.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
       ["GET", "/v1/cv"],
+      ["GET", "/v1/topics"],
     ]);
     for (const request of requests) {
       expect(request.headers.get("Authorization")).toBeNull();
@@ -264,6 +291,15 @@ describe("loadCv", () => {
     expect(await loadCv(client, OPTIONS)).toEqual({ status: "unavailable" });
   });
 
+  it("reports the content as unavailable when the topics cannot be read", async () => {
+    const { client } = clientAnswering(
+      () => json(cv()),
+      () => apiError("internal_error", 500),
+    );
+
+    expect(await loadCv(client, OPTIONS)).toEqual({ status: "unavailable" });
+  });
+
   it("gives up on an API that does not answer in time", async () => {
     const { client } = clientAnswering(
       (request) =>
@@ -278,6 +314,7 @@ describe("loadCv", () => {
 
     expect(await loadCv(client, { ...OPTIONS, timeoutMs: 20 })).toEqual({ status: "unavailable" });
   });
+
   describe("logos", () => {
     const withLogos = (showLogos: boolean) =>
       cv({
@@ -316,7 +353,7 @@ describe("loadCv", () => {
       const result = await loadCv(client, OPTIONS);
 
       expect(result.status === "ready" && result.content.logos).toEqual(new Map());
-      expect(paths(requests)).toEqual(["/v1/cv"]);
+      expect(paths(requests)).toEqual(["/v1/cv", "/v1/topics"]);
     });
 
     it("reads each organization's and education record's logo once, never a dark variant", async () => {
@@ -343,6 +380,7 @@ describe("loadCv", () => {
       );
       expect(paths(requests)).toEqual([
         "/v1/cv",
+        "/v1/topics",
         `/v1/media/${ORG_LOGO_ID}`,
         `/v1/media/${SCHOOL_LOGO_ID}`,
       ]);

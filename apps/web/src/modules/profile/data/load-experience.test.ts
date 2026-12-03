@@ -34,6 +34,8 @@ function person(overrides: Partial<Person> = {}): Person {
     servicesIntro: null,
     collaborationSteps: [],
     servicesNote: null,
+    experienceSummary: null,
+    assistantEvidence: null,
     photoId: null,
     cvPdfId: null,
     cvShowLogos: false,
@@ -217,13 +219,14 @@ describe("loadExperience", () => {
       topic("api-design", "engineering_focus", 0),
       topic("rag", "engineering_focus", 2),
     ];
+    const aiFocus = [topic("evaluation", "ai_engineering_focus", 3)];
     const { client } = clientWith({
       "/v1/person": () => json(person()),
       "/v1/experiences": () => json(twoExperiences),
       "/v1/explorations": () => json(explorations),
       "/v1/technologies": () => json(technologies),
       "/v1/education": () => json(educations),
-      "/v1/topics": () => json([focus[0], topic("tool-use", null, 1), focus[1]]),
+      "/v1/topics": () => json([focus[0], topic("tool-use", null, 1), focus[1], ...aiFocus]),
     });
 
     expect(await loadExperience(client, OPTIONS)).toEqual({
@@ -237,6 +240,7 @@ describe("loadExperience", () => {
         technologies,
         education: educations,
         engineeringFocus: focus,
+        aiEngineeringFocus: aiFocus,
         logos: new Map(),
         authorPhotos: new Map(),
         cvPdf: null,
@@ -298,7 +302,7 @@ describe("loadExperience", () => {
     expect(result.status === "ready" && result.content.careerStartedOn).toBeNull();
   });
 
-  it("is ready without explorations, technologies, education or an engineering focus", async () => {
+  it("is ready without explorations, technologies, education or a focus", async () => {
     const { client } = clientWith({
       "/v1/person": () => json(person()),
       "/v1/experiences": () => json(twoExperiences),
@@ -307,7 +311,13 @@ describe("loadExperience", () => {
 
     expect(await loadExperience(client, OPTIONS)).toMatchObject({
       status: "ready",
-      content: { explorations: [], technologies: [], education: [], engineeringFocus: [] },
+      content: {
+        explorations: [],
+        technologies: [],
+        education: [],
+        engineeringFocus: [],
+        aiEngineeringFocus: [],
+      },
     });
   });
 

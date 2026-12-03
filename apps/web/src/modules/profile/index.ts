@@ -71,6 +71,7 @@ export type { ExperienceContent, ExperienceResult } from "./data/load-experience
 export type { ImageMedia } from "./data/image";
 
 export type {
+  AssistantEvidence,
   HomepagePhoto,
   HomepageProfile,
   HomepageResult,

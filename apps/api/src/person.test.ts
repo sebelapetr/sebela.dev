@@ -13,6 +13,18 @@ import {
   type TestBackend,
 } from "./test-support.js";
 
+/** Fictional evaluation evidence of the website's assistant. */
+const assistantEvidence = {
+  label: "Evaluated assistant",
+  status: "Passing",
+  items: [
+    { value: "42/42", label: "test cases passed" },
+    { value: "0", label: "leaked secrets" },
+    { value: "1.2 s", label: "median first token" },
+  ],
+  link: { label: "Read the case study", href: "/projects/example#evaluation" },
+};
+
 describe("the person API", () => {
   let backend: TestBackend;
   let auth: Record<string, string>;
@@ -60,6 +72,9 @@ describe("the person API", () => {
         { title: "Handover & support", description: "Documentation and deployment." },
       ],
       servicesNote: "Software is long-standing practice; the AI offering is newer.",
+      experienceSummary:
+        "Fictional systems for fictional logistics teams, lately with evaluated AI.",
+      assistantEvidence,
     };
 
     const created = await request("POST", json(full, auth));
@@ -99,7 +114,104 @@ describe("the person API", () => {
       servicesIntro: null,
       collaborationSteps: [],
       servicesNote: null,
+      experienceSummary: null,
+      assistantEvidence: null,
     });
+  });
+
+  it("sets and clears the experience summary and the assistant evidence", async () => {
+    await request("POST", json(person, auth));
+    const twoItems = { ...assistantEvidence, items: assistantEvidence.items.slice(0, 2) };
+    const change = { experienceSummary: "x".repeat(300), assistantEvidence: twoItems };
+
+    const set = await request("PATCH", json(change, auth));
+
+    expect(set.status).toBe(200);
+    expect(await set.json()).toMatchObject(change);
+    expect(await (await request("GET")).json()).toMatchObject(change);
+    const cleared = await request(
+      "PATCH",
+      json({ experienceSummary: null, assistantEvidence: null }, auth),
+    );
+    expect(await cleared.json()).toMatchObject({
+      experienceSummary: null,
+      assistantEvidence: null,
+    });
+  });
+
+  const evidence = (change: Record<string, unknown>) => ({
+    assistantEvidence: { ...assistantEvidence, ...change },
+  });
+
+  it.each([
+    [
+      "an experience summary over 300 characters",
+      { experienceSummary: "x".repeat(301) },
+      "experienceSummary",
+    ],
+    [
+      "one evidence item",
+      evidence({ items: assistantEvidence.items.slice(0, 1) }),
+      "assistantEvidence.items",
+    ],
+    [
+      "four evidence items",
+      evidence({ items: [...assistantEvidence.items, { value: "3", label: "runs" }] }),
+      "assistantEvidence.items",
+    ],
+    [
+      "an evidence label over 60 characters",
+      evidence({ label: "x".repeat(61) }),
+      "assistantEvidence.label",
+    ],
+    [
+      "an evidence status over 30 characters",
+      evidence({ status: "x".repeat(31) }),
+      "assistantEvidence.status",
+    ],
+    [
+      "an evidence value over 20 characters",
+      evidence({ items: [{ value: "x".repeat(21), label: "a" }, assistantEvidence.items[1]] }),
+      "assistantEvidence.items.0.value",
+    ],
+    [
+      "an evidence item label over 40 characters",
+      evidence({ items: [{ value: "1", label: "x".repeat(41) }, assistantEvidence.items[1]] }),
+      "assistantEvidence.items.0.label",
+    ],
+    [
+      "an evidence link label over 60 characters",
+      evidence({ link: { label: "x".repeat(61), href: "/projects" } }),
+      "assistantEvidence.link.label",
+    ],
+    [
+      "an external evidence link",
+      evidence({ link: { label: "Case study", href: "https://example.com/case-study" } }),
+      "assistantEvidence.link.href",
+    ],
+    [
+      "a protocol-relative evidence link",
+      evidence({ link: { label: "Case study", href: "//example.com/case-study" } }),
+      "assistantEvidence.link.href",
+    ],
+    [
+      "a script evidence link",
+      evidence({ link: { label: "Case study", href: "javascript:alert(1)" } }),
+      "assistantEvidence.link.href",
+    ],
+  ])("refuses %s with the field", async (_, change, field) => {
+    await request("POST", json(person, auth));
+
+    const response = await request("PATCH", json(change, auth));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: "validation_failed",
+        fields: expect.arrayContaining([expect.objectContaining({ path: field })]) as unknown,
+      },
+    });
+    expect(await (await request("GET")).json()).toMatchObject({ assistantEvidence: null });
   });
 
   it("refuses a second person with a conflict, also when creates race", async () => {

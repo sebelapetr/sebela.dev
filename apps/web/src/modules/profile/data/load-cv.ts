@@ -1,12 +1,13 @@
-import type { ApiClient, Cv } from "@sebela/api-client";
+import type { ApiClient, Cv, Topic } from "@sebela/api-client";
 
 import { toContact, type Contact } from "./contact";
 import { toCvPdf, type CvPdf } from "./cv-pdf";
+import { aiEngineeringFocusOf, engineeringFocusOf } from "./engineering-focus";
 import { readImages, type ImageMedia } from "./image";
 
 /**
  * The content of the CV page: the API's assembled CV, unchanged in its selection and order, with
- * the person's header facts and contacts ready for links and the PDF's upload day.
+ * the person's header facts and contacts ready for links, the focus topics and the PDF's upload day.
  */
 export interface CvContent {
   readonly name: string;
@@ -23,6 +24,10 @@ export interface CvContent {
   readonly education: Cv["education"];
   /** The explorations (independent R&D) with their stored status, by position, then slug. */
   readonly explorations: Cv["explorations"];
+  /** The topics in the engineering focus, by position, then slug. */
+  readonly engineeringFocus: readonly Topic[];
+  /** The topics in the AI engineering focus, by position, then slug. */
+  readonly aiEngineeringFocus: readonly Topic[];
   /** The current, manually uploaded PDF; null without one or when it cannot be offered. */
   readonly cvPdf: CvPdf | null;
   /**
@@ -51,25 +56,30 @@ export interface LoadCvOptions {
 const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
- * Reads the CV from the API's public CV route, uncached and limited in time. The API assembles
- * the CV (which experiences it holds, in what order); nothing here selects or reorders it. A
- * person that does not exist makes the page missing; any other failed read makes it unavailable.
+ * Reads the CV from the API's public CV route and the focus topics from the topics route, uncached
+ * and limited in time. The API assembles the CV (which experiences it holds, in what order);
+ * nothing here selects or reorders it. A person that does not exist makes the page missing; any
+ * other failed read, of either route, makes it unavailable.
  * With the person's `cvShowLogos` on, it then reads each organization's and education record's
  * own logo once (never a dark-theme variant: the CV is a print document); a logo that cannot be
  * read or shown is only left out. With it off, nothing else is read.
  */
 export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise<CvResult> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const init = () => ({ cache: "no-store" as const, signal: AbortSignal.timeout(timeoutMs) });
   let cv: Cv;
+  let topics: readonly Topic[];
   try {
-    const { data, response } = await client.GET("/v1/cv", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (data === undefined) {
-      return response.status === 404 ? { status: "missing" } : { status: "unavailable" };
+    const [cvRead, topicsRead] = await Promise.all([
+      client.GET("/v1/cv", init()),
+      client.GET("/v1/topics", init()),
+    ]);
+    if (cvRead.data === undefined) {
+      return cvRead.response.status === 404 ? { status: "missing" } : { status: "unavailable" };
     }
-    cv = data;
+    if (topicsRead.data === undefined) return { status: "unavailable" };
+    cv = cvRead.data;
+    topics = topicsRead.data;
   } catch {
     return { status: "unavailable" };
   }
@@ -99,6 +109,8 @@ export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise
       technologies: cv.technologies,
       education: cv.education,
       explorations: cv.explorations,
+      engineeringFocus: engineeringFocusOf(topics),
+      aiEngineeringFocus: aiEngineeringFocusOf(topics),
       cvPdf: toCvPdf(cv.cvPdf),
       logos,
     },

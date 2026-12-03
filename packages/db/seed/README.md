@@ -68,7 +68,8 @@ Each record has exactly the fields of the API's create request for its kind (the
   uploaded media by identifier, so they are attached over the API (`.claude/skills/update-profile/SKILL.md`),
   and loading a seed again replaces the blocks with the seed's, without figures. The demo's
   `reading-assistant` case study carries one block of every other type, including a pipeline
-  scenario that stops early, an architecture with paths and a bar chart with gates.
+  scenario that stops early, an architecture with paths and a bar chart with gates; the demo person's
+  `assistantEvidence` repeats three of its metrics and links to it.
 - **References are slugs**, as in the API: an experience names its `organization` and
   `technologies`, a project its `experience`, a service its evidence projects and explorations, a roadmap
   module its `area`, a roadmap resource its `module`, `topics` and optional `book`, an event its `topics`, and so on. A reference may name a record of the same folder or one already in the database.

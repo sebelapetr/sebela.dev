@@ -42,12 +42,17 @@ export interface CvExplorationLine {
   readonly summary: string;
 }
 
-/** One group of skills. */
+/** One discipline of the skills: Software engineering or AI engineering. */
 export interface CvSkillGroup {
-  readonly key: "core" | "ai-engineering-focus" | "secondary";
+  readonly key: "software" | "ai";
+  /** `Software engineering` or `AI engineering`. */
   readonly label: string;
-  /** The technologies' names, in catalog order. */
-  readonly technologies: readonly string[];
+  /** The focus topics' names, in their order. */
+  readonly focus: readonly string[];
+  /** The primary technologies' names, in catalog order. */
+  readonly stack: readonly string[];
+  /** The secondary technologies' names, in catalog order; only Software engineering has any. */
+  readonly other: readonly string[];
 }
 
 /** The CV as the page prints it, top to bottom. */
@@ -71,27 +76,31 @@ export interface CvDocument {
 /**
  * The CV document from the content the profile module read. It keeps the API's selection and
  * order as they are: every experience the API selected for the CV, nothing else; the explorations
- * as independent R&D of their own with their stored status, never as experiences; the skill groups
- * as core, AI engineering focus and other, an empty group left out. Each experience and education
- * row has its (light) logo when the profile module read one (only with the CV's logos switched on).
+ * as independent R&D of their own with their stored status, never as experiences; the skills as
+ * Software engineering (the engineering focus, the core and the other technologies) and AI
+ * engineering (the AI engineering focus and its technologies), a discipline without any left out.
+ * Each experience and education row has its (light) logo when the profile module read one (only
+ * with the CV's logos switched on).
  */
 export function toCvDocument(content: CvContent): CvDocument {
   const { primary, secondary } = content.technologies;
+  const names = (records: readonly { readonly name: string }[]) => records.map(({ name }) => name);
   const skills: CvSkillGroup[] = [
-    { key: "core" as const, label: "Core", technologies: primary.core },
     {
-      key: "ai-engineering-focus" as const,
-      label: "AI engineering focus",
-      technologies: primary.aiEngineeringFocus,
+      key: "software" as const,
+      label: "Software engineering",
+      focus: names(content.engineeringFocus),
+      stack: names(primary.core),
+      other: names(secondary),
     },
-    { key: "secondary" as const, label: "Other technologies & tools", technologies: secondary },
-  ]
-    .filter(({ technologies }) => technologies.length > 0)
-    .map(({ key, label, technologies }) => ({
-      key,
-      label,
-      technologies: technologies.map(({ name }) => name),
-    }));
+    {
+      key: "ai" as const,
+      label: "AI engineering",
+      focus: names(content.aiEngineeringFocus),
+      stack: names(primary.aiEngineeringFocus),
+      other: [],
+    },
+  ].filter((group) => group.focus.length + group.stack.length + group.other.length > 0);
 
   return {
     header: {

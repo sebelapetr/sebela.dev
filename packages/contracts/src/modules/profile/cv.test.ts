@@ -23,6 +23,8 @@ const person = {
   servicesIntro: null,
   collaborationSteps: [],
   servicesNote: null,
+  experienceSummary: null,
+  assistantEvidence: null,
   photoId: null,
   cvPdfId: "1b7a2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d",
   cvShowLogos: false,

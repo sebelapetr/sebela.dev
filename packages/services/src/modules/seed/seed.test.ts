@@ -956,6 +956,7 @@ describe("seed service", () => {
       const topics = [
         { slug: "agents", name: "Agents", position: 0, group: "engineering_focus" },
         { slug: "rag", name: "RAG", position: 1 },
+        { slug: "evals", name: "Evals", position: 2, group: "ai_engineering_focus" },
       ];
       await load({ ...fixture(), "topics.json": topics });
       await profile.updateTopic("rag", { group: "engineering_focus" });
@@ -965,7 +966,37 @@ describe("seed service", () => {
       await expect(profile.listTopics()).resolves.toMatchObject([
         { slug: "agents", group: "engineering_focus" },
         { slug: "rag", group: null },
+        { slug: "evals", group: "ai_engineering_focus" },
       ]);
+    });
+
+    it("loads the experience summary and assistant evidence and clears what the seed leaves out", async () => {
+      const assistantEvidence = {
+        label: "Evaluated assistant",
+        status: "Passing",
+        items: [
+          { value: "42/42", label: "test cases passed" },
+          { value: "0", label: "leaked secrets" },
+        ],
+        link: { label: "Read the case study", href: "/projects/example" },
+      };
+      const person = fixture()["person.json"] as Record<string, unknown>;
+      await load({
+        ...fixture(),
+        "person.json": { ...person, experienceSummary: "A fictional summary.", assistantEvidence },
+      });
+
+      await expect(profile.getPerson()).resolves.toMatchObject({
+        experienceSummary: "A fictional summary.",
+        assistantEvidence,
+      });
+
+      await load(fixture());
+
+      await expect(profile.getPerson()).resolves.toMatchObject({
+        experienceSummary: null,
+        assistantEvidence: null,
+      });
     });
 
     it("loads only the data files that exist and leaves the other kinds untouched", async () => {

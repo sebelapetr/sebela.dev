@@ -112,29 +112,40 @@ test.describe("the homepage's narrative read from the API", () => {
     await expect(section.getByRole("listitem")).toHaveCount(3);
   });
 
-  test("sums up the experience with the current roles, the technology and engineering focus lines and the CV", async ({
+  test("sums up the experience with the years, the summary, software and AI engineering and the CV", async ({
     page,
   }) => {
     await page.goto(website.url);
     const section = region(page, "Experience");
     await expect(section).toContainText(/\d+ years of professional software development\./u);
-    await expect(section).toContainText("Currently: Lead engineer, Fernway Logistics");
-    await expect(section).toContainText("Independent consultant");
-    // Finished roles stay on the experience page.
-    await expect(section).not.toContainText("Booking system for a clinic");
-    await expect(section.getByRole("definition")).toHaveText([
+    await expect(section).toContainText(
+      "Calm software for logistics and health care, and lately small assistants checked by their own evaluations.",
+    );
+    // The roles stay on the experience page.
+    await expect(section).not.toContainText("Currently");
+    await expect(section).not.toContainText("Lead engineer");
+    await expect(section.getByRole("heading", { level: 3 })).toHaveText([
+      "Software engineering",
+      "AI engineering",
+    ]);
+    const software = section.getByRole("region", { name: "Software engineering" });
+    const ai = section.getByRole("region", { name: "AI engineering" });
+    await expect(software.getByRole("term")).toHaveText(["Focus", "Stack"]);
+    await expect(
+      software.getByRole("list", { name: "Software engineering focus" }).getByRole("listitem"),
+    ).toHaveText(["System integration"]);
+    await expect(software.getByRole("definition").nth(1)).toHaveText(
       "TypeScript · PostgreSQL · React · Domain modelling",
+    );
+    await expect(
+      ai.getByRole("list", { name: "AI engineering focus" }).getByRole("listitem"),
+    ).toHaveText(["Evaluation"]);
+    await expect(ai.getByRole("definition").nth(1)).toHaveText(
       "Retrieval-augmented generation · Evaluations",
-      "Evaluation · System integration",
-    ]);
-    await expect(section.getByRole("term")).toHaveText([
-      "Core",
-      "AI engineering focus",
-      "Engineering focus",
-    ]);
+    );
     // Secondary technologies are not in the snapshot.
     await expect(section).not.toContainText("PHP");
-    await expect(section.getByRole("link", { name: "Full experience" })).toHaveAttribute(
+    await expect(section.getByRole("link", { name: "View full experience" })).toHaveAttribute(
       "href",
       "/experience",
     );
@@ -144,6 +155,62 @@ test.describe("the homepage's narrative read from the API", () => {
     );
     await expect(section.getByRole("link", { name: "Read the CV" })).toHaveAttribute("href", "/cv");
   });
+
+  test("shows the assistant's evaluation evidence under the hero chat", async ({ page }) => {
+    await page.goto(website.url);
+    const strip = page.getByRole("group", { name: "Route assistant, latest evaluation" });
+    await expect(strip).toContainText("Passing");
+    await expect(strip.getByRole("definition")).toHaveText(["91 %", "1.8 s", "6 %"]);
+    await expect(strip.getByRole("term")).toHaveText([
+      "grounded answers",
+      "median answer",
+      "declined, no source",
+    ]);
+    await expect(strip.getByRole("link", { name: "Read the case study" })).toHaveAttribute(
+      "href",
+      "/case-studies/projects/route-planner",
+    );
+    // It sits in the hero, after the chat's entry.
+    const hero = page.locator("section[aria-labelledby='hero-heading']");
+    await expect(hero.getByTestId("assistant-evidence")).toBeVisible();
+    const chatBottom = await hero
+      .getByRole("textbox")
+      .evaluate((element) => element.getBoundingClientRect().bottom);
+    const stripTop = await strip.evaluate((element) => element.getBoundingClientRect().top);
+    expect(stripTop).toBeGreaterThan(chatBottom);
+  });
+
+  for (const scheme of schemes) {
+    test(`keeps the evidence's numbers on one line each at 360 px in ${scheme} mode`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 360, height: 900 });
+      await page.goto(website.url);
+      const strip = page.getByTestId("assistant-evidence");
+      const values = strip.getByRole("definition");
+      await expect(values).toHaveCount(3);
+      const boxes = await values.evaluateAll((elements) =>
+        elements.map((element) => {
+          const box = element.getBoundingClientRect();
+          return {
+            top: box.top,
+            height: box.height,
+            overflow: element.scrollWidth - element.clientWidth,
+          };
+        }),
+      );
+      const [first] = boxes;
+      for (const box of boxes) {
+        // One line each, side by side, none cut off.
+        expect(box.height).toBeLessThan(36);
+        expect(box.top).toBe(first?.top);
+        expect(box.overflow).toBeLessThanOrEqual(0);
+      }
+      await expectNoHorizontalScroll(page);
+      await strip.screenshot({ path: testInfo.outputPath(`assistant-evidence-360-${scheme}.png`) });
+    });
+  }
 
   test("keeps what is being built apart from what is being learned", async ({ page }) => {
     await page.goto(website.url);
@@ -236,7 +303,7 @@ test.describe("the homepage's narrative read from the API", () => {
     await page.getByRole("link", { name: "View my experience" }).click();
     await expect(page).toHaveURL(/\/experience$/u);
     await page.goBack();
-    await region(page, "Experience").getByRole("link", { name: "Full experience" }).click();
+    await region(page, "Experience").getByRole("link", { name: "View full experience" }).click();
     await expect(page).toHaveURL(/\/experience$/u);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
@@ -346,6 +413,9 @@ test.describe("homepage without focus, explorations or services", () => {
     await expect(page.getByRole("link", { name: "All services" })).toHaveCount(0);
     const snapshot = region(page, "Experience");
     await expect(snapshot.getByRole("definition")).toHaveCount(0);
-    await expect(snapshot.getByRole("link", { name: "Full experience" })).toBeVisible();
+    await expect(snapshot.getByRole("heading", { level: 3 })).toHaveCount(0);
+    await expect(snapshot.getByRole("link", { name: "View full experience" })).toBeVisible();
+    // Without evidence in the content the hero shows no strip.
+    await expect(page.getByTestId("assistant-evidence")).toHaveCount(0);
   });
 });

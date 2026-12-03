@@ -10,6 +10,7 @@ from attrs import define as _attrs_define
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.assistant_evidence import AssistantEvidence
     from ..models.collaboration_step import CollaborationStep
     from ..models.person_link import PersonLink
 
@@ -35,6 +36,9 @@ class PersonCreate:
             intended order.
         services_note (None | str | Unset): Markdown: the note before the services page's closing action, for example
             what is long-standing practice and what is a newer focus.
+        experience_summary (None | str | Unset): Plain text: one sentence on what the experience is about, shown after
+            the years of experience on the homepage.
+        assistant_evidence (AssistantEvidence | None | Unset):
         photo_id (None | Unset | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | Unset | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is
             never generated.
@@ -54,11 +58,15 @@ class PersonCreate:
     services_intro: None | str | Unset = UNSET
     collaboration_steps: list[CollaborationStep] | Unset = UNSET
     services_note: None | str | Unset = UNSET
+    experience_summary: None | str | Unset = UNSET
+    assistant_evidence: AssistantEvidence | None | Unset = UNSET
     photo_id: None | Unset | UUID = UNSET
     cv_pdf_id: None | Unset | UUID = UNSET
     cv_show_logos: bool | Unset = False
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.assistant_evidence import AssistantEvidence
+
         name = self.name
 
         headline = self.headline
@@ -123,6 +131,20 @@ class PersonCreate:
         else:
             services_note = self.services_note
 
+        experience_summary: None | str | Unset
+        if isinstance(self.experience_summary, Unset):
+            experience_summary = UNSET
+        else:
+            experience_summary = self.experience_summary
+
+        assistant_evidence: dict[str, Any] | None | Unset
+        if isinstance(self.assistant_evidence, Unset):
+            assistant_evidence = UNSET
+        elif isinstance(self.assistant_evidence, AssistantEvidence):
+            assistant_evidence = self.assistant_evidence.to_dict()
+        else:
+            assistant_evidence = self.assistant_evidence
+
         photo_id: None | str | Unset
         if isinstance(self.photo_id, Unset):
             photo_id = UNSET
@@ -168,6 +190,10 @@ class PersonCreate:
             field_dict["collaborationSteps"] = collaboration_steps
         if services_note is not UNSET:
             field_dict["servicesNote"] = services_note
+        if experience_summary is not UNSET:
+            field_dict["experienceSummary"] = experience_summary
+        if assistant_evidence is not UNSET:
+            field_dict["assistantEvidence"] = assistant_evidence
         if photo_id is not UNSET:
             field_dict["photoId"] = photo_id
         if cv_pdf_id is not UNSET:
@@ -179,6 +205,7 @@ class PersonCreate:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.assistant_evidence import AssistantEvidence
         from ..models.collaboration_step import CollaborationStep
         from ..models.person_link import PersonLink
 
@@ -280,6 +307,36 @@ class PersonCreate:
 
         services_note = _parse_services_note(d.pop("servicesNote", UNSET))
 
+        def _parse_experience_summary(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        experience_summary = _parse_experience_summary(
+            d.pop("experienceSummary", UNSET)
+        )
+
+        def _parse_assistant_evidence(data: object) -> AssistantEvidence | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                assistant_evidence_type_0 = AssistantEvidence.from_dict(data)
+
+                return assistant_evidence_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(AssistantEvidence | None | Unset, data)
+
+        assistant_evidence = _parse_assistant_evidence(
+            d.pop("assistantEvidence", UNSET)
+        )
+
         def _parse_photo_id(data: object) -> None | Unset | UUID:
             if data is None:
                 return data
@@ -329,6 +386,8 @@ class PersonCreate:
             services_intro=services_intro,
             collaboration_steps=collaboration_steps,
             services_note=services_note,
+            experience_summary=experience_summary,
+            assistant_evidence=assistant_evidence,
             photo_id=photo_id,
             cv_pdf_id=cv_pdf_id,
             cv_show_logos=cv_show_logos,

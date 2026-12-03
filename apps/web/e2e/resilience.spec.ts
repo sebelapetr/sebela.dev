@@ -189,7 +189,11 @@ test.describe("a profile without any optional content", () => {
     await expect(page.getByTestId("portrait-fallback")).toBeVisible();
     await expect(page.locator("main img")).toHaveCount(0);
     const snapshot = page.getByRole("region", { name: "Experience", exact: true });
-    await expect(snapshot).toContainText("Currently: Developer, Quietfield Transit");
+    // Only the years: no summary, no focus or stack, and the roles stay on the experience page.
+    await expect(snapshot).toContainText(/\d+ years of professional software development\./u);
+    await expect(snapshot).not.toContainText("Quietfield Transit");
+    await expect(snapshot.getByRole("heading", { level: 3 })).toHaveCount(0);
+    await expect(page.getByTestId("assistant-evidence")).toHaveCount(0);
     await expect(snapshot.getByRole("link", { name: "Read the CV" })).toHaveAttribute(
       "href",
       "/cv",

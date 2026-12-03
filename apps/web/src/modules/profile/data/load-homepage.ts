@@ -3,6 +3,7 @@ import type {
   CurrentFocus,
   Experience,
   Exploration,
+  Person,
   Project,
   RoadmapCurrentArea,
   Service,
@@ -13,11 +14,14 @@ import type {
 
 import { toContact, type Contact } from "./contact";
 import { readCvPdf, type CvPdf } from "./cv-pdf";
-import { engineeringFocusOf } from "./engineering-focus";
+import { aiEngineeringFocusOf, engineeringFocusOf } from "./engineering-focus";
 import { readImage, type ImageMedia } from "./image";
 
 /** The person's photo, ready for an image element. */
 export type HomepagePhoto = ImageMedia;
+
+/** The assistant's evaluation evidence shown under the hero's chat entry, as the API answered it. */
+export type AssistantEvidence = NonNullable<Person["assistantEvidence"]>;
 
 /** The testimonial selected for the homepage, with what the homepage shows beside it. */
 export interface SelectedTestimonial {
@@ -38,6 +42,10 @@ export interface HomepageProfile {
   readonly contact: Contact;
   /** The date the career started, `YYYY-MM-DD`; null when the profile has none. */
   readonly careerStartedOn: string | null;
+  /** The one-sentence summary under the career's years; null without one. */
+  readonly experienceSummary: string | null;
+  /** The assistant's evaluation evidence; null leaves the hero without it. */
+  readonly assistantEvidence: AssistantEvidence | null;
   /** The published experiences in the API's order: current first, then the latest start. */
   readonly experiences: readonly Experience[];
   /**
@@ -49,6 +57,8 @@ export interface HomepageProfile {
   readonly technologies: readonly Technology[];
   /** The topics in the engineering focus, in the API's order: by position, then slug. */
   readonly engineeringFocus: readonly Topic[];
+  /** The topics in the AI engineering focus, in the API's order: by position, then slug. */
+  readonly aiEngineeringFocus: readonly Topic[];
   /** What is being worked on now, in the API's order: by position, then slug. */
   readonly currentFocus: readonly CurrentFocus[];
   /** The explorations (independent R&D) in the API's order: by position, then slug. */
@@ -86,7 +96,7 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
  * Reads the homepage's content from the API's public routes: the person, the experiences (with
- * their projects and testimonials), the technologies, the topics (kept are those in the engineering focus), the current focus, the explorations, the services, the AI Roadmap's current learning and, if the
+ * their projects and testimonials), the technologies, the topics (kept are those in the engineering and AI engineering focus), the current focus, the explorations, the services, the AI Roadmap's current learning and, if the
  * person has them, its photo and its CV PDF, and the photo of the author of the testimonial selected
  * for the homepage. Every request is uncached and limited in time. A photo
  * or PDF that cannot be shown or offered leaves the profile without one; a person or a list that
@@ -156,10 +166,13 @@ export async function loadHomepage(
         photo,
         contact: toContact(person),
         careerStartedOn: person.careerStartedOn,
+        experienceSummary: person.experienceSummary,
+        assistantEvidence: person.assistantEvidence,
         experiences: experiences.data,
         projects: experiences.data.flatMap((experience) => experience.projects),
         technologies: technologies.data,
         engineeringFocus: engineeringFocusOf(topics.data),
+        aiEngineeringFocus: aiEngineeringFocusOf(topics.data),
         currentFocus: currentFocus.data,
         explorations: explorations.data,
         services: services.data,

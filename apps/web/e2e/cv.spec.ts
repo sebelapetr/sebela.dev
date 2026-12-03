@@ -28,10 +28,23 @@ const explorations = [
   },
 ] as const;
 
+// The skills by discipline: each a heading and its lines; an empty line is left out.
 const skills = [
-  { label: "Core", technologies: "TypeScript, PostgreSQL, React, Domain modelling" },
-  { label: "AI engineering focus", technologies: "Retrieval-augmented generation, Evaluations" },
-  { label: "Other technologies & tools", technologies: "Python, PHP, Make" },
+  {
+    heading: "Software engineering",
+    lines: [
+      { label: "Focus", names: "System integration" },
+      { label: "Stack", names: "TypeScript, PostgreSQL, React, Domain modelling" },
+      { label: "Other", names: "Python, PHP, Make" },
+    ],
+  },
+  {
+    heading: "AI engineering",
+    lines: [
+      { label: "Focus", names: "Evaluation" },
+      { label: "Stack", names: "Retrieval-augmented generation, Evaluations" },
+    ],
+  },
 ] as const;
 
 const pdfPath = join(fixtureFolder("with-experience"), "files", "cv.pdf");
@@ -195,9 +208,15 @@ test.describe("CV and its PDF read from the API", () => {
       await expect(rd.nth(index)).toContainText(exploration.meaning);
     }
 
-    const groups = page.getByRole("region", { name: "Skills" }).locator("dl > div");
-    await expect(groups.locator("dt")).toHaveText(skills.map(({ label }) => label));
-    await expect(groups.locator("dd")).toHaveText(skills.map(({ technologies }) => technologies));
+    const skillsSection = page.getByRole("region", { name: "Skills" });
+    await expect(skillsSection.getByRole("heading", { level: 3 })).toHaveText(
+      skills.map(({ heading }) => heading),
+    );
+    for (const group of skills) {
+      const lines = skillsSection.getByRole("region", { name: group.heading }).locator("dl > div");
+      await expect(lines.locator("dt")).toHaveText(group.lines.map(({ label }) => label));
+      await expect(lines.locator("dd")).toHaveText(group.lines.map(({ names }) => names));
+    }
 
     // Education as before; a certification with its issuer, date and verification link; courses and
     // milestones as one compact line each. No row carries a kind label.

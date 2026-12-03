@@ -209,6 +209,17 @@ describe("catalog persistence", () => {
       });
     });
 
+    it("creates a topic in the AI engineering focus", async () => {
+      const focus = { ...topic("rag", 0), group: "ai_engineering_focus" as const };
+
+      await expect(profile.createTopic(focus)).resolves.toMatchObject({
+        topic: { slug: "rag", group: "ai_engineering_focus" },
+      });
+      await expect(
+        profile.updateTopic("rag", { group: "engineering_focus" }),
+      ).resolves.toMatchObject({ group: "engineering_focus" });
+    });
+
     it("refuses an unknown group", async () => {
       // The type refuses it too; the database is checked on its own.
       const unknown = { ...topic("rag", 0), group: "core" as unknown as TopicGroup };

@@ -20,6 +20,8 @@ const fictional: PersonCreate = {
   servicesIntro: null,
   collaborationSteps: [],
   servicesNote: null,
+  experienceSummary: null,
+  assistantEvidence: null,
   photoId: null,
   cvPdfId: null,
   cvShowLogos: false,
@@ -73,6 +75,35 @@ describe("profile service", () => {
     expect(updated.id).toBe(created.id);
     expect(updated.createdAt).toBe(created.createdAt);
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));
+  });
+
+  it("sets and clears the experience summary and the assistant evidence", async () => {
+    await profile.createPerson(fictional);
+    const assistantEvidence = {
+      label: "Evaluated assistant",
+      status: "Passing",
+      items: [
+        { value: "42/42", label: "test cases passed" },
+        { value: "0", label: "leaked secrets" },
+        { value: "1.2 s", label: "median first token" },
+      ],
+      link: { label: "Read the case study", href: "/projects/example#evaluation" },
+    };
+
+    const set = await profile.updatePerson({
+      experienceSummary: "Fictional systems for fictional teams.",
+      assistantEvidence,
+    });
+
+    expect(PersonSchema.parse(set)).toEqual(set);
+    expect(set).toMatchObject({
+      experienceSummary: "Fictional systems for fictional teams.",
+      assistantEvidence,
+    });
+    await expect(profile.getPerson()).resolves.toEqual(set);
+    await expect(
+      profile.updatePerson({ experienceSummary: null, assistantEvidence: null }),
+    ).resolves.toMatchObject({ experienceSummary: null, assistantEvidence: null });
   });
 
   it("shows no logos on the CV until the switch is turned on", async () => {

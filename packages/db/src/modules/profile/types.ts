@@ -30,7 +30,7 @@ export type UpdateTechnologyResult =
 export type DeleteTechnologyResult =
   { ok: true } | { ok: false; reason: "not_found" | "referenced" };
 
-export type TopicGroup = "engineering_focus";
+export type TopicGroup = "engineering_focus" | "ai_engineering_focus";
 
 /** Writable fields of a topic. The slug is fixed when it is created. */
 export interface TopicFields {

@@ -1,43 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { Experience, Technology, Topic } from "@sebela/api-client";
+import type { Technology, Topic } from "@sebela/api-client";
 
-import { toExperienceSnapshot } from "./experience-snapshot";
+import { toExperienceSnapshot, type ExperienceSnapshotSource } from "./experience-snapshot";
 
 const STAMP = "2026-01-01T00:00:00.000Z";
 const TODAY = new Date("2026-11-17T12:00:00Z");
-
-/** A fictional experience as the public list returns it; current unless it says otherwise. */
-function experience(overrides: Partial<Experience> = {}): Experience {
-  return {
-    id: "6c1d3e5f-7a9b-4c2d-8e0f-1a3b5c7d9e21",
-    slug: "fictional-staff-engineer",
-    title: "Staff engineer",
-    kind: "main_job",
-    startedOn: "2022-01-03",
-    endedOn: null,
-    summary: "Fictional work for tests.",
-    responsibilities: [],
-    inCv: true,
-    organization: {
-      id: "7d2e4f6a-8b0c-4d3e-9f1a-2b4c6d8e0f32",
-      slug: "fictional-company",
-      name: "Fictional Company",
-      website: null,
-      description: null,
-      logoId: null,
-      logoDarkId: null,
-      createdAt: STAMP,
-      updatedAt: STAMP,
-    },
-    technologies: [],
-    projects: [],
-    testimonials: [],
-    createdAt: STAMP,
-    updatedAt: STAMP,
-    ...overrides,
-  };
-}
 
 function technology(overrides: Partial<Technology> = {}): Technology {
   return {
@@ -67,104 +35,126 @@ function topic(overrides: Partial<Topic> = {}): Topic {
   };
 }
 
+/** A source without anything, for the overrides of one case. */
+function source(overrides: Partial<ExperienceSnapshotSource> = {}): ExperienceSnapshotSource {
+  return {
+    careerStartedOn: null,
+    experienceSummary: null,
+    technologies: [],
+    engineeringFocus: [],
+    aiEngineeringFocus: [],
+    ...overrides,
+  };
+}
+
 describe("toExperienceSnapshot", () => {
   it("counts the whole years of the career, not of one technology", () => {
-    const snapshot = toExperienceSnapshot(
-      { careerStartedOn: "2018-03-01", experiences: [], technologies: [], engineeringFocus: [] },
-      TODAY,
-    );
-
-    expect(snapshot.years).toBe(8);
+    expect(toExperienceSnapshot(source({ careerStartedOn: "2018-03-01" }), TODAY).years).toBe(8);
   });
 
   it("states no years without a career start", () => {
-    const snapshot = toExperienceSnapshot(
-      { careerStartedOn: null, experiences: [], technologies: [], engineeringFocus: [] },
-      TODAY,
-    );
-
-    expect(snapshot.years).toBeNull();
+    expect(toExperienceSnapshot(source(), TODAY).years).toBeNull();
   });
 
-  it("lists the roles held now, in the API's order, with their organization and kind", () => {
-    const snapshot = toExperienceSnapshot(
-      {
-        careerStartedOn: null,
-        experiences: [
-          experience({ slug: "lead", title: "Lead engineer" }),
-          experience({ slug: "earlier", endedOn: "2021-12-31" }),
-          experience({
-            slug: "consulting",
-            title: "Consultant",
-            kind: "own_business",
-            organization: { ...experience().organization, name: "Fictional Studio" },
-          }),
-        ],
-        technologies: [],
-        engineeringFocus: [],
-      },
-      TODAY,
-    );
+  it("carries the summary sentence as written", () => {
+    const summary = "Fictional engineer who builds web platforms and the assistants inside them.";
 
-    expect(snapshot.current).toEqual([
-      {
-        slug: "lead",
-        title: "Lead engineer",
-        organization: "Fictional Company",
-        kind: "Full-time job",
-      },
-      {
-        slug: "consulting",
-        title: "Consultant",
-        organization: "Fictional Studio",
-        kind: "Own business",
-      },
-    ]);
+    expect(toExperienceSnapshot(source({ experienceSummary: summary }), TODAY).summary).toBe(
+      summary,
+    );
   });
 
-  it("names the core and the AI engineering focus technologies apart, leaving the secondary ones out", () => {
+  it("has no summary without one or with only whitespace", () => {
+    expect(toExperienceSnapshot(source(), TODAY).summary).toBeNull();
+    expect(toExperienceSnapshot(source({ experienceSummary: "   " }), TODAY).summary).toBeNull();
+  });
+
+  it("splits the focus and the stack into software engineering and AI engineering, in the API's order", () => {
     const snapshot = toExperienceSnapshot(
-      {
-        careerStartedOn: null,
-        experiences: [],
+      source({
         technologies: [
           technology({ slug: "typescript", name: "TypeScript" }),
           technology({ slug: "postgresql", name: "PostgreSQL" }),
           technology({ slug: "evals", name: "Evals", group: "ai_engineering_focus" }),
-          technology({ slug: "python", name: "Python", tier: "secondary", group: null }),
+          technology({ slug: "rag-kit", name: "RAG Kit", group: "ai_engineering_focus" }),
         ],
-        engineeringFocus: [],
-      },
-      TODAY,
-    );
-
-    expect(snapshot.core).toEqual(["TypeScript", "PostgreSQL"]);
-    expect(snapshot.aiFocus).toEqual(["Evals"]);
-  });
-
-  it("is empty but present without any experience or technology", () => {
-    expect(
-      toExperienceSnapshot(
-        { careerStartedOn: null, experiences: [], technologies: [], engineeringFocus: [] },
-        TODAY,
-      ),
-    ).toEqual({ years: null, current: [], core: [], aiFocus: [], engineeringFocus: [] });
-  });
-
-  it("names the engineering focus topics in the order they are given", () => {
-    const snapshot = toExperienceSnapshot(
-      {
-        careerStartedOn: null,
-        experiences: [],
-        technologies: [],
         engineeringFocus: [
           topic({ slug: "api-design", name: "API Design" }),
-          topic({ slug: "rag", name: "RAG", position: 1 }),
+          topic({ slug: "web-platforms", name: "Web Platforms", position: 1 }),
         ],
-      },
+        aiEngineeringFocus: [
+          topic({ slug: "retrieval", name: "Retrieval", group: "ai_engineering_focus" }),
+          topic({ slug: "agents", name: "Agents", group: "ai_engineering_focus", position: 1 }),
+        ],
+      }),
       TODAY,
     );
 
-    expect(snapshot.engineeringFocus).toEqual(["API Design", "RAG"]);
+    expect(snapshot.columns).toEqual([
+      {
+        key: "software",
+        heading: "Software engineering",
+        focus: ["API Design", "Web Platforms"],
+        stack: ["TypeScript", "PostgreSQL"],
+      },
+      {
+        key: "ai",
+        heading: "AI engineering",
+        focus: ["Retrieval", "Agents"],
+        stack: ["Evals", "RAG Kit"],
+      },
+    ]);
+  });
+
+  it("leaves the secondary technologies out of the stack", () => {
+    const snapshot = toExperienceSnapshot(
+      source({
+        technologies: [
+          technology({ slug: "typescript", name: "TypeScript" }),
+          technology({ slug: "python", name: "Python", tier: "secondary", group: null }),
+        ],
+      }),
+      TODAY,
+    );
+
+    expect(snapshot.columns).toEqual([
+      { key: "software", heading: "Software engineering", focus: [], stack: ["TypeScript"] },
+    ]);
+  });
+
+  it("keeps a column with only a focus or only a stack, with the other row empty", () => {
+    const snapshot = toExperienceSnapshot(
+      source({
+        technologies: [technology({ slug: "evals", name: "Evals", group: "ai_engineering_focus" })],
+        engineeringFocus: [topic({ slug: "api-design", name: "API Design" })],
+      }),
+      TODAY,
+    );
+
+    expect(snapshot.columns).toEqual([
+      { key: "software", heading: "Software engineering", focus: ["API Design"], stack: [] },
+      { key: "ai", heading: "AI engineering", focus: [], stack: ["Evals"] },
+    ]);
+  });
+
+  it("leaves out a column with neither focus nor stack", () => {
+    const snapshot = toExperienceSnapshot(
+      source({
+        aiEngineeringFocus: [
+          topic({ slug: "agents", name: "Agents", group: "ai_engineering_focus" }),
+        ],
+      }),
+      TODAY,
+    );
+
+    expect(snapshot.columns.map((column) => column.key)).toEqual(["ai"]);
+  });
+
+  it("is empty but present without any content", () => {
+    expect(toExperienceSnapshot(source(), TODAY)).toEqual({
+      years: null,
+      summary: null,
+      columns: [],
+    });
   });
 });

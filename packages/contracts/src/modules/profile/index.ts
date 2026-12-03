@@ -1,4 +1,7 @@
 export {
+  AssistantEvidenceItemSchema,
+  AssistantEvidenceLinkSchema,
+  AssistantEvidenceSchema,
   CollaborationStepSchema,
   PersonCreateSchema,
   PersonLinkSchema,
@@ -6,6 +9,9 @@ export {
   PersonUpdateSchema,
 } from "./person.js";
 export type {
+  AssistantEvidence,
+  AssistantEvidenceItem,
+  AssistantEvidenceLink,
   CollaborationStep,
   Person,
   PersonCreate,

@@ -37,6 +37,29 @@
     }
   ],
   "servicesNote": "Software delivery is Casey's long-standing practice; the AI work is a newer focus, shown as independent R&D.",
+  "experienceSummary": "Calm software for logistics and health care, and lately small assistants checked by their own evaluations.",
+  "assistantEvidence": {
+    "label": "Route assistant, latest evaluation",
+    "status": "Passing",
+    "items": [
+      {
+        "value": "91 %",
+        "label": "grounded answers"
+      },
+      {
+        "value": "1.8 s",
+        "label": "median answer"
+      },
+      {
+        "value": "6 %",
+        "label": "declined, no source"
+      }
+    ],
+    "link": {
+      "label": "Read the case study",
+      "href": "/case-studies/projects/route-planner"
+    }
+  },
   "photo": null,
   "cvPdf": {
     "file": "files/cv.pdf"

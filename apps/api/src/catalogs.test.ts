@@ -343,6 +343,23 @@ describe("the technology and topic catalog API", () => {
       expect(await cleared.json()).toMatchObject({ slug: "api-design", group: null });
     });
 
+    it("creates and moves a topic in the AI engineering focus group", async () => {
+      const body = { slug: "rag", name: "RAG", position: 0, group: "ai_engineering_focus" };
+
+      const created = await request("/v1/topics", "POST", json(body, auth));
+
+      expect(created.status).toBe(201);
+      expect(await created.json()).toMatchObject({ slug: "rag", group: "ai_engineering_focus" });
+      const listed = TopicListSchema.parse(await (await request("/v1/topics")).json());
+      expect(listed).toMatchObject([{ slug: "rag", group: "ai_engineering_focus" }]);
+      const moved = await request(
+        "/v1/topics/rag",
+        "PATCH",
+        json({ group: "engineering_focus" }, auth),
+      );
+      expect(await moved.json()).toMatchObject({ slug: "rag", group: "engineering_focus" });
+    });
+
     it("refuses an unknown group with the field", async () => {
       const body = { slug: "rag", name: "RAG", position: 0, group: "core" };
 

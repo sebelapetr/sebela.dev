@@ -10,10 +10,10 @@ import {
 } from "../../_shared";
 import type { ExperienceContent } from "../../profile";
 import { EducationSectionList } from "../components/education";
-import { EngineeringFocus } from "../components/engineering-focus";
+import { DisciplineSection } from "../components/disciplines";
 import { ExperienceEntry } from "../components/experience-entry";
 import { IndependentRd } from "../components/independent-rd";
-import { Technologies } from "../components/technologies";
+import { toDisciplines } from "../data/disciplines";
 import { toExplorationRows } from "../data/explorations";
 import { toTechnologyGroups } from "../data/technologies";
 import { TECHNOLOGY_LOGO_KEYS } from "../data/technology-logos";
@@ -26,8 +26,9 @@ import { ExperienceStructuredData } from "../../seo";
  * The experience page: the person's headline and length of career, the CV's actions (the PDF's
  * download and its date when there is one, and the live CV), every published experience on one
  * timeline in the API's order with its projects and the links to their case studies' own pages,
- * then the independent R&D, the engineering focus topics, the technologies and the education as
- * Education, Certifications, Courses and Milestones, each left out when there is nothing to show.
+ * then the independent R&D, Software engineering and AI engineering (each with its focus topics and
+ * its stack), and the education as Education, Certifications, Courses and Milestones, each left
+ * out when there is nothing to show.
  * A link to an experience, a project, an exploration or a technology group opens what encloses it;
  * a case study's old anchor goes on to its own page. Without experiences the page says so.
  */
@@ -35,6 +36,11 @@ export function ExperienceTemplate({ content }: { readonly content: ExperienceCo
   const entries = toTimelineEntries(content.experiences, content.logos, content.authorPhotos);
   const explorations = toExplorationRows(content.explorations);
   const technologies = toTechnologyGroups(content.technologies, TECHNOLOGY_LOGO_KEYS);
+  const disciplines = toDisciplines({
+    technologyGroups: technologies,
+    engineeringFocus: content.engineeringFocus,
+    aiEngineeringFocus: content.aiEngineeringFocus,
+  });
   const educationSections = toEducationSections(content.education, content.logos);
   const years = careerYears(content.careerStartedOn, new Date());
   return (
@@ -75,10 +81,9 @@ export function ExperienceTemplate({ content }: { readonly content: ExperienceCo
             </Timeline>
           )}
           {explorations.length === 0 ? null : <IndependentRd explorations={explorations} />}
-          {content.engineeringFocus.length === 0 ? null : (
-            <EngineeringFocus topics={content.engineeringFocus} />
-          )}
-          {technologies.length === 0 ? null : <Technologies groups={technologies} />}
+          {disciplines.map((discipline) => (
+            <DisciplineSection key={discipline.key} discipline={discipline} />
+          ))}
         </DisclosuresProvider>
         {educationSections.map((section) => (
           <EducationSectionList key={section.kind} section={section} />
