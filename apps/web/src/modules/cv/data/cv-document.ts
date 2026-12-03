@@ -26,6 +26,8 @@ export interface CvExperience {
   readonly technologies: readonly string[];
   /** The organization's (light) logo when the CV shows logos; otherwise null. */
   readonly logo: MediaImageSource | null;
+  /** Its dark-theme variant, when it has one that can be shown; otherwise null. */
+  readonly logoDark: MediaImageSource | null;
 }
 
 /** One exploration as the CV's independent R&D lists it: one line with its status. */
@@ -124,6 +126,7 @@ export function toCvDocument(content: CvContent): CvDocument {
         experience.organization.logoId === null
           ? null
           : (content.logos.get(experience.organization.logoId) ?? null),
+      logoDark: null,
     })),
     explorations: content.explorations.map((exploration) => {
       const status = explorationStatusText(exploration.status);
