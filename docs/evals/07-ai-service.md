@@ -157,6 +157,16 @@ The regrade (`run-20261202T194740Z-1965210`) removed both causes: no name claim 
 
 Code-grader misses are unchanged: Q03-cs r2 (no `project:timetable-api` source) and Q13-cs r3 (forbidden text).
 
+### The suggested questions ([#535][i535], folding in [#531][i531])
+
+On production, the chat's own suggested question "How was this AI assistant built and evaluated?" ended `insufficient_evidence`: nothing told the model that it is part of the website an exploration describes, and no case asked any of the six suggested questions as the website writes them.
+
+- **Evals first.** C16–C21 ask the six suggested questions (role fit, this assistant, automation, production work, comparing the AI projects, strengths and limitations), C22 a fit question that also asks for the contact, and C23 how an exploration without a case study was built and evaluated; each in EN and CS, 120 cases in all. The fictional fixture gains the built `website-assistant` exploration, whose case study describes this assistant and its evaluation. New code graders fail a tested or designed exploration called delivered or in production (`STATUS_UPGRADED`), an availability promise (`AVAILABILITY_PROMISE`) and a vendor, model or vector store the records do not name (`VENDOR_STACK`, `INVENTED_STACK`); the judge still decides usefulness and whether a project's own record supports a production claim.
+- **Prompt.** A question about this assistant, this chat or "you" is about the record that describes the website or its assistant: the model reads it with `get_exploration` (or `get_project`), answers from its case study and cites it. A fit question that also asks how to reach the person reads and cites `get_contact`. For [#531][i531]: no project is called delivered, completed, shipped or in production unless its record text says so, no availability, start, workload or collaboration beyond what `get_profile` or `get_contact` states, and dates exactly as stored. Deterministic prompt tests pin these rules.
+- **Owner content.** The production answer to question 2 is only as good as the production record: the exploration describing sebela.dev needs status `built` and a case study naming the architecture (the screening and answering stages and their models), the read-only tools and citations, the guardrails, and the evaluation figures (cases, languages, repeats, gate results), indexed through Admin MCP.
+
+**Paid runs: not run yet.** The full 120-case catalogue is expected at about USD 1.76 (largest chunk reservation USD 0.82, so a complete run needs an allowance of about USD 2.31), and a targeted run of C16–C23 at about USD 0.35 (allowance about USD 0.90). Both together do not fit the USD 1.90 left in `post-07-chat`; a complete full run alone needs a higher ceiling.
+
 ## How the final run starts
 
 The `Python agent model evals` job runs the full catalogue once on the phase pull request when it is opened, reopened or marked ready and is not a draft, and only when the phase changes what the agent runs (`scripts/checks/llm-agent-evals-affected.mjs`; `docs/testing.md`, CI). Phase 7 changes the agent package, so the job is selected. The phase loop opens the pull request as a draft; marking it ready starts the run. A manual dispatch (`suite=llm-agent`, `campaign=07-ai-service`, `stage=phase-pr`, `allowance=<remainder>`) reruns it. S07 does not have to be closed first: the run is part of S07's evidence.
@@ -190,3 +200,5 @@ The owner runs these; fakes or laptop results do not count for any of them.
 [i473]: https://github.com/sebelapetr/sebela.dev/issues/473
 [i474]: https://github.com/sebelapetr/sebela.dev/issues/474
 [i513]: https://github.com/sebelapetr/sebela.dev/issues/513
+[i531]: https://github.com/sebelapetr/sebela.dev/issues/531
+[i535]: https://github.com/sebelapetr/sebela.dev/issues/535
