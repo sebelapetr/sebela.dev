@@ -103,7 +103,10 @@ def sync_detailed(
 
      The testimonial belongs to the existing experience named by `experience`; an unknown experience is
     refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId`
-    attaches uploaded image media as the author photo; a PDF or unknown media is refused.
+    attaches uploaded image media as the author photo; a PDF or unknown media is refused. `quote` keeps
+    the original wording in `quoteLanguage` (default `en`); `translation` is an approved English
+    translation, refused for an English quote. At most one testimonial is `selectedForHomepage`;
+    selecting a second is a conflict.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -142,7 +145,10 @@ def sync(
 
      The testimonial belongs to the existing experience named by `experience`; an unknown experience is
     refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId`
-    attaches uploaded image media as the author photo; a PDF or unknown media is refused.
+    attaches uploaded image media as the author photo; a PDF or unknown media is refused. `quote` keeps
+    the original wording in `quoteLanguage` (default `en`); `translation` is an approved English
+    translation, refused for an English quote. At most one testimonial is `selectedForHomepage`;
+    selecting a second is a conflict.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -176,7 +182,10 @@ async def asyncio_detailed(
 
      The testimonial belongs to the existing experience named by `experience`; an unknown experience is
     refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId`
-    attaches uploaded image media as the author photo; a PDF or unknown media is refused.
+    attaches uploaded image media as the author photo; a PDF or unknown media is refused. `quote` keeps
+    the original wording in `quoteLanguage` (default `en`); `translation` is an approved English
+    translation, refused for an English quote. At most one testimonial is `selectedForHomepage`;
+    selecting a second is a conflict.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -213,7 +222,10 @@ async def asyncio(
 
      The testimonial belongs to the existing experience named by `experience`; an unknown experience is
     refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId`
-    attaches uploaded image media as the author photo; a PDF or unknown media is refused.
+    attaches uploaded image media as the author photo; a PDF or unknown media is refused. `quote` keeps
+    the original wording in `quoteLanguage` (default `en`); `translation` is an approved English
+    translation, refused for an English quote. At most one testimonial is `selectedForHomepage`;
+    selecting a second is a conflict.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,

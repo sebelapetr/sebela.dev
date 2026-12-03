@@ -61,7 +61,7 @@ export function testimonialRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Create a testimonial",
       description:
-        "The testimonial belongs to the existing experience named by `experience`; an unknown experience is refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId` attaches uploaded image media as the author photo; a PDF or unknown media is refused.",
+        "The testimonial belongs to the existing experience named by `experience`; an unknown experience is refused with that field. The slug is unique and stable; a taken slug is a conflict. `authorPhotoId` attaches uploaded image media as the author photo; a PDF or unknown media is refused. `quote` keeps the original wording in `quoteLanguage` (default `en`); `translation` is an approved English translation, refused for an English quote. At most one testimonial is `selectedForHomepage`; selecting a second is a conflict.",
       body: TestimonialCreateSchema,
       response: {
         status: 201,
@@ -80,7 +80,7 @@ export function testimonialRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Update a testimonial",
       description:
-        "Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent `experience` moves the testimonial to that existing experience; an unknown one is refused and changes nothing.",
+        "Changes only the fields sent; `null` clears the author photo; the slug cannot change. A sent `experience` moves the testimonial to that existing experience; an unknown one is refused and changes nothing. A translation of an English quote is refused on `translation`; selecting a testimonial for the homepage while another is selected is a conflict.",
       params: SlugParamsSchema,
       body: TestimonialUpdateSchema,
       response: {
@@ -88,7 +88,7 @@ export function testimonialRoutes(profile: ProfileService): RouteDefinition[] {
         description: "The updated testimonial.",
         schema: TestimonialSchema,
       },
-      errors: ["not_found"],
+      errors: ["not_found", "conflict"],
       handle: ({ params, body }) => profile.updateTestimonial(params.slug, body),
     }),
     defineRoute({

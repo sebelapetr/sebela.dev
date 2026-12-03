@@ -4,6 +4,7 @@ import type {
   TestimonialFields,
   TestimonialRecord,
   TestimonialRelations,
+  TestimonialWriteFailure,
 } from "@sebela/db";
 
 import { DomainError } from "../../errors.js";
@@ -29,10 +30,41 @@ function unknownExperience(experience: string | undefined): DomainError {
   return new DomainError("validation_failed", message, [{ path: "experience", message }]);
 }
 
+/** A translation of a quote in English as a `validation_failed` naming `translation`. */
+function englishTranslation(): DomainError {
+  const message =
+    "An English quote has no translation: set `quoteLanguage` to the original's language, or " +
+    "clear `translation` in the same write.";
+  return new DomainError("validation_failed", message, [{ path: "translation", message }]);
+}
+
+/** A second homepage selection as a `conflict` naming the selected testimonial. */
+function homepageTaken(selected: string | null): DomainError {
+  const other = selected === null ? "Another testimonial" : `The testimonial "${selected}"`;
+  return new DomainError(
+    "conflict",
+    `${other} is already selected for the homepage; set its selectedForHomepage to false first.`,
+  );
+}
+
+/** The refusals a create and an update share. */
+function refused(failure: TestimonialWriteFailure, experience: string | undefined): DomainError {
+  if (isMediaRefusal(failure)) return mediaRefused(failure);
+  switch (failure.reason) {
+    case "english_translation":
+      return englishTranslation();
+    case "homepage_taken":
+      return homepageTaken(failure.selected);
+    case "unknown_experience":
+      return unknownExperience(experience);
+  }
+}
+
 /**
  * The testimonials, each belonging to exactly one experience, with an optional author photo.
- * Persistence judges the experience, the author photo and slug uniqueness on stored rows inside one transaction, so a refused write leaves nothing
- * behind.
+ * Persistence judges the experience, the author photo, slug uniqueness, the translation of an
+ * English quote and the single homepage selection on stored rows inside one transaction, so a
+ * refused write leaves nothing behind.
  */
 export function createTestimonialService(persistence: ProfilePersistence): TestimonialService {
   return {
@@ -50,8 +82,7 @@ export function createTestimonialService(persistence: ProfilePersistence): Testi
       if (result.reason === "conflict") {
         throw new DomainError("conflict", `A testimonial "${input.slug}" already exists.`);
       }
-      if (isMediaRefusal(result)) throw mediaRefused(result);
-      throw unknownExperience(input.experience);
+      throw refused(result, input.experience);
     },
     async updateTestimonial(slug, changes) {
       const result = await persistence.updateTestimonial(
@@ -60,8 +91,7 @@ export function createTestimonialService(persistence: ProfilePersistence): Testi
       );
       if (result.ok) return toTestimonial(result.testimonial);
       if (result.reason === "not_found") throw missing(slug);
-      if (isMediaRefusal(result)) throw mediaRefused(result);
-      throw unknownExperience(changes.experience);
+      throw refused(result, changes.experience);
     },
     async deleteTestimonial(slug) {
       const result = await persistence.deleteTestimonial(slug);

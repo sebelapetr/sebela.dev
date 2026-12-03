@@ -783,6 +783,12 @@ export interface TestimonialFields {
   authorRole: string;
   /** Ascending order within the experience; ties are ordered by slug. */
   position: number;
+  /** The ISO 639-1 code of the language the quote is written in; never changes `quote`. */
+  quoteLanguage: string;
+  /** The author's approved English translation; `null` without one or for an English quote. */
+  translation: string | null;
+  /** Shown on the homepage; at most one testimonial is selected. */
+  selectedForHomepage: boolean;
 }
 
 /** Relations of a testimonial as written: the slug of an existing experience. */
@@ -811,9 +817,15 @@ export interface TestimonialRecord
  *
  * - `unknown_experience`: no experience has the given slug.
  * - `unknown_media`, `unsuitable_media`: see `MediaReferenceFailure`.
+ * - `english_translation`: the testimonial would keep a translation of a quote in English.
+ * - `homepage_taken`: another testimonial, `selected` (its slug), is already selected for the
+ *   homepage; `null` when it was unselected again before it could be named.
  */
 export type TestimonialWriteFailure =
-  MediaReferenceFailure | { ok: false; reason: "unknown_experience" };
+  | MediaReferenceFailure
+  | { ok: false; reason: "unknown_experience" }
+  | { ok: false; reason: "english_translation" }
+  | { ok: false; reason: "homepage_taken"; selected: string | null };
 
 export type CreateTestimonialResult =
   | { ok: true; testimonial: TestimonialRecord }

@@ -20,7 +20,11 @@ avatars for testimonial authors, never a photo of a real person. The owner's rea
 testimonial photos included, stays in the owner's private seed folder. Its sessions give the
 learning statistics all three categories (resource, book and event time), quiet weeks, a session
 across Prague midnight and one on the spring daylight-saving night (2025-03-30, 01:30 to 03:30 on
-the clock, one hour of elapsed time).
+the clock, one hour of elapsed time). One testimonial, `northwind-team-lead`, keeps a Czech
+original as `quote` with `quoteLanguage` `cs` and an English `translation`, and is the one
+`selectedForHomepage`, so the homepage shows its block and the "Show original" toggle.
+At most one testimonial is selected for the homepage; the loader writes the selected one last,
+so a seed that moves the selection loads in one go.
 
 ## Data files
 

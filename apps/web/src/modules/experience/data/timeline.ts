@@ -8,6 +8,8 @@ import {
   experienceKindLabel,
   formatPeriod,
   plainText,
+  testimonialQuote,
+  type TestimonialQuote,
   themeLogos,
 } from "../../_shared";
 
@@ -16,7 +18,8 @@ export type ExperienceKind = Experience["kind"];
 /** One testimonial, shown only beside the experience it belongs to. */
 export interface TimelineTestimonial {
   readonly slug: string;
-  readonly quote: string;
+  /** The approved English translation with the original one step away, or the quote as written. */
+  readonly quote: TestimonialQuote;
   readonly authorName: string;
   readonly authorRole: string;
   /** The author's photo; null without one or when it cannot be shown. */
@@ -125,12 +128,15 @@ export function toTimelineEntries(
     testimonials: experience.testimonials
       .filter((testimonial) => testimonial.experience === experience.slug)
       .toSorted((a, b) => a.position - b.position)
-      .map(({ slug, quote, authorName, authorRole, authorPhotoId }) => ({
-        slug,
-        quote,
-        authorName,
-        authorRole,
-        authorPhoto: authorPhotoId === null ? null : (authorPhotos.get(authorPhotoId) ?? null),
+      .map((testimonial) => ({
+        slug: testimonial.slug,
+        quote: testimonialQuote(testimonial),
+        authorName: testimonial.authorName,
+        authorRole: testimonial.authorRole,
+        authorPhoto:
+          testimonial.authorPhotoId === null
+            ? null
+            : (authorPhotos.get(testimonial.authorPhotoId) ?? null),
       })),
   }));
 }

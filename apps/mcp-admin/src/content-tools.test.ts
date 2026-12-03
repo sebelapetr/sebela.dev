@@ -448,6 +448,19 @@ describe("selected work and case-study blocks", () => {
     expect(description.create.properties).toHaveProperty("homepagePosition");
     expect(description.notes.join(" ")).toMatch(/homepagePosition/);
   });
+
+  it("describes a testimonial's language, approved translation and single homepage choice", async () => {
+    const description = await described("testimonial");
+
+    for (const field of ["quoteLanguage", "translation", "selectedForHomepage"]) {
+      expect(description.create.properties).toHaveProperty(field);
+      expect(description.update.properties).toHaveProperty(field);
+    }
+    const notes = description.notes.join(" ");
+    expect(notes).toMatch(/approved/);
+    expect(notes).toMatch(/`quote`/);
+    expect(notes).toMatch(/selectedForHomepage/);
+  });
 });
 
 describe("constrained arguments (D10)", () => {

@@ -70,7 +70,12 @@ export type { ExperienceContent, ExperienceResult } from "./data/load-experience
 
 export type { ImageMedia } from "./data/image";
 
-export type { HomepagePhoto, HomepageProfile, HomepageResult } from "./data/load-homepage";
+export type {
+  HomepagePhoto,
+  HomepageProfile,
+  HomepageResult,
+  SelectedTestimonial,
+} from "./data/load-homepage";
 
 export type { PrivacyContent, PrivacyResult } from "./data/load-privacy";
 

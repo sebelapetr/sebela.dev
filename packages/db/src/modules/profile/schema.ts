@@ -567,11 +567,19 @@ export const education = profileSchema.table(
   ],
 );
 
+/** The check that refuses a translation of a quote in English. */
+export const TESTIMONIAL_TRANSLATION_NOT_ENGLISH = "testimonials_translation_not_english";
+/** The unique index that lets at most one testimonial be selected for the homepage. */
+export const TESTIMONIAL_ONE_ON_HOMEPAGE = "testimonials_one_on_homepage";
+
 /**
  * Testimonials: quotes from clients and colleagues, each tied to the experience it is about. The
  * experience key is required and has no cascade, so every testimonial belongs to exactly one
  * experience and an experience is never deleted while a testimonial belongs to it. The optional
  * author photo refers to an uploaded image, also without a cascade, so referenced media is kept.
+ * `quote` keeps the original in `quote_language`; `translation` is the approved English
+ * translation, never stored for an English quote. A partial unique index lets at most one
+ * testimonial be selected for the homepage.
  */
 export const testimonials = profileSchema.table(
   "testimonials",
@@ -586,12 +594,22 @@ export const testimonials = profileSchema.table(
     authorRole: text("author_role").notNull(),
     position: integer("position").notNull(),
     authorPhotoId: uuid("author_photo_id").references(() => media.id),
+    quoteLanguage: text("quote_language").notNull().default("en"),
+    translation: text("translation"),
+    selectedForHomepage: boolean("selected_for_homepage").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("testimonials_experience_id_index").on(table.experienceId),
     check("testimonials_position_not_negative", sql`${table.position} >= 0`),
+    check(
+      TESTIMONIAL_TRANSLATION_NOT_ENGLISH,
+      sql`${table.translation} IS NULL OR ${table.quoteLanguage} <> 'en'`,
+    ),
+    uniqueIndex(TESTIMONIAL_ONE_ON_HOMEPAGE)
+      .on(sql`(true)`)
+      .where(sql`${table.selectedForHomepage}`),
   ],
 );
 
