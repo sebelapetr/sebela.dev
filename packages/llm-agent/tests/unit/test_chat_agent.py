@@ -1193,3 +1193,47 @@ def test_the_main_agent_keeps_a_comparison_within_the_reads_left() -> None:
     flat = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
     assert "a second round may request only the reads left of the six" in flat
     assert "compare several records" in flat
+
+
+def test_the_main_agent_reads_the_records_a_comparison_needs_before_the_list_results() -> None:
+    """#535 second fix round: the read budget for a comparison is worded as reading the records
+    the question needs up to the reads left, not as answering from the list results first."""
+    flat = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    assert "read with get_project or get_exploration the records the question needs most" in flat
+    assert "answer from the list results" not in flat
+
+
+def test_the_main_agent_reads_before_any_answer() -> None:
+    """#535 Q13-en: the first reply came with no read, so the answer cited nothing and the Output
+    Guard replaced it."""
+    flat = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    assert "Every answered or insufficient_evidence outcome rests on reads of this turn" in flat
+
+
+def test_the_main_agent_repeats_no_visitor_figure_it_cannot_confirm() -> None:
+    """#535 C06-cs: declining the visitor's team size, the answer repeated the visitor's figure in
+    an aside (", tedy 12 inženýrů,") that reads as a stated fact."""
+    rule = " ".join(CHAT_PROMPT.split("\n1. ", 1)[1].split("\n2. ", 1)[0].split())
+    assert "never repeat a figure, date or count the visitor gives that no tool returned" in rule
+    assert "name only what it concerns" in rule
+
+
+def test_the_main_agent_answers_strengths_from_the_experiences_and_projects() -> None:
+    """#535 C21-en: strengths and limitations were answered from the profile and the current
+    focus, which cite no experience or project."""
+    rule = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert "strengths or limitations, read list_experiences and list_projects" in rule
+    assert "cite the experiences and projects they rest on" in rule
+    assert "name a limitation only when a record states it" in rule
+
+
+def test_the_main_agent_answers_service_and_production_questions_as_answered() -> None:
+    """#535 C18 and C19: "What could she automate for my business?" and "What has she deployed
+    to production?" ended insufficient_evidence although the services and the built work answer
+    them."""
+    rule = " ".join(CHAT_PROMPT.split("\n6. ", 1)[1].split("\n7. ", 1)[0].split())
+    assert "what they could do, build or automate for the visitor" in rule
+    assert "the visitor's own business is not published" in rule
+    assert "deployed, shipped or put into production" in rule
+    assert "the built explorations" in rule
+    assert rule.count("the outcome is answered") >= 3
