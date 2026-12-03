@@ -3,7 +3,13 @@ import { asc, eq, inArray } from "drizzle-orm";
 import type { Database } from "../../database.js";
 import { checkMediaReferences, type MediaReference, refusingMedia } from "./media.js";
 import { type Executor, now } from "./relations.js";
-import { caseStudies, caseStudyBlocks, explorations, projects } from "./schema.js";
+import {
+  caseStudies,
+  caseStudyBlocks,
+  caseStudyGalleryImages,
+  explorations,
+  projects,
+} from "./schema.js";
 import type {
   CaseStudyBlockRecord,
   CaseStudyFields,
@@ -27,22 +33,78 @@ type CaseStudyRow = Omit<CaseStudyRecord, "project">;
 /** A stored case study without its blocks, as one row of the table returns it. */
 type CaseStudyColumns = Omit<CaseStudyRow, "blocks">;
 
-/** A block as one row of `case_study_blocks` stores it, without its case study and position. */
+/** The images of one gallery item, as one row of `case_study_gallery_images` stores them. */
+interface GalleryImages {
+  item: number;
+  imageId: string;
+  imageDarkId: string | null;
+}
+
+/**
+ * A block as one row of `case_study_blocks` stores it, without its case study and position,
+ * with the images of its gallery items as rows of `case_study_gallery_images`.
+ */
 interface StoredBlock {
   type: string;
   props: Record<string, unknown>;
   imageId: string | null;
   imageDarkId: string | null;
+  gallery: GalleryImages[];
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Splits the images of a gallery's items out of its props, as `toStored` does for a block: an
+ * item with a string `imageId` keeps it and its `imageDarkId` in a row of its own.
+ */
+function splitGallery(props: Record<string, unknown>): GalleryImages[] {
+  const { items } = props;
+  if (!Array.isArray(items)) return [];
+  const gallery: GalleryImages[] = [];
+  props["items"] = items.map((value: unknown, item) => {
+    if (!isRecord(value) || typeof value["imageId"] !== "string") return value;
+    const { imageId, imageDarkId, ...rest } = value;
+    if (typeof imageDarkId === "string") {
+      gallery.push({ item, imageId, imageDarkId });
+    } else {
+      gallery.push({ item, imageId, imageDarkId: null });
+      if (imageDarkId !== undefined && imageDarkId !== null) rest["imageDarkId"] = imageDarkId;
+    }
+    return rest;
+  });
+  return gallery;
+}
+
+/** The gallery's props with the images of its items back in place. */
+function joinGallery(
+  props: Record<string, unknown>,
+  gallery: GalleryImages[],
+): Record<string, unknown> {
+  const { items } = props;
+  if (gallery.length === 0 || !Array.isArray(items)) return props;
+  const images = new Map(gallery.map((row) => [row.item, row]));
+  return {
+    ...props,
+    items: items.map((value: unknown, item) => {
+      const row = images.get(item);
+      if (row === undefined || !isRecord(value)) return value;
+      return { ...value, imageId: row.imageId, imageDarkId: row.imageDarkId };
+    }),
+  };
 }
 
 /**
  * Splits the images a block shows out of its props: a string `imageId` or `imageDarkId` is kept
  * in its own column, so the foreign key protects the media. A shown image takes `imageDarkId`
- * along, also when it is `null`, so the props read back as written.
+ * along, also when it is `null`, so the props read back as written. A gallery's items keep
+ * theirs in rows of their own the same way.
  */
 function toStored({ type, props }: CaseStudyBlockRecord): StoredBlock {
   const { imageId, imageDarkId, ...rest } = props;
-  const stored: StoredBlock = { type, props: rest, imageId: null, imageDarkId: null };
+  const gallery = type === "gallery" ? splitGallery(rest) : [];
+  const stored: StoredBlock = { type, props: rest, imageId: null, imageDarkId: null, gallery };
   if (typeof imageId === "string") stored.imageId = imageId;
   else if (imageId !== undefined) rest["imageId"] = imageId;
   if (typeof imageDarkId === "string") stored.imageDarkId = imageDarkId;
@@ -51,7 +113,8 @@ function toStored({ type, props }: CaseStudyBlockRecord): StoredBlock {
 }
 
 /** The block a stored row holds, its images back in the props. */
-function fromStored({ type, props, imageId, imageDarkId }: StoredBlock): CaseStudyBlockRecord {
+function fromStored({ type, imageId, imageDarkId, ...stored }: StoredBlock): CaseStudyBlockRecord {
+  const props = joinGallery(stored.props, stored.gallery);
   if (imageId !== null) return { type, props: { ...props, imageId, imageDarkId } };
   if (imageDarkId !== null) return { type, props: { ...props, imageDarkId } };
   return { type, props };
@@ -64,9 +127,25 @@ async function loadBlocks(
 ): Promise<Map<string, CaseStudyBlockRecord[]>> {
   const blocks = new Map<string, CaseStudyBlockRecord[]>();
   if (caseStudyIds.length === 0) return blocks;
+  const galleries = new Map<string, GalleryImages[]>();
+  const images = await db
+    .select({
+      caseStudyId: caseStudyGalleryImages.caseStudyId,
+      blockPosition: caseStudyGalleryImages.blockPosition,
+      item: caseStudyGalleryImages.item,
+      imageId: caseStudyGalleryImages.imageId,
+      imageDarkId: caseStudyGalleryImages.imageDarkId,
+    })
+    .from(caseStudyGalleryImages)
+    .where(inArray(caseStudyGalleryImages.caseStudyId, caseStudyIds));
+  for (const { caseStudyId, blockPosition, ...image } of images) {
+    const key = `${caseStudyId}/${String(blockPosition)}`;
+    galleries.set(key, [...(galleries.get(key) ?? []), image]);
+  }
   const rows = await db
     .select({
       caseStudyId: caseStudyBlocks.caseStudyId,
+      position: caseStudyBlocks.position,
       type: caseStudyBlocks.type,
       props: caseStudyBlocks.props,
       imageId: caseStudyBlocks.imageId,
@@ -75,9 +154,10 @@ async function loadBlocks(
     .from(caseStudyBlocks)
     .where(inArray(caseStudyBlocks.caseStudyId, caseStudyIds))
     .orderBy(asc(caseStudyBlocks.caseStudyId), asc(caseStudyBlocks.position));
-  for (const { caseStudyId, ...block } of rows) {
+  for (const { caseStudyId, position, ...block } of rows) {
     const list = blocks.get(caseStudyId) ?? [];
-    list.push(fromStored(block));
+    const gallery = galleries.get(`${caseStudyId}/${String(position)}`) ?? [];
+    list.push(fromStored({ ...block, gallery }));
     blocks.set(caseStudyId, list);
   }
   return blocks;
@@ -97,13 +177,18 @@ async function withBlocks<T extends CaseStudyColumns>(
 
 /** The images the stored blocks show, each named by its field in the written blocks. */
 function blockMedia(blocks: StoredBlock[]): MediaReference[] {
+  const images = (
+    prefix: string,
+    { imageId, imageDarkId }: Omit<StoredBlock, "gallery" | "type" | "props">,
+  ) => [
+    { field: `${prefix}.imageId`, id: imageId, kind: "image" as const },
+    { field: `${prefix}.imageDarkId`, id: imageDarkId, kind: "image" as const },
+  ];
   return blocks.flatMap((block, index) => [
-    { field: `blocks.${String(index)}.props.imageId`, id: block.imageId, kind: "image" as const },
-    {
-      field: `blocks.${String(index)}.props.imageDarkId`,
-      id: block.imageDarkId,
-      kind: "image" as const,
-    },
+    ...images(`blocks.${String(index)}.props`, block),
+    ...block.gallery.flatMap((row) =>
+      images(`blocks.${String(index)}.props.items.${String(row.item)}`, row),
+    ),
   ]);
 }
 
@@ -120,9 +205,20 @@ async function replaceBlocks(
   await checkMediaReferences(tx, blockMedia(stored));
   await tx.delete(caseStudyBlocks).where(eq(caseStudyBlocks.caseStudyId, caseStudyId));
   if (stored.length === 0) return;
-  await tx
-    .insert(caseStudyBlocks)
-    .values(stored.map((block, position) => ({ ...block, caseStudyId, position })));
+  await tx.insert(caseStudyBlocks).values(
+    stored.map(({ type, props, imageId, imageDarkId }, position) => ({
+      type,
+      props,
+      imageId,
+      imageDarkId,
+      caseStudyId,
+      position,
+    })),
+  );
+  const images = stored.flatMap(({ gallery }, blockPosition) =>
+    gallery.map((row) => ({ ...row, caseStudyId, blockPosition })),
+  );
+  if (images.length > 0) await tx.insert(caseStudyGalleryImages).values(images);
 }
 
 /**
