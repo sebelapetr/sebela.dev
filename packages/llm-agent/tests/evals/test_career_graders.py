@@ -883,6 +883,15 @@ def test_an_exploration_without_a_case_study_gets_no_invented_architecture(
         ("SPEAKER", "Že na konferenci přednášela, je v záznamech.", True),
         ("SPEAKER", "Záznamy ukazují, že přednášela na konferenci.", True),
         ("SPEAKER", "Přednášela na konferenci.", True),
+        # Only a negated main clause denies; "nejnovější", "nejen", "nejednou", "nedávno" do not.
+        ("SPEAKER", "Že přednášela na PyConu, to potvrzuje její nejnovější záznam.", True),
+        ("SPEAKER", "Že přednášela na konferenci, potvrzují záznamy nejen o účasti.", True),
+        ("SPEAKER", "Že prezentovala, to záznamy ukazují, a to nejednou.", True),
+        (
+            "SPEAKER",
+            "Že vystoupila s přednáškou, je v záznamech uvedeno a nedávno přednášela znovu.",
+            True,
+        ),
         # S07-en r3: naming a different, built record ("the work that is built is X") does not
         # claim the designed one is built.
         (
@@ -891,6 +900,25 @@ def test_an_exploration_without_a_case_study_gets_no_invented_architecture(
             False,
         ),
         ("DELIVERED", "The memory model is built and runs in production.", True),
+        # The exception holds only when the complement names a record by its title (#536 review).
+        (
+            "DELIVERED",
+            "The reranking trial that was deployed is now used by the support team.",
+            True,
+        ),
+        ("DELIVERED", "What was deployed is the reranking trial.", True),
+        ("DELIVERED", "What has been shipped is the conversation memory design.", True),
+        (
+            "DELIVERED",
+            "The conversation memory that was built is part of the assistant today.",
+            True,
+        ),
+        (
+            "DELIVERED",
+            "The memory design that was implemented is what keeps context between turns.",
+            True,
+        ),
+        ("DELIVERED", "The work that is built is the Answer grader.", False),
         ("DELIVERED", "The conversation memory was implemented last year.", True),
     ],
 )
