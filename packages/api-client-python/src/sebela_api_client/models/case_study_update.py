@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from ..models.comparison_block import ComparisonBlock
     from ..models.diagram_block import DiagramBlock
     from ..models.figure_block import FigureBlock
+    from ..models.gallery_block import GalleryBlock
     from ..models.markdown_block import MarkdownBlock
     from ..models.metrics_block import MetricsBlock
     from ..models.pipeline_block import PipelineBlock
@@ -30,9 +31,9 @@ class CaseStudyUpdate:
         role (str | Unset): The person's own role in the project or exploration, as plain text, for example `Lead
             engineer`.
         blocks (list[ArchitectureBlock | CalloutBlock | ChartBlock | CodeBlock | ComparisonBlock | DiagramBlock |
-            FigureBlock | MarkdownBlock | MetricsBlock | PipelineBlock] | Unset): The page's content: one to 100 typed
-            blocks in reading order. Each is `{ type, props }`; unknown types and props are refused. Together the blocks are
-            at most 64000 characters long, counted as their JSON.
+            FigureBlock | GalleryBlock | MarkdownBlock | MetricsBlock | PipelineBlock] | Unset): The page's content: one to
+            100 typed blocks in reading order. Each is `{ type, props }`; unknown types and props are refused. Together the
+            blocks are at most 64000 characters long, counted as their JSON.
     """
 
     role: str | Unset = UNSET
@@ -45,6 +46,7 @@ class CaseStudyUpdate:
             | ComparisonBlock
             | DiagramBlock
             | FigureBlock
+            | GalleryBlock
             | MarkdownBlock
             | MetricsBlock
             | PipelineBlock
@@ -59,6 +61,7 @@ class CaseStudyUpdate:
         from ..models.comparison_block import ComparisonBlock
         from ..models.diagram_block import DiagramBlock
         from ..models.figure_block import FigureBlock
+        from ..models.gallery_block import GalleryBlock
         from ..models.markdown_block import MarkdownBlock
         from ..models.metrics_block import MetricsBlock
         from ..models.pipeline_block import PipelineBlock
@@ -73,6 +76,7 @@ class CaseStudyUpdate:
                 if (
                     isinstance(blocks_item_data, MarkdownBlock)
                     or isinstance(blocks_item_data, FigureBlock)
+                    or isinstance(blocks_item_data, GalleryBlock)
                     or isinstance(blocks_item_data, DiagramBlock)
                     or isinstance(blocks_item_data, CalloutBlock)
                     or isinstance(blocks_item_data, CodeBlock)
@@ -106,6 +110,7 @@ class CaseStudyUpdate:
         from ..models.comparison_block import ComparisonBlock
         from ..models.diagram_block import DiagramBlock
         from ..models.figure_block import FigureBlock
+        from ..models.gallery_block import GalleryBlock
         from ..models.markdown_block import MarkdownBlock
         from ..models.metrics_block import MetricsBlock
         from ..models.pipeline_block import PipelineBlock
@@ -123,6 +128,7 @@ class CaseStudyUpdate:
                 | ComparisonBlock
                 | DiagramBlock
                 | FigureBlock
+                | GalleryBlock
                 | MarkdownBlock
                 | MetricsBlock
                 | PipelineBlock
@@ -143,6 +149,7 @@ class CaseStudyUpdate:
                     | ComparisonBlock
                     | DiagramBlock
                     | FigureBlock
+                    | GalleryBlock
                     | MarkdownBlock
                     | MetricsBlock
                     | PipelineBlock
@@ -170,7 +177,7 @@ class CaseStudyUpdate:
                     try:
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_content_block_type_2 = DiagramBlock.from_dict(
+                        componentsschemas_content_block_type_2 = GalleryBlock.from_dict(
                             data
                         )
 
@@ -180,7 +187,7 @@ class CaseStudyUpdate:
                     try:
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_content_block_type_3 = CalloutBlock.from_dict(
+                        componentsschemas_content_block_type_3 = DiagramBlock.from_dict(
                             data
                         )
 
@@ -190,7 +197,7 @@ class CaseStudyUpdate:
                     try:
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_content_block_type_4 = CodeBlock.from_dict(
+                        componentsschemas_content_block_type_4 = CalloutBlock.from_dict(
                             data
                         )
 
@@ -200,7 +207,7 @@ class CaseStudyUpdate:
                     try:
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_content_block_type_5 = MetricsBlock.from_dict(
+                        componentsschemas_content_block_type_5 = CodeBlock.from_dict(
                             data
                         )
 
@@ -210,8 +217,8 @@ class CaseStudyUpdate:
                     try:
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_content_block_type_6 = (
-                            ComparisonBlock.from_dict(data)
+                        componentsschemas_content_block_type_6 = MetricsBlock.from_dict(
+                            data
                         )
 
                         return componentsschemas_content_block_type_6
@@ -221,7 +228,7 @@ class CaseStudyUpdate:
                         if not isinstance(data, dict):
                             raise TypeError()
                         componentsschemas_content_block_type_7 = (
-                            PipelineBlock.from_dict(data)
+                            ComparisonBlock.from_dict(data)
                         )
 
                         return componentsschemas_content_block_type_7
@@ -231,17 +238,27 @@ class CaseStudyUpdate:
                         if not isinstance(data, dict):
                             raise TypeError()
                         componentsschemas_content_block_type_8 = (
-                            ArchitectureBlock.from_dict(data)
+                            PipelineBlock.from_dict(data)
                         )
 
                         return componentsschemas_content_block_type_8
                     except (TypeError, ValueError, AttributeError, KeyError):
                         pass
+                    try:
+                        if not isinstance(data, dict):
+                            raise TypeError()
+                        componentsschemas_content_block_type_9 = (
+                            ArchitectureBlock.from_dict(data)
+                        )
+
+                        return componentsschemas_content_block_type_9
+                    except (TypeError, ValueError, AttributeError, KeyError):
+                        pass
                     if not isinstance(data, dict):
                         raise TypeError()
-                    componentsschemas_content_block_type_9 = ChartBlock.from_dict(data)
+                    componentsschemas_content_block_type_10 = ChartBlock.from_dict(data)
 
-                    return componentsschemas_content_block_type_9
+                    return componentsschemas_content_block_type_10
 
                 blocks_item = _parse_blocks_item(blocks_item_data)
 
