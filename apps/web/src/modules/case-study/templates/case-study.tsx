@@ -1,8 +1,8 @@
-import Link from "next/link";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
 import { CoverImage, Footer, mainContentId, ProseMarkdown, SiteHeader } from "../../_shared";
 import type { CaseStudyContent } from "../../profile";
+import { BackLink } from "../components/back-link";
 import { ContentBlocks } from "../components/blocks/content-blocks";
 import { toCaseStudyPage } from "../data/case-study-page";
 
@@ -13,8 +13,8 @@ const TEXT_LINK =
  * A case study's own page: the label, the work's name, its period and, for an exploration, its
  * stored status with what it means, so the account never reads as more than that status; the
  * person's role; the work's summary as the lead; the work's cover, when it has one; the blocks it
- * is composed of; the technologies and a project's outside links; and the way back to the work on
- * the experience page.
+ * is composed of; the technologies and a project's outside links; and, above the title and after the content, the
+ * way back to the page the visitor came from, by default the work's place on the experience page.
  * Nothing the case study lacks is invented.
  */
 export function CaseStudyTemplate({ content }: { readonly content: CaseStudyContent }) {
@@ -25,6 +25,9 @@ export function CaseStudyTemplate({ content }: { readonly content: CaseStudyCont
       <main id={mainContentId} className="layout-page flex flex-1 flex-col py-12 sm:py-20">
         <article className="flex max-w-3xl flex-col gap-12">
           <header className="flex flex-col gap-6">
+            <div className="-mt-3 -mb-3">
+              <BackLink workHref={page.backHref} variant="top" />
+            </div>
             <div className="flex flex-col gap-3">
               <p className="type-label">Case study</p>
               <h1 className="type-title text-balance wrap-anywhere">{page.name}</h1>
@@ -100,10 +103,7 @@ export function CaseStudyTemplate({ content }: { readonly content: CaseStudyCont
             </footer>
           )}
           <div>
-            <Link href={page.backHref} prefetch={false} className={TEXT_LINK}>
-              <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-              Back to experience
-            </Link>
+            <BackLink workHref={page.backHref} variant="bottom" />
           </div>
         </article>
       </main>
