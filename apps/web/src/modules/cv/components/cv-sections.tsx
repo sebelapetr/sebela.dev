@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 
-import { ProseMarkdown, type EducationRow, type EducationSection } from "../../_shared";
+import {
+  EntityLogo,
+  ProseMarkdown,
+  type EducationRow,
+  type EducationSection,
+  type MediaImageSource,
+} from "../../_shared";
 import type { CvExperience, CvExplorationLine, CvSkillGroup } from "../data/cv-document";
 
 const tagClass = "type-tag rounded-sm border border-border px-1.5";
@@ -25,6 +31,29 @@ export function CvSection({
   );
 }
 
+/**
+ * A row's title line with the row's logo, when it has one: small, light variant only (the CV is a
+ * print document), at the end of the line's first text line, so it adds no height and the CV keeps
+ * its length. Without a logo the title renders exactly as it does without the logo switch.
+ */
+function TitleWithLogo({
+  logo,
+  children,
+}: {
+  readonly logo: MediaImageSource | null;
+  readonly children: ReactNode;
+}) {
+  if (logo === null) return children;
+  return (
+    <div className="flex items-start gap-3">
+      <div className="min-w-0 flex-1">{children}</div>
+      <span className="mt-1 flex shrink-0">
+        <EntityLogo logo={logo} size="cv" slot="cv-logo" decorative />
+      </span>
+    </div>
+  );
+}
+
 /** The summary: the short bio as prose. */
 export function CvSummary({ summary }: { readonly summary: string }) {
   return (
@@ -36,7 +65,8 @@ export function CvSummary({ summary }: { readonly summary: string }) {
 
 /**
  * The experiences the API selected for the CV, in its order, all written out: the period and the
- * kind, the role and the organization, the summary, the responsibilities and the technologies.
+ * kind, the role and the organization (with its logo when the CV shows logos), the summary, the
+ * responsibilities and the technologies.
  */
 export function CvExperiences({ experiences }: { readonly experiences: readonly CvExperience[] }) {
   return (
@@ -51,13 +81,15 @@ export function CvExperiences({ experiences }: { readonly experiences: readonly 
               <span className="type-label text-balance">{experience.period}</span>
               <span className={tagClass}>{experience.kindLabel}</span>
             </p>
-            <h3 className="type-item">
-              {experience.title}
-              <span className="font-normal text-muted-foreground">
-                {" "}
-                · {experience.organization}
-              </span>
-            </h3>
+            <TitleWithLogo logo={experience.logo}>
+              <h3 className="type-item">
+                {experience.title}
+                <span className="font-normal text-muted-foreground">
+                  {" "}
+                  · {experience.organization}
+                </span>
+              </h3>
+            </TitleWithLogo>
           </div>
           <div className="max-w-prose text-pretty text-muted-foreground [&>*+*]:mt-3">
             <ProseMarkdown>{experience.summary}</ProseMarkdown>
@@ -167,7 +199,8 @@ function SkillLine({
  * Certifications: the title · issuer, the date and the verification link printed as its address,
  * so a printed CV still carries it. Courses: one compact line, `Title · Institution · year`.
  * Milestones: one compact line, `Title · year`, with the institution when there is one. No row
- * carries a kind label; the section's heading says what the records are.
+ * carries a kind label; the section's heading says what the records are. A row's logo, when the CV
+ * shows logos and the record has one, sits at the end of its title line.
  */
 export function CvEducation({ section }: { readonly section: EducationSection }) {
   const compact = section.kind === "course" || section.kind === "milestone";
@@ -191,12 +224,14 @@ export function CvEducation({ section }: { readonly section: EducationSection })
 function FullRow({ row }: { readonly row: EducationRow }) {
   return (
     <>
-      <h3 className="font-semibold text-pretty">
-        {row.title}
-        {row.institution === null ? null : (
-          <span className="font-normal text-muted-foreground"> · {row.institution}</span>
-        )}
-      </h3>
+      <TitleWithLogo logo={row.logo}>
+        <h3 className="font-semibold text-pretty">
+          {row.title}
+          {row.institution === null ? null : (
+            <span className="font-normal text-muted-foreground"> · {row.institution}</span>
+          )}
+        </h3>
+      </TitleWithLogo>
       {row.period === null ? null : (
         <p className="type-label text-balance text-muted-foreground">{row.period}</p>
       )}
@@ -217,11 +252,13 @@ function FullRow({ row }: { readonly row: EducationRow }) {
 
 function CompactRow({ row }: { readonly row: EducationRow }) {
   return (
-    <h3 className="font-semibold text-pretty">
-      {row.title}
-      <span className="font-normal text-muted-foreground">
-        {[row.institution, row.year].map((part) => (part === null ? "" : ` · ${part}`)).join("")}
-      </span>
-    </h3>
+    <TitleWithLogo logo={row.logo}>
+      <h3 className="font-semibold text-pretty">
+        {row.title}
+        <span className="font-normal text-muted-foreground">
+          {[row.institution, row.year].map((part) => (part === null ? "" : ` · ${part}`)).join("")}
+        </span>
+      </h3>
+    </TitleWithLogo>
   );
 }

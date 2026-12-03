@@ -17,7 +17,13 @@ class Testimonial:
         id (UUID):
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
         experience (str): The slug of the experience the testimonial belongs to; every testimonial has exactly one.
-        quote (str): What the author said, plain text without quotation marks.
+        quote (str): What the author said, in the author's own words and language, plain text without quotation marks. A
+            translation never replaces it.
+        quote_language (str): The ISO 639-1 code of the language the quote is written in, for example `cs`.
+        translation (None | str): An English translation of the quote, stored only once the author has approved it;
+            `null` without one. Refused when `quoteLanguage` is `en`.
+        selected_for_homepage (bool): Shows the testimonial on the homepage. At most one testimonial is selected:
+            selecting a second is refused with a conflict until the first is unselected.
         author_name (str): The name of the client or colleague who said it.
         author_role (str): The author's role, for example `Head of Operations`; the organization comes from the
             experience.
@@ -31,6 +37,9 @@ class Testimonial:
     slug: str
     experience: str
     quote: str
+    quote_language: str
+    translation: None | str
+    selected_for_homepage: bool
     author_name: str
     author_role: str
     position: int
@@ -46,6 +55,13 @@ class Testimonial:
         experience = self.experience
 
         quote = self.quote
+
+        quote_language = self.quote_language
+
+        translation: None | str
+        translation = self.translation
+
+        selected_for_homepage = self.selected_for_homepage
 
         author_name = self.author_name
 
@@ -71,6 +87,9 @@ class Testimonial:
                 "slug": slug,
                 "experience": experience,
                 "quote": quote,
+                "quoteLanguage": quote_language,
+                "translation": translation,
+                "selectedForHomepage": selected_for_homepage,
                 "authorName": author_name,
                 "authorRole": author_role,
                 "position": position,
@@ -92,6 +111,17 @@ class Testimonial:
         experience = d.pop("experience")
 
         quote = d.pop("quote")
+
+        quote_language = d.pop("quoteLanguage")
+
+        def _parse_translation(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        translation = _parse_translation(d.pop("translation"))
+
+        selected_for_homepage = d.pop("selectedForHomepage")
 
         author_name = d.pop("authorName")
 
@@ -123,6 +153,9 @@ class Testimonial:
             slug=slug,
             experience=experience,
             quote=quote,
+            quote_language=quote_language,
+            translation=translation,
+            selected_for_homepage=selected_for_homepage,
             author_name=author_name,
             author_role=author_role,
             position=position,

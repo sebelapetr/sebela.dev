@@ -83,9 +83,17 @@ describe("the person API", () => {
     const body = PersonSchema.parse(await created.json());
     expect(body).toMatchObject(full);
     expect(Object.keys(body).sort()).toEqual(
-      [...Object.keys(full), "id", "photoId", "cvPdfId", "createdAt", "updatedAt"].sort(),
+      [
+        ...Object.keys(full),
+        "id",
+        "photoId",
+        "cvPdfId",
+        "cvShowLogos",
+        "createdAt",
+        "updatedAt",
+      ].sort(),
     );
-    expect(body).toMatchObject({ photoId: null, cvPdfId: null });
+    expect(body).toMatchObject({ photoId: null, cvPdfId: null, cvShowLogos: false });
 
     const read = await request("GET");
     expect(read.status).toBe(200);

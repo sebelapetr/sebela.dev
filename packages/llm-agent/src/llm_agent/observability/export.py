@@ -55,6 +55,7 @@ ATTRIBUTES: Final = frozenset(
         "history_summary",
         "folded_exchanges",
         "kept_exchanges",
+        "invalid_check",
     }
 )
 

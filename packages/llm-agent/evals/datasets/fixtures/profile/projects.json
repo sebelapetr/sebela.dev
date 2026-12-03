@@ -22,7 +22,8 @@
           }
         }
       ]
-    }
+    },
+    "homepagePosition": 0
   },
   {
     "slug": "evaluation-harness",
@@ -35,7 +36,8 @@
     "startedOn": "2023-05-01",
     "selectedForHomepage": true,
     "position": 1,
-    "technologies": ["python", "langgraph"]
+    "technologies": ["python", "langgraph"],
+    "homepagePosition": 2
   },
   {
     "slug": "timetable-api",

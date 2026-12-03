@@ -32,6 +32,7 @@ const alex: PersonCreate = {
   assistantEvidence: null,
   photoId: null,
   cvPdfId: null,
+  cvShowLogos: false,
 };
 
 const role: ExperienceCreate = {
@@ -195,6 +196,8 @@ describe("CV service", () => {
         endedOn: null,
         description: null,
         position,
+        logoId: null,
+        logoDarkId: null,
       });
 
     const { education } = await profile.getCv();

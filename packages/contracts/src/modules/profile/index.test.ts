@@ -36,6 +36,7 @@ describe("PersonCreateSchema", () => {
       assistantEvidence: null,
       photoId: null,
       cvPdfId: null,
+      cvShowLogos: false,
     });
   });
 
@@ -59,6 +60,7 @@ describe("PersonCreateSchema", () => {
       assistantEvidence,
       photoId: "0b8f5c2e-1d4a-4f6b-9c3e-2a7d8e9f0a1b",
       cvPdfId: "1c9f6d3f-2e5b-4a7c-8d4f-3b8e9f0a1b2c",
+      cvShowLogos: true,
     };
     expect(PersonCreateSchema.parse(full)).toEqual(full);
   });
@@ -83,6 +85,8 @@ describe("PersonCreateSchema", () => {
     ["a date with a time", { ...minimal, careerStartedOn: "2015-09-01T00:00:00Z" }],
     ["a photo that is a file name", { ...minimal, photoId: "alex.png" }],
     ["a CV PDF that is a path", { ...minimal, cvPdfId: "../cv.pdf" }],
+    ["a CV logo switch that is not a boolean", { ...minimal, cvShowLogos: "yes" }],
+    ["a CV logo switch of null", { ...minimal, cvShowLogos: null }],
     ["an embedded photo", { ...minimal, photo: { url: "https://media.example.test/a.png" } }],
     ["a name that is too long", { ...minimal, name: "x".repeat(201) }],
     ["a services intro that is too long", { ...minimal, servicesIntro: "x".repeat(2001) }],
@@ -248,9 +252,15 @@ describe("PersonUpdateSchema", () => {
     });
   });
 
+  it("turns the CV logos on and off", () => {
+    expect(PersonUpdateSchema.parse({ cvShowLogos: true })).toEqual({ cvShowLogos: true });
+    expect(PersonUpdateSchema.parse({ cvShowLogos: false })).toEqual({ cvShowLogos: false });
+  });
+
   it.each([
     ["an empty change", {}],
     ["clearing a required field", { name: null }],
+    ["clearing the CV logo switch", { cvShowLogos: null }],
     ["an unexpected field", { createdAt: "2020-01-01T00:00:00Z" }],
   ])("rejects %s", (_, input) => {
     expect(PersonUpdateSchema.safeParse(input).success).toBe(false);
@@ -266,5 +276,16 @@ describe("PersonSchema", () => {
       updatedAt: "2026-01-02T10:00:00.000Z",
     };
     expect(PersonSchema.parse(stored)).toEqual(stored);
+  });
+
+  it("requires the CV logo switch", () => {
+    const stored: Record<string, unknown> = {
+      id: "6f1c2a52-3a0e-4c37-9a52-8f0a6f8d2b11",
+      ...PersonCreateSchema.parse(minimal),
+      createdAt: "2026-01-01T10:00:00.000Z",
+      updatedAt: "2026-01-02T10:00:00.000Z",
+    };
+    delete stored["cvShowLogos"];
+    expect(PersonSchema.safeParse(stored).success).toBe(false);
   });
 });

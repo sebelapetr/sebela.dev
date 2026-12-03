@@ -276,6 +276,50 @@ describe("describe", () => {
     expect(link).toContain("href");
   });
 
+  it("describes both education logo variants as media that several records may share", async () => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+
+    const outcome = await call(client, "describe", { entity: "education" });
+    await client.close();
+
+    const description = outcome.json as {
+      create: { properties: Record<string, unknown> };
+      update: { properties: Record<string, unknown> };
+      relationships: { field: string; target: string; rule: string }[];
+    };
+    for (const field of ["logoId", "logoDarkId"]) {
+      expect(Object.keys(description.create.properties)).toContain(field);
+      expect(Object.keys(description.update.properties)).toContain(field);
+    }
+    expect(description.relationships.map(({ field, target }) => ({ field, target }))).toEqual([
+      { field: "logoId", target: "media" },
+      { field: "logoDarkId", target: "media" },
+    ]);
+    const logo = description.relationships.find(({ field }) => field === "logoId");
+    expect(logo?.rule).toMatch(/media upload/);
+    expect(logo?.rule).toMatch(/shar/i);
+    const dark = description.relationships.find(({ field }) => field === "logoDarkId");
+    expect(dark?.rule).toMatch(/dark/i);
+    expect(work(api, before)).toEqual([]);
+  });
+
+  it("describes the person's CV logo switch", async () => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+
+    const outcome = await call(client, "describe", { entity: "person" });
+    await client.close();
+
+    const description = outcome.json as {
+      update: { properties: Record<string, unknown> };
+      notes?: string[];
+    };
+    expect(Object.keys(description.update.properties)).toContain("cvShowLogos");
+    expect((description.notes ?? []).join(" ")).toMatch(/cvShowLogos/);
+    expect(work(api, before)).toEqual([]);
+  });
+
   it("states what each entity supports", async () => {
     const { client } = await open();
 
@@ -442,6 +486,19 @@ describe("selected work and case-study blocks", () => {
 
     expect(description.create.properties).toHaveProperty("homepagePosition");
     expect(description.notes.join(" ")).toMatch(/homepagePosition/);
+  });
+
+  it("describes a testimonial's language, approved translation and single homepage choice", async () => {
+    const description = await described("testimonial");
+
+    for (const field of ["quoteLanguage", "translation", "selectedForHomepage"]) {
+      expect(description.create.properties).toHaveProperty(field);
+      expect(description.update.properties).toHaveProperty(field);
+    }
+    const notes = description.notes.join(" ");
+    expect(notes).toMatch(/approved/);
+    expect(notes).toMatch(/`quote`/);
+    expect(notes).toMatch(/selectedForHomepage/);
   });
 });
 

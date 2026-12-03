@@ -101,6 +101,10 @@ const optional = {
   cvPdfId: mediaReference(
     "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated.",
   ),
+  cvShowLogos: z.boolean().meta({
+    description:
+      "Whether the printable CV shows the organization and education logos, small and in their light variant. Off by default; off keeps the CV without logos.",
+  }),
 };
 
 /** The person, the singleton profile record. */
@@ -114,7 +118,10 @@ export const PersonSchema = z
   })
   .meta({ id: "Person" });
 
-/** Body of creating the person. Unknown fields are rejected; unset optional fields become empty. */
+/**
+ * Body of creating the person. Unknown fields are rejected; unset optional fields become empty and
+ * the CV logos are off.
+ */
 export const PersonCreateSchema = z
   .strictObject({
     ...required,
@@ -131,6 +138,7 @@ export const PersonCreateSchema = z
     assistantEvidence: optional.assistantEvidence.default(null),
     photoId: optional.photoId.default(null),
     cvPdfId: optional.cvPdfId.default(null),
+    cvShowLogos: optional.cvShowLogos.default(false),
   })
   .meta({ id: "PersonCreate" });
 

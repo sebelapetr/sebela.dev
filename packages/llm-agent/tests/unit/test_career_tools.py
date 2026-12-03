@@ -6,18 +6,27 @@ import json
 from typing import Any
 
 import pytest
+from langchain_core.messages import AIMessage
 
-from llm_agent import ChatAgent, ChatRequest, ChatResult, ExecutionLimits
+from llm_agent import ChatAgent, ChatExchange, ChatRequest, ChatResult, ExecutionLimits
+from llm_agent.context.tokens import request_tokens
+from llm_agent.pipelines.chat.stages.main_agent import DRAFT_SCHEMA
+from llm_agent.tools import registry
+from llm_agent.tools.content import PublicCaseStudy
+from llm_agent.tools.registry import TOOL_SPECS
 from tests.unit.fakes import (
     EDUCATION,
     EXPERIENCES,
     EXPLORATIONS,
+    NAME_READ,
+    PERSON,
     PROJECTS,
     SERVICES,
     FakeContent,
     ScriptedModels,
     calls,
     draft,
+    span,
     spans,
     tools,
     verdict,
@@ -60,6 +69,7 @@ async def test_the_main_stage_offers_exactly_the_public_read_tools() -> None:
     offered = {tool["name"]: tool for tool in models.stage_calls("main")[0][0].tools}
     assert sorted(offered) == [
         "get_contact",
+        "get_exploration",
         "get_learning_diary",
         "get_learning_statistics",
         "get_profile",
@@ -75,12 +85,13 @@ async def test_the_main_stage_offers_exactly_the_public_read_tools() -> None:
         "list_projects",
         "list_services",
     ]
+    assert offered["get_exploration"]["input_schema"] == offered["get_project"]["input_schema"]
     slug = offered["get_project"]["input_schema"]
     assert slug["required"] == ["slug"]
     assert slug["additionalProperties"] is False
     assert slug["properties"]["slug"]["maxLength"] == 100
     for name, spec in offered.items():
-        if name not in ("get_project", "get_roadmap_area"):
+        if name not in ("get_project", "get_exploration", "get_roadmap_area"):
             assert spec["input_schema"]["properties"] == {}, name
 
 
@@ -147,12 +158,15 @@ async def test_a_project_keeps_its_experience_and_dates_and_its_own_source() -> 
     assert (first["started_on"], first["ended_on"]) == ("2021-06-01", "2023-04-30")
     assert first["has_case_study"] is True
     assert "case_study" not in first
+    # A list item is a compact summary; the narrative fields come from get_project only.
+    assert not {"problem", "work_done", "result"} & set(first)
     assert sources(result) == [
         (
             "project",
             "support-answer-engine",
             "Support answer engine",
-            "/experience#project-support-answer-engine",
+            # A record with a case study is cited on its case-study page.
+            "/case-studies/projects/support-answer-engine",
         )
     ]
     assert result.blocks == []
@@ -178,7 +192,10 @@ async def test_get_project_adds_the_case_study_to_the_same_source() -> None:
     }
     assert [e.ref for e in result.evidence] == ["src-1", "src-2"]
     assert result.evidence[0].data["case_study"]["role"] == "Lead engineer"
-    assert content.calls == ["read_projects", "read_project:support-answer-engine"]
+    assert record["data"]["problem"] == PROJECTS[0].problem
+    assert record["data"]["work_done"] == PROJECTS[0].work_done
+    assert record["data"]["result"] == PROJECTS[0].result
+    assert content.calls == [NAME_READ, "read_projects", "read_project:support-answer-engine"]
 
 
 async def test_a_missing_project_is_not_found_and_records_no_evidence() -> None:
@@ -209,7 +226,7 @@ async def test_get_project_arguments_are_validated_before_any_read(args: dict[st
     result, models = await run(
         [tools("get_project", args=args), draft(outcome="refused", refs=())], content=content
     )
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert ("tool.get_project", "invalid_arguments") in spans(result)
     assert tool_results(models)[0]["error"] == "invalid_arguments"
 
@@ -223,7 +240,7 @@ async def test_the_list_tools_take_no_arguments(name: str) -> None:
     result, _ = await run(
         [tools(name, args={"sql": "select 1"}), draft(outcome="refused", refs=())], content=content
     )
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert (f"tool.{name}", "invalid_arguments") in spans(result)
 
 
@@ -283,7 +300,7 @@ async def test_exploration_cards_keep_the_stored_status() -> None:
     assert result.evidence[1].data["status"] == "designed"
 
 
-async def test_education_is_cited_on_the_education_section_without_a_block() -> None:
+async def test_education_is_cited_on_the_section_of_its_kind_without_a_block() -> None:
     result, models = await run(
         [tools("list_education"), draft("Ilsa took a course on retrieval evaluation.")]
     )
@@ -295,10 +312,32 @@ async def test_education_is_cited_on_the_education_section_without_a_block() -> 
             "education",
             "retrieval-evaluation-course",
             "Retrieval evaluation",
-            "/experience#education-heading",
+            "/experience#courses-heading",
         )
     ]
     assert result.blocks == []
+
+
+async def test_each_education_kind_is_cited_on_its_own_section() -> None:
+    """#513: /experience shows schools, certifications, courses and milestones in sections of
+    their own, and only a section with records has its heading."""
+    kinds = ("school", "certification", "course", "milestone")
+    records = [
+        EDUCATION[0].model_copy(update={"slug": f"record-{kind}", "kind": kind}) for kind in kinds
+    ]
+    result, _ = await run(
+        [
+            tools("list_education"),
+            draft("Ilsa has education records.", refs=("src-1", "src-2", "src-3", "src-4")),
+        ],
+        content=FakeContent(education=records),
+    )
+    assert [source[3] for source in sources(result)] == [
+        "/experience#education-heading",
+        "/experience#certifications-heading",
+        "/experience#courses-heading",
+        "/experience#milestones-heading",
+    ]
 
 
 async def test_no_tool_result_carries_a_url_from_the_records() -> None:
@@ -391,25 +430,107 @@ async def test_an_oversized_list_result_is_rejected_not_truncated() -> None:
     assert result.evidence == []
 
 
-async def test_results_beyond_the_total_context_allowance_are_withheld() -> None:
-    big = "word " * 1_600  # 8000 bytes, so about 4000 tokens per list
+def _big(words: int) -> str:
+    return "word " * words
+
+
+def main_inputs(models: ScriptedModels) -> list[int]:
+    """The estimated input of every Main decision, as the gateway admits it."""
+    return [
+        request_tokens(messages, TOOL_SPECS, DRAFT_SCHEMA)
+        for _, messages in models.stage_calls("main")
+    ]
+
+
+async def test_tool_results_never_push_the_main_input_over_its_cap() -> None:
+    # About 4300 tokens per list: three fit beside the chat prompt within the Main input cap, a
+    # fourth would not, so it is withheld instead of stopping the run as context_too_large.
+    big = _big(1700)
+    content = FakeContent(
+        experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
+        explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
+        services=[SERVICES[0].model_copy(update={"summary": big})],
+        projects=[PROJECTS[0].model_copy(update={"summary": big})],
+    )
+    result, models = await run(
+        [
+            calls(
+                ("list_experiences", {}),
+                ("list_explorations", {}),
+                ("list_services", {}),
+                ("list_projects", {}),
+            ),
+            draft(refs=("src-1",)),
+        ],
+        content=content,
+    )
+    assert result.outcome == "answered"
+    statuses = [status for name, status in spans(result) if name.startswith("tool.")]
+    assert statuses == ["ok", "ok", "ok", "context_full"]
+    assert [r.get("error") for r in tool_results(models)] == [None, None, None, "context_full"]
+    assert [e.kind for e in result.evidence] == ["experience", "exploration", "service"]
+    cap = ExecutionLimits().main_input_tokens
+    assert all(tokens <= cap for tokens in main_inputs(models))
+
+
+def thinking(*requests: tuple[str, dict[str, Any]]) -> AIMessage:
+    """A tool decision with the signed adaptive-thinking block the provider returns with it."""
+    block = {"type": "thinking", "thinking": "plan " * 260, "signature": "A" * 1_600}
+    return calls(*requests).model_copy(update={"content": [block]})
+
+
+async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
+    # The first decision's results leave room for the next decision's own reply and its results,
+    # so a second round of reads cannot push the answer-only decision over the cap.
+    big = _big(1700)
+    content = FakeContent(
+        experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
+        explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
+        services=[SERVICES[0].model_copy(update={"summary": big})],
+        projects=[PROJECTS[0].model_copy(update={"summary": big})],
+    )
+    result, models = await run(
+        [
+            thinking(("list_experiences", {}), ("list_explorations", {}), ("list_services", {})),
+            thinking(("list_projects", {})),
+            draft(refs=("src-1",)),
+        ],
+        content=content,
+    )
+    assert result.outcome == "answered"
+    cap = ExecutionLimits().main_input_tokens
+    inputs = main_inputs(models)
+    assert len(inputs) == 3
+    assert all(tokens <= cap for tokens in inputs)
+
+
+async def test_history_gives_way_to_tool_results_within_the_main_input_cap() -> None:
+    # About 4300 tokens of history: it fits the history cap but not beside three 4300-token lists,
+    # so the history is dropped before the next decision and every result is still used.
+    big = _big(1700)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
         services=[SERVICES[0].model_copy(update={"summary": big})],
     )
-    result, models = await run(
-        [
+    history = (
+        ChatExchange(question="What does Ilsa do?", answer=_big(1700).strip(), language="en"),
+    )
+    models = ScriptedModels(
+        security=[verdict()],
+        main=[
             calls(("list_experiences", {}), ("list_explorations", {}), ("list_services", {})),
             draft(refs=("src-1",)),
         ],
-        content=content,
     )
+    agent = ChatAgent(content=content, models=models)
+    result = await agent.run(ChatRequest(question=QUESTION, history=history))
+    assert result.outcome == "answered"
     statuses = [status for name, status in spans(result) if name.startswith("tool.")]
-    assert statuses == ["ok", "ok", "context_full"]
-    assert [r.get("error") for r in tool_results(models)] == [None, None, "context_full"]
-    assert [e.kind for e in result.evidence] == ["experience", "exploration"]
-    assert result.blocks == []  # the oversized summary does not fit an experience card
+    assert statuses == ["ok", "ok", "ok"]
+    cap = ExecutionLimits().main_input_tokens
+    assert all(tokens <= cap for tokens in main_inputs(models))
+    assert span(result, "stage.main").attributes["history_exchanges"] == 0
 
 
 async def test_duplicate_record_identities_make_the_read_unavailable() -> None:
@@ -440,7 +561,7 @@ async def test_a_repeated_read_is_served_from_the_execution_cache() -> None:
         [tools("list_projects"), tools("list_projects"), draft("Two projects.")],
         content=content,
     )
-    assert content.calls == ["read_projects"]
+    assert content.calls == [NAME_READ, "read_projects"]
     assert tool_results(models, 2)[1]["records"][0]["ref"] == "src-1"
     assert [e.ref for e in result.evidence] == ["src-1", "src-2"]
 
@@ -490,7 +611,7 @@ async def test_more_tool_requests_than_the_cap_stop_before_any_read() -> None:
     result, _ = await run([calls(*[("list_projects", {})] * 7), draft(refs=())], content=content)
     assert result.outcome == "limit_reached"
     assert result.reason == "tool_calls"
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
 
 
 async def test_the_public_profile_view_is_exactly_what_get_profile_gives_the_model() -> None:
@@ -501,3 +622,176 @@ async def test_the_public_profile_view_is_exactly_what_get_profile_gives_the_mod
     [seen] = tool_results(models)
     assert seen["data"] == profile_view(PERSON)
     assert {"id", "email", "links"}.isdisjoint(profile_view(PERSON))
+
+
+# --- Exploration case studies and the homepage selection ------------------------------------------
+
+STUDIED = [
+    EXPLORATIONS[0].model_copy(
+        update={
+            "selected_for_homepage": True,
+            "homepage_position": 1,
+            "case_study": PublicCaseStudy(
+                role="Sole engineer", body="The trial stopped at this test."
+            ),
+        }
+    ),
+    EXPLORATIONS[1],
+]
+
+
+async def test_list_explorations_shows_the_selection_and_whether_a_case_study_exists() -> None:
+    result, models = await run(
+        [tools("list_explorations"), draft("Ilsa tested a reranking trial.", refs=("src-1",))],
+        content=FakeContent(explorations=STUDIED),
+    )
+    first, second = (r["data"] for r in tool_results(models)[0]["records"])
+    assert (first["selected_for_homepage"], first["homepage_position"]) == (True, 1)
+    assert (first["has_case_study"], second["has_case_study"]) == (True, False)
+    assert "case_study" not in first
+    assert sources(result) == [
+        (
+            "exploration",
+            "reranking-trial",
+            "Reranking trial",
+            "/case-studies/explorations/reranking-trial",
+        )
+    ]
+    assert [b["href"] for b in blocks(result)] == ["/case-studies/explorations/reranking-trial"]
+
+
+async def test_get_exploration_adds_the_case_study_to_the_same_source() -> None:
+    content = FakeContent(explorations=STUDIED)
+    result, models = await run(
+        [
+            tools("list_explorations"),
+            tools("get_exploration", args={"slug": "reranking-trial"}),
+            draft("The trial stopped at this test.", refs=("src-1",)),
+        ],
+        content=content,
+    )
+    [detail] = tool_results(models, 2)[1:]
+    [record] = detail["records"]
+    assert record["ref"] == "src-1"
+    assert record["data"]["status"] == "tested"
+    assert record["data"]["case_study"] == {
+        "role": "Sole engineer",
+        "body": "The trial stopped at this test.",
+    }
+    # The detail supersedes the list summary: one evidence record per exploration.
+    assert [e.ref for e in result.evidence] == ["src-1", "src-2"]
+    assert result.evidence[0].data["case_study"]["role"] == "Sole engineer"
+    assert content.calls == [NAME_READ, "read_explorations", "read_exploration:reranking-trial"]
+    assert sources(result)[0][3] == "/case-studies/explorations/reranking-trial"
+
+
+async def test_a_missing_exploration_is_not_found_and_records_no_evidence() -> None:
+    result, models = await run(
+        [
+            tools("get_exploration", args={"slug": "orbital-launcher"}),
+            draft("There is no such exploration.", outcome="insufficient_evidence", refs=()),
+        ]
+    )
+    assert tool_results(models)[0]["error"] == "not_found"
+    assert ("tool.get_exploration", "not_found") in spans(result)
+    assert [item.kind for item in result.evidence] == ["contact"]
+
+
+@pytest.mark.parametrize("args", [{}, {"slug": "../admin"}, {"slug": "a" * 101}, {"slug": 7}])
+async def test_get_exploration_arguments_are_validated_before_any_read(
+    args: dict[str, Any],
+) -> None:
+    content = FakeContent()
+    result, _ = await run(
+        [tools("get_exploration", args=args), draft(outcome="refused", refs=())], content=content
+    )
+    assert content.calls == [NAME_READ]
+    assert ("tool.get_exploration", "invalid_arguments") in spans(result)
+
+
+async def test_a_project_shows_its_homepage_selection() -> None:
+    selected = [PROJECTS[0].model_copy(update={"homepage_position": 0}), *PROJECTS[1:]]
+    _, models = await run(
+        [tools("list_projects"), draft("Ilsa built the support answer engine.", refs=("src-1",))],
+        content=FakeContent(projects=selected),
+    )
+    first = tool_results(models)[0]["records"][0]["data"]
+    assert first["homepage_position"] == 0
+    assert "selected_for_homepage" in first
+
+
+# --- Engineering focus on the profile -------------------------------------------------------------
+
+
+async def test_the_profile_carries_the_engineering_focus_topics_when_some_are_marked() -> None:
+    person = PERSON.model_copy(update={"engineering_focus": ["Retrieval", "Evaluation"]})
+    _, models = await run(
+        [tools("get_profile"), draft("Ilsa works on retrieval and evaluation.")],
+        content=FakeContent(person),
+    )
+    record = tool_results(models)[0]
+    assert record["kind"] == "profile"
+    assert record["data"]["engineering_focus"] == ["Retrieval", "Evaluation"]
+
+
+async def test_with_no_marked_topic_the_profile_is_unchanged() -> None:
+    _, models = await run([tools("get_profile"), draft("Ilsa builds evaluated assistants.")])
+    record = tool_results(models)[0]
+    assert record["kind"] == "profile"
+    assert "engineering_focus" not in record["data"]
+
+
+# --- Czech status words (#474) ----------------------------------------------------------------
+
+CZECH_QUESTION = "Co Ilsa Marrow vyzkoušela v oblasti vyhledávání a hodnocení?"
+
+
+async def run_cs(
+    main: list[Any], *, content: FakeContent | None = None
+) -> tuple[ChatResult, ScriptedModels]:
+    models = ScriptedModels(security=[verdict()], main=main)
+    agent = ChatAgent(content=content or FakeContent(), models=models)
+    return await agent.run(ChatRequest(question=CZECH_QUESTION)), models
+
+
+@pytest.mark.parametrize(
+    ("stored", "czech"), [("built", "hotovo"), ("tested", "vyzkoušeno"), ("designed", "navrženo")]
+)
+def test_each_exploration_status_has_one_czech_word(stored: str, czech: str) -> None:
+    assert registry.CZECH_STATUS[stored] == czech
+
+
+async def test_a_czech_turn_reads_exploration_statuses_as_czech_words() -> None:
+    """#474: Czech answers repeated the raw English status values the tools gave them."""
+    result, models = await run_cs(
+        [
+            tools("list_explorations"),
+            draft("Reranking trial je vyzkoušený.", language="cs", refs=("src-1", "src-2")),
+        ]
+    )
+    records = tool_results(models)[0]["records"]
+    assert [r["data"]["status"] for r in records] == ["vyzkoušeno", "navrženo"]
+    # The evidence and the cards keep the stored value.
+    assert [e.data["status"] for e in result.evidence] == ["tested", "designed"]
+    assert [b["status"] for b in blocks(result)] == ["tested", "designed"]
+
+
+async def test_a_czech_turn_reads_a_service_exploration_and_a_detail_in_czech() -> None:
+    _, models = await run_cs(
+        [
+            tools("list_services"),
+            tools("get_exploration", args={"slug": "reranking-trial"}),
+            draft("Reranking trial je vyzkoušený.", language="cs", refs=("src-2",)),
+        ],
+        content=FakeContent(explorations=STUDIED),
+    )
+    [service] = tool_results(models)[0]["records"]
+    assert [item["status"] for item in service["data"]["evidence"]] == [None, "vyzkoušeno"]
+    [detail] = tool_results(models, 2)[1]["records"]
+    assert detail["data"]["status"] == "vyzkoušeno"
+
+
+async def test_an_english_turn_keeps_the_stored_status_values() -> None:
+    _, models = await run([tools("list_explorations"), draft(refs=("src-1",))])
+    records = tool_results(models)[0]["records"]
+    assert [r["data"]["status"] for r in records] == ["tested", "designed"]

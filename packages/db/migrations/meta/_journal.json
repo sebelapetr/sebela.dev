@@ -264,8 +264,22 @@
     {
       "idx": 37,
       "version": "7",
-      "when": 1796221756447,
-      "tag": "0037_person_experience_and_ai_focus",
+      "when": 1796217950683,
+      "tag": "0037_education_logos_cv_show_logos",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796280821094,
+      "tag": "0038_testimonial_translation_and_homepage",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796283066125,
+      "tag": "0039_person_experience_and_ai_focus",
       "breakpoints": true
     }
   ]

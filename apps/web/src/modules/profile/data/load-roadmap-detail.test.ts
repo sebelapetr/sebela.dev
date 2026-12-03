@@ -35,6 +35,7 @@ function person(): Person {
     assistantEvidence: null,
     photoId: null,
     cvPdfId: null,
+    cvShowLogos: false,
     createdAt: STAMP,
     updatedAt: STAMP,
   };

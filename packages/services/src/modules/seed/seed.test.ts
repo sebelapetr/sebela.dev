@@ -843,6 +843,39 @@ describe("seed service", () => {
       expect(await filesBelow(storageFolder)).toHaveLength(5);
     });
 
+    it("attaches education logos, sharing an organization's file, and clears removed ones", async () => {
+      await load(fixture());
+      const changed = fixture();
+      const [school] = changed["education.json"] as Record<string, unknown>[];
+      changed["education.json"] = [
+        {
+          ...school,
+          logo: { file: "files/northwind.png", altText: "The fictional Northwind logo." },
+          logoDark: { file: "files/harbour-dark.png", altText: "The fictional dark crest." },
+        },
+      ];
+      changed["files/harbour-dark.png"] = darkLogo;
+
+      await expect(load(changed)).resolves.toMatchObject({
+        media: { uploaded: 1, reused: 5, removed: 0 },
+      });
+      const after = await snapshot();
+      const shared = after.organizations[0]?.logoId;
+      expect(shared).toEqual(expect.any(String));
+      expect(after.education[0]).toMatchObject({
+        logoId: shared,
+        logoDarkId: after.media.find(({ width }) => width === 17)?.id,
+      });
+
+      changed["education.json"] = [{ ...school, logo: null, logoDark: null }];
+      await expect(load(changed)).resolves.toMatchObject({
+        media: { uploaded: 0, reused: 5, removed: 1 },
+      });
+      expect((await snapshot()).education[0]).toMatchObject({ logoId: null, logoDarkId: null });
+      expect((await snapshot()).organizations[0]).toMatchObject({ logoId: shared });
+      expect(await filesBelow(storageFolder)).toHaveLength(5);
+    });
+
     it("replaces a changed author photo and clears a removed one", async () => {
       await load(fixture());
       const before = await snapshot();
@@ -868,6 +901,26 @@ describe("seed service", () => {
       });
       expect((await snapshot()).testimonials[0]).toMatchObject({ authorPhotoId: null });
       expect(await filesBelow(storageFolder)).toHaveLength(4);
+    });
+
+    it("moves the homepage testimonial, whichever of the two the file names first", async () => {
+      const files = fixture();
+      const [words] = files["testimonials.json"] as Record<string, unknown>[];
+      const colleague = { ...words, slug: "dock-colleague", authorPhoto: null };
+      files["testimonials.json"] = [{ ...words, selectedForHomepage: true }, colleague];
+      await load(files);
+
+      files["testimonials.json"] = [
+        { ...colleague, selectedForHomepage: true },
+        { ...words, selectedForHomepage: false },
+      ];
+      await expect(load(files)).resolves.toMatchObject({
+        records: { testimonials: { created: 0, updated: 2 } },
+      });
+      const selected = (await snapshot()).testimonials
+        .filter(({ selectedForHomepage }) => selectedForHomepage)
+        .map(({ slug }) => slug);
+      expect(selected).toEqual(["dock-colleague"]);
     });
 
     it("overwrites edited seed records and keeps records and case studies it does not name", async () => {
@@ -1527,6 +1580,8 @@ describe("seed service", () => {
             endedOn: null,
             description: null,
             position: 0,
+            logoId: null,
+            logoDarkId: null,
           }),
       ],
     ])("treats a profile with only %s as not empty", async (_name, create) => {

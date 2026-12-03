@@ -19,6 +19,7 @@ from tests.unit.fakes import (
     BOOKS,
     DIARY,
     EVENTS,
+    NAME_READ,
     ROADMAP,
     FakeContent,
     ScriptedModels,
@@ -113,7 +114,7 @@ async def test_get_roadmap_area_arguments_are_validated_before_any_read(
     result, models = await run(
         [tools("get_roadmap_area", args=args), draft(outcome="refused", refs=())], content=content
     )
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert ("tool.get_roadmap_area", "invalid_arguments") in spans(result)
     assert tool_results(models)[0]["error"] == "invalid_arguments"
 
@@ -135,7 +136,7 @@ async def test_the_other_learning_tools_take_no_arguments(name: str) -> None:
         [tools(name, args={"since": "2026-01-01"}), draft(outcome="refused", refs=())],
         content=content,
     )
-    assert content.reads == 0
+    assert content.calls == [NAME_READ]
     assert (f"tool.{name}", "invalid_arguments") in spans(result)
 
 
@@ -231,7 +232,7 @@ async def test_an_area_detail_adds_its_modules_and_resources_with_their_own_sour
         ("agent-loop-walkthrough", "in-progress", "1h 30m"),
     ]
     assert guardrails["data"]["resources"][1]["book"] == "agent-design-notes"
-    assert content.calls == ["read_roadmap", "read_roadmap_area:agent-systems"]
+    assert content.calls == [NAME_READ, "read_roadmap", "read_roadmap_area:agent-systems"]
     assert sources(result) == [
         (
             "roadmap_module",
@@ -292,8 +293,9 @@ async def test_diary_days_are_cited_on_their_own_day_page_with_formatted_times()
                 "slug": "agent-loop-walkthrough",
                 "name": "Agent loop walkthrough",
                 "type": "link",
-                "module": "tool-use-basics",
-                "area": "agent-systems",
+                # #472: names, not slugs, so no module or area identifier reaches the answer.
+                "module_name": "Tool use basics",
+                "area_name": "Agent systems",
             },
             "event": None,
             "time": "1h 30m",
@@ -302,6 +304,7 @@ async def test_diary_days_are_cited_on_their_own_day_page_with_formatted_times()
     assert conference["data"]["sessions"][0]["event"]["slug"] == "port-wren-agents-conference"
     assert conference["data"]["sessions"][0]["time"] == "5h 30m"
     assert "seconds" not in json.dumps(tool_results(models))
+    assert "agent-systems" not in json.dumps(tool_results(models))
     assert sources(result) == [
         (
             "diary_day",
@@ -347,7 +350,9 @@ async def test_statistics_are_one_source_with_the_api_aggregates_formatted() -> 
     ]
     assert data["weeks"][0]["starts_on"] == "2026-03-09"
     assert data["areas"][0]["modules"][0]["total_time"] == "1h 30m"
-    assert data["resources"][0]["module"] == {"slug": "tool-use-basics", "name": "Tool use basics"}
+    # A resource names its module and area; their slugs stay out of the summary.
+    assert data["resources"][0]["module"] == "Tool use basics"
+    assert isinstance(data["resources"][0]["area"], str)
     assert data["events"][0]["total_time"] == "5h 30m"
     assert "days" not in data
     assert sources(result) == [

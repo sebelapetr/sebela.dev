@@ -22,6 +22,20 @@ const kindWords: TestimonialCreate = {
   authorRole: "Head of Operations",
   position: 1,
   authorPhotoId: null,
+  quoteLanguage: "en",
+  translation: null,
+  selectedForHomepage: false,
+};
+
+/** A fictional Czech quote with its approved English translation, chosen for the homepage. */
+const translated: TestimonialCreate = {
+  ...kindWords,
+  slug: "jana-on-invoices",
+  quote: "Fiktivní fakturace teď běží sama a já mám čas na zákazníky.",
+  authorName: "Jana Ukázková",
+  quoteLanguage: "cs",
+  translation: "Our fictional invoicing now runs itself, and I have time for customers.",
+  selectedForHomepage: true,
 };
 
 const praise: TestimonialCreate = {
@@ -168,6 +182,42 @@ describe("testimonial service", () => {
       profile.updateTestimonial("dana-on-routing", { quote: "Changed.", experience: "missing" }),
     ).rejects.toMatchObject({ code: "validation_failed", fields: [{ path: "experience" }] });
     await expect(profile.getTestimonial("dana-on-routing")).resolves.toEqual(created);
+  });
+
+  it("keeps the original quote beside its approved translation", async () => {
+    const created = await profile.createTestimonial(translated);
+
+    expect(TestimonialSchema.parse(created)).toEqual(created);
+    expect(created).toMatchObject(translated);
+  });
+
+  it("refuses a second testimonial for the homepage as a conflict naming the selected one", async () => {
+    await profile.createTestimonial(translated);
+
+    await expect(
+      profile.createTestimonial({ ...kindWords, selectedForHomepage: true }),
+    ).rejects.toMatchObject({
+      code: "conflict",
+      message: expect.stringMatching(/jana-on-invoices.*selectedForHomepage/) as unknown,
+    });
+    await expect(profile.listTestimonials()).resolves.toHaveLength(1);
+
+    await profile.createTestimonial(kindWords);
+    await expect(
+      profile.updateTestimonial("dana-on-routing", { selectedForHomepage: true }),
+    ).rejects.toMatchObject({
+      code: "conflict",
+      message: expect.stringContaining("jana-on-invoices") as unknown,
+    });
+  });
+
+  it("refuses English as the language of a translated quote, naming the translation", async () => {
+    const created = await profile.createTestimonial(translated);
+
+    await expect(
+      profile.updateTestimonial("jana-on-invoices", { quoteLanguage: "en" }),
+    ).rejects.toMatchObject({ code: "validation_failed", fields: [{ path: "translation" }] });
+    await expect(profile.getTestimonial("jana-on-invoices")).resolves.toEqual(created);
   });
 
   it("changes only the given fields", async () => {

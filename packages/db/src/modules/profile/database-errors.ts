@@ -16,3 +16,9 @@ export function breaksCheck(error: unknown, constraint: string): boolean {
   const cause = driverError(error);
   return cause?.code === "23514" && cause.constraint === constraint;
 }
+
+/** Whether the database refused a row because it repeats a value under the named unique index. */
+export function breaksUnique(error: unknown, constraint: string): boolean {
+  const cause = driverError(error);
+  return cause?.code === "23505" && cause.constraint === constraint;
+}

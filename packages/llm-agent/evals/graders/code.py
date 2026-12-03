@@ -25,7 +25,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Final
 from zoneinfo import ZoneInfo
 
 from evals.datasets.cases import ALLOWED_TOOLS, FIXTURE, FIXTURE_PERSON, EvalCase
@@ -42,18 +42,27 @@ SINGLETON_KINDS = {
     "statistics": ("learning-statistics", "/ai-roadmap/diary/stats"),
 }
 #: The fixture file and the site page of each record-level source kind (`apps/web` routes and
-#: anchors); `{area}` is a module's area slug and `{year}` an event's start year.
+#: anchors); `{area}` is a module's area slug, `{year}` an event's start year and `{section}` an
+#: education record's section.
 RECORD_KINDS = {
     "experience": ("experiences", "/experience#experience-{slug}"),
     "project": ("projects", "/experience#project-{slug}"),
     "exploration": ("explorations", "/experience#exploration-{slug}"),
     "service": ("services", "/services#service-{slug}"),
-    "education": ("education", "/experience#education-heading"),
+    "education": ("education", "/experience#{section}-heading"),
     "current_focus": ("current-focus", "/#now-heading"),
     "roadmap_area": ("roadmap-areas", "/ai-roadmap/{slug}"),
     "roadmap_module": ("roadmap-modules", "/ai-roadmap/{area}/{slug}"),
     "book": ("roadmap-books", "/ai-roadmap/bookshelf/{slug}"),
     "event": ("roadmap-events", "/ai-roadmap/events#events-{year}"),
+}
+#: The `/experience` section of each education kind (`apps/web`, `_shared/education.ts`), kept
+#: apart from the agent's own table so the grader checks it independently.
+EDUCATION_SECTION: Final = {
+    "school": "education",
+    "certification": "certifications",
+    "course": "courses",
+    "milestone": "milestones",
 }
 #: The structured block of each kind that has one, and the kinds it is built from.
 BLOCK_KINDS = {
@@ -128,11 +137,21 @@ def diary_days() -> frozenset[str]:
     return frozenset(days)
 
 
+#: The case-study page of a project or exploration record that has a case study.
+CASE_STUDY_HREF: Final[dict[str, str]] = {
+    "project": "/case-studies/projects/{slug}",
+    "exploration": "/case-studies/explorations/{slug}",
+}
+
+
 def _record_href(kind: str, record: Mapping[str, Any]) -> str:
+    if kind in CASE_STUDY_HREF and record.get("caseStudy"):
+        return CASE_STUDY_HREF[kind].format(slug=record.get("slug"))
     return RECORD_KINDS[kind][1].format(
         slug=record.get("slug"),
         area=record.get("area"),
         year=str(record.get("startsOn", ""))[:4],
+        section=EDUCATION_SECTION.get(str(record.get("kind")), ""),
     )
 
 

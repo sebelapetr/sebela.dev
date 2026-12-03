@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 
@@ -26,6 +27,11 @@ class EducationUpdate:
         ended_on (datetime.date | None | Unset): The day of completion, an ISO date, not before the start; `null` with a
             start marks ongoing learning. At least one of `startedOn` and `endedOn` is set.
         description (None | str | Unset): Markdown; `null` when there is none.
+        logo_id (None | Unset | UUID): The identifier of the logo of the school, provider or issuer, an uploaded image.
+            Several records may share one logo.
+        logo_dark_id (None | Unset | UUID): The identifier of an optional variant of the logo for the dark theme, an
+            uploaded image. Set only when the logo does not work on a dark background; without it the logo shows in both
+            themes.
         position (int | Unset): Ascending order in the list; ties are ordered by slug.
     """
 
@@ -35,6 +41,8 @@ class EducationUpdate:
     started_on: datetime.date | None | Unset = UNSET
     ended_on: datetime.date | None | Unset = UNSET
     description: None | str | Unset = UNSET
+    logo_id: None | Unset | UUID = UNSET
+    logo_dark_id: None | Unset | UUID = UNSET
     position: int | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
@@ -72,6 +80,22 @@ class EducationUpdate:
         else:
             description = self.description
 
+        logo_id: None | str | Unset
+        if isinstance(self.logo_id, Unset):
+            logo_id = UNSET
+        elif isinstance(self.logo_id, UUID):
+            logo_id = str(self.logo_id)
+        else:
+            logo_id = self.logo_id
+
+        logo_dark_id: None | str | Unset
+        if isinstance(self.logo_dark_id, Unset):
+            logo_dark_id = UNSET
+        elif isinstance(self.logo_dark_id, UUID):
+            logo_dark_id = str(self.logo_dark_id)
+        else:
+            logo_dark_id = self.logo_dark_id
+
         position = self.position
 
         field_dict: dict[str, Any] = {}
@@ -89,6 +113,10 @@ class EducationUpdate:
             field_dict["endedOn"] = ended_on
         if description is not UNSET:
             field_dict["description"] = description
+        if logo_id is not UNSET:
+            field_dict["logoId"] = logo_id
+        if logo_dark_id is not UNSET:
+            field_dict["logoDarkId"] = logo_dark_id
         if position is not UNSET:
             field_dict["position"] = position
 
@@ -158,6 +186,40 @@ class EducationUpdate:
 
         description = _parse_description(d.pop("description", UNSET))
 
+        def _parse_logo_id(data: object) -> None | Unset | UUID:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                logo_id_type_0 = UUID(data)
+
+                return logo_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Unset | UUID, data)
+
+        logo_id = _parse_logo_id(d.pop("logoId", UNSET))
+
+        def _parse_logo_dark_id(data: object) -> None | Unset | UUID:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                logo_dark_id_type_0 = UUID(data)
+
+                return logo_dark_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Unset | UUID, data)
+
+        logo_dark_id = _parse_logo_dark_id(d.pop("logoDarkId", UNSET))
+
         position = d.pop("position", UNSET)
 
         education_update = cls(
@@ -167,6 +229,8 @@ class EducationUpdate:
             started_on=started_on,
             ended_on=ended_on,
             description=description,
+            logo_id=logo_id,
+            logo_dark_id=logo_dark_id,
             position=position,
         )
 

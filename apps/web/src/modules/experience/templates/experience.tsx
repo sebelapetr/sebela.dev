@@ -41,7 +41,7 @@ export function ExperienceTemplate({ content }: { readonly content: ExperienceCo
     engineeringFocus: content.engineeringFocus,
     aiEngineeringFocus: content.aiEngineeringFocus,
   });
-  const educationSections = toEducationSections(content.education);
+  const educationSections = toEducationSections(content.education, content.logos);
   const years = careerYears(content.careerStartedOn, new Date());
   return (
     <>

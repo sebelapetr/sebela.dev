@@ -65,6 +65,7 @@ const kindsOf: Partial<Record<ContentChange["domain"], readonly PortfolioContent
   project: ["project", "case_study"],
   "case-study": ["case_study"],
   exploration: ["exploration"],
+  "exploration-case-study": ["exploration"],
   service: ["service"],
   education: ["education"],
   "roadmap-area": ["roadmap_area"],

@@ -42,6 +42,8 @@ class PersonUpdate:
         photo_id (None | Unset | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | Unset | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is
             never generated.
+        cv_show_logos (bool | Unset): Whether the printable CV shows the organization and education logos, small and in
+            their light variant. Off by default; off keeps the CV without logos.
     """
 
     name: str | Unset = UNSET
@@ -60,6 +62,7 @@ class PersonUpdate:
     assistant_evidence: AssistantEvidence | None | Unset = UNSET
     photo_id: None | Unset | UUID = UNSET
     cv_pdf_id: None | Unset | UUID = UNSET
+    cv_show_logos: bool | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.assistant_evidence import AssistantEvidence
@@ -158,6 +161,8 @@ class PersonUpdate:
         else:
             cv_pdf_id = self.cv_pdf_id
 
+        cv_show_logos = self.cv_show_logos
+
         field_dict: dict[str, Any] = {}
 
         field_dict.update({})
@@ -193,6 +198,8 @@ class PersonUpdate:
             field_dict["photoId"] = photo_id
         if cv_pdf_id is not UNSET:
             field_dict["cvPdfId"] = cv_pdf_id
+        if cv_show_logos is not UNSET:
+            field_dict["cvShowLogos"] = cv_show_logos
 
         return field_dict
 
@@ -364,6 +371,8 @@ class PersonUpdate:
 
         cv_pdf_id = _parse_cv_pdf_id(d.pop("cvPdfId", UNSET))
 
+        cv_show_logos = d.pop("cvShowLogos", UNSET)
+
         person_update = cls(
             name=name,
             headline=headline,
@@ -381,6 +390,7 @@ class PersonUpdate:
             assistant_evidence=assistant_evidence,
             photo_id=photo_id,
             cv_pdf_id=cv_pdf_id,
+            cv_show_logos=cv_show_logos,
         )
 
         return person_update

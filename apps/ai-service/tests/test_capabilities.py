@@ -40,6 +40,7 @@ ROUTES = {
     "get_project": "/v1/capabilities/project",
     "list_services": "/v1/capabilities/services",
     "list_explorations": "/v1/capabilities/explorations",
+    "get_exploration": "/v1/capabilities/exploration",
     "list_education": "/v1/capabilities/education",
     "list_current_focus": "/v1/capabilities/current-focus",
     "get_roadmap": "/v1/capabilities/roadmap",

@@ -3,10 +3,50 @@ import { z } from "zod";
 import { PositionSchema } from "./catalogs.js";
 import { mediaReference, SlugSchema, text, timestamps } from "./fields.js";
 
+const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+
+/** An ISO 639-1 code of a language, for example `cs`; a country code such as `cz` is refused. */
+const LanguageCodeSchema = z
+  .string()
+  .regex(/^[a-z]{2}$/, "Use a two-letter lower-case ISO 639-1 language code, for example `cs`.")
+  .refine((code) => languageNames.of(code) !== undefined, {
+    message: "Use the ISO 639-1 code of a language, for example `cs`.",
+  });
+
+const TRANSLATION_RULE =
+  "An English quote has no translation: set `quoteLanguage` to the original's language.";
+
+/** A translation is refused when the quote is in English. Checked when both are in the body. */
+function translationFollowsLanguage(
+  body: { quoteLanguage?: string | undefined; translation?: string | null | undefined },
+  context: z.RefinementCtx,
+): void {
+  if (body.quoteLanguage === "en" && body.translation != null) {
+    context.addIssue({ code: "custom", path: ["translation"], message: TRANSLATION_RULE });
+  }
+}
+
 /** Scalar fields of a testimonial, the same when written and when read. */
 const scalarFields = {
   quote: text(2000).meta({
-    description: "What the author said, plain text without quotation marks.",
+    description:
+      "What the author said, in the author's own words and language, plain text without " +
+      "quotation marks. A translation never replaces it.",
+  }),
+  quoteLanguage: LanguageCodeSchema.meta({
+    description: "The ISO 639-1 code of the language the quote is written in, for example `cs`.",
+  }),
+  translation: text(2000)
+    .nullable()
+    .meta({
+      description:
+        "An English translation of the quote, stored only once the author has approved it; " +
+        "`null` without one. Refused when `quoteLanguage` is `en`.",
+    }),
+  selectedForHomepage: z.boolean().meta({
+    description:
+      "Shows the testimonial on the homepage. At most one testimonial is selected: selecting a " +
+      "second is refused with a conflict until the first is unselected.",
   }),
   authorName: text(200).meta({ description: "The name of the client or colleague who said it." }),
   authorRole: text(200).meta({
@@ -54,7 +94,8 @@ const relationFields = {
 
 /**
  * Body of creating a testimonial in an existing experience. Every field is required except the
- * author photo, which is `null` when omitted.
+ * author photo and the translation, which are `null` when omitted, the quote's language, `en` when
+ * omitted, and the homepage choice, `false` when omitted.
  */
 export const TestimonialCreateSchema = z
   .strictObject({
@@ -62,18 +103,23 @@ export const TestimonialCreateSchema = z
     ...relationFields,
     ...scalarFields,
     authorPhotoId: scalarFields.authorPhotoId.default(null),
+    quoteLanguage: scalarFields.quoteLanguage.default("en"),
+    translation: scalarFields.translation.default(null),
+    selectedForHomepage: scalarFields.selectedForHomepage.default(false),
   })
+  .superRefine(translationFollowsLanguage)
   .meta({ id: "TestimonialCreate" });
 
 /**
  * Body of updating a testimonial: at least one field; only the fields sent change and the slug
  * cannot be changed. A sent `experience` moves the testimonial; `authorPhotoId: null` clears the
- * photo.
+ * photo and `translation: null` the translation.
  */
 export const TestimonialUpdateSchema = z
   .strictObject({ ...relationFields, ...scalarFields })
   .partial()
   .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .superRefine(translationFollowsLanguage)
   .meta({ id: "TestimonialUpdate" });
 
 export type Testimonial = z.infer<typeof TestimonialSchema>;

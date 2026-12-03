@@ -6,6 +6,7 @@ import {
   formatPeriod,
   toEducationSections,
   type EducationSection,
+  type MediaImageSource,
 } from "../../_shared";
 import type { CvContent, CvPdf } from "../../profile";
 
@@ -23,6 +24,8 @@ export interface CvExperience {
   readonly responsibilities: readonly string[];
   /** The technologies' names, in their order. */
   readonly technologies: readonly string[];
+  /** The organization's (light) logo when the CV shows logos; otherwise null. */
+  readonly logo: MediaImageSource | null;
 }
 
 /** One exploration as the CV's independent R&D lists it: one line with its status. */
@@ -76,6 +79,8 @@ export interface CvDocument {
  * as independent R&D of their own with their stored status, never as experiences; the skills as
  * Software engineering (the engineering focus, the core and the other technologies) and AI
  * engineering (the AI engineering focus and its technologies), a discipline without any left out.
+ * Each experience and education row has its (light) logo when the profile module read one (only
+ * with the CV's logos switched on).
  */
 export function toCvDocument(content: CvContent): CvDocument {
   const { primary, secondary } = content.technologies;
@@ -115,6 +120,10 @@ export function toCvDocument(content: CvContent): CvDocument {
       summary: experience.summary,
       responsibilities: experience.responsibilities,
       technologies: experience.technologies.map(({ name }) => name),
+      logo:
+        experience.organization.logoId === null
+          ? null
+          : (content.logos.get(experience.organization.logoId) ?? null),
     })),
     explorations: content.explorations.map((exploration) => {
       const status = explorationStatusText(exploration.status);
@@ -129,7 +138,11 @@ export function toCvDocument(content: CvContent): CvDocument {
       };
     }),
     skills,
-    education: toEducationSections(content.education),
+    // The CV is a print document: each row shows its light logo only, never a dark variant.
+    education: toEducationSections(
+      content.education.map((record) => ({ ...record, logoDarkId: null })),
+      content.logos,
+    ),
     pdf: content.cvPdf,
   };
 }

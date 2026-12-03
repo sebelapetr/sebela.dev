@@ -10,6 +10,7 @@ import {
   type Project,
   type Service,
   type Technology,
+  type Testimonial,
   type Topic,
 } from "@sebela/api-client";
 
@@ -44,6 +45,7 @@ function person(overrides: Partial<Person> = {}): Person {
     assistantEvidence: null,
     photoId: PHOTO_ID,
     cvPdfId: null,
+    cvShowLogos: false,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...overrides,
@@ -120,6 +122,28 @@ function experience(overrides: Partial<Experience> = {}): Experience {
     testimonials: [],
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+const AUTHOR_PHOTO_ID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+
+/** A fictional testimonial of the fictional experience, as the experiences embed it. */
+function testimonial(overrides: Partial<Testimonial> = {}): Testimonial {
+  return {
+    id: "8e9f0a1b-2c3d-4e5f-9a0b-1c2d3e4f5a6b",
+    slug: "fictional-reference",
+    experience: "fictional-staff-engineer",
+    quote: "Fiktivní citát.",
+    quoteLanguage: "cs",
+    translation: "A fictional quote.",
+    selectedForHomepage: true,
+    authorName: "Mira Example",
+    authorRole: "Editor (fictional)",
+    position: 0,
+    authorPhotoId: null,
+    createdAt: STAMP,
+    updatedAt: STAMP,
     ...overrides,
   };
 }
@@ -300,6 +324,7 @@ describe("loadHomepage", () => {
         services: [],
         currentLearning: [],
         cvPdf: null,
+        selectedTestimonial: null,
       },
     });
   });
@@ -478,6 +503,108 @@ describe("loadHomepage", () => {
       const result = await loadHomepage(client, OPTIONS);
       expect(result.status).toBe("ready");
       expect(result.status === "ready" && result.profile.cvPdf).toBeNull();
+    });
+  });
+
+  describe("the selected testimonial", () => {
+    const authorPhoto = media({
+      id: AUTHOR_PHOTO_ID,
+      key: "test/mira.png",
+      width: 160,
+      height: 160,
+      altText: "An illustrated portrait of Mira Example.",
+      url: "https://media.example.test/files/test/mira.png",
+    });
+
+    async function selectedFrom(experiences: Experience[], routes: Record<string, Route> = {}) {
+      const { client, requests } = clientWith({
+        "/v1/person": () => json(person({ photoId: null })),
+        "/v1/experiences": () => json(experiences),
+        ...routes,
+      });
+      const result = await loadHomepage(client, OPTIONS);
+      if (result.status !== "ready") throw new Error("not ready");
+      return { selected: result.profile.selectedTestimonial, requests };
+    }
+
+    it("is the one selected for the homepage, with its experience's start and author photo", async () => {
+      const chosen = testimonial({
+        slug: "chosen",
+        experience: "fictional-older-role",
+        authorPhotoId: AUTHOR_PHOTO_ID,
+      });
+      const { selected } = await selectedFrom(
+        [
+          experience({
+            testimonials: [testimonial({ slug: "not-chosen", selectedForHomepage: false })],
+          }),
+          experience({
+            slug: "fictional-older-role",
+            startedOn: "2019-05-06",
+            testimonials: [chosen],
+          }),
+        ],
+        { [`/v1/media/${AUTHOR_PHOTO_ID}`]: () => json(authorPhoto) },
+      );
+
+      expect(selected).toEqual({
+        testimonial: chosen,
+        experienceStartedOn: "2019-05-06",
+        authorPhoto: {
+          url: "/media/mira.png",
+          altText: "An illustrated portrait of Mira Example.",
+          width: 160,
+          height: 160,
+        },
+      });
+    });
+
+    it("is absent when no testimonial is selected, and no author photo is asked", async () => {
+      const { selected, requests } = await selectedFrom([
+        experience({
+          testimonials: [
+            testimonial({ selectedForHomepage: false, authorPhotoId: AUTHOR_PHOTO_ID }),
+          ],
+        }),
+      ]);
+
+      expect(selected).toBeNull();
+      expect(requests.map((request) => new URL(request.url).pathname)).not.toContain(
+        `/v1/media/${AUTHOR_PHOTO_ID}`,
+      );
+    });
+
+    it("ignores a testimonial embedded beside an experience it does not belong to", async () => {
+      const { selected } = await selectedFrom([
+        experience({ testimonials: [testimonial({ experience: "another-experience" })] }),
+      ]);
+
+      expect(selected).toBeNull();
+    });
+
+    it("has no author photo without one", async () => {
+      const { selected } = await selectedFrom([experience({ testimonials: [testimonial()] })]);
+
+      expect(selected?.authorPhoto).toBeNull();
+    });
+
+    it.each([
+      ["the media is gone", () => apiError("not_found", 404)],
+      ["the media has no dimensions", () => json({ ...authorPhoto, width: null, height: null })],
+      [
+        "the media request fails on the network",
+        () => {
+          throw new TypeError("fetch failed");
+        },
+      ],
+    ])("keeps the testimonial without its author photo when %s", async (_label, mediaRoute) => {
+      const { selected } = await selectedFrom(
+        [experience({ testimonials: [testimonial({ authorPhotoId: AUTHOR_PHOTO_ID })] })],
+        { [`/v1/media/${AUTHOR_PHOTO_ID}`]: mediaRoute },
+      );
+
+      expect(selected?.testimonial.slug).toBe("fictional-reference");
+      expect(selected?.authorPhoto).toBeNull();
     });
   });
 

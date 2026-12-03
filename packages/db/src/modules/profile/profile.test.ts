@@ -121,6 +121,26 @@ describe("profile persistence", () => {
     });
   });
 
+  it("keeps the CV logos off unless they are turned on", async () => {
+    await profile.createPerson(fictional);
+    await expect(profile.findPerson()).resolves.toMatchObject({ cvShowLogos: false });
+
+    const turnedOn = { headline: fictional.headline, cvShowLogos: true };
+    await expect(profile.updatePerson(turnedOn)).resolves.toMatchObject({
+      ok: true,
+      person: { cvShowLogos: true },
+    });
+    await expect(profile.findPerson()).resolves.toMatchObject({ cvShowLogos: true });
+  });
+
+  it("creates the person with the CV logos on", async () => {
+    const withLogos = { ...fictional, cvShowLogos: true };
+    await expect(profile.createPerson(withLogos)).resolves.toMatchObject({
+      ok: true,
+      person: { cvShowLogos: true },
+    });
+  });
+
   it("updates nothing while there is no person", async () => {
     await expect(profile.updatePerson({ headline: "Changed" })).resolves.toEqual({
       ok: false,

@@ -22,6 +22,7 @@ const PROFILE: HomepageProfile = {
   currentLearning: [],
   services: [],
   cvPdf: null,
+  selectedTestimonial: null,
 };
 
 const TEXT = "text/plain; charset=utf-8";

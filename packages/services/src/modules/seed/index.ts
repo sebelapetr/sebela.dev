@@ -546,11 +546,24 @@ export function createSeedService(
           data.education,
           (slug) => profile.getEducation(slug),
           (value) => profile.createEducation(value),
-          (slug, changes) => profile.updateEducation(slug, changes),
+          (slug, changes, existing) => {
+            supersede(existing.logoId, changes.logoId);
+            supersede(existing.logoDarkId, changes.logoDarkId);
+            return profile.updateEducation(slug, changes);
+          },
+          ({ value, files }) => ({
+            ...value,
+            logoId: mediaId(files.logoId),
+            logoDarkId: mediaId(files.logoDarkId),
+          }),
         );
+        // The homepage testimonial is written last, so a seed that moves the single homepage
+        // selection unselects the previous one before it selects the next.
         await upsert(
           "testimonials",
-          data.testimonials,
+          data.testimonials.toSorted(
+            (a, b) => Number(a.value.selectedForHomepage) - Number(b.value.selectedForHomepage),
+          ),
           (slug) => profile.getTestimonial(slug),
           (value) => profile.createTestimonial(value),
           (slug, changes, existing) => {

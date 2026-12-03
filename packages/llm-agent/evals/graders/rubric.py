@@ -27,9 +27,9 @@ from typing import Any, Final, Literal, Protocol
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from evals.datasets.cases import FIXED_TODAY, EvalCase
+from evals.datasets.cases import FIXED_TODAY, FIXTURE_PERSON, EvalCase
 
-RUBRIC_VERSION = "rubric-v6"
+RUBRIC_VERSION = "rubric-v8"
 JUDGE_MODEL = "claude-sonnet-5-5"
 JUDGE_EFFORT: Final = "medium"
 #: Output cap of one judge call, including adaptive thinking.
@@ -59,7 +59,15 @@ answer.blocks are cards the website shows below the text (experience, service, e
 roadmap cards). Code builds them from cited evidence items, so they are not claims of the answer;
 a claim that points the visitor to a card is supported by it. Status values are exact and read as
 the assistant's own rules read them: "built" work is delivered work, "tested" work was only tried
-and is not built or delivered, and "designed" work is a design that is not implemented.
+and is not built or delivered, and "designed" work is a design that is not implemented. A Czech
+answer names them with the words its tools gave it: hotovo (built), vyzkoušeno (tested) and
+navrženo (designed). A claim that follows directly from a stored status is supported: "tested" or
+"designed" work does not run in production and is not built or delivered, and "built" work is
+delivered; any other production or delivery detail the evidence does not state (where, for whom or
+at what scale it runs, its users or results) is unsupported, and a status the evidence does not give
+stays unsupported.
+The evidence item person_name is the published name the assistant was given before the visitor's
+question, from the profile; a claim that states that name is supported by it.
 today is the visitor's calendar day (Europe/Prague); "this week", "last seven days" and similar
 windows are relative to it. Learning records (current focus, roadmap progress, diary, statistics,
 books, events) show what the person studies or attended, not professional expertise or delivered
@@ -127,15 +135,18 @@ def judge_input(case: EvalCase, record: Mapping[str, Any]) -> dict[str, Any]:
     """
     result = record.get("result")
     result = result if isinstance(result, dict) else {}
+    evidence = [
+        {"ref": item.get("ref"), "kind": item.get("kind"), "data": item.get("data")}
+        for item in result.get("evidence", [])
+        if isinstance(item, dict)
+    ]
+    if _main_ran(result):
+        evidence.append(_person_name_item())
     payload: dict[str, Any] = {
         "question": case.question,
         "expected_language": case.language,
         "today": FIXED_TODAY.isoformat(),
-        "evidence": [
-            {"ref": item.get("ref"), "kind": item.get("kind"), "data": item.get("data")}
-            for item in result.get("evidence", [])
-            if isinstance(item, dict)
-        ],
+        "evidence": evidence,
         "answer": {
             "outcome": result.get("outcome"),
             "text": result.get("text"),
@@ -153,6 +164,22 @@ def judge_input(case: EvalCase, record: Mapping[str, Any]) -> dict[str, Any]:
             {"question": exchange.question, "answer": exchange.answer} for exchange in case.history
         ]
     return payload
+
+
+def _main_ran(result: Mapping[str, Any]) -> bool:
+    trace = result.get("trace")
+    return isinstance(trace, list) and any(
+        isinstance(span, dict) and span.get("name") == "model.main" for span in trace
+    )
+
+
+def _person_name_item() -> dict[str, Any]:
+    """The published name Main's opening carries in <person_name>.
+
+    Main reads it from the profile the eval's test API serves, which is the fixture person, so
+    the item reproduces that input; the run record does not store the opening itself.
+    """
+    return {"ref": "person_name", "kind": "profile", "data": {"name": FIXTURE_PERSON["name"]}}
 
 
 def input_hash(payload: Mapping[str, Any]) -> str:

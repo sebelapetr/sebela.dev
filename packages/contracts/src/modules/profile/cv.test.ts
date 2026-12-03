@@ -27,6 +27,7 @@ const person = {
   assistantEvidence: null,
   photoId: null,
   cvPdfId: "1b7a2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d",
+  cvShowLogos: false,
 };
 
 const typescript = {
@@ -93,6 +94,8 @@ const education = {
   startedOn: "2008-09-01",
   endedOn: "2012-06-30",
   description: null,
+  logoId: null,
+  logoDarkId: null,
   position: 0,
 };
 

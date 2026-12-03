@@ -42,6 +42,7 @@ const person: PersonCreate = {
   assistantEvidence: null,
   photoId: null,
   cvPdfId: null,
+  cvShowLogos: false,
 };
 
 const png = (overrides: Partial<MediaUploadInput> = {}): MediaUploadInput => ({
