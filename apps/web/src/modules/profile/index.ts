@@ -56,6 +56,8 @@ export type {
   CaseStudyContent,
   CaseStudyBlock,
   CaseStudyFigureBlock,
+  CaseStudyGalleryBlock,
+  CaseStudyGalleryItem,
   CaseStudyRecord,
   CaseStudyResult,
 } from "./data/load-case-study";

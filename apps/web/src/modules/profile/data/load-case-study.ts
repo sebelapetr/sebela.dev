@@ -12,6 +12,8 @@ export interface CaseStudyAddress {
 /** A content block exactly as the API answers it. */
 type ApiBlock = CaseStudy["blocks"][number];
 type ApiFigureBlock = Extract<ApiBlock, { type: "figure" }>;
+type ApiGalleryBlock = Extract<ApiBlock, { type: "gallery" }>;
+type ApiGalleryItem = ApiGalleryBlock["props"]["items"][number];
 
 /** A figure block whose images are already read as the site's own media. */
 export interface CaseStudyFigureBlock {
@@ -23,11 +25,28 @@ export interface CaseStudyFigureBlock {
   };
 }
 
+/** A gallery's item whose images are already read as the site's own media. */
+export type CaseStudyGalleryItem = Omit<ApiGalleryItem, "imageId" | "imageDarkId"> & {
+  readonly image: ImageMedia;
+  /** The variant shown in the dark theme, or null when the image works in both or cannot be shown. */
+  readonly imageDark: ImageMedia | null;
+};
+
+/** A gallery block whose items' images are already read; items that cannot be shown are left out. */
+export interface CaseStudyGalleryBlock {
+  readonly type: "gallery";
+  readonly props: Omit<ApiGalleryBlock["props"], "items"> & {
+    readonly items: readonly CaseStudyGalleryItem[];
+  };
+}
+
 /**
  * A block of the case study as the page shows it: every type as the API answered it, except a
- * figure, whose images are resolved. The figure's own `alt` is used; the media's alt text is not.
+ * figure and a gallery, whose images are resolved. Their own `alt` is used; the media's alt text
+ * is not.
  */
-export type CaseStudyBlock = Exclude<ApiBlock, { type: "figure" }> | CaseStudyFigureBlock;
+export type CaseStudyBlock =
+  Exclude<ApiBlock, { type: "figure" | "gallery" }> | CaseStudyFigureBlock | CaseStudyGalleryBlock;
 
 /** The record the case study explains, exactly as the API answered it. */
 export type CaseStudyRecord =
@@ -61,10 +80,12 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 
 /**
  * Reads a case study's page from the API's public routes: the person, the project or exploration it
- * explains, its cover (a dark variant only beside a cover) and the images of its figures, uncached
+ * explains, its cover (a dark variant only beside a cover) and the images of its figures and
+ * galleries, uncached
  * and limited in time. A record that does not exist or has no case study, an address that is not a
  * slug or a person that does not exist makes the page missing; any other failed read of the person
- * or the record makes it unavailable. A cover or figure whose image cannot be shown is left out,
+ * or the record makes it unavailable. A cover, figure or gallery item whose image cannot be shown
+ * is left out (a gallery with no item left with it),
  * and a dark variant that cannot be shown leaves the image alone in both themes, so a missing image
  * never takes the page down.
  */
@@ -125,11 +146,11 @@ async function resolveBlocks(
   mediaBaseUrl: string,
 ): Promise<CaseStudyBlock[]> {
   const resolved = await Promise.all(
-    blocks.map((block) =>
-      block.type === "figure"
-        ? resolveFigure(client, block, init, mediaBaseUrl)
-        : Promise.resolve(block),
-    ),
+    blocks.map((block): Promise<CaseStudyBlock | null> => {
+      if (block.type === "figure") return resolveFigure(client, block, init, mediaBaseUrl);
+      if (block.type === "gallery") return resolveGallery(client, block, init, mediaBaseUrl);
+      return Promise.resolve(block);
+    }),
   );
   return resolved.filter((block) => block !== null);
 }
@@ -148,4 +169,24 @@ async function resolveFigure(
       : readImage(client, imageDarkId, init(), mediaBaseUrl),
   ]);
   return image === null ? null : { type: "figure", props: { ...rest, image, imageDark } };
+}
+
+async function resolveGallery(
+  client: ApiClient,
+  block: ApiGalleryBlock,
+  init: () => ReadInit,
+  mediaBaseUrl: string,
+): Promise<CaseStudyGalleryBlock | null> {
+  const { items, ...rest } = block.props;
+  const ids = items.flatMap(({ imageId, imageDarkId }) =>
+    imageDarkId === null ? [imageId] : [imageId, imageDarkId],
+  );
+  const images = await readImages(client, ids, init, mediaBaseUrl);
+  const shown = items.flatMap(({ imageId, imageDarkId, ...item }): CaseStudyGalleryItem[] => {
+    const image = images.get(imageId);
+    if (image === undefined) return [];
+    const imageDark = imageDarkId === null ? null : (images.get(imageDarkId) ?? null);
+    return [{ ...item, image, imageDark }];
+  });
+  return shown.length === 0 ? null : { type: "gallery", props: { ...rest, items: shown } };
 }

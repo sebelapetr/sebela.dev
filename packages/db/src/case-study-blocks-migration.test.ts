@@ -11,7 +11,8 @@ import { createTemporaryDatabase, type TemporaryDatabase } from "./testing.js";
 
 // The migration that composes case studies from blocks converts the Markdown bodies and figures
 // stored before it. The test applies every earlier migration, stores case studies the earlier way,
-// applies this migration and reads the result through the persistence interface.
+// applies this migration and the later ones the persistence interface reads, and reads the result
+// through that interface.
 
 const migrations = fileURLToPath(new URL("../migrations/", import.meta.url));
 const BLOCKS_MIGRATION = "_case_study_blocks";
@@ -160,7 +161,7 @@ describe("the case-study blocks migration", () => {
       ]);
     }
 
-    await apply(tags.slice(index, index + 1));
+    await apply(tags.slice(index));
     connection = openConnection(database.config);
   });
 

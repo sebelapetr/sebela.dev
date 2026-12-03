@@ -1820,6 +1820,33 @@ describe("seed service", () => {
       await expectEmpty();
     });
 
+    it("refuses case-study gallery blocks, which name media by identifier, before any write", async () => {
+      const files = fixture();
+      const item = (alt: string) => ({
+        imageId: "00000000-0000-4000-8000-000000000000",
+        imageDarkId: null,
+        alt,
+      });
+      const gallery = { type: "gallery", props: { items: [item("One."), item("Two.")] } };
+      const [planner, rateSheet] = files["projects.json"] as Record<string, unknown>[];
+      files["projects.json"] = [
+        { ...planner, caseStudy: { role: "Lead engineer", blocks: [gallery] } },
+        rateSheet,
+      ];
+
+      const folder = await writeSeed(await mkdtemp(join(seedFolder, "galleries-")), files);
+      const error = await refusal(seed().loadSeed(folder));
+
+      expect(error.code).toBe("validation_failed");
+      expect(error.fields).toEqual([
+        {
+          path: "projects.json[0].caseStudy.blocks[0]",
+          message: expect.stringContaining("attach them over the API") as unknown,
+        },
+      ]);
+      await expectEmpty();
+    });
+
     it("refuses an unknown case-study block type before any write", async () => {
       const files = fixture();
       const [planner, rateSheet] = files["projects.json"] as Record<string, unknown>[];

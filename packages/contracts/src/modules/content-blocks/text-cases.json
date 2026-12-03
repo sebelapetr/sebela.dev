@@ -284,5 +284,37 @@
       }
     ],
     "text": "Run 1: 62.5 %\nRun 2: 90 % (accepted)\nPass mark: 85 %\nCritical cases: all pass, met\nCost: under one cent, not met\nFictional runs.\n\nShare: 0.25"
+  },
+  {
+    "name": "a gallery's alt texts and captions, never its images",
+    "blocks": [
+      {
+        "type": "gallery",
+        "props": {
+          "heading": "Three screens",
+          "layout": "row",
+          "items": [
+            {
+              "imageId": "0f1e2d3c-4b5a-4c6d-8e7f-a0b1c2d3e4f5",
+              "imageDarkId": null,
+              "alt": "The public planner page.",
+              "caption": "What a dispatcher sees."
+            },
+            {
+              "imageId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+              "imageDarkId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+              "alt": "The admin list of routes."
+            },
+            {
+              "imageId": "0f1e2d3c-4b5a-4c6d-8e7f-a0b1c2d3e4f5",
+              "imageDarkId": null,
+              "alt": "The internal report.",
+              "caption": "Weekly totals."
+            }
+          ]
+        }
+      }
+    ],
+    "text": "Three screens\nThe public planner page.\nWhat a dispatcher sees.\nThe admin list of routes.\nThe internal report.\nWeekly totals."
   }
 ]
