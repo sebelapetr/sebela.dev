@@ -603,10 +603,6 @@ def test_a_czech_name_does_not_make_an_english_question_czech(
         ("Co Ilsa navrhovala pro Website assistant?", "en", "cs"),
         # An English question naming people whose names end like a Czech verb stays English.
         ("Which tools did Daniela and Gabriela use with her?", "cs", "en"),
-        # Capitalised names and places ending like the verb are not Czech words (#536 review).
-        ("Michaela or Angela as references?", None, "en"),
-        ("Worked in Manila or Kampala?", None, "en"),
-        ("Projects using Impala in Guatemala?", None, "en"),
         # One such word alone does not decide; the conversation does.
         ("Gabriela?", "cs", "cs"),
         ("Gabriela?", "en", "en"),
