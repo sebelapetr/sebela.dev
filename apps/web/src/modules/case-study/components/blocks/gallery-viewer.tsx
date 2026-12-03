@@ -153,7 +153,7 @@ export function GalleryViewer({
                     type="button"
                     aria-haspopup="dialog"
                     data-slot="case-study-gallery-thumbnail"
-                    className="block cursor-zoom-in rounded-xl text-left"
+                    className="relative block cursor-zoom-in rounded-xl text-left"
                     onClick={() => {
                       show(index);
                     }}
@@ -179,7 +179,7 @@ export function GalleryViewer({
           ref={dialogRef}
           aria-label={name}
           data-slot="case-study-gallery-dialog"
-          className="m-0 size-full max-h-none max-w-none bg-background/95 p-4 text-foreground backdrop:bg-background/80 open:flex open:flex-col open:gap-3 sm:p-6 print:hidden"
+          className="m-0 size-full max-h-none max-w-none bg-background/95 p-4 text-foreground backdrop:bg-background/80 open:flex open:flex-col open:gap-3 sm:p-6 print:open:hidden"
           onKeyDown={onKeyDown}
           onClick={onClick}
         >
