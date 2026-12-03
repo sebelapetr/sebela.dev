@@ -16736,6 +16736,9 @@
             "$ref": "#/components/schemas/FigureBlock"
           },
           {
+            "$ref": "#/components/schemas/GalleryBlock"
+          },
+          {
             "$ref": "#/components/schemas/DiagramBlock"
           },
           {
@@ -16766,6 +16769,7 @@
           "mapping": {
             "markdown": "#/components/schemas/MarkdownBlock",
             "figure": "#/components/schemas/FigureBlock",
+            "gallery": "#/components/schemas/GalleryBlock",
             "diagram": "#/components/schemas/DiagramBlock",
             "callout": "#/components/schemas/CalloutBlock",
             "code": "#/components/schemas/CodeBlock",
@@ -16904,6 +16908,111 @@
           "imageId",
           "alt",
           "caption"
+        ],
+        "additionalProperties": false
+      },
+      "GalleryBlock": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "gallery"
+          },
+          "props": {
+            "$ref": "#/components/schemas/GalleryBlockProps"
+          }
+        },
+        "required": [
+          "type",
+          "props"
+        ],
+        "additionalProperties": false,
+        "description": "Two to eight uploaded images as compact thumbnails, each opening large."
+      },
+      "GalleryBlockProps": {
+        "type": "object",
+        "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
+          "items": {
+            "minItems": 2,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GalleryItem"
+            },
+            "description": "Two to eight images in reading order; one image is a figure block."
+          },
+          "layout": {
+            "default": "grid",
+            "description": "`grid` (the default) wraps the thumbnails into rows; `row` keeps them in one row.",
+            "type": "string",
+            "enum": [
+              "grid",
+              "row"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "GalleryItem": {
+        "type": "object",
+        "properties": {
+          "imageId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The identifier of the uploaded image."
+          },
+          "imageDarkId": {
+            "default": null,
+            "description": "The identifier of an uploaded image shown instead in the dark theme, or `null` to show the same image in both themes.",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "What the image shows, for readers who cannot see it."
+          },
+          "caption": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 140,
+            "description": "A short visible caption under the thumbnail."
+          }
+        },
+        "required": [
+          "imageId",
+          "alt"
         ],
         "additionalProperties": false
       },
@@ -27100,6 +27209,9 @@
             "$ref": "#/components/schemas/FigureBlockOutput"
           },
           {
+            "$ref": "#/components/schemas/GalleryBlockOutput"
+          },
+          {
             "$ref": "#/components/schemas/DiagramBlock"
           },
           {
@@ -27130,6 +27242,7 @@
           "mapping": {
             "markdown": "#/components/schemas/MarkdownBlock",
             "figure": "#/components/schemas/FigureBlockOutput",
+            "gallery": "#/components/schemas/GalleryBlockOutput",
             "diagram": "#/components/schemas/DiagramBlock",
             "callout": "#/components/schemas/CalloutBlock",
             "code": "#/components/schemas/CodeBlock",
@@ -27218,6 +27331,113 @@
           "imageDarkId",
           "alt",
           "caption"
+        ],
+        "additionalProperties": false
+      },
+      "GalleryBlockOutput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "gallery"
+          },
+          "props": {
+            "$ref": "#/components/schemas/GalleryBlockPropsOutput"
+          }
+        },
+        "required": [
+          "type",
+          "props"
+        ],
+        "additionalProperties": false,
+        "description": "Two to eight uploaded images as compact thumbnails, each opening large."
+      },
+      "GalleryBlockPropsOutput": {
+        "type": "object",
+        "properties": {
+          "eyebrow": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A short label above the heading, for example `Step two`."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The block's heading."
+          },
+          "intro": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "A sentence or two under the heading."
+          },
+          "items": {
+            "minItems": 2,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GalleryItemOutput"
+            },
+            "description": "Two to eight images in reading order; one image is a figure block."
+          },
+          "layout": {
+            "default": "grid",
+            "description": "`grid` (the default) wraps the thumbnails into rows; `row` keeps them in one row.",
+            "type": "string",
+            "enum": [
+              "grid",
+              "row"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "layout"
+        ],
+        "additionalProperties": false
+      },
+      "GalleryItemOutput": {
+        "type": "object",
+        "properties": {
+          "imageId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The identifier of the uploaded image."
+          },
+          "imageDarkId": {
+            "default": null,
+            "description": "The identifier of an uploaded image shown instead in the dark theme, or `null` to show the same image in both themes.",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "What the image shows, for readers who cannot see it."
+          },
+          "caption": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 140,
+            "description": "A short visible caption under the thumbnail."
+          }
+        },
+        "required": [
+          "imageId",
+          "imageDarkId",
+          "alt"
         ],
         "additionalProperties": false
       },
