@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
+import { IMAGE_QUALITY, type ImageQuality } from "../../../media-source";
+
 /** An image from the API's media, as the profile module reads it. */
 export interface MediaImageSource {
   readonly url: string;
@@ -13,7 +15,7 @@ export interface MediaImageSource {
 
 /**
  * An image from the API's media through Next's image optimizer: responsive WebP sources for the
- * widths `sizes` describes, the media's own dimensions (so the layout does not shift) and its alt
+ * widths `sizes` describes at the `quality` asked for, the media's own dimensions (so the layout does not shift) and its alt
  * text. When the file cannot be loaded (the original is gone, the optimizer refuses or fails) the
  * image gives way to `fallback`, or to nothing, so a broken image is never shown. Next replays an
  * error that happened before hydration, so a file that is already missing falls back too.
@@ -26,6 +28,7 @@ export function MediaImage({
   preload = false,
   loading,
   slot,
+  quality = "standard",
   fallback = null,
 }: {
   readonly image: MediaImageSource;
@@ -40,6 +43,8 @@ export function MediaImage({
    */
   readonly loading?: "lazy" | "eager";
   readonly slot?: string;
+  /** `high` for covers and figures, whose screenshots carry small text; `standard` otherwise. */
+  readonly quality?: ImageQuality;
   readonly fallback?: ReactNode;
 }) {
   const [failed, setFailed] = useState(false);
@@ -51,6 +56,7 @@ export function MediaImage({
       width={image.width}
       height={image.height}
       sizes={sizes}
+      quality={IMAGE_QUALITY[quality]}
       preload={preload}
       {...(loading === undefined ? {} : { loading })}
       data-slot={slot}

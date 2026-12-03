@@ -115,9 +115,22 @@ export function mediaPath(name: string): string {
 }
 
 /**
+ * The qualities the optimizer serves: `standard` for photos and logos, `high` for covers and
+ * case-study figures, which often show screenshots whose small text blurs at the standard one.
+ */
+export const IMAGE_QUALITY = { standard: 75, high: 90 } as const;
+
+/** The most the optimizer's disk cache holds: 256 MiB. */
+const IMAGE_CACHE_BYTES = 256 * 1024 * 1024;
+
+/** Which of the optimizer's qualities an image is served at. */
+export type ImageQuality = keyof typeof IMAGE_QUALITY;
+
+/**
  * The image optimizer's settings: it reads only stored images on the site's own media path, without
  * a query and without following a redirect, and no other host at all. They depend on no setting,
- * so the build and every environment agree. One quality, WebP only and the widths the site renders.
+ * so the build and every environment agree. Two qualities, WebP only, the widths the site renders
+ * and a bounded disk cache.
  */
 export function imageSettings(): ImageConfig {
   return {
@@ -126,10 +139,17 @@ export function imageSettings(): ImageConfig {
     maximumRedirects: 0,
     dangerouslyAllowLocalIP: false,
     formats: ["image/webp"],
-    qualities: [75],
+    qualities: [IMAGE_QUALITY.standard, IMAGE_QUALITY.high],
     // The portrait is at most 360 CSS px wide, a logo 160 and an author photo 48, so two device
-    // pixels per CSS pixel need no source wider than 750.
-    deviceSizes: [360, 480, 640, 750],
+    // pixels per CSS pixel need no source wider than 750 for them. A homepage cover is 520 CSS px
+    // wide on a desktop and the full width (about 360 to 430) on a phone; a case-study cover or
+    // figure is at most 768. A 2x display needs 828, 1080 and 1560, a 3x display 1290, 1560 and
+    // 2304; 2048 fills the gap. The optimizer never enlarges an image, so a request wider than the
+    // stored file (covers are stored 2880 wide) gets the file's own width.
+    deviceSizes: [360, 480, 640, 750, 828, 1080, 1290, 1560, 2048, 2304],
     imageSizes: [48, 64, 96, 128, 160, 256, 320],
+    // Each image, width and quality is a cached file; the least recently used go first once the
+    // cache reaches this size. Next's default, half the free disk, could fill the server's disk.
+    maximumDiskCacheSize: IMAGE_CACHE_BYTES,
   };
 }
