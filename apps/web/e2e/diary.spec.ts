@@ -309,14 +309,18 @@ test.describe("the learning diary", () => {
     await expect(page).toHaveURL(`${website.url}/ai-roadmap/diary`);
   });
 
-  test("fits every width and mode, accessible and with large targets", async ({ page }) => {
-    for (const scheme of schemes) {
-      await page.emulateMedia({ colorScheme: scheme });
-      for (const [label, path] of [
-        ["list", "/ai-roadmap/diary"],
-        ["day", busyDay],
-        ["notes-only", notesOnlyDay],
-      ] as const) {
+  // One test per scheme and page, each with its own budget (docs/testing.md, Per-test budget).
+  const fitPages = [
+    ["list", "/ai-roadmap/diary"],
+    ["day", busyDay],
+    ["notes-only", notesOnlyDay],
+  ] as const;
+  for (const scheme of schemes) {
+    for (const [label, path] of fitPages) {
+      test(`the ${label} page fits every width in ${scheme} mode, accessible and with large targets`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(`${website.url}${path}`);
         for (const width of widths) {
@@ -329,9 +333,9 @@ test.describe("the learning diary", () => {
           });
           if (width === 360 || width === 1280) await expectAccessible(page);
         }
-      }
+      });
     }
-  });
+  }
 
   test("diary writes reach the warmed list and the old and new day pages", async () => {
     const newDay = "/ai-roadmap/diary/2026-03-04";

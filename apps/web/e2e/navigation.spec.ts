@@ -656,13 +656,15 @@ test.describe("navigation and theme", () => {
   for (const scheme of schemes) {
     test.describe(`in ${scheme} mode`, () => {
       serveFixture();
+      // One test per width and route, each with its own budget (docs/testing.md, Per-test budget).
       for (const width of widths) {
-        test(`every route's header fits ${String(width)} px in ${scheme} mode without violations`, async ({
-          page,
-        }, testInfo) => {
-          await page.emulateMedia({ colorScheme: scheme });
-          await page.setViewportSize({ width, height: 800 });
-          for (const { path } of pages) {
+        for (const { path } of pages) {
+          const slug = path === "/" ? "home" : path.slice(1);
+          test(`the ${slug} header fits ${String(width)} px in ${scheme} mode without violations`, async ({
+            page,
+          }, testInfo) => {
+            await page.emulateMedia({ colorScheme: scheme });
+            await page.setViewportSize({ width, height: 800 });
             await page.goto(`${website.url}${path}`);
             await hydrated(page);
             await page.mouse.move(0, 0);
@@ -670,12 +672,11 @@ test.describe("navigation and theme", () => {
             await expectNoHorizontalScroll(page);
             await expectAccessible(page);
             await expectTouchTargets(page);
-            const slug = path === "/" ? "home" : path.slice(1);
             await page.screenshot({
               path: testInfo.outputPath(`${slug}-${String(width)}-${scheme}.png`),
             });
-          }
-        });
+          });
+        }
       }
     });
   }

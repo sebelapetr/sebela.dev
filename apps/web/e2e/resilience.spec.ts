@@ -513,10 +513,11 @@ test.describe("an API that fails, stays silent and comes back", () => {
     }
   });
 
-  test("the failure states fit every width and mode, accessible and keyboard reachable", async ({
-    page,
-  }) => {
-    for (const path of ["/experience", "/missing-page", "/cv/pdf/unavailable", "/ai-roadmap"]) {
+  // One test per page, each with its own budget (docs/testing.md, Per-test budget).
+  for (const path of ["/experience", "/missing-page", "/cv/pdf/unavailable", "/ai-roadmap"]) {
+    test(`the failure state of ${path} fits every width and mode, accessible and keyboard reachable`, async ({
+      page,
+    }) => {
       for (const scheme of schemes) {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width: 1280, height: 900 });
@@ -527,8 +528,8 @@ test.describe("an API that fails, stays silent and comes back", () => {
         await shootWidths(page, `failure${path.replace(/\//gu, "-")}`, scheme);
       }
       await expectKeyboardReachable(page);
-    }
-  });
+    });
+  }
 
   test("Try again shows each page once the API answers, without a rebuild", async ({ context }) => {
     // Every page fails first: one page's recovery caches content another page reads too.

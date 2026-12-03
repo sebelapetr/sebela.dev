@@ -382,16 +382,20 @@ test.describe("the bookshelf", () => {
     await expect(page).toHaveURL(`${website.url}${shelf}`);
   });
 
-  test("fits every width and mode, accessible and with large targets", async ({ page }) => {
-    for (const scheme of schemes) {
-      await page.emulateMedia({ colorScheme: scheme });
-      for (const [label, path] of [
-        ["shelf", shelf],
-        ["completed", completedBook],
-        ["bare", bareBook],
-        ["module", modulePage],
-        ["diary-day", diaryDay],
-      ] as const) {
+  // One test per scheme and page, each with its own budget (docs/testing.md, Per-test budget).
+  const fitPages = [
+    ["shelf", shelf],
+    ["completed", completedBook],
+    ["bare", bareBook],
+    ["module", modulePage],
+    ["diary-day", diaryDay],
+  ] as const;
+  for (const scheme of schemes) {
+    for (const [label, path] of fitPages) {
+      test(`the ${label} page fits every width in ${scheme} mode, accessible and with large targets`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(`${website.url}${path}`);
         for (const width of widths) {
@@ -404,9 +408,9 @@ test.describe("the bookshelf", () => {
           });
           if (width === 360 || width === 1280) await expectAccessible(page);
         }
-      }
+      });
     }
-  });
+  }
 
   test("book, link and time writes reach the warmed shelf, book pages, module page and diary", async () => {
     // Warm every page the writes will change.

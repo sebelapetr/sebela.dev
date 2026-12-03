@@ -629,16 +629,21 @@ test.describe("the roadmap overview", () => {
     await expect(page.getByRole("main")).toContainText("1 of 4 resources completed");
   });
 
-  test("the area and module pages fit every width and mode, accessible and with large targets", async ({
-    page,
-  }) => {
-    const pages = [
-      { path: "/ai-roadmap/orbit-foundations", shot: "roadmap-area" },
-      { path: "/ai-roadmap/orbit-foundations/signal-basics", shot: "roadmap-module" },
-    ];
-    for (const scheme of schemes) {
-      await page.emulateMedia({ colorScheme: scheme });
-      for (const { path, shot } of pages) {
+  // One test per scheme and page, each with its own budget (docs/testing.md, Per-test budget).
+  const fitPages = [
+    { label: "area", path: "/ai-roadmap/orbit-foundations", shot: "roadmap-area" },
+    {
+      label: "module",
+      path: "/ai-roadmap/orbit-foundations/signal-basics",
+      shot: "roadmap-module",
+    },
+  ] as const;
+  for (const scheme of schemes) {
+    for (const { label, path, shot } of fitPages) {
+      test(`the ${label} page fits every width in ${scheme} mode, accessible and with large targets`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(`${website.url}${path}`);
         await hydrated(page);
@@ -653,8 +658,14 @@ test.describe("the roadmap overview", () => {
           });
           if (width === 360 || width === 1280) await expectAccessible(page);
         }
-      }
-      // The homepage's Now with Currently Exploring filled, at every width.
+      });
+    }
+
+    test(`the homepage's Now with Currently Exploring fits every width in ${scheme} mode, accessible and with large targets`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto(website.url);
       for (const width of widths) {
         await page.setViewportSize({ width, height: 900 });
@@ -667,8 +678,8 @@ test.describe("the roadmap overview", () => {
           path: test.info().outputPath(`homepage-now-${String(width)}-${scheme}.png`),
         });
       }
-    }
-  });
+    });
+  }
 
   test("a roadmap write reaches the warmed overview, detail pages and homepage within ten seconds", async () => {
     const overview = await text("/ai-roadmap");
