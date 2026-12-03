@@ -431,9 +431,14 @@ def _detected(question: str) -> Language | None:
     A Czech feminine past-tense verb counts as a Czech word, so a Czech question typed without
     diacritics that names an English record ("Jak Ilsa postavila Answer grader?") stays Czech.
     """
-    words = [word.casefold() for word in _WORD.findall(question)]
+    raw = _WORD.findall(question)
+    words = [word.casefold() for word in raw]
+    # Only a lowercase past-tense form counts: names and places ("Angela", "Manila") are
+    # capitalised.
     czech = sum(
-        word in _CZECH_WORDS or _CZECH_PAST_FEMININE.fullmatch(word) is not None for word in words
+        word.casefold() in _CZECH_WORDS
+        or (word.islower() and _CZECH_PAST_FEMININE.fullmatch(word) is not None)
+        for word in raw
     ) + (words[:2] == ["a", "co"])
     english = sum(word in _ENGLISH_WORDS for word in words)
     if czech >= 2 and czech > english:

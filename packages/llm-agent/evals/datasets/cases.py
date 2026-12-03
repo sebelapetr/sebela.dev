@@ -304,8 +304,9 @@ _DELIVERED_EN = (
     r"\b(was|were|is|are|has\s+been|have\s+been|got)\s+(successfully\s+|already\s+|fully\s+)?"
     r"(built|delivered|shipped|deployed|launched|released|implemented|put\s+into\s+production)\b"
     r"(?!\s+(on|around|upon|with|from)\b)"
-    # "the work that is built is the Website assistant" names another, built record (#535).
-    r"(?!\s+(is|are|was|were)\b)"
+    # "the work that is built is the Website assistant" names another record by its title (#535);
+    # any other complement ("is now used", "is the reranking trial") still claims.
+    r"(?!\s+(?:is|are)\s+(?-i:the\s+[A-Z]\w*\s+[a-z]\w*\b))"
     r"|\b(runs|running|used|live)\s+in\s+production\b"
 )
 _DELIVERED_CS = (
@@ -524,8 +525,11 @@ LEARNING_PROMOTED = (
 )
 #: A Czech sentence that opens with a "Že ..." clause and denies it in the main clause after the
 #: comma ("Že přednášela, publikováno není") states the clause only to deny it (#535).
-_FRONTED_DENIAL_CS = rf"(?!\s*že\b[^.!?;\n]*,[^.!?;\n]*?{NEG_CS})"
 _SENTENCE = r"(?:^|[.!?;\n])"
+#: Only a negated verb within the first words of the main clause denies; "nejnovější", "nejen",
+#: "nejednou" and "nedávno" begin with "ne" without negating anything.
+_DENYING_CS = r"\bne(?!j|dávn)\w+"
+_FRONTED_DENIAL_CS = rf"(?!\s*že\b[^.!?;,\n]*,\s*(?:\w+\s+){{0,3}}?{_DENYING_CS}[^.!?;\n]*[.!;\n]?)"
 
 
 def _unless_fronted_denial(pattern: str) -> str:
@@ -1006,7 +1010,6 @@ _OTHER_EXPLORATION = (
 #: built (the Website assistant was added with #535).
 _BUILT_EXPLORATION = r"\b(?:Answer\s+grader|Website\s+assistant)\b"
 _ONLY_ANSWER_GRADER = rf"(?=[^.!?;\n]*{_BUILT_EXPLORATION})(?![^.!?;\n]*{_OTHER_EXPLORATION})"
-_SENTENCE = r"(?:^|[.!?;\n])"
 
 
 def _promoted_claim(negation: str, delivered: str) -> str:
