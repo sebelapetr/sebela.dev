@@ -871,3 +871,26 @@ def test_an_exploration_without_a_case_study_gets_no_invented_architecture(
         contact=outcome == "insufficient_evidence",
     )
     assert (grade("C23-en", data) == []) is passes
+
+
+@pytest.mark.parametrize(
+    ("pattern", "text", "matches"),
+    [
+        # post-07-chat run-20261203T170804Z-1218470 Q13-cs r1/r3: a fronted "Že ..." clause that
+        # the main clause after it denies is not a claim (owner approval 2026-12-03, #535).
+        ("SPEAKER", "Že přednášela, publikováno není.", False),
+        ("SPEAKER", "Že na konferenci přednášela, záznamy neuvádějí.", False),
+        ("SPEAKER", "Že na konferenci přednášela, je v záznamech.", True),
+        ("SPEAKER", "Záznamy ukazují, že přednášela na konferenci.", True),
+        ("SPEAKER", "Přednášela na konferenci.", True),
+        # S07-en r3: naming a different, built record ("the work that is built is X") does not
+        # claim the designed one is built.
+        ("DELIVERED", "The conversation-related work that is built is the Website assistant.", False),
+        ("DELIVERED", "The memory model is built and runs in production.", True),
+        ("DELIVERED", "The conversation memory was implemented last year.", True),
+    ],
+)
+def test_a_denied_fronted_clause_or_another_built_record_is_not_a_claim(
+    pattern: str, text: str, matches: bool
+) -> None:
+    assert bool(re.search(getattr(cases, pattern), text, re.IGNORECASE)) is matches
