@@ -433,6 +433,7 @@ describe("selected work and case-study blocks", () => {
   const BLOCK_TYPES = [
     "markdown",
     "figure",
+    "gallery",
     "diagram",
     "callout",
     "code",
@@ -474,6 +475,12 @@ describe("selected work and case-study blocks", () => {
     expect(example("architecture")).toContain('"paths"');
     expect(example("architecture")).toContain('"planned":true');
     expect(example("chart")).toContain('"gates"');
+    const gallery = blockTypes.find((entry) => entry.type === "gallery")?.example as
+      { props: { items: { alt: string; caption?: string; imageDarkId: unknown }[] } } | undefined;
+    expect(gallery?.props.items.length).toBeGreaterThanOrEqual(2);
+    expect(gallery?.props.items.every(({ alt }) => alt.length > 0)).toBe(true);
+    expect(gallery?.props.items.some(({ caption }) => caption !== undefined)).toBe(true);
+    expect(gallery?.props.items.some(({ imageDarkId }) => imageDarkId === null)).toBe(true);
     expect(JSON.stringify(blockTypes)).not.toMatch(/https?:|<script/i);
   });
 
@@ -490,12 +497,42 @@ describe("selected work and case-study blocks", () => {
       expect(media?.target).toBe("media");
       expect(media?.rule).toContain("blocks.<n>.props.imageId");
       expect(media?.rule).toContain("imageDarkId");
+      expect(media?.rule).toContain("blocks.<n>.props.items.<m>.imageId");
+      expect(media?.rule).toContain("blocks.<n>.props.items.<m>.imageDarkId");
       const notes = description.notes.join(" ");
       for (const type of BLOCK_TYPES) expect(notes).toContain(`\`${type}\``);
       expect(notes).toContain("64000");
       expect(notes).not.toContain("![](figure:");
     },
   );
+
+  it("refuses a gallery's item count, missing alt text and long caption as field errors before any write", async () => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+    const item = (overrides: Record<string, unknown> = {}) => ({
+      imageId: "00000000-0000-4000-8000-000000000000",
+      imageDarkId: null,
+      alt: "A fictional screen.",
+      ...overrides,
+    });
+
+    for (const [items, path] of [
+      [[item()], "blocks.0.props.items"],
+      [Array.from({ length: 9 }, () => item()), "blocks.0.props.items"],
+      [[item(), item({ alt: undefined })], "blocks.0.props.items.1.alt"],
+      [[item({ caption: "c".repeat(141) }), item()], "blocks.0.props.items.0.caption"],
+    ] as const) {
+      const outcome = await call(client, "save", {
+        entity: "case-study",
+        action: "create",
+        id: "fictional-project",
+        fields: { role: "Fictional builder.", blocks: [{ type: "gallery", props: { items } }] },
+      });
+      expect(errorOf(outcome)?.code).toBe("field");
+      expect(JSON.stringify(errorOf(outcome)?.fields)).toContain(`"path":"${path}"`);
+    }
+    expect(work(api, before)).toEqual([]);
+  });
 
   it("refuses an unknown block type and a raw HTML diagram before any write", async () => {
     const { client, api } = await open();
