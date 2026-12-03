@@ -454,6 +454,11 @@ test.describe("a case study's page", () => {
     const lightSrc = await light.getAttribute("src");
     expect(lightSrc).not.toBeNull();
     expect(await dark.getAttribute("src")).not.toBe(lightSrc);
+    // A figure is served at the high quality, like a cover, so a screenshot's text stays sharp.
+    for (const image of [light, dark]) {
+      const src = await image.getAttribute("src");
+      expect(new URL(src ?? "", website.url).searchParams.get("q")).toBe("90");
+    }
     await expectImagesLoaded(page);
   });
 
