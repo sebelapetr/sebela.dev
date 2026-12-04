@@ -2,6 +2,37 @@
 
 All notable changes to sebela.dev, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are counted from the Conventional Commits since the previous version (docs/release-workflow.md, Versions). From v0.3.0 on, each section is byte for byte the notes of its GitHub release, added by the release workflow after a healthy deployment; the sections of v0.1.0 to v0.2.1 were rendered again in this format from the same commits, so they differ from the older notes of their releases. There is no Unreleased section, because every merge into master that builds an image is deployed.
 
+## [v0.8.2] - 2026-12-01
+
+### Highlights
+
+**Phase 07: AI service and real web chat** ([#461](https://github.com/sebelapetr/sebela.dev/pull/461)): Visitors can now talk to the real portfolio chatbot on the website: the chat runs through a guarded web → API → FastAPI AI service path, keeps one conversation across tabs (continue, recover, stop, clear), shows truthful model, context and personal usage with enforced limits, compacts long conversations, and exports pseudonymized traces to Langfuse with deletion. The production image of the AI service is delivered with the chat switched off.
+
+### Fixes
+
+- **deps**
+  - remove the base image's bundled pip from the AI service image ([#483](https://github.com/sebelapetr/sebela.dev/pull/483))
+  - upgrade cross-spawn to 7.1.2 for CVE-2026-137199 ([#482](https://github.com/sebelapetr/sebela.dev/pull/482))
+- **docker**
+  - upgrade libzstd1 past the base image ([#481](https://github.com/sebelapetr/sebela.dev/pull/481))
+
+### Other changes
+
+- **deps:** bump pnpm to 12.24.0 everywhere ([#480](https://github.com/sebelapetr/sebela.dev/pull/480))
+- **deps:** bump anthropic ([#466](https://github.com/sebelapetr/sebela.dev/pull/466))
+- bump the github-actions group across 1 directory with 2 updates ([#469](https://github.com/sebelapetr/sebela.dev/pull/469))
+
+**Full Changelog**: [v0.8.1...v0.8.2](https://github.com/sebelapetr/sebela.dev/compare/v0.8.1...v0.8.2)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:2230081650b0c9223d0d97672bb5d8b7b4d4524f`, built for this release: `sebela-api-v0.8.2.spdx.json` and `sebela-api-v0.8.2.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-web:2230081650b0c9223d0d97672bb5d8b7b4d4524f`, built for this release: `sebela-web-v0.8.2.spdx.json` and `sebela-web-v0.8.2.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:2230081650b0c9223d0d97672bb5d8b7b4d4524f`, built for this release: `sebela-mcp-admin-v0.8.2.spdx.json` and `sebela-mcp-admin-v0.8.2.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-ai-service:2230081650b0c9223d0d97672bb5d8b7b4d4524f`, built for this release: `sebela-ai-service-v0.8.2.spdx.json` and `sebela-ai-service-v0.8.2.intoto.jsonl` are attached.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
 ## [v0.8.1] - 2026-11-22
 
 ### Fixes
@@ -460,6 +491,7 @@ No changes since v0.2.0; re-release of the same commit.
 - `ghcr.io/sebelapetr/sebela-web:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 - `ghcr.io/sebelapetr/sebela-mcp-admin:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 
+[v0.8.2]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.8.2
 [v0.8.1]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.8.1
 [v0.8.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.8.0
 [v0.7.3]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.7.3
