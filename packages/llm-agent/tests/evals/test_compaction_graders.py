@@ -255,7 +255,9 @@ def test_a_failed_compaction_check_fails_the_gate_for_an_ordinary_case() -> None
     ]
     report = evaluate_gate(failing, ("C03-en",))
     assert not report.passed
-    assert report.failures == ("C03-en repeat 3 (compaction): compaction 1: outcome failed (x)",)
+    assert report.failures == (
+        "C03-en repeat 3 (critical check): compaction 1: outcome failed (x)",
+    )
 
 
 def test_a_critical_compaction_case_counts_among_the_critical_runs() -> None:
