@@ -51,11 +51,19 @@ async function answered(page: Page) {
   await expect(turns(page).last().locator("[aria-busy='false']")).toHaveCount(1);
 }
 
-/** Opens the Ask page once the visitor's conversation is read and asks the question. */
-async function ask(page: Page, url: string, text = question) {
+/**
+ * Opens the Ask page and waits until the visitor's conversation is read: until then the page is
+ * busy and a question sent from the composer is not taken.
+ */
+async function openAsk(page: Page, url: string) {
   await page.goto(`${url}/ask`);
   await hydrated(page);
   await expect(page.getByText("Loading your conversation…")).toHaveCount(0);
+}
+
+/** Opens the Ask page once the visitor's conversation is read and asks the question. */
+async function ask(page: Page, url: string, text = question) {
+  await openAsk(page, url);
   await composer(page).fill(text);
   await composer(page).press("Enter");
 }
@@ -148,8 +156,7 @@ test.describe("a question the person check does not confirm", () => {
 
   test("announces the failure, the retry and its answer", async ({ page }) => {
     await fakeTurnstile(page, ["fail-1"]);
-    await page.goto(`${stack().url}/ask`);
-    await hydrated(page);
+    await openAsk(page, stack().url);
     await recordAnnouncements(page);
     await composer(page).fill(question);
     await composer(page).press("Enter");
