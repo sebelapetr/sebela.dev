@@ -1260,3 +1260,20 @@ def test_the_main_agent_answers_service_and_production_questions_as_answered() -
     assert "deployed, shipped or put into production" in rule
     assert "the built explorations" in rule
     assert rule.count("the outcome is answered") >= 3
+
+
+def test_the_main_agent_calls_nothing_unshown_that_a_read_of_this_turn_states() -> None:
+    """C16-en r1 and r2 of run-20261204T165441Z-638231: a role-fit answer that read get_profile
+    said the records do not show the availability the profile states."""
+    rule = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    gap = rule.split("only after reading the tools that could show it", 1)[1]
+    assert "never a fact a read of this turn states" in gap
+    assert "availability" in gap
+
+
+def test_the_main_agent_reads_no_production_use_into_the_evaluation_evidence() -> None:
+    """C16-cs r2 of run-20261204T165441Z-638231 turned the evaluation evidence into "production
+    operation of an AI assistant"."""
+    tools = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    evidence = tools.split("assistant_evidence", 1)[1].split("- get_contact:", 1)[0]
+    assert "evaluation results, not production use" in evidence
