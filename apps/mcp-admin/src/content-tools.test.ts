@@ -218,7 +218,7 @@ describe("describe", () => {
       { field: "logoDarkId", target: "media" },
     ]);
     const dark = description.relationships.find(({ field }) => field === "logoDarkId");
-    expect(dark?.rule).toMatch(/media upload/);
+    expect(dark?.rule).toMatch(/scripts\/upload\.mjs <file>/);
     expect(dark?.rule).toMatch(/dark/i);
     expect(work(api, before)).toEqual([]);
   });
@@ -250,7 +250,7 @@ describe("describe", () => {
         .map(({ field }) => field);
       expect(media).toEqual(covers);
       const dark = description.relationships.find(({ field }) => field === "coverDarkId");
-      expect(dark?.rule).toMatch(/media upload/);
+      expect(dark?.rule).toMatch(/scripts\/upload\.mjs <file>/);
       expect(dark?.rule).toMatch(/dark/i);
       const notes = description.notes.join(" ");
       expect(notes).toMatch(/homepageCard/);
@@ -347,7 +347,7 @@ describe("describe", () => {
       { field: "logoDarkId", target: "media" },
     ]);
     const logo = description.relationships.find(({ field }) => field === "logoId");
-    expect(logo?.rule).toMatch(/media upload/);
+    expect(logo?.rule).toMatch(/scripts\/upload\.mjs <file>/);
     expect(logo?.rule).toMatch(/shar/i);
     const dark = description.relationships.find(({ field }) => field === "logoDarkId");
     expect(dark?.rule).toMatch(/dark/i);

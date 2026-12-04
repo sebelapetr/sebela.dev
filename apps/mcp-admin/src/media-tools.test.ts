@@ -409,9 +409,9 @@ describe("attaching uploaded media", () => {
     expect(api.person()["photoId"]).toBeNull();
   });
 
-  it("attaches media the owner stored with the upload command, without passing any bytes", async () => {
+  it("attaches media the owner stored with the upload script, without passing any bytes", async () => {
     const api = fakeApi();
-    // Stored outside the model, as `media upload <file>` of the API does (issue #201).
+    // Stored outside the model's tool calls, as `scripts/upload.mjs <file>` does (issue #538).
     const id = "00000000-0000-4000-9000-000000000201";
     api.media.set(id, {
       id,
@@ -438,7 +438,7 @@ describe("attaching uploaded media", () => {
     expect(uploads(api)).toEqual([]);
   });
 
-  it("sends photos and PDFs through the owner's upload command instead of base64", async () => {
+  it("sends photos and PDFs through the owner's upload script instead of base64", async () => {
     const { client } = await open();
 
     const { tools } = await client.listTools();
@@ -447,7 +447,8 @@ describe("attaching uploaded media", () => {
     const organization = await call(client, "describe", { entity: "organization" });
 
     for (const text of [upload, person.text, organization.text]) {
-      expect(text).toMatch(/media upload <file>/);
+      expect(text).toMatch(/node apps\/mcp-admin\/scripts\/upload\.mjs <file>/);
+      expect(text).not.toMatch(/media upload/);
     }
     expect(upload).toMatch(/never base64/i);
   });
