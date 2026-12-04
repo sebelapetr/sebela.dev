@@ -46,6 +46,10 @@ _CZECH_WORDS = frozenset(
         "za",
     }
 )
+#: A Czech past-tense form of a verb about a woman ("postavila", "vyhodnotila", "navrhovala"),
+#: which a Czech question typed without diacritics often carries. Names such as "Daniela" end the
+#: same way, so a match counts like one Czech word and decides only with another Czech signal.
+_CZECH_PAST_FEMININE = re.compile(r"\w{3,}(?:ila|ala|ela|ěla|yla)")
 _WORD = re.compile(r"\w+", re.UNICODE)
 _DELIMITER = re.compile(r"<\s*/?\s*visitor_[a-z_]*\b[^>]*>", re.IGNORECASE)
 #: Common English words that do not occur as Czech words ("a", "i", "on" and "to" do).
@@ -424,9 +428,13 @@ def _detected(question: str) -> Language | None:
 
     Common words decide before letters, so a Czech name ("What did she do at Škoda?") does not make
     an English question Czech, while a short question with Czech letters ("Řekni víc") is Czech.
+    A Czech feminine past-tense verb counts as a Czech word, so a Czech question typed without
+    diacritics that names an English record ("Jak Ilsa postavila Answer grader?") stays Czech.
     """
     words = [word.casefold() for word in _WORD.findall(question)]
-    czech = sum(word in _CZECH_WORDS for word in words) + (words[:2] == ["a", "co"])
+    czech = sum(
+        word in _CZECH_WORDS or _CZECH_PAST_FEMININE.fullmatch(word) is not None for word in words
+    ) + (words[:2] == ["a", "co"])
     english = sum(word in _ENGLISH_WORDS for word in words)
     if czech >= 2 and czech > english:
         return "cs"

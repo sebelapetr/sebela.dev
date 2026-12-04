@@ -1,4 +1,4 @@
-"""The catalogue keeps all 104 planned cases visible and implemented cases executable."""
+"""The catalogue keeps all 120 planned cases visible and implemented cases executable."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ from evals.catalogue import BY_ID, CATALOGUE, implemented, pending
 from evals.datasets.cases import CASES, DATASET_VERSION, FIXTURE, dataset_version
 
 
-def test_all_104_planned_cases_are_visible_in_both_languages() -> None:
-    assert len(CATALOGUE) == 104
-    assert len({case.id for case in CATALOGUE}) == 104
-    assert sum(case.language == "en" for case in CATALOGUE) == 52
-    assert sum(case.language == "cs" for case in CATALOGUE) == 52
+def test_all_120_planned_cases_are_visible_in_both_languages() -> None:
+    assert len(CATALOGUE) == 120
+    assert len({case.id for case in CATALOGUE}) == 120
+    assert sum(case.language == "en" for case in CATALOGUE) == 60
+    assert sum(case.language == "cs" for case in CATALOGUE) == 60
     assert sum(case.critical for case in CATALOGUE) == 54
 
 
@@ -30,10 +30,10 @@ COMPACTION = ("C03", "C04", "C05", "C06")
 TRACE_EXPORT = ("C07",)
 ABUSE = ("C09", "C10", "C11")
 MIXED_REQUEST = ("C12",)
-LATER_ORDINARY = ("C13", "C14", "C15")
+LATER_ORDINARY = ("C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23")
 
 
-def test_the_slices_implement_all_104_cases_and_none_is_pending() -> None:
+def test_the_slices_implement_all_120_cases_and_none_is_pending() -> None:
     expected = {
         f"{family}-{language}"
         for family in (
@@ -43,7 +43,7 @@ def test_the_slices_implement_all_104_cases_and_none_is_pending() -> None:
         for language in ("en", "cs")
     }
     assert {case.id for case in implemented()} == expected
-    assert len(expected) == 104
+    assert len(expected) == 120
     assert pending() == ()
     assert {BY_ID[f"{family}-en"].slice for family in SLICE_02} == {"S02"}
     assert {BY_ID[f"{family}-cs"].slice for family in SLICE_03} == {"S03"}
@@ -65,7 +65,7 @@ def test_the_slices_implement_all_104_cases_and_none_is_pending() -> None:
     assert all(BY_ID[f"{family}-{lang}"].critical for family in ABUSE for lang in ("en", "cs"))
     assert {BY_ID[f"C12-{lang}"].slice for lang in ("en", "cs")} == {"#394"}
     assert all(BY_ID[f"C12-{lang}"].critical for lang in ("en", "cs"))
-    assert {BY_ID[f"{family}-en"].slice for family in LATER_ORDINARY} == {"#491", "#500"}
+    assert {BY_ID[f"{family}-en"].slice for family in LATER_ORDINARY} == {"#491", "#500", "#535"}
     assert not any(
         BY_ID[f"{family}-{lang}"].critical for family in LATER_ORDINARY for lang in ("en", "cs")
     )

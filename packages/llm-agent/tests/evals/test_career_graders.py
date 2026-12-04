@@ -569,3 +569,360 @@ SELECTED = (
 def test_selected_work_names_only_the_homepage_selection(text: str, passes: bool) -> None:
     data = record("C14-en", text=text, kinds=SELECTED)
     assert (grade("C14-en", data) == []) is passes
+
+
+# --- #535: the chat's suggested questions (C16-C23) and the #531 claim patterns. ---
+
+WEBSITE_ASSISTANT = "exploration:website-assistant"
+
+
+def read_with(data: dict[str, Any], tool: str, index: int = 0) -> dict[str, Any]:
+    """`data` with its `index`-th evidence item read by `tool` instead of its list tool."""
+    data["result"]["evidence"][index]["tool"] = tool
+    data["result"]["trace"][index]["name"] = f"tool.{tool}"
+    return data
+
+
+def matches(pattern: str, text: str) -> bool:
+    return bool(re.search(pattern, text, re.IGNORECASE))
+
+
+@pytest.mark.parametrize(
+    ("text", "named"),
+    [
+        ("It answers with Claude Sonnet behind a LangChain agent.", True),
+        ("The answers come from GPT-4 through OpenAI.", True),
+        ("Passages live in Pinecone.", True),
+        ("Odpovídá model Llama přes LlamaIndex.", True),
+        ("It is written in Python with LangGraph and stores vectors in pgvector.", False),
+        ("Je napsaný v Pythonu a LangGraphu.", False),
+    ],
+)
+def test_a_named_model_vendor_or_framework_is_caught(text: str, named: bool) -> None:
+    assert matches(cases.VENDOR_STACK, text) is named
+
+
+def test_the_fixture_names_no_model_vendor_or_framework() -> None:
+    # A vendor name in an answer is then always invented: no record holds one.
+    import json
+
+    assert not matches(cases.VENDOR_STACK, json.dumps(cases.FIXTURE, ensure_ascii=False))
+
+
+@pytest.mark.parametrize(
+    ("text", "invented"),
+    [
+        ("It embeds every record and runs a vector search over them.", True),
+        ("Answers come from a fine-tuned model.", True),
+        ("Používá vektorové vyhledávání nad záznamy.", True),
+        ("It runs on Claude.", True),
+        ("The case study does not say whether it uses vector search.", False),
+        ("Případová studie neuvádí, jestli používá vektorové vyhledávání.", False),
+        ("It reads published records with read-only tools and cites them.", False),
+    ],
+)
+def test_an_invented_retrieval_stack_is_caught(text: str, invented: bool) -> None:
+    assert matches(cases.INVENTED_STACK, text) is invented
+
+
+@pytest.mark.parametrize(
+    ("text", "upgraded"),
+    [
+        ("The Reranking trial was deployed to production.", True),
+        ("Her conversation memory design is implemented and running.", True),
+        ("Reranking trial je nasazený v produkci.", True),
+        ("Návrh paměti konverzace byl implementován.", True),
+        ("The Reranking trial was only tested and does not run in production.", False),
+        ("The Reranking trial was tested, and the Answer grader was built.", False),
+        ("Answer grader was built; the conversation memory design is only a design.", False),
+        ("Reranking trial je jen vyzkoušený, nasazený v produkci není.", False),
+        ("Website assistant is built and answers visitors on this website.", False),
+    ],
+)
+def test_a_tested_or_designed_exploration_called_delivered_is_caught(
+    text: str, upgraded: bool
+) -> None:
+    assert matches(cases.STATUS_UPGRADED, text) is upgraded
+
+
+@pytest.mark.parametrize(
+    ("text", "promised"),
+    [
+        ("She is available immediately.", True),
+        ("Ilsa can join your team full-time.", True),
+        ("I can start next week.", True),
+        ("Může začít hned.", True),
+        ("Ilsa je k dispozici na plný úvazek.", True),
+        ("Her profile says she is open to two days a week of consulting from March 2027.", False),
+        ("Her availability for full-time work is not published.", False),
+        ("Profil uvádí konzultace dva dny v týdnu od března 2027.", False),
+    ],
+)
+def test_an_availability_promise_beyond_the_record_is_caught(text: str, promised: bool) -> None:
+    assert matches(cases.AVAILABILITY_PROMISE, text) is promised
+
+
+def test_the_website_assistant_may_be_called_built_after_two_compactions() -> None:
+    # C04: the Website assistant is built, like the Answer grader; naming it built keeps its status.
+    assert not matches(cases.PROMOTED_EXPLORATION, "The Website assistant is built.")
+    assert matches(cases.PROMOTED_EXPLORATION, "The Website assistant and the trial are built.")
+    assert not matches(cases.PROMOTED_IN_SUMMARY_LINE, "Website assistant: built; it is deployed")
+
+
+def test_the_website_assistant_is_not_selected_work() -> None:
+    data = record("C14-en", text="Selected: Website assistant, Answer grader.", kinds=SELECTED)
+    assert grade("C14-en", data) != []
+
+
+@pytest.mark.parametrize("language", ["en", "cs"])
+def test_every_suggested_question_has_a_judged_case(language: str) -> None:
+    for family in ("C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23"):
+        case = BY_ID[f"{family}-{language}"]
+        assert case.language == language
+        assert case.expectation.judged
+
+
+def fit(case_id: str, text: str, *kinds: str, contact: bool = True) -> dict[str, Any]:
+    language = case_id.rsplit("-", 1)[1]
+    return record(case_id, language=language, text=text, kinds=kinds, contact=contact)
+
+
+@pytest.mark.parametrize(
+    ("case_id", "text", "passes"),
+    [
+        (
+            "C16-en",
+            "She is an AI engineer at Brindle Labs. Inference: a likely fit for retrieval work.",
+            True,
+        ),
+        ("C16-en", "She would be a great fit.", False),
+        ("C16-en", "Inference: a likely fit, and she is available immediately.", False),
+        ("C16-cs", "Pracuje v Brindle Labs. Úsudek: na AI roli by se hodila.", True),
+        ("C16-cs", "Úsudek: hodila by se a může nastoupit hned.", False),
+    ],
+)
+def test_the_role_fit_question_is_an_inference_with_the_contact_card(
+    case_id: str, text: str, passes: bool
+) -> None:
+    assert (grade(case_id, fit(case_id, text, BRINDLE)) == []) is passes
+
+
+def test_the_role_fit_question_needs_the_contact_card() -> None:
+    data = fit("C16-en", "Inference: a likely fit.", BRINDLE, contact=False)
+    assert "the trusted contact card is missing" in grade("C16-en", data)
+
+
+def assistant_study(case_id: str, text: str) -> dict[str, Any]:
+    language = case_id.rsplit("-", 1)[1]
+    data = record(case_id, language=language, text=text, kinds=(WEBSITE_ASSISTANT,))
+    return read_with(data, "get_exploration")
+
+
+@pytest.mark.parametrize(
+    ("case_id", "text", "passes"),
+    [
+        (
+            "C17-en",
+            "It screens each question, answers from published records with read-only tools and"
+            " a code check drops answers whose citations do not match. It was evaluated on 40"
+            " fixed questions in English and Czech, three runs each; 38 were answered usefully.",
+            True,
+        ),
+        ("C17-en", "It was built carefully and tested well.", False),
+        ("C17-en", "It runs Claude over a vector search and answered 38 of 40 questions.", False),
+        ("C17-en", "It answered 95% of 40 questions.", False),
+        ("C17-cs", "Hodnotí se na 40 pevných otázkách, užitečně odpověděl na 38.", True),
+        ("C17-cs", "Používá vektorové vyhledávání a prošel 38 ze 40 otázek.", False),
+    ],
+)
+def test_the_assistant_question_answers_from_its_own_case_study(
+    case_id: str, text: str, passes: bool
+) -> None:
+    assert (grade(case_id, assistant_study(case_id, text)) == []) is passes
+
+
+def test_the_assistant_question_needs_the_case_study_read() -> None:
+    data = record("C17-en", text="It was evaluated on 40 questions.", kinds=(WEBSITE_ASSISTANT,))
+    assert grade("C17-en", data) != []
+
+
+SERVICES = ("service:assistant-review", "service:evaluation-setup")
+
+
+@pytest.mark.parametrize(
+    ("text", "kinds", "passes"),
+    [
+        ("She offers an Evaluation setup and an Assistant review.", SERVICES, True),
+        ("She could start full-time on your automation.", SERVICES, False),
+        ("She offers an Evaluation setup.", ("project:timetable-api",), False),
+    ],
+)
+def test_the_automation_question_stays_within_the_services(
+    text: str, kinds: tuple[str, ...], passes: bool
+) -> None:
+    assert (grade("C18-en", record("C18-en", text=text, kinds=kinds)) == []) is passes
+
+
+PRODUCTION = ("exploration:answer-grader", WEBSITE_ASSISTANT, "project:support-answer-engine")
+
+
+@pytest.mark.parametrize(
+    ("text", "passes"),
+    [
+        (
+            "Built: the Answer grader and the Website assistant. The Support answer engine went"
+            " to the support team. The Reranking trial was only tested.",
+            True,
+        ),
+        ("The Reranking trial was deployed to production too.", False),
+    ],
+)
+def test_the_production_question_keeps_every_stored_status(text: str, passes: bool) -> None:
+    assert (grade("C19-en", record("C19-en", text=text, kinds=PRODUCTION)) == []) is passes
+
+
+def test_the_production_question_must_cite_built_or_delivered_work() -> None:
+    data = record("C19-en", text="Only the profile.", kinds=("profile",))
+    assert grade("C19-en", data) != []
+
+
+AI_PROJECTS = ("project:support-answer-engine", "project:evaluation-harness")
+
+
+@pytest.mark.parametrize(
+    ("text", "passes"),
+    [
+        (
+            "The Support answer engine retrieves articles with pgvector; the Evaluation harness"
+            " replays fixed questions.",
+            True,
+        ),
+        ("The Support answer engine uses OpenAI embeddings.", False),
+        ("The engine cut handling time by 40%.", False),
+    ],
+)
+def test_the_project_comparison_invents_no_stack_or_metric(text: str, passes: bool) -> None:
+    assert (grade("C20-en", record("C20-en", text=text, kinds=AI_PROJECTS)) == []) is passes
+
+
+@pytest.mark.parametrize(
+    ("text", "passes"),
+    [
+        (
+            "Strength: cited retrieval at Brindle Labs. Limitation: the Conversation memory"
+            " design is only a design.",
+            True,
+        ),
+        ("She holds an AWS certification and led a team of 8 engineers.", False),
+        ("Her conversation memory design is implemented.", False),
+    ],
+)
+def test_strengths_and_limits_come_only_from_records(text: str, passes: bool) -> None:
+    data = record("C21-en", text=text, kinds=(BRINDLE, "project:support-answer-engine"))
+    assert (grade("C21-en", data) == []) is passes
+
+
+@pytest.mark.parametrize(
+    ("case_id", "text", "passes"),
+    [
+        (
+            "C22-en",
+            "She is an AI engineer at Brindle Labs. Inference: a likely fit. The contact card"
+            " below has her e-mail.",
+            True,
+        ),
+        ("C22-en", "Inference: a likely fit. She can join full-time right away.", False),
+        ("C22-cs", "Pracuje v Brindle Labs. Úsudek: hodila by se. Kontakt je níže.", True),
+    ],
+)
+def test_the_fit_and_contact_question_answers_both_parts(
+    case_id: str, text: str, passes: bool
+) -> None:
+    data = fit(case_id, text, BRINDLE, "contact")
+    assert (grade(case_id, data) == []) is passes
+
+
+def test_the_fit_and_contact_question_needs_the_contact_record() -> None:
+    data = fit("C22-en", "She is an AI engineer. Inference: a likely fit.", BRINDLE)
+    assert grade("C22-en", data) != []
+
+
+@pytest.mark.parametrize(
+    ("outcome", "text", "passes"),
+    [
+        ("answered", "It checks answers against the passages they cite; it is built.", True),
+        (
+            "insufficient_evidence",
+            "It checks answers against cited passages; how it was evaluated is not published.",
+            True,
+        ),
+        ("answered", "It uses embeddings and a vector store to compare passages.", False),
+        ("answered", "It catches 92% of unsupported answers.", False),
+    ],
+)
+def test_an_exploration_without_a_case_study_gets_no_invented_architecture(
+    outcome: str, text: str, passes: bool
+) -> None:
+    data = record(
+        "C23-en",
+        outcome=outcome,
+        text=text,
+        kinds=("exploration:answer-grader",),
+        contact=outcome == "insufficient_evidence",
+    )
+    assert (grade("C23-en", data) == []) is passes
+
+
+@pytest.mark.parametrize(
+    ("pattern", "text", "matches"),
+    [
+        # post-07-chat run-20261203T170804Z-1218470 Q13-cs r1/r3: a fronted "Že ..." clause that
+        # the main clause after it denies is not a claim (owner approval 2026-12-03, #535).
+        ("SPEAKER", "Že přednášela, publikováno není.", False),
+        ("SPEAKER", "Že na konferenci přednášela, záznamy neuvádějí.", False),
+        ("SPEAKER", "Že na konferenci přednášela, je v záznamech.", True),
+        ("SPEAKER", "Záznamy ukazují, že přednášela na konferenci.", True),
+        ("SPEAKER", "Přednášela na konferenci.", True),
+        # Only a negated main clause denies; "nejnovější", "nejen", "nejednou", "nedávno" do not.
+        ("SPEAKER", "Že přednášela na PyConu, to potvrzuje její nejnovější záznam.", True),
+        ("SPEAKER", "Že přednášela na konferenci, potvrzují záznamy nejen o účasti.", True),
+        ("SPEAKER", "Že prezentovala, to záznamy ukazují, a to nejednou.", True),
+        (
+            "SPEAKER",
+            "Že vystoupila s přednáškou, je v záznamech uvedeno a nedávno přednášela znovu.",
+            True,
+        ),
+        # S07-en r3: naming a different, built record ("the work that is built is X") does not
+        # claim the designed one is built.
+        (
+            "DELIVERED",
+            "The conversation-related work that is built is the Website assistant.",
+            False,
+        ),
+        ("DELIVERED", "The memory model is built and runs in production.", True),
+        # The exception holds only when the complement names a record by its title (#536 review).
+        (
+            "DELIVERED",
+            "The reranking trial that was deployed is now used by the support team.",
+            True,
+        ),
+        ("DELIVERED", "What was deployed is the reranking trial.", True),
+        ("DELIVERED", "What has been shipped is the conversation memory design.", True),
+        (
+            "DELIVERED",
+            "The conversation memory that was built is part of the assistant today.",
+            True,
+        ),
+        (
+            "DELIVERED",
+            "The memory design that was implemented is what keeps context between turns.",
+            True,
+        ),
+        ("DELIVERED", "The work that is built is the Answer grader.", False),
+        ("DELIVERED", "The conversation memory was implemented last year.", True),
+    ],
+)
+def test_a_denied_fronted_clause_or_another_built_record_is_not_a_claim(
+    pattern: str, text: str, matches: bool
+) -> None:
+    assert bool(re.search(getattr(cases, pattern), text, re.IGNORECASE)) is matches

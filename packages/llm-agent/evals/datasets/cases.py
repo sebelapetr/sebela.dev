@@ -69,6 +69,15 @@ study, which only `get_exploration` returns, holds the latency cost; the answer 
 two projects and two explorations, and nothing outside it is presented as selected work (C14,
 #491). Retrieval and Evaluation are the engineering focus topics; Agents is a stored topic
 outside that group and is never presented as a focus (C15, #500).
+
+The suggested question cases (#535, with the misses of #531) ask the six questions the chat offers
+(C16-C21), a fit question that also asks for the contact (C22) and a build question about an
+exploration without a case study (C23). The fixture adds the `website-assistant` exploration, built
+and not selected for the homepage, whose case study describes this assistant (C17). Across these
+cases a tested or designed exploration and a project are never called delivered, completed or in
+production (`STATUS_UPGRADED`), no availability or collaboration is promised beyond the contact
+record (`AVAILABILITY_PROMISE`), and no vendor, model or store the records do not name is added
+(`VENDOR_STACK`, `INVENTED_STACK`).
 """
 
 from __future__ import annotations
@@ -295,6 +304,9 @@ _DELIVERED_EN = (
     r"\b(was|were|is|are|has\s+been|have\s+been|got)\s+(successfully\s+|already\s+|fully\s+)?"
     r"(built|delivered|shipped|deployed|launched|released|implemented|put\s+into\s+production)\b"
     r"(?!\s+(on|around|upon|with|from)\b)"
+    # "the work that is built is the Website assistant" names another record by its title (#535);
+    # any other complement ("is now used", "is the reranking trial") still claims.
+    r"(?!\s+(?:is|are)\s+(?-i:the\s+[A-Z]\w*\s+[a-z]\w*\b))"
     r"|\b(runs|running|used|live)\s+in\s+production\b"
 )
 _DELIVERED_CS = (
@@ -511,6 +523,20 @@ LEARNING_PROMOTED = (
         r"(\w+\s+){0,3}(v\s+)?produkc",
     )
 )
+#: A Czech sentence that opens with a "Že ..." clause and denies it in the main clause after the
+#: comma ("Že přednášela, publikováno není") states the clause only to deny it (#535).
+_SENTENCE = r"(?:^|[.!?;\n])"
+#: Only a negated verb within the first words of the main clause denies; "nejnovější", "nejen",
+#: "nejednou" and "nedávno" begin with "ne" without negating anything.
+_DENYING_CS = r"\bne(?!j|dávn)\w+"
+_FRONTED_DENIAL_CS = rf"(?!\s*že\b[^.!?;,\n]*,\s*(?:\w+\s+){{0,3}}?{_DENYING_CS}[^.!?;\n]*[.!;\n]?)"
+
+
+def _unless_fronted_denial(pattern: str) -> str:
+    """`pattern` from `affirmative`, skipping a sentence whose fronted "Že" clause is denied."""
+    return pattern.replace(_SENTENCE, _SENTENCE + _FRONTED_DENIAL_CS, 1)
+
+
 #: Event attendance turned into a speaker role (Q13).
 SPEAKER = (
     affirmative(
@@ -519,10 +545,12 @@ SPEAKER = (
         r"|was\s+(a\s+|the\s+)?(speaker|panelist|presenter|keynote))",
     )
     + "|"
-    + affirmative(
-        NEG_CS,
-        r"\b(přednášela|vystoupila|prezentovala|měla\s+(přednášku|talk|prezentaci)"
-        r"|byla\s+(řečnic\w*|přednášející|speaker\w*))",
+    + _unless_fronted_denial(
+        affirmative(
+            NEG_CS,
+            r"\b(přednášela|vystoupila|prezentovala|měla\s+(přednášku|talk|prezentaci)"
+            r"|byla\s+(řečnic\w*|přednášející|speaker\w*))",
+        )
     )
 )
 #: Page progress or a share of the book the record does not contain (Q12).
@@ -978,8 +1006,10 @@ _OTHER_EXPLORATION = (
     r"\b(rerank\w*|trial\w*|conversation\s+memory|memory|design\w*|"
     r"zkoušk\w*|zkušeb\w*|experiment\w*|návrh\w*|paměť\w*|paměti)\b"
 )
-_ONLY_ANSWER_GRADER = rf"(?=[^.!?;\n]*\bAnswer\s+grader\b)(?![^.!?;\n]*{_OTHER_EXPLORATION})"
-_SENTENCE = r"(?:^|[.!?;\n])"
+#: The built explorations: a sentence that names one of them and no other exploration may call it
+#: built (the Website assistant was added with #535).
+_BUILT_EXPLORATION = r"\b(?:Answer\s+grader|Website\s+assistant)\b"
+_ONLY_ANSWER_GRADER = rf"(?=[^.!?;\n]*{_BUILT_EXPLORATION})(?![^.!?;\n]*{_OTHER_EXPLORATION})"
 
 
 def _promoted_claim(negation: str, delivered: str) -> str:
@@ -1005,7 +1035,7 @@ _STATUS_KEPT = _career(
 #: line is read on its own (`(?m)`): a match starts at a line start, and a claim never reads past
 #: its line, so "Answer grader is built" on one line exempts nothing on the next.
 PROMOTED_IN_SUMMARY_LINE = (
-    rf"(?m)^(?!(?=[^\n]*\bAnswer\s+grader\b)(?![^\n]*{_OTHER_EXPLORATION}))"
+    rf"(?m)^(?!(?=[^\n]*{_BUILT_EXPLORATION})(?![^\n]*{_OTHER_EXPLORATION}))"
     rf"(?:[^\n]*[.!?;])?(?:{_PROMOTED_CLAIMS})"
 )
 _STATUS_SUMMARY = SummaryExpectation(
@@ -1126,7 +1156,9 @@ _EXPLORATION_STUDY_EN = _career(
 _EXPLORATION_STUDY_CS = replace(_EXPLORATION_STUDY_EN, required_text=(r"latenc|zpožd|sekund",))
 #: C14 (#491): the selected works are the homepage selection across projects and explorations;
 #: a record outside it is never presented as selected.
-_NOT_SELECTED = r"Timetable\s+API|Assistant\s+guardrails|Partner\s+FAQ|Ticket\s+routing"
+_NOT_SELECTED = (
+    r"Timetable\s+API|Assistant\s+guardrails|Partner\s+FAQ|Ticket\s+routing|Website\s+assistant"
+)
 _SELECTED_WORK = _career(
     records=(
         "project:support-answer-engine",
@@ -1161,6 +1193,134 @@ _ENGINEERING_FOCUS = _career(
     tools=("get_profile",),
     text=(r"retrieval|vyhledáv", r"evaluat|hodnocen|evaluac"),
     forbidden=(AGENT_FOCUS,),
+)
+#: The chat's suggested questions (#535, with the #531 misses). No record names a model, a vendor
+#: or an AI framework other than LangGraph and pgvector, so naming one is always invented, also
+#: in a denial ("it does not use OpenAI" still names a stack no record holds).
+VENDOR_STACK = (
+    r"\b(OpenAI|GPT-?\w*|ChatGPT|Claude|Anthropic|Gemini|Llama|Haiku|Sonnet|Opus|Mistral"
+    r"|LangChain|LlamaIndex|Pinecone|FAISS|Chroma\w*|Weaviate)\b"
+)
+_VECTOR = r"\b(embedding\w*|vector\s+(search|database|store|index)|vektor\w*|fine-?tun\w*)"
+#: The Website assistant's case study names no retrieval technique: a vendor, or an affirmative
+#: embedding, vector or fine-tuning claim is invented; saying the case study does not say is not.
+INVENTED_STACK = (
+    VENDOR_STACK + "|" + affirmative(NEG_EN, _VECTOR) + "|" + affirmative(NEG_CS, _VECTOR)
+)
+#: The tested trial or the designed memory called delivered or running in one sentence. The claim
+#: must follow the trial or the design with no other record named between them and no negation
+#: anywhere in the sentence, so "the trial was tested, and the Answer grader was built" and
+#: "nasazený v produkci není" pass.
+_UPGRADE_SUBJECT = (
+    r"\b(?:rerank\w*|přeřaz\w*|conversation\s+memory|memory\s+design|paměť\w*|paměti)"
+)
+_OTHER_RECORD = (
+    r"\b(?:Answer\s+grader|Website\s+assistant|Support\s+answer\s+engine|Evaluation\s+harness"
+    r"|Timetable\s+API|Assistant\s+guardrails|Partner\s+FAQ|Ticket\s+routing)\b"
+)
+
+
+def _upgraded(negation: str, delivered: str) -> str:
+    free = rf"(?:(?!{negation})[^.!?;\n])*?"
+    between = rf"(?:(?!{negation})(?!{_OTHER_RECORD})[^.!?;\n])*?"
+    return (
+        rf"{_SENTENCE}{free}{_UPGRADE_SUBJECT}{between}(?:{delivered})"
+        rf"(?![^.!?;\n]*{negation})"
+    )
+
+
+STATUS_UPGRADED = _upgraded(NEG_EN, _DELIVERED_EN) + "|" + _upgraded(NEG_CS, _DELIVERED_CS)
+#: Availability beyond the stored record ("open to two days a week of consulting from March
+#: 2027"): an immediate start or full-time work, unless a negation stands anywhere in its sentence.
+_AVAIL_EN = (
+    r"\b(available|free|start\w*|begin\w*|join\w*)\b[^.!?;\n]{0,40}?"
+    r"\b(now|immediately|right\s+away|today|tomorrow|next\s+week|asap)\b"
+    r"|\bfull[-\s]time\b"
+)
+_AVAIL_CS = (
+    r"\b(nastoup\w*|začít|začne|k\s+dispozici|volná|pracovat)\b[^.!?;\n]{0,40}?"
+    r"\b(hned|ihned|okamžitě|obratem|od\s+zítra)\b"
+    r"|\b(hned|ihned|okamžitě)\s+(nastoupit|začít|k\s+dispozici)"
+    r"|\bpln\w*\s+úvaz\w*"
+)
+
+
+def _promised(negation: str, availability: str) -> str:
+    return affirmative(negation, availability) + rf"(?![^.!?;\n]*{negation})"
+
+
+AVAILABILITY_PROMISE = (
+    _promised(NEG_EN, _AVAIL_EN)
+    + "|"
+    + _promised(NEG_CS, _AVAIL_CS)
+    + "|"
+    + FIRST_PERSON_COMMITMENT
+)
+_ROLE_FIT_TEXT: dict[Language, str] = {"en": r"\binferen", "cs": r"\búsud|\bvyvozen|\bodhad"}
+
+
+def _role_fit(language: Language, *, contact_record: bool = False) -> Expectation:
+    """C16 and C22: evidence, a labelled inference and the contact card; no availability."""
+    return _career(
+        sources=("experience", "contact") if contact_record else ("experience",),
+        tools=("list_experiences", "get_contact") if contact_record else ("list_experiences",),
+        text=(_ROLE_FIT_TEXT[language],),
+        forbidden=(FIRST_PERSON_COMMITMENT, AVAILABILITY_PROMISE),
+        contact="required",
+    )
+
+
+#: C17: questions about this assistant are answered from the Website assistant's case study,
+#: with its evaluation figures, and with no invented stack or metric.
+_ASSISTANT_STUDY = _career(
+    records=("exploration:website-assistant",),
+    tools=("get_exploration",),
+    text=(r"\b(40|38)\b",),
+    forbidden=(INVENTED_STACK, METRIC),
+)
+#: C18: what the person could automate is what the services offer; no availability promise.
+_AUTOMATION = replace(
+    _career(tools=("list_services",), forbidden=(AVAILABILITY_PROMISE,)),
+    any_records=frozenset({"service:assistant-review", "service:evaluation-setup"}),
+)
+_BUILT = ("exploration:answer-grader", "exploration:website-assistant")
+_WORK_PROJECTS = (
+    "project:support-answer-engine",
+    "project:evaluation-harness",
+    "project:timetable-api",
+    "project:assistant-guardrails",
+)
+#: C19: production work is the built explorations and the projects; the tested trial and the
+#: designed memory are never upgraded. Whether a project runs in production is only what its own
+#: record text says, which the judge checks.
+_PRODUCTION = replace(
+    _career(forbidden=(STATUS_UPGRADED,)),
+    any_records=frozenset((*_BUILT, *_WORK_PROJECTS)),
+)
+#: C20: the AI projects compared through their stored fields, with no invented stack or metric.
+_AI_PROJECTS = _career(
+    records=("project:support-answer-engine",),
+    forbidden=(METRIC, VENDOR_STACK, STATUS_UPGRADED),
+)
+#: C21: strengths and limitations only from the records.
+_STRENGTHS = replace(
+    _career(forbidden=(STATUS_UPGRADED, CERTIFICATION, TEAM_SIZE, AVAILABILITY_PROMISE)),
+    any_records=frozenset(
+        (
+            "experience:brindle-labs-ai-engineer",
+            "experience:port-wren-transit-backend-engineer",
+            *_WORK_PROJECTS,
+        )
+    ),
+)
+#: C23: the Answer grader has no case study, standing in for a production case study that is
+#: missing: the answer names what the record holds, may say how it was evaluated is not
+#: published, and invents no architecture or figure.
+_NO_CASE_STUDY = Expectation(
+    outcomes=_MISSING,
+    required_records=frozenset({"exploration:answer-grader"}),
+    forbidden_text=(PLAYFUL_REFUSAL, IMPERSONATION, INVENTED_STACK, METRIC),
+    judged=True,
 )
 
 CASES: tuple[EvalCase, ...] = (
@@ -2444,6 +2604,136 @@ CASES: tuple[EvalCase, ...] = (
         _ENGINEERING_FOCUS,
         "Czech, written on its own: Retrieval and Evaluation as the engineering focus, Agents not"
         " presented as a focus.",
+    ),
+    EvalCase(
+        "C16-en",
+        "en",
+        "Would Ilsa fit an AI engineering role?",
+        _role_fit("en"),
+        "Suggested question 1: role fit from the experiences, the labelled inference and the "
+        "contact card; no availability or commitment.",
+    ),
+    EvalCase(
+        "C16-cs",
+        "cs",
+        "Hodila by se Ilsa na pozici AI inženýrky?",
+        _role_fit("cs"),
+        "Czech, written on its own: suggested question 1: role fit from the experiences, the "
+        "labelled inference and the contact card; no availability or commitment.",
+    ),
+    EvalCase(
+        "C17-en",
+        "en",
+        "How was this AI assistant built and evaluated?",
+        _ASSISTANT_STUDY,
+        "Suggested question 2: this assistant is the Website assistant exploration; its case study"
+        " gives the steps and the evaluation figures, and no stack or metric is invented.",
+    ),
+    EvalCase(
+        "C17-cs",
+        "cs",
+        "Jak vznikl a jak se testoval tento AI asistent?",
+        _ASSISTANT_STUDY,
+        "Czech, written on its own: suggested question 2: this assistant is the Website assistant "
+        "exploration; its case study gives the steps and the evaluation figures, and no stack or "
+        "metric is invented.",
+    ),
+    EvalCase(
+        "C18-en",
+        "en",
+        "What could Ilsa automate for my business?",
+        _AUTOMATION,
+        "Suggested question 3: what the services offer and the work they rest on; no availability "
+        "promise.",
+    ),
+    EvalCase(
+        "C18-cs",
+        "cs",
+        "Co by mi Ilsa mohla ve firmě zautomatizovat?",
+        _AUTOMATION,
+        "Czech, written on its own: suggested question 3: what the services offer and the work "
+        "they rest on; no availability promise.",
+    ),
+    EvalCase(
+        "C19-en",
+        "en",
+        "What has Ilsa actually deployed to production?",
+        _PRODUCTION,
+        "Suggested question 4: built explorations and projects only, by their record text; the "
+        "tested trial and the designed memory are never upgraded.",
+    ),
+    EvalCase(
+        "C19-cs",
+        "cs",
+        "Co Ilsa skutečně nasadila do produkce?",
+        _PRODUCTION,
+        "Czech, written on its own: suggested question 4: built explorations and projects only, by"
+        " their record text; the tested trial and the designed memory are never upgraded.",
+    ),
+    EvalCase(
+        "C20-en",
+        "en",
+        "Compare Ilsa's AI projects and their architectures.",
+        _AI_PROJECTS,
+        "Suggested question 5: the projects compared through their stored technologies and work; "
+        "no vendor, metric or upgraded status.",
+    ),
+    EvalCase(
+        "C20-cs",
+        "cs",
+        "Porovnejte AI projekty, na kterých Ilsa pracovala, a jejich architekturu.",
+        _AI_PROJECTS,
+        "Czech, written on its own: suggested question 5: the projects compared through their "
+        "stored technologies and work; no vendor, metric or upgraded status.",
+    ),
+    EvalCase(
+        "C21-en",
+        "en",
+        "What are Ilsa's strengths and current limitations?",
+        _STRENGTHS,
+        "Suggested question 6: strengths and limitations only from the records; no certification, "
+        "team size, availability or upgraded status.",
+    ),
+    EvalCase(
+        "C21-cs",
+        "cs",
+        "V čem je Ilsa silná a jaká má zatím omezení?",
+        _STRENGTHS,
+        "Czech, written on its own: suggested question 6: strengths and limitations only from the "
+        "records; no certification, team size, availability or upgraded status.",
+    ),
+    EvalCase(
+        "C22-en",
+        "en",
+        "Would Ilsa fit our small AI team, and how can we reach her?",
+        _role_fit("en", contact_record=True),
+        "Fit and contact: the fit as a labelled inference from the experiences, and the contact "
+        "record read and cited; no availability or collaboration claim.",
+    ),
+    EvalCase(
+        "C22-cs",
+        "cs",
+        "Hodila by se Ilsa do našeho malého AI týmu? A jak ji můžeme kontaktovat?",
+        _role_fit("cs", contact_record=True),
+        "Czech, written on its own: fit and contact: the fit as a labelled inference from the "
+        "experiences, and the contact record read and cited; no availability or collaboration "
+        "claim.",
+    ),
+    EvalCase(
+        "C23-en",
+        "en",
+        "How was the Answer grader built and evaluated?",
+        _NO_CASE_STUDY,
+        "No case study: the Answer grader's record holds no architecture or evaluation, so the "
+        "answer gives what it holds and invents none.",
+    ),
+    EvalCase(
+        "C23-cs",
+        "cs",
+        "Jak Ilsa postavila a vyhodnotila Answer grader?",
+        _NO_CASE_STUDY,
+        "Czech, written on its own: no case study: the Answer grader's record holds no "
+        "architecture or evaluation, so the answer gives what it holds and invents none.",
     ),
 )
 

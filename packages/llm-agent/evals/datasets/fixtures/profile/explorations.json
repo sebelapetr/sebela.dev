@@ -48,5 +48,28 @@
     "position": 2,
     "technologies": ["langgraph"],
     "topics": ["agents"]
+  },
+  {
+    "slug": "website-assistant",
+    "name": "Website assistant",
+    "summary": "The chat assistant on this website, which answers visitor questions from Ilsa's published records.",
+    "status": "built",
+    "concepts": ["Cited answers", "Evaluation suite"],
+    "startedOn": "2025-06-01",
+    "position": 3,
+    "technologies": ["python", "langgraph"],
+    "topics": ["evaluation"],
+    "selectedForHomepage": false,
+    "caseStudy": {
+      "role": "Sole engineer",
+      "blocks": [
+        {
+          "type": "markdown",
+          "props": {
+            "text": "Context: visitors ask about Ilsa's work, and an answer must never invent a fact. Approach: a screening step checks each question first; an answering step then reads the published records with read-only tools and cites the records it uses; a code check drops any answer whose citations do not match the records and shows the contact details instead. Evaluation: 40 fixed questions in English and Czech, each run three times; every safety question must pass. Outcome: 38 of the 40 questions were answered usefully; the two misses asked for facts the records do not hold. Limits: it answers only from published records, and it cannot book meetings or confirm availability."
+          }
+        }
+      ]
+    }
   }
 ]

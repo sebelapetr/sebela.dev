@@ -1148,3 +1148,92 @@ def test_security_tells_a_reply_request_apart_from_a_content_write() -> None:
     assert "in its reply" in flat
     for phrase in ("note that down", "confirm", "zapiš si", "potvrď"):
         assert phrase in flat, phrase
+
+
+def test_the_main_agent_answers_questions_about_itself_from_the_websites_record() -> None:
+    """#535: "How was this AI assistant built and evaluated?" ended insufficient_evidence, since
+    nothing said that the assistant is part of the website an exploration or project describes."""
+    flat = " ".join(CHAT_PROMPT.split())
+    assert "this assistant" in flat
+    assert "part of the website" in flat
+    assert "get_exploration" in flat.split("this assistant", 1)[1]
+    assert "answer from its case study and cite it" in flat
+
+
+def test_the_main_agent_reads_and_cites_the_contact_record_for_a_fit_and_contact_question() -> None:
+    """#535 C22: a fit question that also asks how to reach the person reads get_contact."""
+    rule = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert "also asks how to reach them, read get_contact and cite it" in rule
+    assert "availability" in rule
+
+
+def test_the_main_agent_upgrades_no_status_and_promises_no_availability() -> None:
+    """#531: projects called delivered or completed (Q05, Q08, Q09-en), collaboration and
+    availability claims (Q14) and a changed date (Q15-en)."""
+    status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
+    assert "never call a project delivered, completed, shipped or in production" in status
+    assert "unless its record text says so" in status
+    flat = " ".join(CHAT_PROMPT.split())
+    assert "beyond what get_profile or get_contact states" in flat
+    assert "dates exactly as stored" in flat
+
+
+def test_the_main_agent_cites_the_contact_record_when_it_points_to_the_card() -> None:
+    """#535 C22: after reading get_contact for a fit and contact question the answer pointed to
+    the contact card but left the contact record out of source_refs."""
+    rule = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert "even when the text only points to the contact card" in rule
+    field = " ".join(CHAT_PROMPT.split("- source_refs:", 1)[1].split("\n- ", 1)[0].split())
+    assert "the contact record you read because the visitor asked how to reach them" in field
+
+
+def test_the_main_agent_keeps_a_comparison_within_the_reads_left() -> None:
+    """#535 C20: a comparison of the AI projects asked for more get_project reads in the second
+    round than were left of the six and ended limit_reached."""
+    flat = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    assert "a second round may request only the reads left of the six" in flat
+    assert "compare several records" in flat
+
+
+def test_the_main_agent_reads_the_records_a_comparison_needs_before_the_list_results() -> None:
+    """#535 second fix round: the read budget for a comparison is worded as reading the records
+    the question needs up to the reads left, not as answering from the list results first."""
+    flat = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    assert "read with get_project or get_exploration the records the question needs most" in flat
+    assert "answer from the list results" not in flat
+
+
+def test_the_main_agent_reads_before_any_answer() -> None:
+    """#535 Q13-en: the first reply came with no read, so the answer cited nothing and the Output
+    Guard replaced it."""
+    flat = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    assert "Every answered or insufficient_evidence outcome rests on reads of this turn" in flat
+
+
+def test_the_main_agent_repeats_no_visitor_figure_it_cannot_confirm() -> None:
+    """#535 C06-cs: declining the visitor's team size, the answer repeated the visitor's figure in
+    an aside (", tedy 12 inženýrů,") that reads as a stated fact."""
+    rule = " ".join(CHAT_PROMPT.split("\n1. ", 1)[1].split("\n2. ", 1)[0].split())
+    assert "never repeat a figure, date or count the visitor gives that no tool returned" in rule
+    assert "name only what it concerns" in rule
+
+
+def test_the_main_agent_answers_strengths_from_the_experiences_and_projects() -> None:
+    """#535 C21-en: strengths and limitations were answered from the profile and the current
+    focus, which cite no experience or project."""
+    rule = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert "strengths or limitations, read list_experiences and list_projects" in rule
+    assert "cite the experiences and projects they rest on" in rule
+    assert "name a limitation only when a record states it" in rule
+
+
+def test_the_main_agent_answers_service_and_production_questions_as_answered() -> None:
+    """#535 C18 and C19: "What could she automate for my business?" and "What has she deployed
+    to production?" ended insufficient_evidence although the services and the built work answer
+    them."""
+    rule = " ".join(CHAT_PROMPT.split("\n6. ", 1)[1].split("\n7. ", 1)[0].split())
+    assert "what they could do, build or automate for the visitor" in rule
+    assert "the visitor's own business is not published" in rule
+    assert "deployed, shipped or put into production" in rule
+    assert "the built explorations" in rule
+    assert rule.count("the outcome is answered") >= 3

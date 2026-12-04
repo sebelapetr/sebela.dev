@@ -594,6 +594,27 @@ def test_a_czech_name_does_not_make_an_english_question_czech(
     assert select_language(question, (exchange(language="en"),)) == expected
 
 
+@pytest.mark.parametrize(
+    ("question", "previous", "expected"),
+    [
+        # A Czech question without diacritics that names an English record keeps its language.
+        ("Jak Ilsa postavila a vyhodnotila Answer grader?", None, "cs"),
+        ("Jak Ilsa postavila a vyhodnotila Answer grader?", "en", "cs"),
+        ("Co Ilsa navrhovala pro Website assistant?", "en", "cs"),
+        # An English question naming people whose names end like a Czech verb stays English.
+        ("Which tools did Daniela and Gabriela use with her?", "cs", "en"),
+        # One such word alone does not decide; the conversation does.
+        ("Gabriela?", "cs", "cs"),
+        ("Gabriela?", "en", "en"),
+    ],
+)
+def test_a_czech_question_naming_an_english_record_stays_czech(
+    question: str, previous: Language | None, expected: Language
+) -> None:
+    history = () if previous is None else (exchange(language=previous),)
+    assert select_language(question, history) == expected
+
+
 def test_an_ambiguous_follow_up_inherits_the_newest_exchange_language() -> None:
     history = (exchange(language="en"), exchange(language="cs"))
     assert select_language(FOLLOW_UP, history) == "cs"
