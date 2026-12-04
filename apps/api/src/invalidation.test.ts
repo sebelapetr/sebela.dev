@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { setTimeout as realDelay } from "node:timers/promises";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -264,6 +265,15 @@ describe("the website invalidation sender", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     // Each attempt's own timeout is an `AbortSignal.timeout`, which fake timers do not reach.
     const timeouts = vi.spyOn(AbortSignal, "timeout");
+    // Signing runs off the main thread and can finish late on a busy runner; a real pause before
+    // each signature stands for that, so the test cannot depend on how fast signing is.
+    const sign = crypto.subtle.sign.bind(crypto.subtle);
+    const signing = vi
+      .spyOn(crypto.subtle, "sign")
+      .mockImplementation(async (...args: Parameters<SubtleCrypto["sign"]>) => {
+        await realDelay(50);
+        return sign(...args);
+      });
     // \`vi.waitFor\` advances fake time while it polls, which would move past the retry delays;
     // this waits on \`setImmediate\`, which is not faked, so the clock moves only when told to.
     const deliveredWithoutTime = async (deliveries: unknown[], count: number) => {
@@ -307,6 +317,7 @@ describe("the website invalidation sender", () => {
       ]);
       expect(timeouts.mock.calls).toEqual([[2000], [2000], [2000]]);
     } finally {
+      signing.mockRestore();
       timeouts.mockRestore();
       vi.useRealTimers();
     }
