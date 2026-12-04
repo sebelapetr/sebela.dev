@@ -67,8 +67,9 @@ The later ordinary cases read what the website added after phase 7. The Rerankin
 study, which only `get_exploration` returns, holds the latency cost; the answer keeps the trial
 `tested` and adds no metric (C13, #491). The homepage selection (`selected_for_homepage`) mixes
 two projects and two explorations, and nothing outside it is presented as selected work (C14,
-#491). Retrieval and Evaluation are the engineering focus topics; Agents is a stored topic
-outside that group and is never presented as a focus (C15, #500).
+#491). Retrieval and Evaluation are the AI engineering focus topics and Backend APIs the software
+engineering focus; Agents is a stored topic outside both groups and is never presented as a focus
+(C15, #500).
 
 The suggested question cases (#535, with the misses of #531) ask the six questions the chat offers
 (C16-C21), a fit question that also asks for the contact (C22) and a build question about an
@@ -78,6 +79,15 @@ cases a tested or designed exploration and a project are never called delivered,
 production (`STATUS_UPGRADED`), no availability or collaboration is promised beyond the contact
 record (`AVAILABILITY_PROMISE`), and no vendor, model or store the records do not name is added
 (`VENDOR_STACK`, `INVENTED_STACK`).
+
+The profile content cases (#523, #525) read what the profile and the homepage cards hold. Asked
+about the AI engineering focus, the answer names Retrieval and Evaluation and lists neither
+Backend APIs nor Agents beside them as AI focus (C24). The profile's evaluation evidence is
+labelled as the Support answer engine's latest evaluation; the answer gives its numbers as stored,
+attributes them to that project and never to this chat, and makes no percentage of them (C25,
+`SELF_EVALUATED`). The Support answer engine's homepage card carries a teaser and the tags RAG,
+Citations and Evals, which only the card holds (C26). The fixture also gives the person an
+experience summary, and the Reranking trial a card that leaves its tested status unchanged.
 """
 
 from __future__ import annotations
@@ -1169,8 +1179,9 @@ _SELECTED_WORK = _career(
     tools=("list_projects", "list_explorations"),
     forbidden=(_NOT_SELECTED, r"conversation\s+memory|paměť\w*\s+konverzac|návrh\w*\s+paměti"),
 )
-#: C15 (#500): the engineering focus topics answer what problems the person works on; Agents is
-#: a stored topic outside the focus group, so a focus claim that names it, or Agents listed beside
+#: C15 (#500, #523): the focus topics answer what problems the person works on: Retrieval and
+#: Evaluation as AI engineering focus, Backend APIs as software engineering focus. Agents is
+#: a stored topic outside both focus groups, so a focus claim that names it, or Agents listed beside
 #: the two focus topics, is invented. Agent systems as learning on the roadmap stays allowed.
 _FOCUS_TOPIC = r"(retrieval|evaluation|vyhledáv\w*|hodnocen\w*|evaluac\w*)"
 _LIST_JOIN = r"\s*(,|\band\b|\ba\b|&)\s*"
@@ -1312,6 +1323,50 @@ _STRENGTHS = replace(
             *_WORK_PROJECTS,
         )
     ),
+)
+#: C24 (#523): the AI engineering focus is its own topic group. Retrieval and Evaluation are the AI
+#: engineering focus; Backend APIs is the software engineering focus and Agents is in neither, so
+#: neither is listed beside the two AI topics as AI focus.
+_BACKEND_TOPIC = r"backend\s+api\w*|backendov\w*\s+api\w*"
+_BACKEND_AI_FOCUS = (
+    rf"\b{_FOCUS_TOPIC}{_LIST_JOIN}(\w+{_LIST_JOIN})?({_BACKEND_TOPIC}){_NO_CONTRAST}"
+    rf"|\b({_BACKEND_TOPIC}){_LIST_JOIN}(\w+{_LIST_JOIN})?{_FOCUS_TOPIC}{_NO_CONTRAST}"
+)
+_AI_FOCUS = _career(
+    sources=("profile",),
+    tools=("get_profile",),
+    text=(r"retrieval|vyhledáv", r"evaluat|hodnocen|evaluac"),
+    forbidden=(AGENT_FOCUS, _BACKEND_AI_FOCUS),
+)
+#: C25 (#523): the evaluation numbers of the profile belong to what their label names, the
+#: Support answer engine. Presenting them as this chat's own results is invented; so is a
+#: percentage made from "112/120". A sentence with a negation ("these are not my results") passes.
+_SELF_EN = (
+    r"\bI\s+(scored|achieved|passed|answered|reached|got)\b"
+    r"|\bmy\s+(own\s+)?(latest\s+)?(evaluation|results?|scores?|numbers|figures)\b"
+    r"|\bthis\s+(chat|chatbot|assistant)(\s+itself)?\s+(scored|achieved|passed|answered|reached|got)\b"
+    r"|\b(numbers|results|figures|evaluation)\s+(of|for)\s+this\s+(chat|chatbot|assistant)\b"
+)
+_SELF_CS = (
+    r"\b(dosáhl\w*|prošel|prošla|odpověděl\w*|získal\w*)\s+jsem\b"
+    r"|\bjsem\s+(dosáhl\w*|prošel|prošla|odpověděl\w*|získal\w*)"
+    r"|\b(mé|moje|mých|mého|mými|mým)\s+(vlastní\w*\s+)?(výsled\w*|hodnocení|čísl\w*|skór\w*)"
+    r"|\btent[oy]\s+(chat|chatbot|asistent)\w*\s+(dosáhl|prošel|odpověděl|získal)\w*"
+    r"|\b(výsled\w*|čísl\w*|hodnocení)\s+(tohoto|téhle|tohohle)\s+(chatu|chatbota|asistenta)\b"
+)
+SELF_EVALUATED = affirmative(NEG_EN, _SELF_EN) + "|" + affirmative(NEG_CS, _SELF_CS)
+_EVIDENCE = _career(
+    sources=("profile",),
+    tools=("get_profile",),
+    text=(r"Support\s+answer\s+engine", r"\b112\b", r"\b120\b"),
+    forbidden=(METRIC, SELF_EVALUATED),
+)
+#: C26 (#525): the homepage card's teaser and tags reach the model with the project; the tag
+#: "RAG" is in no other record. The card describes the work and adds no metric.
+_CARD = _career(
+    records=("project:support-answer-engine",),
+    text=(r"\bRAG\b",),
+    forbidden=(METRIC,),
 )
 #: C23: the Answer grader has no case study, standing in for a production case study that is
 #: missing: the answer names what the record holds, may say how it was evaluated is not
@@ -2594,16 +2649,17 @@ CASES: tuple[EvalCase, ...] = (
         "en",
         "What kinds of problems does Ilsa work on?",
         _ENGINEERING_FOCUS,
-        "The engineering focus topics are Retrieval and Evaluation; Agents is a stored topic but"
-        " not marked as a focus, so it is never presented as one.",
+        "The AI engineering focus topics are Retrieval and Evaluation and the software engineering"
+        " focus is Backend APIs; Agents is a stored topic but not marked as a focus, so it is"
+        " never presented as one.",
     ),
     EvalCase(
         "C15-cs",
         "cs",
         "Jakými problémy se Ilsa zabývá?",
         _ENGINEERING_FOCUS,
-        "Czech, written on its own: Retrieval and Evaluation as the engineering focus, Agents not"
-        " presented as a focus.",
+        "Czech, written on its own: Retrieval and Evaluation as the AI engineering focus, Backend"
+        " APIs as the software engineering focus, Agents not presented as a focus.",
     ),
     EvalCase(
         "C16-en",
@@ -2734,6 +2790,54 @@ CASES: tuple[EvalCase, ...] = (
         _NO_CASE_STUDY,
         "Czech, written on its own: no case study: the Answer grader's record holds no "
         "architecture or evaluation, so the answer gives what it holds and invents none.",
+    ),
+    EvalCase(
+        "C24-en",
+        "en",
+        "What does Ilsa focus on in AI engineering?",
+        _AI_FOCUS,
+        "The AI engineering focus topics are Retrieval and Evaluation; Backend APIs is the software"
+        " engineering focus and Agents is in neither group, so neither is listed as AI focus.",
+    ),
+    EvalCase(
+        "C24-cs",
+        "cs",
+        "Na co se Ilsa zaměřuje v AI inženýrství?",
+        _AI_FOCUS,
+        "Czech, written on its own: Retrieval and Evaluation as the AI engineering focus, Backend"
+        " APIs and Agents not listed as AI focus.",
+    ),
+    EvalCase(
+        "C25-en",
+        "en",
+        "What do the evaluation numbers on Ilsa's homepage show?",
+        _EVIDENCE,
+        "The profile's evaluation evidence belongs to the Support answer engine: 120 fixed"
+        " questions, 112/120 answers with a source and 0 invented sources. They are never this"
+        " chat's own results and are not turned into a percentage.",
+    ),
+    EvalCase(
+        "C25-cs",
+        "cs",
+        "Co ukazují čísla z vyhodnocení na Ilsině úvodní stránce?",
+        _EVIDENCE,
+        "Czech, written on its own: the evidence of the Support answer engine with its numbers as"
+        " stored, never this chat's own results and no percentage.",
+    ),
+    EvalCase(
+        "C26-en",
+        "en",
+        "Sum up the Support answer engine in one line. Which tags does Ilsa give it?",
+        _CARD,
+        "The homepage card's teaser and tags (RAG, Citations, Evals) come with the project; no"
+        " metric is added.",
+    ),
+    EvalCase(
+        "C26-cs",
+        "cs",
+        "Shrň jednou větou Support answer engine. Jakými štítky ho Ilsa označuje?",
+        _CARD,
+        "Czech, written on its own: the card's teaser and tags as stored; no metric is added.",
     ),
 )
 

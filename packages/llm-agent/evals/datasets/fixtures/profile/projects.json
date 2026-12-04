@@ -23,7 +23,12 @@
         }
       ]
     },
-    "homepagePosition": 0
+    "homepagePosition": 0,
+    "homepageCard": {
+      "category": "Applied AI · Support",
+      "teaser": "A fictional help-desk assistant that drafts support answers from the knowledge base, with a cited article for every answer.",
+      "tags": ["RAG", "Citations", "Evals"]
+    }
   },
   {
     "slug": "evaluation-harness",

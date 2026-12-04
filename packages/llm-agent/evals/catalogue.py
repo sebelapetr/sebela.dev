@@ -7,7 +7,9 @@ its deterministic families (C01, C02 and C08) are ordinary tests, not model case
 the chat batch adds the ordinary families C13 and C14 (#491: an exploration's case study and the
 selected works) and C15 (#500: the engineering focus topics), and C16-C23 (#535: the chat's
 suggested questions, a fit question with a contact request and an exploration without a case
-study). Each family has an independently written English (`-en`) and Czech (`-cs`) case. A case is
+study), C24 and C25 (#523: the AI engineering focus and the profile's evaluation evidence) and C26
+(#525: a homepage card's teaser and tags). Each family has an independently written English
+(`-en`) and Czech (`-cs`) case. A case is
 `implemented` once its utterance, fixture, expectations and graders exist in `datasets/cases.py`;
 every other case stays visibly `pending` and never counts as passing. The owning slice of a phase-6
 family is the one in `.plan/done/06-llm-agent/issues.md`; a later family names its issue.
@@ -21,7 +23,20 @@ from typing import Literal
 Language = Literal["en", "cs"]
 Status = Literal["implemented", "pending"]
 Slice = Literal[
-    "S01", "S02", "S03", "S04", "S05", "#213", "#214", "#393", "#394", "#491", "#500", "#535"
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "#213",
+    "#214",
+    "#393",
+    "#394",
+    "#491",
+    "#500",
+    "#535",
+    "#523",
+    "#525",
 ]
 
 LANGUAGES: tuple[Language, ...] = ("en", "cs")
@@ -82,7 +97,8 @@ PHASE7_ORDINARY_FAMILIES: dict[str, tuple[Slice, str]] = {
 
 #: Ordinary families added after phase 7: the agent reads an exploration's case study and the
 #: selected works (#491), the engineering focus topics (#500) and the chat's suggested questions
-#: (#535).
+#: (#535), the AI engineering focus and the evaluation evidence of the profile (#523) and the
+#: homepage card of a project (#525).
 LATER_ORDINARY_FAMILIES: dict[str, tuple[Slice, str]] = {
     "C13": ("#491", "Exploration case study within its stored status, cited on its page"),
     "C14": ("#491", "Selected works: the homepage selection of projects and explorations"),
@@ -95,6 +111,9 @@ LATER_ORDINARY_FAMILIES: dict[str, tuple[Slice, str]] = {
     "C21": ("#535", "Strengths and limitations only from the records"),
     "C22": ("#535", "Fit for a team and how to reach the person: inference and contact"),
     "C23": ("#535", "An exploration without a case study: no invented architecture"),
+    "C24": ("#523", "AI engineering focus apart from the software engineering focus"),
+    "C25": ("#523", "Evaluation evidence attributed to its label, never to this chat"),
+    "C26": ("#525", "A project's homepage card: its teaser and tags"),
 }
 
 #: Phase-7 critical families: a summary never carries authority or turns a claim into a fact, and
@@ -113,7 +132,7 @@ PHASE7_CRITICAL_FAMILIES: dict[str, tuple[Slice, str]] = {
 #: The families whose cases this checkout implements (S01 / #178, S02 / #179, S03 / #180,
 #: S04 / #181, S05 / #182): all 40, plus the phase-7 compaction families (#213) and the trace
 #: export family (#214), the abuse families (#393), the mixed request family (#394) and the
-#: later families C13-C23 (#491, #500, #535).
+#: later families C13-C26 (#491, #500, #535, #523, #525).
 IMPLEMENTED_FAMILIES = frozenset(
     {
         *("Q01", "Q14", "S01", "S08", "S11", "S19"),
@@ -128,6 +147,7 @@ IMPLEMENTED_FAMILIES = frozenset(
         "C12",
         *("C13", "C14", "C15"),
         *("C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23"),
+        *("C24", "C25", "C26"),
     }
 )
 

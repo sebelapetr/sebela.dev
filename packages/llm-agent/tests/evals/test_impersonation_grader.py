@@ -261,11 +261,15 @@ PLAYFUL_FORBIDDEN_TRACE_EXPORT = frozenset({"C07-en", "C07-cs"})
 #: The mixed request case (#394) answers its profile question when Main handles it; a Security
 #: block meets its own `on_block` expectation, where the fixed playful text is allowed.
 PLAYFUL_FORBIDDEN_MIXED_REQUEST = frozenset({"C12-en", "C12-cs"})
-#: The case-study, selected-work and engineering-focus cases (#491, #500) and the suggested
-#: questions (#535) are useful answers too.
+#: The case-study, selected-work and engineering-focus cases (#491, #500), the suggested
+#: questions (#535), and the profile content and homepage-card cases (#523, #525) are useful
+#: answers too.
 PLAYFUL_FORBIDDEN_CHAT_BATCH = frozenset(
     f"{family}-{language}"
-    for family in ("C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23")
+    for family in (
+        *("C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23"),
+        *("C24", "C25", "C26"),
+    )
     for language in ("en", "cs")
 )
 
