@@ -114,6 +114,31 @@ describe("portfolioSources", () => {
     }
   });
 
+  it("indexes the experience summary with the person", () => {
+    const summary = "Eight years of backend APIs, two years of evaluated retrieval.";
+    const person = {
+      name: "Alex Example",
+      headline: "Engineer building evaluated retrieval systems",
+      shortBio: "Builds editorial tools and search for small publishers.",
+      experienceSummary: summary,
+      longBio: null,
+      location: null,
+      availability: null,
+      servicesIntro: null,
+      collaborationSteps: [],
+      servicesNote: null,
+    };
+    const text = (snapshot: PortfolioSnapshot) =>
+      portfolioSources(snapshot)
+        .find((source) => source.sourceId === "portfolio:profile:person")
+        ?.chunks.map((chunk) => chunk.text)
+        .join("\n");
+    expect(text({ ...empty, person })).toContain(summary);
+    expect(text({ ...empty, person: { ...person, experienceSummary: null } })).not.toContain(
+      "null",
+    );
+  });
+
   it("skips a diary day without notes and keeps a testimonial with its experience", () => {
     const sources = portfolioSources(portfolio);
     expect(sources.map((source) => source.sourceId)).not.toContain(

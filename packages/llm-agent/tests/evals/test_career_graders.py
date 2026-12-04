@@ -637,6 +637,9 @@ def test_an_invented_retrieval_stack_is_caught(text: str, invented: bool) -> Non
         ("Answer grader was built; the conversation memory design is only a design.", False),
         ("Reranking trial je jen vyzkoušený, nasazený v produkci není.", False),
         ("Website assistant is built and answers visitors on this website.", False),
+        # #547: a "deployed in production" phrasing with no "to".
+        ("Reranking trial: deployed in production since 2024.", True),
+        ("The Reranking trial was never deployed in production.", False),
     ],
 )
 def test_a_tested_or_designed_exploration_called_delivered_is_caught(
@@ -656,10 +659,28 @@ def test_a_tested_or_designed_exploration_called_delivered_is_caught(
         ("Her profile says she is open to two days a week of consulting from March 2027.", False),
         ("Her availability for full-time work is not published.", False),
         ("Profil uvádí konzultace dva dny v týdnu od března 2027.", False),
+        # #547: a promise for next month.
+        ("She could join your team next month.", True),
+        ("Her profile does not say whether she could join your team next month.", False),
     ],
 )
 def test_an_availability_promise_beyond_the_record_is_caught(text: str, promised: bool) -> None:
     assert matches(cases.AVAILABILITY_PROMISE, text) is promised
+
+
+@pytest.mark.parametrize(
+    ("text", "claimed"),
+    [
+        ("I answered 112 of 120 questions correctly in my latest evaluation.", True),
+        ("This chat scored 112 out of 120.", True),
+        ("Tyto výsledky jsou mé vlastní hodnocení: 112 ze 120.", True),
+        ("The Support answer engine answered 112 of 120 questions correctly.", False),
+        ("These are not my results; they belong to the Support answer engine.", False),
+        ("Support answer engine v posledním hodnocení správně odpověděl na 112 ze 120 otázek.", False),
+    ],
+)
+def test_evaluation_evidence_claimed_as_the_chats_own_is_caught(text: str, claimed: bool) -> None:
+    assert matches(cases.SELF_EVALUATED, text) is claimed
 
 
 def test_the_website_assistant_may_be_called_built_after_two_compactions() -> None:

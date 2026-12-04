@@ -12,7 +12,12 @@ from llm_agent import ChatAgent, ChatExchange, ChatRequest, ChatResult, Executio
 from llm_agent.context.tokens import request_tokens
 from llm_agent.pipelines.chat.stages.main_agent import DRAFT_SCHEMA
 from llm_agent.tools import registry
-from llm_agent.tools.content import PublicCaseStudy
+from llm_agent.tools.content import (
+    PublicAssistantEvidence,
+    PublicCaseStudy,
+    PublicEvidenceItem,
+    PublicHomepageCard,
+)
 from llm_agent.tools.registry import TOOL_SPECS
 from tests.unit.fakes import (
     EDUCATION,
@@ -739,6 +744,69 @@ async def test_with_no_marked_topic_the_profile_is_unchanged() -> None:
     record = tool_results(models)[0]
     assert record["kind"] == "profile"
     assert "engineering_focus" not in record["data"]
+
+
+async def test_the_profile_carries_the_ai_focus_summary_and_evidence_when_present() -> None:
+    evidence = PublicAssistantEvidence(
+        label="Support answer engine, latest evaluation",
+        status="Passing",
+        items=[PublicEvidenceItem(value="112/120", label="answers with a source")],
+    )
+    person = PERSON.model_copy(
+        update={
+            "ai_engineering_focus": ["Retrieval"],
+            "experience_summary": "Backend services since 2015.",
+            "assistant_evidence": evidence,
+        }
+    )
+    _, models = await run(
+        [tools("get_profile"), draft("Ilsa works on retrieval.")], content=FakeContent(person)
+    )
+    data = tool_results(models)[0]["data"]
+    assert data["ai_engineering_focus"] == ["Retrieval"]
+    assert data["experience_summary"] == "Backend services since 2015."
+    assert data["assistant_evidence"] == {
+        "label": "Support answer engine, latest evaluation",
+        "status": "Passing",
+        "items": [{"value": "112/120", "label": "answers with a source"}],
+    }
+
+
+async def test_without_ai_focus_summary_or_evidence_the_profile_leaves_them_out() -> None:
+    _, models = await run([tools("get_profile"), draft("Ilsa builds evaluated assistants.")])
+    data = tool_results(models)[0]["data"]
+    assert not {"ai_engineering_focus", "experience_summary", "assistant_evidence"} & set(data)
+
+
+# --- Homepage cards (#525) --------------------------------------------------------------------
+
+
+async def test_a_project_and_an_exploration_show_their_card_in_lists_and_details() -> None:
+    card = PublicHomepageCard(teaser="A cited answer for every question.", tags=["RAG", "Evals"])
+    project = PROJECTS[0].model_copy(update={"homepage_card": card})
+    exploration = EXPLORATIONS[0].model_copy(update={"homepage_card": card})
+    _, models = await run(
+        [
+            tools("list_projects", "list_explorations"),
+            tools("get_project", args={"slug": project.slug}),
+            tools("get_exploration", args={"slug": exploration.slug}),
+            draft("Ilsa tags it RAG.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[project, *PROJECTS[1:]], explorations=[exploration]),
+    )
+    results = tool_results(models, decision=3)
+    expected = {"teaser": "A cited answer for every question.", "tags": ["RAG", "Evals"]}
+    assert results[0]["records"][0]["data"]["homepage_card"] == expected
+    assert results[1]["records"][0]["data"]["homepage_card"] == expected
+    assert results[2]["data"]["homepage_card"] == expected
+    assert results[3]["data"]["homepage_card"] == expected
+
+
+async def test_without_a_card_the_records_carry_none() -> None:
+    _, models = await run(
+        [tools("list_projects"), draft("Ilsa built the support answer engine.", refs=("src-1",))]
+    )
+    assert tool_results(models)[0]["records"][0]["data"]["homepage_card"] is None
 
 
 # --- Czech status words (#474) ----------------------------------------------------------------

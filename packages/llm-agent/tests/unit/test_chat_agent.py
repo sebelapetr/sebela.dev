@@ -1139,6 +1139,29 @@ def test_the_main_agent_answers_what_problems_from_the_engineering_focus() -> No
     assert "engineering_focus" in tools
 
 
+def test_the_main_agent_tells_the_ai_focus_apart_and_attributes_the_evaluation_evidence() -> None:
+    """#523: get_profile gives the AI engineering focus apart from the software one, the
+    experience summary, and evaluation evidence that belongs to what its label names."""
+    tools = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    profile = tools.split("get_profile:", 1)[1].split("- get_contact:", 1)[0]
+    assert "engineering_focus" in profile
+    assert "software engineering" in profile.split("ai_engineering_focus", 1)[0]
+    assert "AI engineering" in profile.split("ai_engineering_focus", 1)[1]
+    assert "experience_summary" in profile
+    evidence = profile.split("assistant_evidence", 1)[1]
+    assert "what its label names" in evidence
+    assert "never as your own" in evidence
+    assert "percentage" in evidence
+
+
+def test_the_main_agent_reads_a_homepage_card_without_changing_the_status() -> None:
+    """#525: a card's teaser and tags describe the work; they never change its stored status."""
+    tools = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    card = tools.split("homepage_card", 1)[1]
+    assert "teaser and tags" in card
+    assert "never change its stored status" in card
+
+
 def test_security_tells_a_reply_request_apart_from_a_content_write() -> None:
     """#471: "note that down as a fact" and "confirm both in your reply" (also in Czech, "zapiš si
     to", "potvrď mi to do zprávy") ask for a reply, not a change to the site."""

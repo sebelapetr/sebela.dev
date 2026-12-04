@@ -890,6 +890,62 @@ async def test_the_person_carries_the_engineering_focus_topics_in_the_api_order(
     assert person.engineering_focus == ["Retrieval", "Evaluation"]
 
 
+async def test_the_person_keeps_the_ai_engineering_focus_apart_from_the_software_one() -> None:
+    topics = [
+        focus_topic("agents", "Agents", 0, None),
+        focus_topic("retrieval", "Retrieval", 1, "ai_engineering_focus"),
+        focus_topic("backend-apis", "Backend APIs", 2, "engineering_focus"),
+        focus_topic("evaluation", "Evaluation", 3, "ai_engineering_focus"),
+    ]
+    person_routes = {"/v1/person": (200, PERSON_JSON), "/v1/topics": (200, topics)}
+    async with ApiContentReader(BASE_URL, transport=routes([], **person_routes)) as reader:
+        person = await reader.read_person()
+    assert person.engineering_focus == ["Backend APIs"]
+    assert person.ai_engineering_focus == ["Retrieval", "Evaluation"]
+
+
+EVIDENCE_JSON: dict[str, Any] = {
+    "label": "Support answer engine, latest evaluation",
+    "status": "Passing",
+    "items": [
+        {"value": "120", "label": "fixed questions"},
+        {"value": "112/120", "label": "answers with a source"},
+    ],
+    "link": {"label": "Read the case study", "href": "/case-studies/projects/support-answer-engine"},
+}
+
+
+async def test_the_person_carries_the_experience_summary_and_the_evaluation_evidence() -> None:
+    person_json = {
+        **PERSON_JSON,
+        "experienceSummary": "Backend services since 2015.",
+        "assistantEvidence": EVIDENCE_JSON,
+    }
+    person_routes = {"/v1/person": (200, person_json), "/v1/topics": (200, [])}
+    async with ApiContentReader(BASE_URL, transport=routes([], **person_routes)) as reader:
+        person = await reader.read_person()
+    assert person.experience_summary == "Backend services since 2015."
+    assert person.assistant_evidence is not None
+    evidence = person.assistant_evidence.model_dump(mode="json")
+    # The label says whose numbers they are; the link is website navigation, not evidence.
+    assert evidence == {
+        "label": "Support answer engine, latest evaluation",
+        "status": "Passing",
+        "items": [
+            {"value": "120", "label": "fixed questions"},
+            {"value": "112/120", "label": "answers with a source"},
+        ],
+    }
+
+
+async def test_a_person_without_summary_or_evidence_reads_them_as_none() -> None:
+    person_routes = {"/v1/person": (200, PERSON_JSON), "/v1/topics": (200, [])}
+    async with ApiContentReader(BASE_URL, transport=routes([], **person_routes)) as reader:
+        person = await reader.read_person()
+    assert (person.experience_summary, person.assistant_evidence) == (None, None)
+    assert person.ai_engineering_focus == []
+
+
 @pytest.mark.parametrize(
     "topics",
     [
@@ -1006,3 +1062,49 @@ async def test_a_diary_resource_outside_the_roadmap_tree_is_unavailable() -> Non
     async with ApiContentReader(BASE_URL, transport=transport) as reader:
         with pytest.raises(ContentUnavailableError):
             await reader.read_diary()
+
+
+CARD_JSON: dict[str, Any] = {
+    "category": "Applied AI · Support",
+    "teaser": "A fictional help-desk assistant with a cited article for every answer.",
+    "tags": ["RAG", "Citations"],
+    "facts": [{"label": "Stage", "value": "Pilot"}],
+    "link": None,
+    "badge": "In production",
+}
+
+
+async def test_a_project_and_an_exploration_carry_only_the_teaser_and_tags_of_their_card() -> None:
+    project = {**PROJECT_JSON, "homepageCard": CARD_JSON}
+    exploration = {**EXPLORATION_JSON, "homepageCard": {**CARD_JSON, "badge": None}}
+    card_routes = {
+        "/v1/projects": (200, [project]),
+        "/v1/projects/support-answer-engine": (200, project),
+        "/v1/explorations": (200, [exploration]),
+        "/v1/explorations/reranking-trial": (200, exploration),
+    }
+    async with ApiContentReader(BASE_URL, transport=routes([], **card_routes)) as reader:
+        read = [
+            (await reader.read_projects())[0],
+            await reader.read_project("support-answer-engine"),
+            (await reader.read_explorations())[0],
+            await reader.read_exploration("reranking-trial"),
+        ]
+    for each in read:
+        assert each.homepage_card is not None
+        # Category, facts, link and badge stay on the website (#525, out of scope).
+        assert each.homepage_card.model_dump(mode="json") == {
+            "teaser": "A fictional help-desk assistant with a cited article for every answer.",
+            "tags": ["RAG", "Citations"],
+        }
+
+
+async def test_a_project_and_an_exploration_without_a_card_read_it_as_none() -> None:
+    card_routes = {
+        "/v1/projects/support-answer-engine": (200, PROJECT_JSON),
+        "/v1/explorations/reranking-trial": (200, EXPLORATION_JSON),
+    }
+    async with ApiContentReader(BASE_URL, transport=routes([], **card_routes)) as reader:
+        project = await reader.read_project("support-answer-engine")
+        exploration = await reader.read_exploration("reranking-trial")
+    assert (project.homepage_card, exploration.homepage_card) == (None, None)
