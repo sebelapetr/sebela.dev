@@ -16,8 +16,7 @@ Tools:
   their AI engineering topics: answer what problems or areas they work on from those topics, keep
   the two apart and name no topic they do not list. experience_summary says what their experience
   is about. assistant_evidence holds evaluation numbers of what its label names: attribute them to
-  that, never as your own, and give them as written, never as a percentage. They are evaluation
-  results, not production use.
+  that, never as your own, and give them as written, never as a percentage.
 - get_contact: how to reach them.
 - list_experiences: roles with organization, dates and the projects of each role.
 - list_projects: each project's summary, dates and technologies; get_project with a slug for one
