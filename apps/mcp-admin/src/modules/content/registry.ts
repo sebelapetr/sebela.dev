@@ -178,14 +178,14 @@ const explorationOfCaseStudy: RecordId = {
 const media = (field: string, what: string): Relationship => ({
   field,
   target: "media",
-  rule: `The UUID of existing media to use as ${what}, or null to remove it. A new photo, logo or PDF is stored first by the owner with the API's command \`pnpm --silent --filter @sebela/api media upload <file>\`, which prints its media ID; use only a media ID the owner returned or a successful upload gave.`,
+  rule: `The UUID of existing media to use as ${what}, or null to remove it. A new photo, logo or PDF is stored first with the owner's upload script \`node apps/mcp-admin/scripts/upload.mjs <file>\` (the owner runs it, or you run it for a file the owner approved), which prints its media ID; use only a media ID the script printed or a successful upload gave.`,
 });
 /** The media a case study's figure and gallery blocks show. */
 const figureBlockMedia: readonly Relationship[] = [
   {
     field: "blocks",
     target: "media",
-    rule: "A `figure` block's `props.imageId` is the UUID of an existing uploaded image (PNG, JPEG or WebP); its `props.imageDarkId` is another one shown instead in the dark theme, or null to show `imageId` in both. A new image is stored first by the owner with `pnpm --silent --filter @sebela/api media upload <file> --alt <text>`, which prints its media ID; use only a media ID the owner returned or a successful upload gave. Missing media or a PDF is refused on `blocks.<n>.props.imageId` or `blocks.<n>.props.imageDarkId`. A `gallery` block's `props.items` are two to eight screenshots in display order, each `{ imageId, imageDarkId, alt, caption? }` with the same media rule: missing media or a PDF is refused on `blocks.<n>.props.items.<m>.imageId` or `blocks.<n>.props.items.<m>.imageDarkId`.",
+    rule: "A `figure` block's `props.imageId` is the UUID of an existing uploaded image (PNG, JPEG or WebP); its `props.imageDarkId` is another one shown instead in the dark theme, or null to show `imageId` in both. A new image is stored first with the owner's upload script `node apps/mcp-admin/scripts/upload.mjs <file> --alt <text>` (the owner runs it, or you run it for a file the owner approved), which prints its media ID; use only a media ID the script printed or a successful upload gave. Missing media or a PDF is refused on `blocks.<n>.props.imageId` or `blocks.<n>.props.imageDarkId`. A `gallery` block's `props.items` are two to eight screenshots in display order, each `{ imageId, imageDarkId, alt, caption? }` with the same media rule: missing media or a PDF is refused on `blocks.<n>.props.items.<m>.imageId` or `blocks.<n>.props.items.<m>.imageDarkId`.",
   },
 ];
 /** The shared order of the homepage's Selected work. */
@@ -264,9 +264,9 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     relationships: [media("photoId", "the profile photo"), media("cvPdfId", "the CV PDF")],
     notes: [
       "The CV is a manually prepared PDF the owner supplies; it is never generated. A new CV PDF " +
-        "or photo is stored by the owner with `pnpm --silent --filter @sebela/api media upload <file>`, which prints " +
-        "its media ID, and attached as `cvPdfId` or `photoId`; a failed upload leaves the current " +
-        "file attached.",
+        "or photo is stored with the owner's upload script " +
+        "`node apps/mcp-admin/scripts/upload.mjs <file>`, which prints its media ID, and attached " +
+        "as `cvPdfId` or `photoId`; a failed upload leaves the current file attached.",
       "`cvShowLogos` (default false) prints the experience and education logos small on the CV " +
         "page; while it is false the CV shows no logos.",
     ],
@@ -619,7 +619,8 @@ const DEFINITIONS: readonly EntityDefinition[] = [
     delete: "/v1/media/{id}",
     relationships: [],
     notes: [
-      "A file is added by the owner with `pnpm --silent --filter @sebela/api media upload <file>` or, when small, " +
+      "A file is added with the owner's upload script " +
+        "`node apps/mcp-admin/scripts/upload.mjs <file>` or, when small, " +
         "with the `upload` tool from the bytes the caller passes; this entity changes the metadata " +
         "of existing media.",
     ],
