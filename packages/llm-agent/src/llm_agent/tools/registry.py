@@ -102,8 +102,9 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
         "name": "get_profile",
         "description": (
             "Read the published professional profile: name, headline, biography, location,"
-            " availability, career start, services introduction, collaboration steps and the"
-            " services note."
+            " availability, career start, services introduction, collaboration steps, the"
+            " services note and, when published, the software and AI engineering focus, the"
+            " experience summary and the evaluation evidence of the work its label names."
         ),
         "input_schema": _NO_ARGUMENTS,
     },
@@ -478,13 +479,18 @@ def _events(items: Sequence[PublicEvent]) -> list[_Record]:
 def profile_view(person: PublicPerson) -> dict[str, Any]:
     """The public profile projection `get_profile` gives the model: no identifier, e-mail or links.
 
-    The engineering focus topics are included only when some are marked. The AI service's profile
+    The software and the AI engineering focus topics are included only when some are marked, the
+    experience summary and the evaluation evidence only when published. The AI service's profile
     capability returns the same projection, so both paths stay equal.
     """
     view = person.model_dump(mode="json", exclude={"id", "email", "links"})
-    # With no topic marked as engineering focus, the profile is the one it was before.
-    if not view["engineering_focus"]:
-        del view["engineering_focus"]
+    # Without them, the profile is the one it was before.
+    for empty in ("engineering_focus", "ai_engineering_focus"):
+        if not view[empty]:
+            del view[empty]
+    for absent in ("experience_summary", "assistant_evidence"):
+        if view[absent] is None:
+            del view[absent]
     return view
 
 

@@ -10,6 +10,7 @@ import httpx2
 import pytest
 
 from llm_agent import ApiContentReader, ContentNotFoundError, ContentUnavailableError
+from llm_agent.tools.content import PublicExploration, PublicProject
 from tests.unit.fakes import PERSON_ID
 
 BASE_URL = "https://content.example.test"
@@ -911,7 +912,10 @@ EVIDENCE_JSON: dict[str, Any] = {
         {"value": "120", "label": "fixed questions"},
         {"value": "112/120", "label": "answers with a source"},
     ],
-    "link": {"label": "Read the case study", "href": "/case-studies/projects/support-answer-engine"},
+    "link": {
+        "label": "Read the case study",
+        "href": "/case-studies/projects/support-answer-engine",
+    },
 }
 
 
@@ -1084,7 +1088,7 @@ async def test_a_project_and_an_exploration_carry_only_the_teaser_and_tags_of_th
         "/v1/explorations/reranking-trial": (200, exploration),
     }
     async with ApiContentReader(BASE_URL, transport=routes([], **card_routes)) as reader:
-        read = [
+        read: list[PublicProject | PublicExploration] = [
             (await reader.read_projects())[0],
             await reader.read_project("support-answer-engine"),
             (await reader.read_explorations())[0],

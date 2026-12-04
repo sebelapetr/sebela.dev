@@ -80,6 +80,7 @@ function portfolioRecords(snapshot: PortfolioSnapshot): PortfolioRecord[] {
           lines: [
             person.headline,
             person.shortBio,
+            person.experienceSummary,
             labelled("Location", person.location),
             labelled("Availability", person.availability),
           ],

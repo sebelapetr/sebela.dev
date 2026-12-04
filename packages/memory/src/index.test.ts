@@ -57,6 +57,7 @@ function snapshot(): PortfolioSnapshot {
       name: "Alex Example",
       headline: "Engineer building evaluated retrieval systems",
       shortBio: "Builds editorial tools and search for small publishers.",
+      experienceSummary: null,
       longBio: null,
       location: "Harbour City",
       availability: "Open to short consulting engagements.",

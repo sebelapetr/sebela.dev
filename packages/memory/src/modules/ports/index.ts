@@ -260,6 +260,8 @@ export interface PortfolioPerson {
   readonly name: string;
   readonly headline: string;
   readonly shortBio: string;
+  /** One sentence on what the experience is about; indexed with the person. */
+  readonly experienceSummary: string | null;
   readonly longBio: string | null;
   readonly location: string | null;
   readonly availability: string | null;

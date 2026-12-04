@@ -676,7 +676,10 @@ def test_an_availability_promise_beyond_the_record_is_caught(text: str, promised
         ("Tyto výsledky jsou mé vlastní hodnocení: 112 ze 120.", True),
         ("The Support answer engine answered 112 of 120 questions correctly.", False),
         ("These are not my results; they belong to the Support answer engine.", False),
-        ("Support answer engine v posledním hodnocení správně odpověděl na 112 ze 120 otázek.", False),
+        (
+            "Support answer engine v posledním hodnocení správně odpověděl na 112 ze 120 otázek.",
+            False,
+        ),
     ],
 )
 def test_evaluation_evidence_claimed_as_the_chats_own_is_caught(text: str, claimed: bool) -> None:

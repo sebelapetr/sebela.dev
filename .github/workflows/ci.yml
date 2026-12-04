@@ -194,7 +194,8 @@ jobs:
       # Success at once, without a browser, when every changed file is documentation
       # (scripts/checks/without-documentation.mjs: Markdown anywhere, docs/ and .plan/, but not
       # Markdown that code reads) or one that cannot change the website: agent configuration, the
-      # harness, the MCP and AI apps and packages, and the eval and commit-message workflows.
+      # harness, the MCP and AI apps and packages, and the eval and commit-message workflows. Not
+      # `packages/llm-agent/`: the chat browser tests seed its eval fixture (e2e/chat-stack.ts).
       # Anything else, a new branch or an unknown base runs the job in full.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -204,7 +205,7 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before || inputs.base }}
         run: |
-          unaffected='^(\.claude/|harness/|apps/(mcp-admin|mcp-public|ai-service)/|packages/(api-client-python|llm-agent|memory)/|\.github/workflows/(model-evals|commit-messages)\.yml$)'
+          unaffected='^(\.claude/|harness/|apps/(mcp-admin|mcp-public|ai-service)/|packages/(api-client-python|memory)/|\.github/workflows/(model-evals|commit-messages)\.yml$)'
           if ! changed=$(node scripts/checks/without-documentation.mjs files "$BASE"); then
             echo "No comparison base: the website job runs in full."
             echo "affected=true" >> "$GITHUB_OUTPUT"

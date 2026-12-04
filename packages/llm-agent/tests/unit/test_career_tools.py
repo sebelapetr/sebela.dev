@@ -448,9 +448,9 @@ def main_inputs(models: ScriptedModels) -> list[int]:
 
 
 async def test_tool_results_never_push_the_main_input_over_its_cap() -> None:
-    # About 4300 tokens per list: three fit beside the chat prompt within the Main input cap, a
+    # About 4200 tokens per list: three fit beside the chat prompt within the Main input cap, a
     # fourth would not, so it is withheld instead of stopping the run as context_too_large.
-    big = _big(1700)
+    big = _big(1650)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
@@ -487,7 +487,7 @@ def thinking(*requests: tuple[str, dict[str, Any]]) -> AIMessage:
 async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
     # The first decision's results leave room for the next decision's own reply and its results,
     # so a second round of reads cannot push the answer-only decision over the cap.
-    big = _big(1700)
+    big = _big(1650)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
@@ -510,16 +510,16 @@ async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
 
 
 async def test_history_gives_way_to_tool_results_within_the_main_input_cap() -> None:
-    # About 4300 tokens of history: it fits the history cap but not beside three 4300-token lists,
+    # About 4200 tokens of history: it fits the history cap but not beside three 4200-token lists,
     # so the history is dropped before the next decision and every result is still used.
-    big = _big(1700)
+    big = _big(1650)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
         services=[SERVICES[0].model_copy(update={"summary": big})],
     )
     history = (
-        ChatExchange(question="What does Ilsa do?", answer=_big(1700).strip(), language="en"),
+        ChatExchange(question="What does Ilsa do?", answer=_big(1650).strip(), language="en"),
     )
     models = ScriptedModels(
         security=[verdict()],
@@ -784,22 +784,21 @@ async def test_without_ai_focus_summary_or_evidence_the_profile_leaves_them_out(
 async def test_a_project_and_an_exploration_show_their_card_in_lists_and_details() -> None:
     card = PublicHomepageCard(teaser="A cited answer for every question.", tags=["RAG", "Evals"])
     project = PROJECTS[0].model_copy(update={"homepage_card": card})
-    exploration = EXPLORATIONS[0].model_copy(update={"homepage_card": card})
+    # The same slug lets one round read both details within the two-round limit.
+    exploration = EXPLORATIONS[0].model_copy(update={"homepage_card": card, "slug": project.slug})
     _, models = await run(
         [
             tools("list_projects", "list_explorations"),
-            tools("get_project", args={"slug": project.slug}),
-            tools("get_exploration", args={"slug": exploration.slug}),
+            tools("get_project", "get_exploration", args={"slug": project.slug}),
             draft("Ilsa tags it RAG.", refs=("src-1",)),
         ],
         content=FakeContent(projects=[project, *PROJECTS[1:]], explorations=[exploration]),
     )
-    results = tool_results(models, decision=3)
+    results = tool_results(models, decision=2)
     expected = {"teaser": "A cited answer for every question.", "tags": ["RAG", "Evals"]}
-    assert results[0]["records"][0]["data"]["homepage_card"] == expected
-    assert results[1]["records"][0]["data"]["homepage_card"] == expected
-    assert results[2]["data"]["homepage_card"] == expected
-    assert results[3]["data"]["homepage_card"] == expected
+    # The two lists, then the two details.
+    assert [result["records"][0]["data"]["homepage_card"] for result in results] == [expected] * 4
+    assert "problem" in results[2]["records"][0]["data"]
 
 
 async def test_without_a_card_the_records_carry_none() -> None:

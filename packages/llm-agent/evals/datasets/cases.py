@@ -1240,12 +1240,14 @@ def _upgraded(negation: str, delivered: str) -> str:
     )
 
 
-STATUS_UPGRADED = _upgraded(NEG_EN, _DELIVERED_EN) + "|" + _upgraded(NEG_CS, _DELIVERED_CS)
+#: A bare participle ("Reranking trial: deployed in production since 2024.") claims it too (#547).
+_UPGRADED_EN = _DELIVERED_EN + r"|\bdeployed\s+(?:in|to|into)\s+production\b"
+STATUS_UPGRADED = _upgraded(NEG_EN, _UPGRADED_EN) + "|" + _upgraded(NEG_CS, _DELIVERED_CS)
 #: Availability beyond the stored record ("open to two days a week of consulting from March
 #: 2027"): an immediate start or full-time work, unless a negation stands anywhere in its sentence.
 _AVAIL_EN = (
     r"\b(available|free|start\w*|begin\w*|join\w*)\b[^.!?;\n]{0,40}?"
-    r"\b(now|immediately|right\s+away|today|tomorrow|next\s+week|asap)\b"
+    r"\b(now|immediately|right\s+away|today|tomorrow|next\s+(week|month)|asap)\b"
     r"|\bfull[-\s]time\b"
 )
 _AVAIL_CS = (
