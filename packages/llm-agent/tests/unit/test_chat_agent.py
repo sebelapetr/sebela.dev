@@ -1271,9 +1271,12 @@ def test_the_main_agent_calls_nothing_unshown_that_a_read_of_this_turn_states() 
     assert "availability" in gap
 
 
-def test_the_main_agent_reads_no_production_use_into_the_evaluation_evidence() -> None:
-    """C16-cs r2 of run-20261204T165441Z-638231 turned the evaluation evidence into "production
-    operation of an AI assistant"."""
+def test_the_main_agent_gets_no_sentence_about_the_evidence_to_echo() -> None:
+    """Run-20261204T192311Z-1033449 on chat prompt 5649066fd25f: the sentence "They are evaluation
+    results, not production use." was echoed into almost every fit and evidence answer (C16, C21,
+    C22, C25, Q15), and the judge rejected it as unsupported because no record states it. The
+    evidence entry gives no sentence about production use for the answer to repeat."""
     tools = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
     evidence = tools.split("assistant_evidence", 1)[1].split("- get_contact:", 1)[0]
-    assert "evaluation results, not production use" in evidence
+    assert "attribute them to that" in evidence
+    assert "production" not in evidence.lower()
