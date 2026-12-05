@@ -95,7 +95,9 @@ export function createContentCache(options: ContentCacheOptions): ContentCache {
         if (UNAVAILABLE.has(response.status) || response.status >= 500) {
           const fallback = stale(`status ${String(response.status)}`);
           if (fallback) {
-            await response.body?.cancel().catch(() => undefined);
+            // Not awaited: Next's request dedupe tees a GET whose signal is on the Request, and the
+            // teed branch's cancel settles only when the other ends, at the read's own timeout.
+            response.body?.cancel().catch(() => undefined);
             return fallback;
           }
         } else if (kept !== undefined && entries.get(key) === kept) {
