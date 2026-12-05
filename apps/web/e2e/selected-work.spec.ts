@@ -221,12 +221,14 @@ test.describe("selected work and deep links into the experience page", () => {
     await page.goto(`${website.url}/experience`);
     const planner = item(page, "project-route-planner");
     await expect(item(page, "experience-fernway-lead-engineer")).toContainText("Route planner");
-    await expect(planner).toContainText("February 1st, 2024 – present");
+    // With a case study: the name, the period by month, the summary and the link, nothing else.
+    await expect(planner.getByRole("heading", { level: 3 })).toHaveText("Route planner");
+    await expect(planner).toContainText("Feb 2024 – present");
+    await expect(planner).not.toContainText("February 1st");
     await expect(planner).toContainText("Plans the daily routes");
-    await expect(planner.getByRole("list", { name: "Route planner technologies" })).toContainText(
-      "TypeScript",
-    );
-    await expect(planner.locator("dt")).toHaveText(["Problem", "Solution", "Result"]);
+    await expect(planner.locator("dt")).toHaveCount(0);
+    await expect(planner.getByRole("list")).toHaveCount(0);
+    await expect(planner).not.toContainText("Dispatchers planned every route by hand");
 
     // The teaser links to the case study's own page; nothing of the case study is inline any more.
     await expect(
@@ -241,8 +243,12 @@ test.describe("selected work and deep links into the experience page", () => {
     // Without a case study: the evidence shows, with no link to a page that does not exist.
     await experienceTrigger(page, "experience-pinecrest-senior-developer").click();
     const exportRow = item(page, "project-records-export");
+    await expect(exportRow).toContainText("Jul 2022 – Mar 2023");
     await expect(exportRow).toContainText("Exports were assembled by hand");
     await expect(exportRow.locator("dt")).toHaveText(["Problem", "Solution", "Result"]);
+    await expect(exportRow.getByRole("list", { name: "Records export technologies" })).toHaveText(
+      "PHP",
+    );
     await expect(exportRow.getByRole("link")).toHaveCount(0);
     await expect(exportRow.getByRole("button")).toHaveCount(0);
 

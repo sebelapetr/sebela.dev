@@ -13,18 +13,23 @@ import {
 } from "./deep-link";
 
 function project(slug: string, withCaseStudy: boolean): TimelineProject {
-  return {
+  const base = {
     slug,
     anchor: `project-${slug}`,
     name: "A fictional project",
-    period: "May 2nd, 2022 – present",
+    period: "May 2022 – present",
     summary: "Summary.",
-    problem: "Problem.",
-    workDone: "Work.",
-    result: "Result.",
-    technologies: [],
-    caseStudy: withCaseStudy ? { href: `/case-studies/projects/${slug}` } : null,
   };
+  return withCaseStudy
+    ? { ...base, caseStudy: { href: `/case-studies/projects/${slug}` } }
+    : {
+        ...base,
+        problem: "Problem.",
+        workDone: "Work.",
+        result: "Result.",
+        technologies: [],
+        caseStudy: null,
+      };
 }
 
 function entry(slug: string, projects: readonly TimelineProject[]): TimelineEntry {

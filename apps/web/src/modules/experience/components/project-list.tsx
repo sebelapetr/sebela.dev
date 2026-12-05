@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 
 import { ProseMarkdown } from "../../_shared";
-import type { TimelineProject } from "../data/timeline";
+import type { TimelineEvidenceProject, TimelineProject } from "../data/timeline";
 import { CaseStudyLink } from "../../case-study";
 
 /**
  * The projects of one experience as editorial rows, in their order. Each row names the project and
- * its period, then its context, its problem, solution and result. A project with a case study adds
- * the link to the case study's own page, which holds the person's role and the long account. The
- * technologies close the row. Nothing is shown in place of a missing case study.
+ * its period by month, then its context. A project with a case study stops there with the link to
+ * the case study's own page, which holds the person's role, the problem, solution and result; the
+ * experience already lists its technologies. A project without one shows its problem, solution and
+ * result, then its own technologies. Nothing is shown in place of a missing case study.
  */
 export function ProjectList({ projects }: { readonly projects: readonly TimelineProject[] }) {
   return (
@@ -27,19 +28,10 @@ export function ProjectList({ projects }: { readonly projects: readonly Timeline
           <div className="text-muted-foreground [&>*+*]:mt-3">
             <ProseMarkdown>{project.summary}</ProseMarkdown>
           </div>
-          <Evidence project={project} />
-          {project.caseStudy === null ? null : (
+          {project.caseStudy === null ? (
+            <Evidence project={project} />
+          ) : (
             <CaseStudyLink href={project.caseStudy.href} name={project.name} />
-          )}
-          {project.technologies.length === 0 ? null : (
-            <ul
-              aria-label={`${project.name} technologies`}
-              className="type-label flex flex-wrap gap-x-3 gap-y-1"
-            >
-              {project.technologies.map((technology) => (
-                <li key={technology.slug}>{technology.name}</li>
-              ))}
-            </ul>
           )}
         </li>
       ))}
@@ -47,20 +39,32 @@ export function ProjectList({ projects }: { readonly projects: readonly Timeline
   );
 }
 
-/** Problem, solution and result, each labelled. */
-function Evidence({ project }: { readonly project: TimelineProject }) {
+/** Problem, solution and result, each labelled, then the project's own technologies. */
+function Evidence({ project }: { readonly project: TimelineEvidenceProject }) {
   return (
-    <dl className="flex flex-col gap-4">
-      <Part label="Problem">
-        <ProseMarkdown>{project.problem}</ProseMarkdown>
-      </Part>
-      <Part label="Solution">
-        <ProseMarkdown>{project.workDone}</ProseMarkdown>
-      </Part>
-      <Part label="Result">
-        <ProseMarkdown>{project.result}</ProseMarkdown>
-      </Part>
-    </dl>
+    <>
+      <dl className="flex flex-col gap-4">
+        <Part label="Problem">
+          <ProseMarkdown>{project.problem}</ProseMarkdown>
+        </Part>
+        <Part label="Solution">
+          <ProseMarkdown>{project.workDone}</ProseMarkdown>
+        </Part>
+        <Part label="Result">
+          <ProseMarkdown>{project.result}</ProseMarkdown>
+        </Part>
+      </dl>
+      {project.technologies.length === 0 ? null : (
+        <ul
+          aria-label={`${project.name} technologies`}
+          className="type-label flex flex-wrap gap-x-3 gap-y-1"
+        >
+          {project.technologies.map((technology) => (
+            <li key={technology.slug}>{technology.name}</li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
