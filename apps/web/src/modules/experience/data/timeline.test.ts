@@ -427,7 +427,7 @@ describe("toTimelineEntries", () => {
   });
 
   describe("projects", () => {
-    it("maps a project with its anchor, period, evidence and technologies", () => {
+    it("maps a project without a case study with its anchor, period, evidence and technologies", () => {
       const [entry] = toTimelineEntries([experience({ projects: [project()] })]);
 
       expect(entry?.projects).toEqual([
@@ -435,7 +435,7 @@ describe("toTimelineEntries", () => {
           slug: "fictional-route-planner",
           anchor: "project-fictional-route-planner",
           name: "Route planner",
-          period: "May 2nd, 2022 – January 31st, 2023",
+          period: "May 2022 – Jan 2023",
           summary: "Plans **fictional** delivery routes.",
           problem: "Drivers planned routes by hand.",
           workDone: "Built a planner over PostgreSQL.",
@@ -446,19 +446,37 @@ describe("toTimelineEntries", () => {
       ]);
     });
 
-    it("reads an ongoing project's period as present", () => {
+    it("reads an ongoing project's period by month as present, never with its stored day", () => {
       const [entry] = toTimelineEntries([experience({ projects: [project({ endedOn: null })] })]);
-      expect(entry?.projects[0]?.period).toBe("May 2nd, 2022 – present");
+      expect(entry?.projects[0]?.period).toBe("May 2022 – present");
     });
 
-    it("links a project with a case study to the case study's own page", () => {
+    it("reads a project within one year by its months", () => {
       const [entry] = toTimelineEntries([
-        experience({ projects: [project({ caseStudy: caseStudy() })] }),
+        experience({ projects: [project({ startedOn: "2024-01-01", endedOn: "2024-06-30" })] }),
+      ]);
+      expect(entry?.projects[0]?.period).toBe("Jan – Jun 2024");
+    });
+
+    it("leaves a project with a case study at its name, period, summary and the case study's page", () => {
+      const [entry] = toTimelineEntries([
+        experience({
+          projects: [project({ startedOn: "2024-01-01", endedOn: null, caseStudy: caseStudy() })],
+        }),
       ]);
 
-      expect(entry?.projects[0]?.caseStudy).toEqual({
-        href: "/case-studies/projects/fictional-route-planner",
-      });
+      // The case study holds the problem, solution and result; the experience lists the
+      // technologies.
+      expect(entry?.projects).toEqual([
+        {
+          slug: "fictional-route-planner",
+          anchor: "project-fictional-route-planner",
+          name: "Route planner",
+          period: "Jan 2024 – present",
+          summary: "Plans **fictional** delivery routes.",
+          caseStudy: { href: "/case-studies/projects/fictional-route-planner" },
+        },
+      ]);
     });
 
     it("has no case study when the project has none, rather than an empty one", () => {

@@ -6,6 +6,7 @@ import {
   anchorId,
   caseStudyHref,
   experienceKindLabel,
+  formatMonthPeriod,
   formatPeriod,
   plainText,
   testimonialQuote,
@@ -32,16 +33,31 @@ export interface TimelineCaseStudy {
   readonly href: string;
 }
 
-/** One project inside its experience. */
-export interface TimelineProject {
+/** What every project row shows. */
+interface TimelineProjectBase {
   readonly slug: string;
   /** The stable anchor of the project, `project-<slug>`. */
   readonly anchor: string;
   readonly name: string;
-  /** For example `March 1st, 2022 – present`. */
+  /**
+   * By month, never by day (the stored day is often a placeholder): for example
+   * `Jan 2024 – present`, `Mar 2021 – Jun 2022` or `Jan – Nov 2022`.
+   */
   readonly period: string;
   /** Markdown: the context, what the project is. */
   readonly summary: string;
+}
+
+/**
+ * A project with its own case study: the row is a teaser. The case study's page holds the problem,
+ * solution and result, and the experience already lists its technologies.
+ */
+export interface TimelineCaseStudyProject extends TimelineProjectBase {
+  readonly caseStudy: TimelineCaseStudy;
+}
+
+/** A project without a case study: the row carries its evidence and its own technologies. */
+export interface TimelineEvidenceProject extends TimelineProjectBase {
   /** Markdown: the problem the project solved. */
   readonly problem: string;
   /** Markdown: the work done, the solution. */
@@ -49,9 +65,12 @@ export interface TimelineProject {
   /** Markdown: the project's outcome, which may be the team's rather than the person's own. */
   readonly result: string;
   readonly technologies: readonly { readonly slug: string; readonly name: string }[];
-  /** Null when the project has none: nothing is shown in its place. */
-  readonly caseStudy: TimelineCaseStudy | null;
+  /** None: nothing is shown in its place. */
+  readonly caseStudy: null;
 }
+
+/** One project inside its experience, told apart by whether it has a case study. */
+export type TimelineProject = TimelineCaseStudyProject | TimelineEvidenceProject;
 
 /** One experience as the timeline shows it. */
 export interface TimelineEntry {
@@ -148,20 +167,23 @@ function organizationDescription(description: string | null): string | null {
 }
 
 function toTimelineProject(project: Project): TimelineProject {
-  return {
+  const base = {
     slug: project.slug,
     anchor: anchorId({ kind: "project", slug: project.slug }),
     name: project.name,
-    period: formatPeriod(project.startedOn, project.endedOn),
+    period: formatMonthPeriod(project.startedOn, project.endedOn),
     summary: project.summary,
+  };
+  if (project.caseStudy !== null) {
+    return { ...base, caseStudy: { href: caseStudyHref({ kind: "project", slug: project.slug }) } };
+  }
+  return {
+    ...base,
     problem: project.problem,
     workDone: project.workDone,
     result: project.result,
     technologies: project.technologies.map(({ slug, name }) => ({ slug, name })),
-    caseStudy:
-      project.caseStudy === null
-        ? null
-        : { href: caseStudyHref({ kind: "project", slug: project.slug }) },
+    caseStudy: null,
   };
 }
 
