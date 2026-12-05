@@ -114,9 +114,13 @@ describe("Debian package fixes in the images", () => {
       };
       const lookup = (table) =>
         Object.entries(table)
-          .map(([p, v]) => `[ "$LAST" = ${p} ] && echo '${v}'`)
+          .map(([p, v]) => `[ "$LAST" = ${p} ] && echo '${v}' && exit 0`)
           .join("\n");
-      tool("dpkg-query", `for LAST; do :; done\n${lookup(installed)}\nexit 0`);
+      // As the real one: a package the image does not have is an error, with nothing on stdout.
+      tool(
+        "dpkg-query",
+        `for LAST; do :; done\n${lookup(installed)}\necho "dpkg-query: no packages found matching $LAST" >&2\nexit 1`,
+      );
       tool(
         "apt-cache",
         `for LAST; do :; done\n${Object.entries(candidate)
@@ -144,6 +148,28 @@ describe("Debian package fixes in the images", () => {
       const names = Object.keys(floorOf).join(" ");
       assert.match(r.calls, new RegExp(`--only-upgrade ${names}\\n`));
       assert.match(r.calls, /rm -rf \/var\/lib\/apt\/lists/);
+    });
+
+    it(
+      "skips a listed package the image does not have, upgrading the others",
+      { skip: !have },
+      () => {
+        const names = Object.keys(floorOf);
+        const absent = names.at(-1);
+        const present = Object.fromEntries(Object.entries(lower).filter(([p]) => p !== absent));
+        const r = attempt({ installed: present, candidate: floorOf });
+        assert.equal(r.status, 0, r.stderr);
+        assert.match(
+          r.calls,
+          new RegExp(`--only-upgrade ${names.filter((n) => n !== absent).join(" ")}\\n`),
+        );
+      },
+    );
+
+    it("upgrades nothing when the image has none of the listed packages", { skip: !have }, () => {
+      const r = attempt({ installed: {}, candidate: floorOf });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.calls, /--only-upgrade\s*\n/);
     });
 
     it("accepts a newer version than the floor on offer", { skip: !have }, () => {

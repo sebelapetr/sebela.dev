@@ -12,20 +12,24 @@ FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13
 # BEGIN debian-package-fixes (identical in every Dockerfile; scripts/checks/image-debian-packages.test.mjs)
 # Debian packages upgraded past the base image to at least the version that fixes a finding, from
 # the suites the base already lists: zlib1g from trixie-security (its floor version is also in
-# trixie main), libzstd1 from trixie-security, libc6 and libc-bin from trixie (a point release). The
-# floors are minimums, not pins: apt installs the newest version those suites offer, so a Debian
-# point release cannot break the build, and the build fails if the newest version the suites offer
-# for a package is below its floor. Dependabot does not see these floors. Remove a package from the
-# list, and its entry in scripts/release/image-scan-exceptions.json, when the base image already has
-# its floor (the build fails here as soon as it does, so the step cannot rot); remove the whole
-# block when none is left (docs/release-workflow.md, "Image scan"). Only the listed packages change;
-# the apt lists are removed in the same layer.
+# trixie main), libzstd1, libssl3t64, openssl-provider-legacy and openssl from trixie-security,
+# libc6 and libc-bin from trixie (a point release). A listed package the base image does not have
+# is skipped, never installed (only the Python base has the openssl command). The floors are
+# minimums, not pins: apt installs the newest version those suites offer, so a Debian point release
+# cannot break the build, and the build fails if the newest version the suites offer for a package
+# is below its floor. Dependabot does not see these floors. Remove a package from the list, and its
+# entry in scripts/release/image-scan-exceptions.json, when the base image already has its floor
+# (the build fails here as soon as it does, so the step cannot rot); remove the whole block when
+# none is left (docs/release-workflow.md, "Image scan"). Only the listed packages change; the apt
+# lists are removed in the same layer.
 RUN set -eu; export DEBIAN_FRONTEND=noninteractive; \
-  floors="zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 libzstd1=1.5.7+dfsg-1+deb13u1 libc6=2.41-12+deb13u5 libc-bin=2.41-12+deb13u5"; \
+  floors="zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 libzstd1=1.5.7+dfsg-1+deb13u1 libc6=2.41-12+deb13u5 libc-bin=2.41-12+deb13u5 libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1"; \
   covered=""; needed=""; \
   for floor in $floors; do \
     package="${floor%%=*}"; \
-    installed="$(dpkg-query --show --showformat='${Version}' "$package")"; \
+    if ! installed="$(dpkg-query --show --showformat='${Version}' "$package" 2>/dev/null)" || [ -z "$installed" ]; then \
+      continue; \
+    fi; \
     if dpkg --compare-versions "$installed" ge "${floor#*=}"; then \
       covered="$covered $package"; \
     else \
