@@ -485,8 +485,7 @@ test.describe("cached content without invalidation notifications", () => {
     expect((await read("/")).body).toContain(headline);
   });
 
-  // One outage in three serial steps, each with its own budget (docs/testing.md, Per-test budget):
-  // a page read during the outage takes several seconds.
+  // One outage in three serial steps: nothing cached, an expired copy served, recovery.
   const cached = "Fictional engineer who restarted the website";
   let cachedAt = 0;
 

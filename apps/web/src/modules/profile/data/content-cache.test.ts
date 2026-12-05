@@ -250,6 +250,31 @@ describe("createContentCache", () => {
       },
     );
 
+    it("serves the last good copy at once although the failed answer's body cannot be cancelled until the read ends", async () => {
+      // Next's fetch hands a page one branch of a teed body, so cancelling it settles only when
+      // the other branch ends: for an outage answer, not before the read's own timeout aborts it.
+      const { state, cache } = outage(
+        () =>
+          new Response(
+            new ReadableStream({
+              cancel: () => new Promise<void>(() => undefined),
+            }),
+            { status: 503 },
+          ),
+      );
+      await cache.fetch(get("/v1/person"));
+      state.down = true;
+      state.now += 5_000;
+
+      const answered = cache.fetch(get("/v1/person")).then((response) => response.json());
+      const hung = new Promise((resolve) => {
+        setTimeout(() => {
+          resolve("still waiting");
+        }, 1_000);
+      });
+      expect(await Promise.race([answered, hung])).toEqual({ read: 1 });
+    });
+
     it("passes the failure through for an address it never read, and keeps nothing", async () => {
       const { state, cache } = outage(() => json({ error: "unavailable" }, 503));
       state.down = true;
