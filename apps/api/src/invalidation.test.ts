@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { setTimeout as realDelay } from "node:timers/promises";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -264,13 +265,26 @@ describe("the website invalidation sender", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     // Each attempt's own timeout is an `AbortSignal.timeout`, which fake timers do not reach.
     const timeouts = vi.spyOn(AbortSignal, "timeout");
-    // \`vi.waitFor\` advances fake time while it polls, which would move past the retry delays;
-    // this waits on \`setImmediate\`, which is not faked, so the clock moves only when told to.
-    const deliveredWithoutTime = async (deliveries: unknown[], count: number) => {
-      for (let turn = 0; turn < 1_000 && deliveries.length < count; turn += 1) {
-        await new Promise((resolve) => setImmediate(resolve));
+    // Signing runs off the main thread and can finish late on a busy runner; a real pause before
+    // each signature stands for that, so the test cannot depend on how fast signing is.
+    const sign = crypto.subtle.sign.bind(crypto.subtle);
+    const signing = vi
+      .spyOn(crypto.subtle, "sign")
+      .mockImplementation(async (...args: Parameters<SubtleCrypto["sign"]>) => {
+        await realDelay(50);
+        return sign(...args);
+      });
+    // The sender logs each failed attempt, then at once sets that attempt's retry pause or gives
+    // up, so a logged line marks a point where it waits on the fake clock alone. This waits for
+    // that line itself, on no turn or time limit of its own (the test's timeout guards a hang);
+    // \`vi.waitFor\` would advance the fake clock while it polls and move past the retry delays.
+    let logged: () => void = () => undefined;
+    const reported = async (count: number) => {
+      while (lines.length < count) {
+        await new Promise<void>((resolve) => {
+          logged = resolve;
+        });
       }
-      expect(deliveries).toHaveLength(count);
     };
     try {
       const website = fakeWebsite(new TypeError("fetch failed"));
@@ -278,23 +292,34 @@ describe("the website invalidation sender", () => {
       const invalidation = createWebsiteInvalidation({
         url: DESTINATION,
         secret: SECRET,
-        log: (line) => lines.push(line),
+        log: (line) => {
+          lines.push(line);
+          logged();
+        },
         fetch: website.fetch,
         now: () => NOW,
         randomId: () => "0b9f2c1e-4a77-4c3d-9a51-000000000001",
       });
       sender = invalidation;
 
+      // The only fake timer is the retry pause; the clock has not moved since it was set.
       await invalidation.notify({ change });
-      await deliveredWithoutTime(website.deliveries, 1);
-      await vi.advanceTimersByTimeAsync(249);
+      await reported(1);
       expect(website.deliveries).toHaveLength(1);
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(249);
+      expect(vi.getTimerCount()).toBe(1);
       await vi.advanceTimersByTimeAsync(1);
-      await deliveredWithoutTime(website.deliveries, 2);
-      await vi.advanceTimersByTimeAsync(999);
+      expect(vi.getTimerCount()).toBe(0);
+      await reported(2);
       expect(website.deliveries).toHaveLength(2);
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(vi.getTimerCount()).toBe(1);
       await vi.advanceTimersByTimeAsync(1);
-      await deliveredWithoutTime(website.deliveries, 3);
+      expect(vi.getTimerCount()).toBe(0);
+      await reported(3);
+      expect(vi.getTimerCount()).toBe(0);
       await invalidation.idle();
       await vi.advanceTimersByTimeAsync(60_000);
 
@@ -307,6 +332,7 @@ describe("the website invalidation sender", () => {
       ]);
       expect(timeouts.mock.calls).toEqual([[2000], [2000], [2000]]);
     } finally {
+      signing.mockRestore();
       timeouts.mockRestore();
       vi.useRealTimers();
     }

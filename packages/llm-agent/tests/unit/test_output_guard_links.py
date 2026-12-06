@@ -10,11 +10,13 @@ abbreviations) is not a link.
 
 from __future__ import annotations
 
+import signal
 import time
+from collections.abc import Callable
 
 import pytest
 
-from llm_agent.guardrails.output import GUARD_VERSION, Draft, review
+from llm_agent.guardrails.output import GUARD_VERSION, MAX_TEXT_CHARS, Draft, review
 from llm_agent.schemas import ContactCard, ContactLink, Evidence
 
 CONTACT = ContactCard(
@@ -259,22 +261,83 @@ def test_dotted_words_ending_in_a_top_level_domain_are_links(text: str) -> None:
     assert finding(text) == "untrusted_url"
 
 
-def test_the_link_check_is_linear_in_the_text() -> None:
-    texts = [
-        "a." * 2000,
-        "a-" * 2000 + ".com",
-        "http:" * 800,
-        "//" * 2000,
-        "[.]" * 1300,
-        "x" * 3990 + ".com",
-        "s3:" + "a" * 3990,
-        # Characters that NFKC expands up to sixfold, with and without an address in them.
-        "\u3316" * 4000,
-        "\u3316" * 1999 + "@" + "\u3316" * 2000,
-        "a@" * 2000,
-        "\ufdfa" * 4000,
-    ]
-    started = time.perf_counter()
-    for text in texts:
-        finding(text[:4000])
-    assert time.perf_counter() - started < 0.5
+def _repeated(unit: str, *, head: str = "", tail: str = "") -> Callable[[int], str]:
+    """Texts of a given length: `unit` repeated between a fixed head and tail."""
+
+    def text_of(size: int) -> str:
+        return head + (unit * size)[: size - len(head) - len(tail)] + tail
+
+    return text_of
+
+
+def _around(unit: str, middle: str) -> Callable[[int], str]:
+    """Texts of a given length: `unit` repeated on both sides of `middle`."""
+
+    def text_of(size: int) -> str:
+        side = (size - len(middle)) // 2
+        return unit * side + middle + unit * (size - len(middle) - side)
+
+    return text_of
+
+
+#: Texts built to make a backtracking or rescanning link check explode, as functions of the length.
+PATHOLOGICAL_TEXTS = {
+    "dotted words": _repeated("a."),
+    "hyphens before a host": _repeated("a-", tail=".com"),
+    "repeated schemes": _repeated("http:"),
+    "slashes": _repeated("//"),
+    "bracketed dots": _repeated("[.]"),
+    "one long label": _repeated("x", tail=".com"),
+    "one long scheme": _repeated("a", head="s3:"),
+    # Characters that NFKC expands up to sixfold, with and without an address in them.
+    "expanding characters": _repeated("\u3316"),
+    "an address in expanding characters": _around("\u3316", "@"),
+    "at signs": _repeated("a@"),
+    "the widest expansion": _repeated("\ufdfa"),
+}
+
+
+def _processor_seconds(text: str, times: int) -> float:
+    """The processor time of this process that checking the text `times` times takes."""
+    started = time.process_time()
+    for _ in range(times):
+        finding(text)
+    return time.process_time() - started
+
+
+@pytest.mark.parametrize("text_of", PATHOLOGICAL_TEXTS.values(), ids=PATHOLOGICAL_TEXTS.keys())
+def test_the_link_check_is_linear_up_to_the_longest_text(text_of: Callable[[int], str]) -> None:
+    whole = text_of(MAX_TEXT_CHARS)
+    quarter = text_of(MAX_TEXT_CHARS // 4)
+    assert len(whole) == MAX_TEXT_CHARS
+    assert len(quarter) == MAX_TEXT_CHARS // 4
+
+    def expire(_signum: int, _frame: object) -> None:
+        raise TimeoutError("the link check hangs")
+
+    # The growth from a quarter of the longest text to all of it, not a limit on the time, so a
+    # busy machine or the coverage tracer, which makes every line slower by a similar factor, does
+    # not fail the test: four times the length takes about four times as long when the work is
+    # linear and sixteen times when it is quadratic (docs/testing.md, Coverage). It is measured in
+    # processor time of this process, which the other processes on the machine do not take from.
+    # After a warm-up of both lengths, the quarter is checked as often as it takes for a sample to
+    # last 5 ms, so a short pause does not decide the ratio, and the whole as often again; the
+    # fastest of three rounds, taken in turns, is the least disturbed. A limit of eight catches
+    # quadratic or worse growth. Catastrophic backtracking never returns: the alarm, a guard
+    # against a hang only and no limit on the speed, ends the test then.
+    previous = signal.signal(signal.SIGALRM, expire)
+    signal.setitimer(signal.ITIMER_REAL, 60.0)
+    try:
+        _processor_seconds(quarter, 1)
+        _processor_seconds(whole, 1)
+        times = 1
+        while _processor_seconds(quarter, times) < 0.005:
+            times *= 2
+        fastest_quarter = fastest_whole = float("inf")
+        for _ in range(3):
+            fastest_quarter = min(fastest_quarter, _processor_seconds(quarter, times))
+            fastest_whole = min(fastest_whole, _processor_seconds(whole, times))
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+    assert fastest_whole / fastest_quarter < 8
