@@ -330,7 +330,7 @@ export function ChatView({
         : watched === latest.requestId
           ? describeChatTurn(latest).announcement
           : "";
-  const liveLanguage = stage?.announcement == undefined ? "en" : stage.language;
+  const liveLanguage = stage !== null && stage.announcement !== null ? stage.language : "en";
 
   function ask(text: string): void {
     if (submit(text) !== "sent") return;
