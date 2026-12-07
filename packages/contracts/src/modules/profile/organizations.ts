@@ -40,7 +40,7 @@ export const OrganizationCreateSchema = z
 export const OrganizationUpdateSchema = z
   .strictObject(organizationFields)
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .meta({ id: "OrganizationUpdate" });
 
 export type Organization = z.infer<typeof OrganizationSchema>;

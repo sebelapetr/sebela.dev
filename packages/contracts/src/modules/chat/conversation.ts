@@ -233,7 +233,7 @@ export const ChatOperationSchema = z
       operation.kind === "answer"
         ? operation.assistantMessageId !== null && operation.compaction === null
         : operation.assistantMessageId === null,
-    { message: "An answer has its message and no compaction; a compaction has no message." },
+    { error: "An answer has its message and no compaction; a compaction has no message." },
   )
   .meta({ id: "ChatOperation" });
 
@@ -373,7 +373,7 @@ export const ChatGenerationResultSchema = z
   })
   .refine((result) => Object.keys(result.versions).length <= 20, {
     path: ["versions"],
-    message: "At most 20 versions.",
+    error: "At most 20 versions.",
   })
   .meta({ id: "ChatGenerationResult" });
 
@@ -473,14 +473,14 @@ export const ChatCompactionResultSchema = z
   })
   .refine((result) => Object.keys(result.versions).length <= 20, {
     path: ["versions"],
-    message: "At most 20 versions.",
+    error: "At most 20 versions.",
   })
   .refine(
     (result) =>
       result.outcome === "compacted"
         ? result.summary !== null && result.reason === null && result.nextInputTokens !== null
         : result.summary === null && result.summaryTokens === 0 && result.reason !== null,
-    { message: "Only a compacted result carries a summary; any other names a reason." },
+    { error: "Only a compacted result carries a summary; any other names a reason." },
   )
   .meta({ id: "ChatCompactionResult" });
 

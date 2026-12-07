@@ -39,7 +39,7 @@ const technologiesIn = (
     .refine(
       (list) => list.every((technology) => technology.tier === tier && technology.group === group),
       {
-        message: `Every technology here has the tier ${tier} and the group ${String(group)}.`,
+        error: `Every technology here has the tier ${tier} and the group ${String(group)}.`,
       },
     )
     .meta({ description: `${description} In catalog order: position, then slug.` });
@@ -55,7 +55,7 @@ export const CvSchema = z
     experiences: z
       .array(ExperienceSchema)
       .refine((list) => list.every((experience) => experience.inCv), {
-        message: "Only experiences selected for the CV appear in it.",
+        error: "Only experiences selected for the CV appear in it.",
       })
       .meta({
         description:
@@ -89,7 +89,7 @@ export const CvSchema = z
     }),
   })
   .refine((cv) => cv.cvPdf === null || cv.cvPdf.mediaType === "application/pdf", {
-    message: "The current CV is a PDF.",
+    error: "The current CV is a PDF.",
     path: ["cvPdf", "mediaType"],
   })
   .meta({

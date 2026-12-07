@@ -163,7 +163,7 @@ export const ExplorationCreateSchema = z
 export const ExplorationUpdateSchema = z
   .strictObject({ ...scalarFields, ...relationFields })
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .superRefine(endFollowsStart)
   .superRefine(technologiesAreUnique)
   .superRefine(topicsAreUnique)

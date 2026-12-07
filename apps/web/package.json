@@ -19,7 +19,7 @@
     "@sebela/contracts": "workspace:*",
     "@sebela/ui": "workspace:*",
     "lucide-react": "catalog:",
-    "mermaid": "12.3.0",
+    "mermaid": "12.4.0",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -29,7 +29,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@next/eslint-plugin-next": "16.4.6",
     "@playwright/test": "1.65.1",
     "@sebela/config": "workspace:*",
@@ -41,7 +41,7 @@
     "eslint": "catalog:",
     "eslint-plugin-react-hooks": "7.1.1",
     "fast-check": "catalog:",
-    "postcss": "8.5.33",
+    "postcss": "8.5.34",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

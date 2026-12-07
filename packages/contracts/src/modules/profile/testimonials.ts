@@ -10,7 +10,7 @@ const LanguageCodeSchema = z
   .string()
   .regex(/^[a-z]{2}$/, "Use a two-letter lower-case ISO 639-1 language code, for example `cs`.")
   .refine((code) => languageNames.of(code) !== undefined, {
-    message: "Use the ISO 639-1 code of a language, for example `cs`.",
+    error: "Use the ISO 639-1 code of a language, for example `cs`.",
   });
 
 const TRANSLATION_RULE =
@@ -118,7 +118,7 @@ export const TestimonialCreateSchema = z
 export const TestimonialUpdateSchema = z
   .strictObject({ ...relationFields, ...scalarFields })
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .superRefine(translationFollowsLanguage)
   .meta({ id: "TestimonialUpdate" });
 

@@ -19,7 +19,7 @@ const HTML_TAG = /<[a-z/!?]/i;
 /** Plain text: trimmed, non-empty, at most `max` characters and without HTML. */
 const plain = (max: number, description: string) =>
   text(max)
-    .refine((value) => !HTML_TAG.test(value), { message: "HTML is not allowed; write plain text." })
+    .refine((value) => !HTML_TAG.test(value), { error: "HTML is not allowed; write plain text." })
     .meta({ description });
 
 const KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -60,7 +60,7 @@ function outsideCode(markdown: string): string {
 /** Markdown without images, which belong in a figure block; image syntax in code is text. */
 const markdownText = (max: number, description: string) =>
   text(max)
-    .refine((value) => !MARKDOWN_IMAGE.test(outsideCode(value)), { message: USE_FIGURE })
+    .refine((value) => !MARKDOWN_IMAGE.test(outsideCode(value)), { error: USE_FIGURE })
     .meta({ description });
 
 /** The optional eyebrow, heading and intro every block type may carry. */
@@ -219,7 +219,7 @@ const CodePropsSchema = props("CodeBlockProps", {
   code: z
     .string()
     .max(20000)
-    .refine((value) => value.trim() !== "", { message: "Give the code." })
+    .refine((value) => value.trim() !== "", { error: "Give the code." })
     .meta({ description: "The code exactly as written, at most 20,000 characters; never run." }),
   caption,
 });
@@ -589,7 +589,7 @@ export const ContentBlocksSchema = z
   .min(1)
   .max(contentBlocksMaxCount)
   .refine((blocks) => JSON.stringify(blocks).length <= contentBlocksMaxLength, {
-    message: `The blocks are too long: at most ${String(contentBlocksMaxLength)} characters as JSON.`,
+    error: `The blocks are too long: at most ${String(contentBlocksMaxLength)} characters as JSON.`,
   })
   .meta({
     description:

@@ -100,7 +100,7 @@ export const TechnologyCreateSchema = z
 export const TechnologyUpdateSchema = z
   .strictObject(technologyFields)
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .superRefine(groupMatchesTier)
   .meta({ id: "TechnologyUpdate" });
 
@@ -143,7 +143,7 @@ export const TopicCreateSchema = z
 export const TopicUpdateSchema = z
   .strictObject({ ...topicFields, group: TopicGroupSchema })
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .meta({ id: "TopicUpdate" });
 
 export type SlugParams = z.infer<typeof SlugParamsSchema>;

@@ -146,7 +146,7 @@ export const PersonCreateSchema = z
 export const PersonUpdateSchema = z
   .strictObject({ ...required, ...optional })
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .meta({ id: "PersonUpdate" });
 
 export type PersonLink = z.infer<typeof PersonLinkSchema>;

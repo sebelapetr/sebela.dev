@@ -24,12 +24,12 @@
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
-    "@scalar/hono-api-reference": "0.12.20",
+    "@scalar/hono-api-reference": "0.12.26",
     "@sebela/contracts": "workspace:*",
     "@sebela/services": "workspace:*",
     "hono": "catalog:",
     "zod": "catalog:",
-    "zod-openapi": "6.0.2"
+    "zod-openapi": "6.0.3"
   },
   "devDependencies": {
     "@sebela/api-client": "workspace:*",
