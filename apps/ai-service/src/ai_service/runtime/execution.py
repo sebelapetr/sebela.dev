@@ -20,7 +20,10 @@ Each operation:
 5. runs the agent (`run` or `compact`), maps its result to the contract and reports it once to
    its own result route, with bounded retries until a few seconds after the deadline. With a
    trace export, the claimed grant is bound to the exporter for the agent's one record and
-   released when the operation ends (`runtime/telemetry.py`).
+   released when the operation ends (`runtime/telemetry.py`). An answer posts its live statuses
+   while it runs (`runtime/status.py`): `received` just before the agent starts, its model steps
+   through the observed model factory, `done` when it ended unstopped; they are best-effort and
+   never delay the result report. A compaction posts none.
 
 `cancel` is the API's Stop of one operation: a running one stops its graph, model and tool work
 and reports `cancelled (stopped)` (zero, certain usage when it stopped before a model call; the
@@ -28,7 +31,8 @@ agent's measured usage otherwise, uncertain while a model call was in flight); o
 dispatched is remembered so its dispatch neither claims nor reports; others run on untouched.
 
 `shutdown` closes admission, lets running operations finish within the grace, then cancels the
-rest and reports them `cancelled`/`interrupted` with uncertain usage.
+rest and reports them `cancelled`/`interrupted` with uncertain usage, and drops the statuses still
+queued.
 """
 
 from __future__ import annotations
@@ -43,7 +47,7 @@ from typing import Final
 
 from llm_agent import ChatAgent, ChatRequest, ExecutionLimits, versions
 from llm_agent import CompactionRequest as AgentCompaction
-from sebela_api_client.models import ChatGrantClaimed
+from sebela_api_client.models import ChatGrantClaimed, ChatStatusReport, ChatStatusReportCode
 
 from ai_service.clients.control_api import ControlApi
 from ai_service.runtime.admission import Admission, Slot
@@ -56,6 +60,7 @@ from ai_service.runtime.mapping import (
     stopped_report,
     summary_for,
 )
+from ai_service.runtime.status import StatusReporter
 from ai_service.runtime.telemetry import TraceExporter
 from ai_service.schemas import (
     MAX_ALLOWANCE_USD,
@@ -75,6 +80,8 @@ _MAX_DEADLINE_S: Final = 60.0
 _CLAIM_TIMEOUT_S: Final = 5.0
 #: How long interrupted operations may take to unwind and report after the grace.
 _INTERRUPT_BOUND_S: Final = RECONCILE_GRACE_S + 1.0
+#: How long one live status post may take.
+_STATUS_TIMEOUT_S: Final = 2.0
 #: How many Stops of operations not (yet) running here are remembered for a late dispatch.
 _REMEMBERED_STOPS: Final = 1024
 
@@ -106,6 +113,8 @@ class Generations:
         self._ceiling = ceiling
         self._running: dict[asyncio.Task[None], _Running] = {}
         self._stopped: OrderedDict[str, None] = OrderedDict()
+        #: The status senders of answers, kept so a shutdown can drop what they still hold.
+        self._senders: set[asyncio.Task[None]] = set()
 
     @property
     def accepting(self) -> bool:
@@ -150,11 +159,19 @@ class Generations:
         for running in list(self._running.values()):
             running.cancel.set()
         if not self._running:
+            await self._drop_statuses()
             return
         _, pending = await asyncio.wait(list(self._running), timeout=_INTERRUPT_BOUND_S)
         for task in pending:
             task.cancel()
         await asyncio.gather(*pending, return_exceptions=True)
+        await self._drop_statuses()
+
+    async def _drop_statuses(self) -> None:
+        senders = list(self._senders)
+        for sender in senders:
+            sender.cancel()
+        await asyncio.gather(*senders, return_exceptions=True)
 
     def _forget(self, task: asyncio.Task[None]) -> None:
         self._running.pop(task, None)
@@ -251,23 +268,34 @@ class Generations:
                     versions=versions(),
                 )
         cost: float | None = None
+        operation = str(request.operation_id)
+
+        async def send(report: ChatStatusReport) -> bool | None:
+            return await self._control.report_status(operation, report, timeout_s=_STATUS_TIMEOUT_S)
+
+        statuses = StatusReporter(request.grant, send, cancel)
+        self._senders.add(statuses.sender)
+        statuses.sender.add_done_callback(self._senders.discard)
+        statuses.emit(ChatStatusReportCode.RECEIVED)
         try:
             admission_elapsed = time.monotonic() - received
-            result = await self._agent.run(
-                ChatRequest(
-                    question=request.question,
-                    today=request.today,
-                    history=tuple(history_for(request.history)),
-                    summary=summary_for(request.summary),
-                    admission_elapsed_s=admission_elapsed,
-                    execution_id=str(request.operation_id),
-                ),
-                limits=ExecutionLimits(
-                    deadline_s=min(_MAX_DEADLINE_S, remaining + admission_elapsed),
-                    max_cost_usd=allowance,
-                ),
-                cancel=cancel,
-            )
+            with statuses.bound():
+                result = await self._agent.run(
+                    ChatRequest(
+                        question=request.question,
+                        today=request.today,
+                        history=tuple(history_for(request.history)),
+                        summary=summary_for(request.summary),
+                        admission_elapsed_s=admission_elapsed,
+                        execution_id=str(request.operation_id),
+                    ),
+                    limits=ExecutionLimits(
+                        deadline_s=min(_MAX_DEADLINE_S, remaining + admission_elapsed),
+                        max_cost_usd=allowance,
+                    ),
+                    cancel=cancel,
+                )
+            statuses.emit(ChatStatusReportCode.DONE)
             ended_by_cancel = result.outcome == "cancelled" and cancel.is_set()
             stopped = ended_by_cancel and running.stopped
             interrupted = ended_by_cancel and not running.stopped
@@ -281,6 +309,7 @@ class Generations:
                 stopped=stopped,
             )
         finally:
+            statuses.close()
             if self._ceiling is not None and reservation is not None:
                 self._ceiling.settle(reservation, cost)
 

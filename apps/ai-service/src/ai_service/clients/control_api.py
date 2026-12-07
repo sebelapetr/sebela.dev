@@ -2,11 +2,12 @@
 
 The only module of this app that imports the generated client (`sebela_api_client`,
 packages/api-client-python, generated from the API's OpenAPI document); it calls exactly four of
-its operations, `claim_chat_grant`, `report_chat_result`, `report_chat_compaction` and
-`register_chat_telemetry`, and uses their generated models (`ChatGrantClaim`, `ChatGrantClaimed`,
-`ChatGenerationResult`, `ChatCompactionResult`, `ChatTelemetryRegistration`,
-`ChatTelemetryRegistered`). The control bearer is the service's
-own credential (`AI_SERVICE_CONTROL_TOKEN`), never a content API key, and never reaches the model.
+its operations, `claim_chat_grant`, `report_chat_result`, `report_chat_compaction`,
+`register_chat_telemetry` and `report_chat_status`, and uses their generated models
+(`ChatGrantClaim`, `ChatGrantClaimed`, `ChatGenerationResult`, `ChatCompactionResult`,
+`ChatTelemetryRegistration`, `ChatTelemetryRegistered`, `ChatStatusReport`, `ChatStatusReported`).
+The control bearer is the service's own credential (`AI_SERVICE_CONTROL_TOKEN`), never a content
+API key, and never reaches the model.
 Redirects are never followed. The status decides before any body is parsed: a response hook ends
 every answer but a 200 with `_Answered(status)`, so an unreadable error body (a proxy's page, an
 error code this service does not know) can never hide a final 4xx.
@@ -26,6 +27,10 @@ error code this service does not know) can never hide a final 4xx.
   without a retry: True only when the API answers `allowed` for exactly this trace; a refusal,
   any other status, a transport failure or a body outside the contract is False, and the trace
   is then never exported.
+- `report_status` posts one live status of a claimed answer, once and without a retry: True when
+  the API recorded it, False when it refused it (`recorded: false`, a redirect or a 4xx: no
+  further status of the operation is wanted), None when it was not delivered (a server error, a
+  transport failure, the timeout, a body outside the contract).
 """
 
 from __future__ import annotations
@@ -44,12 +49,15 @@ from sebela_api_client.api.default import (
     register_chat_telemetry,
     report_chat_compaction,
     report_chat_result,
+    report_chat_status,
 )
 from sebela_api_client.models import (
     ChatCompactionResult,
     ChatGenerationResult,
     ChatGrantClaim,
     ChatGrantClaimed,
+    ChatStatusReport,
+    ChatStatusReported,
     ChatTelemetryRegistered,
     ChatTelemetryRegisteredExport,
     ChatTelemetryRegistration,
@@ -157,6 +165,25 @@ class ControlApi:
             and registered.trace_id == trace_id
             and registered.export is ChatTelemetryRegisteredExport.ALLOWED
         )
+
+    async def report_status(
+        self, operation_id: str, report: ChatStatusReport, *, timeout_s: float
+    ) -> bool | None:
+        """True once recorded, False when refused, None when not delivered."""
+        try:
+            operation = uuid.UUID(operation_id)
+            async with asyncio.timeout(max(timeout_s, 0.01)):
+                response = await report_chat_status.asyncio_detailed(
+                    operation, client=self._client, body=report
+                )
+        except _Answered as answered:
+            return None if answered.status >= 500 else False
+        except (httpx2.HTTPError, TimeoutError, *_UNREADABLE):
+            return None
+        reported = response.parsed
+        if not isinstance(reported, ChatStatusReported) or not isinstance(reported.recorded, bool):
+            return None
+        return reported.recorded
 
     async def aclose(self) -> None:
         await self._http.aclose()

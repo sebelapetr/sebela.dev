@@ -57,7 +57,10 @@ EVENT_FIELDS = {
     "related": {"links"},
     "complete": {"outcome"},
     "error": {"code", "retryable"},
+    "status": {"code", "at"},
 }
+#: A status names its read tool only for `reading` (#465).
+STATUS_TOOL = "tool"
 EVENT_BASE = {"type", "requestId", "messageId", "eventId"}
 #: Words that would mean the agent's internals left the service.
 HIDDEN = ("draft", "reasoning", "evidence", "trace", "usage", "source_refs", "grant")
@@ -522,7 +525,10 @@ def settle() -> None:
 
 def assert_only_approved_output(events: list[dict[str, Any]]) -> None:
     for event in events:
-        assert set(event) == EVENT_BASE | EVENT_FIELDS[event["type"]], event
+        fields = EVENT_BASE | EVENT_FIELDS[event["type"]]
+        if event["type"] == "status" and event["code"] == "reading":
+            fields = fields | {STATUS_TOOL}
+        assert set(event) == fields, event
     text = json.dumps(events)
     for word in HIDDEN:
         assert f'"{word}' not in text
