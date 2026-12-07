@@ -1,6 +1,6 @@
 # Seed folders
 
-A seed folder holds profile and AI roadmap content as JSON files plus the files they attach. One command loads it
+A seed folder holds profile, AI roadmap and site content as JSON files plus the files they attach. One command loads it
 into a migrated database:
 
 ```sh
@@ -54,6 +54,7 @@ file in the folder is refused, so a misspelt name does not silently load nothing
 | `roadmap-project-ideas.json`    | an array of project ideas, each naming its `topics`                  | `slug`                                            |
 | `roadmap-followed-sources.json` | an array of followed sources                                         | `slug`                                            |
 | `roadmap-glossary-terms.json`   | an array of additional glossary terms                                | `slug`                                            |
+| `pages.json`                    | an array of content pages                                            | `slug`                                            |
 
 Each record has exactly the fields of the API's create request for its kind (the Zod schemas in
 `@sebela/contracts`, documented in the OpenAPI document), with these differences:
@@ -131,6 +132,17 @@ A slug is unique within its file.
 - They load after events and before the diary, are matched by slug on a rerun (topic links
   replaced) and are never referenced by other records.
 
+### Content pages
+
+- **A content page** has the fields of the API's page create request: `slug`, plain-text `title`,
+  Markdown `body` and the optional `inFooter` (`false` when omitted). A slug the website's own
+  routes use is refused, as through the API.
+- Pages load after the supporting content and before the diary, are matched by slug on a rerun
+  and are never referenced by other records.
+- The demo's one page, `privacy`, is the fictional persona's privacy page, linked from the footer:
+  a fictional controller, a contact on a reserved example domain and the processing the site does
+  described generically.
+
 ## Attached files
 
 - A `file` path is relative to the seed folder, uses `/`, and contains no `..`. After symbolic
@@ -179,7 +191,7 @@ A slug is unique within its file.
 
 - **Worktree setup seeds only an empty profile.** `node harness/worktree.mjs create` runs
   `seed --if-empty` (`SeedService.loadSeedIntoEmpty`): it loads the demo seed only when the
-  worktree's database holds no person, no record of any kind, no media, no roadmap area, no diary day, no book and no event, and otherwise prints that
+  worktree's database holds no person, no record of any kind, no media, no roadmap area, no diary day, no book, no event and no content page, and otherwise prints that
   the seed was skipped and writes nothing. Running setup again on an existing worktree therefore
   applies pending migrations but never overwrites content an agent has edited. The folder is still
   read and validated, so an invalid seed fails setup either way.

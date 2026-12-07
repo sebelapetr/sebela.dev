@@ -1,0 +1,8 @@
+[
+  {
+    "slug": "privacy",
+    "title": "Privacy",
+    "body": "This is the privacy page of a fictional demo site. Alex Novara, a fictional software engineer in Harbour City, is the controller of the personal data described here. Questions and requests go to alex@novara.example.test.\n\n## What is processed\n\n- **Server logs.** The web server records each request: the address it came from, the time, the page asked for and the browser's description of itself. The logs keep the site running and secure and are deleted after a short period.\n- **Content delivery network.** Pages and files are delivered through a content delivery network, which processes the same request data to deliver them quickly and to fend off attacks.\n- **Uptime monitoring.** An outside monitoring service requests the site at regular intervals to report outages. It processes no visitor data.\n- **Analytics.** Visits are counted with cookie-free analytics that store no personal identifiers and do not follow visitors across sites.\n- **Chat conversations.** When you use the chat, your messages and its answers are stored so that you can continue the conversation. You can delete a conversation at any time; otherwise it is deleted after a limited period.\n\n## Cookies\n\nThe site sets no tracking cookies.\n\n## Your rights\n\nYou may ask for access to, correction or deletion of your personal data, object to its processing, and complain to a data protection supervisory authority. Write to alex@novara.example.test.\n",
+    "inFooter": true
+  }
+]

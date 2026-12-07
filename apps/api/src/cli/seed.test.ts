@@ -391,7 +391,7 @@ describe("the seed CLI", () => {
       // One fictional privacy page, linked from the footer.
       const pages = await read("/v1/pages", PageListSchema);
       expect(pages.map(({ slug, inFooter }) => [slug, inFooter])).toEqual([["privacy", true]]);
-      expect(pages[0]?.body).toContain("example.com");
+      expect(pages[0]?.body).toContain("@novara.example.test");
       expect(result.out).toMatch(/content pages: 1 created, 0 updated/);
 
       const person = await read("/v1/person", PersonSchema);
