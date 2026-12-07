@@ -424,6 +424,7 @@ const controlRoutes = {
     path: "/v1/internal/chat/operations/:operationId/status",
     access: "private",
     authorization: "control",
+    budget: "status",
     summary: "Report a live stage of a chat answer",
     description:
       "Internal: the AI service reports each stage of a claimed answer as it reaches it. The " +
@@ -706,7 +707,7 @@ export function registerChatRoutes(app: Hono<ApiEnv>, options: ChatRouteOptions)
 
   const control = (route: RouteDocumentation, body: z.ZodType): MiddlewareHandler<ApiEnv> =>
     every(
-      limits.perClient("private"),
+      limits.perClient(route.budget ?? "private"),
       refuseCredentialsInUrl,
       controlToken,
       ...(route.params ? [pathParams(route.params)] : []),
