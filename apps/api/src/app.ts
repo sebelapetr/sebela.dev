@@ -14,6 +14,7 @@ import type {
   AuditService,
   KnowledgeService,
   MediaService,
+  PageService,
   ProfileService,
   RoadmapService,
   Services,
@@ -36,6 +37,7 @@ import {
   type ChatTiming,
 } from "./modules/chat/index.js";
 import { mediaRoutes } from "./modules/media/index.js";
+import { pageRoutes } from "./modules/pages/index.js";
 import { profileRoutes } from "./modules/profile/index.js";
 import { retrievalRoutes } from "./modules/retrieval/index.js";
 import { roadmapRoutes } from "./modules/roadmap/index.js";
@@ -150,7 +152,15 @@ function changesOf(
 export interface AppDependencies {
   readonly services: Pick<
     Services,
-    "profile" | "apiKeys" | "media" | "roadmap" | "audit" | "knowledge" | "health" | "chat"
+    | "profile"
+    | "apiKeys"
+    | "media"
+    | "roadmap"
+    | "pages"
+    | "audit"
+    | "knowledge"
+    | "health"
+    | "chat"
   >;
   readonly config: ApiConfig;
   /** Milliseconds since the epoch, for rate-limit windows. */
@@ -261,11 +271,12 @@ type OpenApiDocument = ReturnType<typeof createOpenApiDocument>;
 
 /** The module routes, in registration and documentation order. */
 const moduleRoutes = (
-  services: Pick<Services, "profile" | "media" | "roadmap" | "audit" | "knowledge">,
+  services: Pick<Services, "profile" | "media" | "roadmap" | "pages" | "audit" | "knowledge">,
 ): RouteDefinition[] => [
   ...profileRoutes(services.profile),
   ...mediaRoutes(services.media),
   ...roadmapRoutes(services.roadmap),
+  ...pageRoutes(services.pages),
   ...auditRoutes(services.audit),
   ...retrievalRoutes(services.knowledge),
 ];
@@ -417,6 +428,15 @@ const describingRoadmap: RoadmapService = {
   deleteGlossaryTerm: documentationOnly,
 };
 
+/** A content page service for describing routes; describing never calls it. */
+const describingPages: PageService = {
+  listPages: documentationOnly,
+  getPage: documentationOnly,
+  createPage: documentationOnly,
+  updatePage: documentationOnly,
+  deletePage: documentationOnly,
+};
+
 /** An audit service for describing routes; describing never calls it. */
 const describingAudit: AuditService = {
   write: documentationOnly,
@@ -454,6 +474,7 @@ export function describeApi(): OpenApiDocument {
         profile: describingProfile,
         media: describingMedia,
         roadmap: describingRoadmap,
+        pages: describingPages,
         audit: describingAudit,
         knowledge: describingKnowledge,
       }),

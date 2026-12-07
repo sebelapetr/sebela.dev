@@ -749,6 +749,21 @@ describe("notifying the website of committed content writes", () => {
     ]);
   });
 
+  it("names the content page each page write changed", async () => {
+    const page = { slug: "colophon", title: "Colophon", body: "Fictional.", inFooter: true };
+    expect((await send("/v1/pages", "POST", json(page, auth))).status).toBe(201);
+    expect(
+      (await send("/v1/pages/colophon", "PATCH", json({ inFooter: false }, auth))).status,
+    ).toBe(200);
+    expect((await send("/v1/pages/colophon", "DELETE", { headers: auth })).status).toBe(204);
+
+    expect(await delivered()).toEqual(
+      (["created", "updated", "deleted"] as const).map((action) => [
+        { domain: "page", record: "colophon", action },
+      ]),
+    );
+  });
+
   it("sends nothing for a refused, invalid, conflicting or failed write, or a read", async () => {
     await send("/v1/technologies", "POST", json(technology, auth));
     await invalidation.idle();

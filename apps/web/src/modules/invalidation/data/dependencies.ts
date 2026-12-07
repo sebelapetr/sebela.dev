@@ -56,6 +56,9 @@ export const dependencyMap: Readonly<Record<ContentDomain, readonly CacheScope[]
   "roadmap-project-idea": ["profile"],
   "roadmap-followed-source": ["profile"],
   "roadmap-glossary-term": ["profile"],
+  // A content page change names the page. The website will read pages through the same cache, so
+  // a change or deletion refreshes the page and the footer that may link to it.
+  page: ["profile"],
 };
 
 /**

@@ -190,6 +190,7 @@ apps/api/src/
   modules/profile/index.ts          # profile HTTP entry
   modules/media/index.ts            # media HTTP entry
   modules/roadmap/index.ts          # roadmap HTTP entry
+  modules/pages/index.ts            # content page HTTP entry
   modules/chat/index.ts             # visitor chat and generation control HTTP entry; dispatch to the AI service
   generated/ai-service/schema.ts    # the AI service's OpenAPI types, generated from apps/ai-service/openapi.json
 packages/services/src/
@@ -198,11 +199,12 @@ packages/services/src/
   modules/profile/index.ts          # profile/CV/domain operations
   modules/media/index.ts            # upload/attachment lifecycle
   modules/roadmap/index.ts          # roadmap operations; private progress.ts derives progress on read
+  modules/pages/index.ts            # content page operations
   modules/storage/index.ts          # driver-independent file operations
   modules/storage/private.ts        # private storage of knowledge originals: no address, never served
   modules/storage/drivers/          # private local and Bunny implementations
   modules/api-keys/index.ts         # generation, verification, revocation
-  modules/seed/index.ts             # loading a seed folder through profile, roadmap and media
+  modules/seed/index.ts             # loading a seed folder through profile, roadmap, pages and media
   modules/chat/index.ts             # visitor identity, admission, quotas, spend, grants, results, retention; private policy.ts, siteverify.ts
 packages/db/src/
   index.ts                          # explicit persistence exports
@@ -213,6 +215,7 @@ packages/db/src/
   modules/api-keys/index.ts
   modules/api-keys/schema.ts
   modules/roadmap/index.ts          # roadmap persistence; private schema.ts in schema `ai_roadmap`
+  modules/pages/index.ts            # content page persistence; private schema.ts in schema `site`
   modules/chat/index.ts             # visitor chat persistence; private schema.ts in schema `chat`
 packages/contracts/src/
   index.ts                          # explicit contract exports
@@ -221,6 +224,7 @@ packages/contracts/src/
   modules/media/index.ts
   modules/roadmap/index.ts
   modules/chat/index.ts             # the chat contract; conversation.ts holds the visitor conversation and generation control
+  modules/pages/index.ts            # the content page contract and the reserved page slugs
 packages/api-client/src/
   index.ts                          # createApiClient and the contract's DTO types
   generated/                        # committed generated code: openapi.json and schema.ts

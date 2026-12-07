@@ -237,6 +237,44 @@ describe("the audit service", () => {
     });
   });
 
+  it("records a content page's create, update and delete under its slug", async () => {
+    const page = { slug: "colophon", title: "Colophon", body: "Fictional.", inFooter: true };
+    const created = await services.audit.write(
+      write({
+        operation: { operationId: "createPage", method: "POST", route: "/v1/pages" },
+        entity: "page",
+        records: [],
+        run: ({ pages }) => pages.createPage(page),
+        recordsOf: ({ slug }) => [slug],
+      }),
+    );
+    const updated = await services.audit.write(
+      write({
+        entity: "page",
+        records: ["colophon"],
+        run: ({ pages }) => pages.updatePage("colophon", { inFooter: false }),
+      }),
+    );
+    await services.audit.write(
+      write({
+        entity: "page",
+        records: ["colophon"],
+        run: ({ pages }) => pages.deletePage("colophon"),
+      }),
+    );
+
+    const [deleted, changed, added] = await services.audit.recentChanges();
+    expect(added).toMatchObject({
+      entity: "page",
+      record: "colophon",
+      action: "created",
+      before: null,
+      after: created,
+    });
+    expect(changed).toMatchObject({ action: "updated", before: created, after: updated });
+    expect(deleted).toMatchObject({ action: "deleted", before: updated, after: null });
+  });
+
   it("rolls the content back when the audit cannot be stored", async () => {
     const audited = services.audit.write(
       write({

@@ -466,3 +466,13 @@ export type {
   SearchResult,
   SupplementalPassage,
 } from "./modules/retrieval/index.js";
+export {
+  PageCreateSchema,
+  PageListSchema,
+  PageSchema,
+  PageUpdateSchema,
+  pageBodyMaxLength,
+  pageTitleMaxLength,
+  reservedPageSlugs,
+} from "./modules/pages/index.js";
+export type { Page, PageCreate, PageList, PageUpdate } from "./modules/pages/index.js";

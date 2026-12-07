@@ -1,0 +1,8 @@
+[
+  {
+    "slug": "colophon",
+    "title": "Colophon",
+    "body": "This is the colophon of a fictional demo site. Alex Novara, a fictional software engineer in Harbour City, keeps it as a portfolio. Questions about the site go to alex@novara.example.test.\n\n## How the site is made\n\n- **Content.** Every page is generated from one structured record of the person's work: experience, projects, services and the learning roadmap. The CV, the chat and the site read the same record.\n- **Pages like this one.** A few small pages, this one among them, are written in Markdown and edited without touching code.\n- **Type and colour.** The site uses the system's own fonts and follows the light or dark setting of your device.\n\n## Credits\n\nThe photographs and logos of this demo are placeholders made for it. Everything about Alex Novara is fictional.\n",
+    "inFooter": true
+  }
+]

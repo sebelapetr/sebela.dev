@@ -12,6 +12,7 @@ import { DomainError } from "../../errors.js";
 import { samplePdf, samplePng, sampleJpeg } from "../../testing.js";
 import { createMediaService, type CleanupFailure, type MediaLimits } from "../media/index.js";
 import { createProfileService, type ProfileService } from "../profile/index.js";
+import { createPageService, type PageService } from "../pages/index.js";
 import { createRoadmapService, type RoadmapService } from "../roadmap/index.js";
 import { openStorage, type OpenedStorage } from "../storage/index.js";
 import { createSeedService, type SeedKind, type SeedReport } from "./index.js";
@@ -292,6 +293,7 @@ const kinds: SeedKind[] = [
   "roadmapProjectIdeas",
   "roadmapFollowedSources",
   "roadmapGlossaryTerms",
+  "pages",
 ];
 
 const fixtureCounts: Record<SeedKind, number> = {
@@ -318,6 +320,7 @@ const fixtureCounts: Record<SeedKind, number> = {
   roadmapProjectIdeas: 0,
   roadmapFollowedSources: 0,
   roadmapGlossaryTerms: 0,
+  pages: 0,
 };
 
 const allCreated = Object.fromEntries(
@@ -371,6 +374,7 @@ describe("seed service", () => {
   let persistence: Persistence;
   let profile: ProfileService;
   let roadmap: RoadmapService;
+  let pages: PageService;
   let seedFolder: string;
   let storageFolder: string;
   let opened: OpenedStorage;
@@ -418,6 +422,7 @@ describe("seed service", () => {
     projectIdeas: await roadmap.listProjectIdeas(),
     followedSources: await roadmap.listFollowedSources(),
     glossaryTerms: await roadmap.listGlossaryTerms(),
+    pages: await pages.listPages(),
     media: await media().listMedia(),
   });
 
@@ -435,6 +440,7 @@ describe("seed service", () => {
     persistence = createPersistence(database.config);
     profile = createProfileService(persistence.profile);
     roadmap = createRoadmapService(persistence.roadmap);
+    pages = createPageService(persistence.pages);
     seedFolder = await mkdtemp(join(tmpdir(), "sebela-seed-"));
     storageFolder = await mkdtemp(join(tmpdir(), "sebela-seed-storage-"));
     opened = openStorage({
@@ -1615,6 +1621,96 @@ describe("seed service", () => {
     });
   });
 
+  describe("the content pages", () => {
+    /** The fixture with a fictional page in the footer and a page left out of it. */
+    const withPages = (): SeedFiles => {
+      const files = fixture();
+      files["pages.json"] = [
+        {
+          slug: "about-this-site",
+          title: "About this site",
+          body: "A fictional demo site, reachable at hello@example.com.",
+          inFooter: true,
+        },
+        { slug: "colophon", title: "Colophon", body: "Set in a fictional typeface." },
+      ];
+      return files;
+    };
+
+    it("creates the pages, leaving a page out of the footer unless asked", async () => {
+      await expect(load(withPages())).resolves.toMatchObject({
+        records: { pages: { created: 2, updated: 0 } },
+      });
+
+      expect(await pages.listPages()).toMatchObject([
+        { slug: "about-this-site", title: "About this site", inFooter: true },
+        { slug: "colophon", inFooter: false },
+      ]);
+    });
+
+    it("keeps every page of an identical rerun and overwrites an edited one", async () => {
+      await load(withPages());
+      const before = await snapshot();
+      await expect(load(withPages())).resolves.toMatchObject({
+        records: { pages: { created: 0, updated: 2 } },
+      });
+      expect(withoutUpdatedAt(await snapshot())).toEqual(withoutUpdatedAt(before));
+
+      await pages.updatePage("about-this-site", { title: "Edited", inFooter: false });
+      await load(withPages());
+
+      await expect(pages.getPage("about-this-site")).resolves.toMatchObject({
+        title: "About this site",
+        inFooter: true,
+      });
+    });
+
+    it("refuses a reserved or malformed slug before any write", async () => {
+      const files = withPages();
+      files["pages.json"] = [
+        { slug: "cv", title: "Fictional", body: "Fictional." },
+        { slug: "Not A Slug", title: "Fictional", body: "Fictional." },
+        { slug: "privacy", title: "Fictional", body: "Fictional." },
+      ];
+
+      const error = await refusal(load(files));
+
+      expect(error.code).toBe("validation_failed");
+      expect(error.fields?.map(({ path }) => path)).toEqual([
+        "pages.json[0].slug",
+        "pages.json[1].slug",
+        "pages.json[2].slug",
+      ]);
+      await expectEmpty();
+    });
+
+    it("treats a database with only a page as not empty", async () => {
+      await pages.createPage({
+        slug: "hand-written",
+        title: "Hand-written",
+        body: "Fictional.",
+        inFooter: false,
+      });
+      const before = await snapshot();
+      const folder = await mkdtemp(join(seedFolder, "empty-pages-"));
+
+      await expect(
+        seed().loadSeedIntoEmpty(await writeSeed(folder, withPages())),
+      ).resolves.toBeNull();
+
+      expect(await snapshot()).toEqual(before);
+    });
+
+    it("removes the pages when the content is cleared", async () => {
+      await load(withPages());
+
+      await seed().clearContent();
+
+      expect(await pages.listPages()).toEqual([]);
+      await expectEmpty();
+    });
+  });
+
   describe("only into an empty profile", () => {
     const loadIntoEmpty = async (files: SeedFiles) => {
       const folder = await mkdtemp(join(seedFolder, "empty-"));
@@ -2070,7 +2166,7 @@ describe("seed service", () => {
         maintenance: persistence.maintenance,
         transaction: (work) =>
           persistence.transaction(
-            (profileInTransaction, roadmapInTransaction, auditInTransaction) =>
+            (profileInTransaction, roadmapInTransaction, auditInTransaction, pagesInTransaction) =>
               work(
                 profileInTransaction,
                 {
@@ -2078,6 +2174,7 @@ describe("seed service", () => {
                   createRoadmapResource: () => Promise.reject(new Error("A fictional failure.")),
                 },
                 auditInTransaction,
+                pagesInTransaction,
               ),
           ),
       };
@@ -2100,7 +2197,7 @@ describe("seed service", () => {
         maintenance: persistence.maintenance,
         transaction: (work) =>
           persistence.transaction(
-            (profileInTransaction, roadmapInTransaction, auditInTransaction) =>
+            (profileInTransaction, roadmapInTransaction, auditInTransaction, pagesInTransaction) =>
               work(
                 profileInTransaction,
                 {
@@ -2108,6 +2205,7 @@ describe("seed service", () => {
                   updateRoadmapResource: () => Promise.reject(new Error("A fictional failure.")),
                 },
                 auditInTransaction,
+                pagesInTransaction,
               ),
           ),
       };

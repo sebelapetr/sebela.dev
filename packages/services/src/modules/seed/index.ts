@@ -13,6 +13,7 @@ import {
   type ProfileService,
   type ProfileServiceOptions,
 } from "../profile/index.js";
+import { createPageService, type PageService } from "../pages/index.js";
 import { createRoadmapService, type RoadmapService } from "../roadmap/index.js";
 import type { OpenedStorage } from "../storage/index.js";
 import { readSeedFolder, type Located, type SeedData, type WithCaseStudy } from "./folder.js";
@@ -41,7 +42,8 @@ export type SeedKind =
   | "roadmapTimeEntries"
   | "roadmapProjectIdeas"
   | "roadmapFollowedSources"
-  | "roadmapGlossaryTerms";
+  | "roadmapGlossaryTerms"
+  | "pages";
 
 /** How many records of one kind a load created and how many existing ones it updated. */
 export interface SeedCount {
@@ -74,7 +76,8 @@ export interface SeedReport {
  *   resources, so a resource of type `book` can link a book of the same seed by its slug. Events
  *   are matched by slug and loaded after resources and before the diary, so attendance can name an
  *   event of the same seed. Project ideas, followed sources and glossary terms are matched by
- *   slug and loaded after events; an idea's topics are replaced by the ones the seed lists.
+ *   slug and loaded after events; an idea's topics are replaced by the ones the seed lists. Content
+ *   pages are matched by slug and loaded last of the slug-addressed records.
  * - A diary day is matched by its date and its notes are overwritten; its time entries stay. A
  *   session is matched by its target (a resource or an event) and absolute endpoints, whatever offset they are written
  *   with: one already logged (in one or more diary-day pieces) is left as it is and counted as
@@ -100,7 +103,7 @@ export interface SeedService {
    */
   loadSeedIntoEmpty(folder: string | URL): Promise<SeedReport | null>;
   /**
-   * Empties the profile and the AI roadmap in one transaction, all or nothing, then deletes the
+   * Empties the profile, the AI roadmap and the content pages in one transaction, all or nothing, then deletes the
    * stored file of every media record it removed. API keys and the audit of earlier changes stay
    * and the migrations stay applied, so the database is ready for a seed or the owner's content. A
    * file that cannot be removed is reported through `onCleanupFailure` (`operation: "delete"`) and
@@ -148,6 +151,7 @@ const emptyCounts = (): Counts => ({
   roadmapProjectIdeas: { created: 0, updated: 0 },
   roadmapFollowedSources: { created: 0, updated: 0 },
   roadmapGlossaryTerms: { created: 0, updated: 0 },
+  pages: { created: 0, updated: 0 },
 });
 
 const isRefusal = (error: unknown, ...codes: string[]) =>
@@ -170,12 +174,13 @@ async function at<T>(location: string, work: () => Promise<T>): Promise<T> {
 
 /**
  * Whether the profile holds no person, no record of any kind and no media, and the roadmap no area,
- * no diary day, no book, no event and no supporting content.
+ * no diary day, no book, no event and no supporting content, and there is no content page.
  */
 async function isEmpty(
   profile: ProfileService,
   media: MediaService,
   roadmap: RoadmapService,
+  pages: PageService,
 ): Promise<boolean> {
   const person = await profile.getPerson().catch((error: unknown) => {
     if (isRefusal(error, "not_found")) return null;
@@ -201,6 +206,7 @@ async function isEmpty(
     () => roadmap.listProjectIdeas(),
     () => roadmap.listFollowedSources(),
     () => roadmap.listGlossaryTerms(),
+    () => pages.listPages(),
   ];
   for (const list of lists) if ((await list()).length > 0) return false;
   return true;
@@ -353,12 +359,13 @@ export function createSeedService(
     let loaded: boolean;
 
     try {
-      loaded = await persistence.transaction(async (tx, roadmapTx) => {
+      loaded = await persistence.transaction(async (tx, roadmapTx, _audit, pagesTx) => {
         const profile = createProfileService(tx, profileOptions);
         const mediaService = createMediaService(tx, mediaOptions);
         const roadmap = createRoadmapService(roadmapTx);
+        const pages = createPageService(pagesTx);
 
-        if (onlyIntoEmpty && !(await isEmpty(profile, mediaService, roadmap))) {
+        if (onlyIntoEmpty && !(await isEmpty(profile, mediaService, roadmap, pages))) {
           return false;
         }
 
@@ -660,6 +667,13 @@ export function createSeedService(
           (slug) => roadmap.getGlossaryTerm(slug),
           (value) => roadmap.createGlossaryTerm(value),
           (slug, changes) => roadmap.updateGlossaryTerm(slug, changes),
+        );
+        await upsert(
+          "pages",
+          data.pages,
+          (slug) => pages.getPage(slug),
+          (value) => pages.createPage(value),
+          (slug, changes) => pages.updatePage(slug, changes),
         );
 
         for (const { location, value } of data.roadmapDiary) {

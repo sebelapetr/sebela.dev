@@ -24,6 +24,7 @@ import {
   type ProfileService,
   type ProfileServiceOptions,
 } from "../profile/index.js";
+import { createPageService, type PageService } from "../pages/index.js";
 import { createRoadmapService, type RoadmapService } from "../roadmap/index.js";
 import type { OpenedStorage, Storage } from "../storage/index.js";
 
@@ -32,6 +33,7 @@ export interface ContentServices {
   readonly profile: ProfileService;
   readonly roadmap: RoadmapService;
   readonly media: MediaService;
+  readonly pages: PageService;
 }
 
 /** The HTTP operation that made a change. */
@@ -114,6 +116,7 @@ const snapshots: Record<Exclude<AuditEntity, "person">, Snapshot> = {
   "roadmap-diary": ({ roadmap }, date) => roadmap.getDiaryDay(date),
   "roadmap-time-entry": ({ roadmap }, id) => roadmap.getTimeEntry(id),
   media: ({ media }, id) => media.getMedia(id),
+  page: ({ pages }, slug) => pages.getPage(slug),
 };
 
 /** The record as stored JSON, or `null` when the entity's read finds no such record. */
@@ -204,7 +207,7 @@ export function createAuditService(
 
       let result: Awaited<ReturnType<typeof write.run>>;
       try {
-        result = await persistence.transaction(async (profile, roadmap, audit) => {
+        result = await persistence.transaction(async (profile, roadmap, audit, pages) => {
           await audit.serializeWrites();
           const content: ContentServices = {
             profile: createProfileService(profile, profileOptions),
@@ -213,6 +216,7 @@ export function createAuditService(
               media === undefined || files === undefined
                 ? unconfiguredMedia
                 : createMediaService(profile, { ...media, storage: files.opened }),
+            pages: createPageService(pages),
           };
 
           const before = new Map<string | null, Record<string, unknown> | null>();

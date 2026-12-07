@@ -120,7 +120,7 @@ describe("the tool catalogue", () => {
     }
   });
 
-  it("names every content entity of phases 2 and 4 and nothing private", async () => {
+  it("names every content entity of phases 2, 4 and 15 and nothing private", async () => {
     const { client } = await open();
 
     const { tools } = await client.listTools();
@@ -156,6 +156,7 @@ describe("the tool catalogue", () => {
         "roadmap-diary",
         "roadmap-time-entry",
         "media",
+        "page",
       ].sort(),
     );
   });
@@ -1445,5 +1446,147 @@ describe("no secrets in results (D15)", () => {
 
     expect(outcome.text).not.toContain(KEY_A);
     expect(outcome.text).not.toContain("authorization");
+  });
+});
+
+describe("content pages", () => {
+  const COLOPHON = {
+    id: "00000000-0000-4000-8000-0000000000c1",
+    slug: "colophon",
+    title: "Colophon",
+    body: "A fictional colophon.\n\nThe site uses the system's own fonts.",
+    inFooter: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    });
+  /** A fake API that stores the colophon page and patches it like the API. */
+  function withColophon() {
+    const api = fakeApi();
+    let page: Record<string, unknown> = { ...COLOPHON };
+    api.answer("/v1/pages/colophon", () => json(page), "GET");
+    api.answer(
+      "/v1/pages/colophon",
+      async (request) => {
+        const change = (await request.json()) as Record<string, unknown>;
+        page = { ...page, ...change, updatedAt: "2026-01-02T00:00:00.000Z" };
+        return json(page);
+      },
+      "PATCH",
+    );
+    return api;
+  }
+
+  it("describes a page's slug, title, Markdown body and footer flag with its default", async () => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+
+    const outcome = await call(client, "describe", { entity: "page" });
+
+    const description = outcome.json as {
+      operations: string[];
+      create: { properties: Record<string, unknown>; required?: string[] };
+      update: { properties: Record<string, unknown> };
+      relationships: unknown[];
+      notes?: string[];
+    };
+    expect(outcome.isError).toBe(false);
+    expect(description.operations).toEqual(["list", "get", "create", "update", "delete"]);
+    expect(Object.keys(description.create.properties).sort()).toEqual(
+      ["body", "inFooter", "slug", "title"].sort(),
+    );
+    expect(Object.keys(description.update.properties).sort()).toEqual(
+      ["body", "inFooter", "title"].sort(),
+    );
+    expect(description.create.required ?? []).not.toContain("inFooter");
+    expect(description.create.properties["inFooter"]).toMatchObject({
+      type: "boolean",
+      default: false,
+    });
+    expect(description.relationships).toEqual([]);
+    const notes = (description.notes ?? []).join(" ");
+    expect(notes).toMatch(/`inFooter` \(default `false`\)/);
+    expect(notes).toMatch(/footer links to the page/);
+    expect(notes).toMatch(/slug .*cannot change/);
+    expect(work(api, before)).toEqual([]);
+  });
+
+  it("refuses unknown, mistyped, reserved and missing page fields before any write", async () => {
+    const { client, api } = await open(withColophon());
+    const before = api.calls.length;
+
+    const cases: [Record<string, unknown>, string][] = [
+      [{ slug: "privacy", title: "Privacy", body: "Text." }, "slug"],
+      [{ slug: "accessibility", title: "Accessibility" }, "body"],
+      [
+        { slug: "accessibility", title: "Accessibility", body: "Text.", published: true },
+        "published",
+      ],
+      [
+        { slug: "accessibility", title: "Accessibility", body: "Text.", inFooter: "yes" },
+        "inFooter",
+      ],
+    ];
+    for (const [fields, path] of cases) {
+      const outcome = await call(client, "save", { entity: "page", action: "create", fields });
+      expect(outcome.isError, path).toBe(true);
+      expect(errorOf(outcome)?.code, path).toBe("field");
+      expect(errorOf(outcome)?.fields, path).toContainEqual(expect.objectContaining({ path }));
+    }
+    for (const [fields, path] of [
+      [{ slug: "renamed" }, "slug"],
+      [{ inFooter: 1 }, "inFooter"],
+    ] as const) {
+      const outcome = await call(client, "save", {
+        entity: "page",
+        action: "update",
+        id: "colophon",
+        fields,
+      });
+      expect(errorOf(outcome)?.code, path).toBe("field");
+      expect(errorOf(outcome)?.fields, path).toContainEqual(expect.objectContaining({ path }));
+    }
+    const forged = await call(client, "get", { entity: "page", id: "../person" });
+    expect(forged.isError).toBe(true);
+
+    expect(work(api, before).filter((entry) => entry.method !== "GET")).toEqual([]);
+  });
+
+  it("reads a page first, then patches only its footer flag", async () => {
+    const api = withColophon();
+    const { client } = await open(api);
+    const before = api.calls.length;
+
+    const outcome = await call(client, "save", {
+      entity: "page",
+      action: "update",
+      id: "colophon",
+      fields: { inFooter: false },
+    });
+
+    expect(outcome.isError).toBe(false);
+    expect(outcome.json).toMatchObject({
+      entity: "page",
+      id: "colophon",
+      action: "updated",
+      record: { slug: "colophon", body: COLOPHON.body, inFooter: false },
+    });
+    const sent = work(api, before);
+    const read = sent.findIndex(
+      (entry) => entry.method === "GET" && entry.path === "/v1/pages/colophon",
+    );
+    const patch = sent.findIndex((entry) => entry.method === "PATCH");
+    expect(read).toBeGreaterThanOrEqual(0);
+    expect(read).toBeLessThan(patch);
+    expect(sent[patch]).toMatchObject({
+      path: "/v1/pages/colophon",
+      authorization: `Bearer ${KEY_A}`,
+    });
+    expect(JSON.parse(sent[patch]?.body ?? "null")).toEqual({ inFooter: false });
+    expect(sent[patch]?.provenance).toMatch(PROVENANCE);
   });
 });
