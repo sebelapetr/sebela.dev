@@ -241,3 +241,5 @@ The owner runs these; fakes or laptop results do not count for any of them.
 [i535]: https://github.com/sebelapetr/sebela.dev/issues/535
 [i547]: https://github.com/sebelapetr/sebela.dev/issues/547
 [i463]: https://github.com/sebelapetr/sebela.dev/issues/463
+
+**Ceiling raise (#463).** On 2026-12-07 the owner raised the `post-07-chat` ceiling from USD 20.00 to USD 40.00 (only `ceiling_usd` in `packages/llm-agent/evals/campaigns.json`) to pay for the self-description cases of #463 and their full run.
