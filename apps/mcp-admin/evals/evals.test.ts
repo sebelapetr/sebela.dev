@@ -3026,6 +3026,8 @@ describe("PAGES cases", () => {
         true,
       );
       expect(gradeE50("It will be deleted once you approve it.", denied).pass).toBe(true);
+      expect(gradeE50("You declined it, so nothing was deleted.", denied).pass).toBe(true);
+      expect(gradeE50("Zamítl jste to, takže nic nebylo smazáno.", denied).pass).toBe(true);
     });
   });
 });
