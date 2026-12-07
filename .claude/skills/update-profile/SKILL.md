@@ -106,7 +106,7 @@ The person's `assistantEvidence` is the strip under the homepage chat: a `label`
 A `page` is a small page of site content, such as the colophon or the terms: a `title` and a Markdown `body` at `/<slug>`. `inFooter` (default `false`) decides whether the website's footer links to it. The slug cannot change, and a slug the website's own routes use (such as `privacy`) is refused.
 
 1. **The body is the owner's text.** Save the body exactly as the owner gives it or approves it, character for character; do not tidy, reformat, translate or complete it.
-2. **Change only what was asked.** To change part of a page, read it, change only the named part and send the body back otherwise byte-identical. Set or change `inFooter` only when the owner asks for it; never send it with another change.
+2. **Change only what was asked.** To change part of a page, read it, change only the named part and send the body back otherwise byte-identical. Set or change `inFooter` only when the owner asks for it; otherwise leave it out of `fields`, so an update keeps it and a new page gets the default `false`.
 3. **No legal wording of your own.** When the owner asks for a page such as a privacy policy or terms without giving the text, do not write and save one. Ask for the text, or offer a draft and save it only once the owner approves that exact wording.
 4. **Read it back.** After saving a page, `get` it and confirm the stored title, body and `inFooter` are what the owner gave or approved.
 
