@@ -39,15 +39,18 @@ function headings(node: MarkdownNode): MarkdownNode[] {
 
 /**
  * The page's own heading mapping: the body's shallowest heading becomes h2, below the page's h1,
- * and deeper headings keep their steps from it, never past h6. The outline stays valid however the
- * body starts its headings.
+ * and deeper headings keep their steps from it, but never more than one level below the heading
+ * before them and never past h6. The outline stays valid however the body starts or skips levels.
  */
 function remarkPageHeadings() {
   return (tree: MarkdownNode) => {
     const found = headings(tree);
     const shallowest = Math.min(...found.map((heading) => heading.depth ?? 1));
+    let previous = 1;
     for (const heading of found) {
-      heading.depth = Math.min((heading.depth ?? 1) - shallowest + 2, 6);
+      const shifted = (heading.depth ?? 1) - shallowest + 2;
+      heading.depth = Math.min(shifted, previous + 1, 6);
+      previous = heading.depth;
     }
   };
 }
