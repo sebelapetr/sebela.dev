@@ -10,6 +10,7 @@ class AuditChangeEntity(StrEnum):
     EXPLORATION_CASE_STUDY = "exploration-case-study"
     MEDIA = "media"
     ORGANIZATION = "organization"
+    PAGE = "page"
     PERSON = "person"
     PROJECT = "project"
     ROADMAP_AREA = "roadmap-area"

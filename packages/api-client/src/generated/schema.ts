@@ -1322,6 +1322,55 @@ export interface paths {
         patch: operations["updateRoadmapGlossaryTerm"];
         trace?: never;
     };
+    "/v1/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the content pages
+         * @description Every content page with all its fields, the footer flag among them. Ordered by title, then slug; no filter, paging or sorting. None is the valid empty list.
+         */
+        get: operations["listPages"];
+        put?: never;
+        /**
+         * Add a content page
+         * @description The slug is unique and stable; a taken slug is a conflict, and a slug one of the website's own routes uses is refused (`validation_failed` on `slug`). An omitted `inFooter` leaves the page out of the footer.
+         */
+        post: operations["createPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pages/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a content page */
+        get: operations["getPage"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a content page
+         * @description Nothing references it, so it is deleted unless it is missing.
+         */
+        delete: operations["deletePage"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a content page
+         * @description Changes only the fields sent; the slug cannot change.
+         */
+        patch: operations["updatePage"];
+        trace?: never;
+    };
     "/v1/audit/changes": {
         parameters: {
             query?: never;
@@ -3238,6 +3287,27 @@ export interface components {
             /** @description Ascending order in its list; ties are ordered by slug. */
             position?: number;
         };
+        PageCreate: {
+            /** @description The stable address of the page on the website, `/<slug>`; it cannot change and is never one of the website's own segments (ai-roadmap, api, ask, case-studies, cv, experience, health, internal, mcp, media, og, services, _next). */
+            slug: string;
+            /** @description Plain text; the page's only heading. */
+            title: string;
+            /** @description Markdown; the website renders a safe subset of it. */
+            body: string;
+            /**
+             * @description Whether the website's footer links to the page; `false` when omitted.
+             * @default false
+             */
+            inFooter?: boolean;
+        };
+        PageUpdate: {
+            /** @description Plain text; the page's only heading. */
+            title?: string;
+            /** @description Markdown; the website renders a safe subset of it. */
+            body?: string;
+            /** @description Whether the website's footer links to the page. */
+            inFooter?: boolean;
+        };
         /** @description A search of the indexed knowledge. */
         SearchRequest: {
             /** @description The question or keywords, at most 500 characters after trimming. */
@@ -4544,6 +4614,27 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description Ordered by title, then slug. */
+        PageList: components["schemas"]["Page"][];
+        Page: {
+            /** Format: uuid */
+            id: string;
+            /** @description The stable address of the page on the website, `/<slug>`; it cannot change. */
+            slug: string;
+            /** @description Plain text; the page's only heading. */
+            title: string;
+            /** @description Markdown; the website renders a safe subset of it. */
+            body: string;
+            /** @description Whether the website's footer links to the page. */
+            inFooter: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the page last changed in any field.
+             */
+            updatedAt: string;
+        };
         RecentChanges: {
             changes: components["schemas"]["AuditChange"][];
         };
@@ -4564,7 +4655,7 @@ export interface components {
             };
             provenance: string | null;
             /** @enum {string} */
-            entity: "person" | "technology" | "topic" | "organization" | "experience" | "project" | "case-study" | "testimonial" | "exploration" | "exploration-case-study" | "service" | "education" | "current-focus" | "roadmap-area" | "roadmap-module" | "roadmap-resource" | "roadmap-book" | "roadmap-event" | "roadmap-project-idea" | "roadmap-followed-source" | "roadmap-glossary-term" | "roadmap-diary" | "media" | "roadmap-time-entry";
+            entity: "person" | "technology" | "topic" | "organization" | "experience" | "project" | "case-study" | "testimonial" | "exploration" | "exploration-case-study" | "service" | "education" | "current-focus" | "roadmap-area" | "roadmap-module" | "roadmap-resource" | "roadmap-book" | "roadmap-event" | "roadmap-project-idea" | "roadmap-followed-source" | "roadmap-glossary-term" | "page" | "roadmap-diary" | "media" | "roadmap-time-entry";
             record: string | null;
             /** @enum {string} */
             action: "created" | "updated" | "deleted";
@@ -14263,6 +14354,382 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoadmapGlossaryTerm"];
+                };
+            };
+            /** @description `malformed_json`, `validation_failed` (a malformed path parameter or an invalid body or a broken domain rule or an invalid `sebela-provenance` header, with `fields`), `credentials_in_url` (a credential was sent in the query string) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unauthorized`: the API key is missing, malformed, unknown or revoked. */
+            401: {
+                headers: {
+                    /** @description `Bearer`. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `not_found`: the record does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `payload_too_large`: the body exceeds the configured limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unsupported_media_type`: the body is not `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `rate_limited`: a rate-limit budget is exhausted. */
+            429: {
+                headers: {
+                    /** @description Seconds until the budget is renewed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `internal_error`: an unexpected failure, without details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The content pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageList"];
+                };
+            };
+            /** @description `credentials_in_url` (a credential was sent in the query string) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `rate_limited`: a rate-limit budget is exhausted. */
+            429: {
+                headers: {
+                    /** @description Seconds until the budget is renewed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `internal_error`: an unexpected failure, without details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createPage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A short label of the tool or client making the write, such as `mcp-admin/update_content`, stored with its audit. Stated by the caller: never proof of who acted or that a human approved. A label outside the pattern is refused with `validation_failed` on `provenance`. */
+                "sebela-provenance"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageCreate"];
+            };
+        };
+        responses: {
+            /** @description The created content page. */
+            201: {
+                headers: {
+                    /** @description The address of the record. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
+            };
+            /** @description `malformed_json`, `validation_failed` (an invalid body or a broken domain rule or an invalid `sebela-provenance` header, with `fields`), `credentials_in_url` (a credential was sent in the query string) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unauthorized`: the API key is missing, malformed, unknown or revoked. */
+            401: {
+                headers: {
+                    /** @description `Bearer`. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `conflict`: the write contradicts existing content. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `payload_too_large`: the body exceeds the configured limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unsupported_media_type`: the body is not `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `rate_limited`: a rate-limit budget is exhausted. */
+            429: {
+                headers: {
+                    /** @description Seconds until the budget is renewed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `internal_error`: an unexpected failure, without details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The content page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
+            };
+            /** @description `validation_failed` (a malformed path parameter, with `fields`), `credentials_in_url` (a credential was sent in the query string) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `not_found`: the record does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `rate_limited`: a rate-limit budget is exhausted. */
+            429: {
+                headers: {
+                    /** @description Seconds until the budget is renewed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `internal_error`: an unexpected failure, without details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deletePage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A short label of the tool or client making the write, such as `mcp-admin/update_content`, stored with its audit. Stated by the caller: never proof of who acted or that a human approved. A label outside the pattern is refused with `validation_failed` on `provenance`. */
+                "sebela-provenance"?: string;
+            };
+            path: {
+                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The content page was deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `validation_failed` (a malformed path parameter or an invalid `sebela-provenance` header, with `fields`), `credentials_in_url` (a credential was sent in the query string) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unauthorized`: the API key is missing, malformed, unknown or revoked. */
+            401: {
+                headers: {
+                    /** @description `Bearer`. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `not_found`: the record does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `rate_limited`: a rate-limit budget is exhausted. */
+            429: {
+                headers: {
+                    /** @description Seconds until the budget is renewed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `internal_error`: an unexpected failure, without details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updatePage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A short label of the tool or client making the write, such as `mcp-admin/update_content`, stored with its audit. Stated by the caller: never proof of who acted or that a human approved. A label outside the pattern is refused with `validation_failed` on `provenance`. */
+                "sebela-provenance"?: string;
+            };
+            path: {
+                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageUpdate"];
+            };
+        };
+        responses: {
+            /** @description The updated content page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
                 };
             };
             /** @description `malformed_json`, `validation_failed` (a malformed path parameter or an invalid body or a broken domain rule or an invalid `sebela-provenance` header, with `fields`), `credentials_in_url` (a credential was sent in the query string) */
