@@ -2,13 +2,14 @@
 
 The facts ship with the package and are read through `get_assistant_facts`, cited as the Website
 assistant case study (the diagram). The drift test fails whenever the facts and the code that runs
-disagree: the stage models and efforts, the stage names, the pipeline and guard versions, and the
-main libraries the stack names.
+disagree: the stage models and efforts, the display names, the stage names, the pipeline and guard
+versions, every library the stack names, and the revision that pins the approved text.
 """
 
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import re
 import tomllib
@@ -27,6 +28,7 @@ from llm_agent.tools.assistant_facts import (
     FACTS,
     MODEL_NAMES,
     REPOSITORY_URL,
+    REVISION,
 )
 from llm_agent.tools.content import PublicCaseStudy, PublicExploration
 from llm_agent.tools.registry import READ_CAPABILITIES, TOOL_SPECS
@@ -195,25 +197,60 @@ def _node_dependencies(path: str) -> set[str]:
     return set(manifest.get("dependencies", {})) | set(manifest.get("devDependencies", {}))
 
 
-@pytest.mark.parametrize(
-    ("library", "manifest"),
-    [
-        ("langgraph", "packages/llm-agent/pyproject.toml"),
-        ("fastapi", "apps/ai-service/pyproject.toml"),
-        ("hono", "apps/api/package.json"),
-        ("drizzle-orm", "packages/db/package.json"),
-        ("next", "apps/web/package.json"),
-    ],
-)
+#: The manifest of the part that depends on each library the facts name.
+_MANIFESTS = {
+    "langgraph": "packages/llm-agent/pyproject.toml",
+    "fastapi": "apps/ai-service/pyproject.toml",
+    "hono": "apps/api/package.json",
+    "drizzle-orm": "packages/db/package.json",
+    "next": "apps/web/package.json",
+}
+#: What the facts name that no package manifest holds; each has its own check below.
+_NOT_IN_A_MANIFEST = frozenset({"PostgreSQL"})
+
+
+def test_every_named_library_is_checked() -> None:
+    # A library added to the facts without a manifest (or a check) to hold it fails here.
+    named = [item["library"] for item in FACTS["stack"]]
+    assert len(named) == len(set(named))
+    assert set(named) == set(_MANIFESTS) | _NOT_IN_A_MANIFEST
+
+
+@pytest.mark.parametrize(("library", "manifest"), sorted(_MANIFESTS.items()))
 def test_each_named_library_is_a_dependency_of_its_part(library: str, manifest: str) -> None:
-    named = {item["library"] for item in FACTS["stack"]}
-    assert library in named
     dependencies = (
         _python_dependencies(manifest)
         if manifest.endswith(".toml")
         else _node_dependencies(manifest)
     )
     assert library in dependencies
+
+
+def test_postgresql_is_the_database_the_repository_runs() -> None:
+    compose = (ROOT / "compose.yaml").read_text()
+    assert re.search(r"^\s*image:\s*\S*(postgres|pgvector)\S*pg\d+", compose, re.MULTILINE)
+    assert "pg" in _node_dependencies("packages/db/package.json")
+
+
+def test_each_display_name_spells_its_model_id() -> None:
+    assert set(MODEL_NAMES) == {setting.model for setting in STAGES.values()}
+    for model_id, name in MODEL_NAMES.items():
+        match = re.fullmatch(r"claude-([a-z]+)-(\d+)-(\d+)", model_id)
+        assert match, model_id
+        assert name == f"Claude {match[1].capitalize()} {match[2]}.{match[3]}"
+
+
+#: The fingerprint of the approved facts at each revision. A change to `FACTS` (a guard version
+#: included) without a new `REVISION` and a new line here fails; a line is never edited.
+_REVISIONS = {
+    "assistant-facts-1": "85d236bbf60c977e83a693c51ef6a9b0e87e85bca87fe7f2dd2bea735e5f3aef",
+}
+
+
+def test_the_revision_pins_the_approved_facts() -> None:
+    text = json.dumps(FACTS, sort_keys=True, ensure_ascii=False)
+    assert list(_REVISIONS)[-1] == REVISION
+    assert hashlib.sha256(text.encode()).hexdigest() == _REVISIONS[REVISION]
 
 
 def test_the_repository_is_the_public_project() -> None:

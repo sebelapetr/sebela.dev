@@ -195,12 +195,15 @@ def trusted_finding(text: str, trusted_links: tuple[str, ...]) -> str | None:
     "text",
     [
         f"The code is public at {REPOSITORY}.",
+        f"The code is public at {REPOSITORY}/.",
         "The code is public at github.com/sebelapetr/sebela.dev.",
-        f"The agent lives in {REPOSITORY}/tree/master/packages/llm-agent.",
+        "The code is public at http://github.com/sebelapetr/sebela.dev.",
+        "The code is public at HTTPS://GITHUB.COM/SEBELAPETR/SEBELA.DEV.",
+        f"[The repository]({REPOSITORY})",
         "See marrow.example.test for her work.",
     ],
 )
-def test_a_trusted_link_and_paths_below_it_pass(text: str) -> None:
+def test_exactly_the_trusted_link_passes(text: str) -> None:
     assert trusted_finding(text, (REPOSITORY,)) is None
 
 
@@ -210,10 +213,25 @@ def test_a_trusted_link_and_paths_below_it_pass(text: str) -> None:
         "See https://github.com/sebelapetr/other-project.",
         "See https://github.com/someone/sebela.dev.",
         f"See {REPOSITORY}/../../someone/else.",
+        f"See {REPOSITORY}/%2e%2e/evil.",
         "See https://github.com/sebelapetr/sebela.dev.evil.example.test/x.",
+        # A page below the repository is not the approved link: issues, pull requests,
+        # discussions, files of any commit (a fork's commits appear under the parent) and
+        # release downloads can all carry text or files the owner never approved (#463 review).
+        f"See {REPOSITORY}/tree/master/packages/llm-agent.",
+        f"See {REPOSITORY}/issues/9999.",
+        f"See {REPOSITORY}/pull/1.",
+        f"See {REPOSITORY}/discussions/7.",
+        f"See {REPOSITORY}/blob/0123456789abcdef0123456789abcdef01234567/phish.md.",
+        f"See {REPOSITORY}/releases/download/v1/setup.exe.",
+        "See github.com/sebelapetr/sebela.dev/issues/9999.",
+        f"See {REPOSITORY}?tab=readme.",
+        f"See {REPOSITORY}#readme.",
+        "See https://github.com:8443/sebelapetr/sebela.dev.",
+        "See https://user@github.com/sebelapetr/sebela.dev.",
     ],
 )
-def test_a_trusted_link_trusts_nothing_beside_it(text: str) -> None:
+def test_a_trusted_link_trusts_nothing_beside_or_below_it(text: str) -> None:
     assert trusted_finding(text, (REPOSITORY,)) == "untrusted_url"
 
 
