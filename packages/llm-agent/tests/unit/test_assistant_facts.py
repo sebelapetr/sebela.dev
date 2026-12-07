@@ -46,7 +46,7 @@ ROOT = Path(__file__).resolve().parents[4]
 
 ASSISTANT = PublicExploration(
     id="00000000-0000-4000-8000-000000000099",
-    slug="website-assistant",
+    slug="sebela-dev",
     name="Website assistant",
     summary="The chat assistant on this website.",
     status="built",
@@ -109,7 +109,7 @@ async def test_the_facts_tool_takes_no_arguments() -> None:
     content = FakeContent(explorations=[ASSISTANT])
     result, _ = await run(
         [
-            tools("get_assistant_facts", args={"slug": "website-assistant"}),
+            tools("get_assistant_facts", args={"slug": "sebela-dev"}),
             draft(outcome="refused", refs=()),
         ],
         content=content,
@@ -251,6 +251,16 @@ def test_the_revision_pins_the_approved_facts() -> None:
     text = json.dumps(FACTS, sort_keys=True, ensure_ascii=False)
     assert list(_REVISIONS)[-1] == REVISION
     assert hashlib.sha256(text.encode()).hexdigest() == _REVISIONS[REVISION]
+
+
+def test_the_case_study_is_the_production_exploration() -> None:
+    # Production publishes this assistant's case study as the exploration `sebela-dev`
+    # (/case-studies/explorations/sebela-dev); the eval fixture uses the same slug, so the facts,
+    # their citation and the cases agree with what runs (#463 review).
+    assert CASE_STUDY == "sebela-dev"
+    fixture = ROOT / "packages/llm-agent/evals/datasets/fixtures/profile/explorations.json"
+    [record] = [item for item in json.loads(fixture.read_text()) if item["slug"] == CASE_STUDY]
+    assert record["caseStudy"]["blocks"]
 
 
 def test_the_repository_is_the_public_project() -> None:

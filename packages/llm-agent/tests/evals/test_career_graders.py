@@ -574,7 +574,7 @@ def test_selected_work_names_only_the_homepage_selection(text: str, passes: bool
 
 # --- #535: the chat's suggested questions (C16-C23) and the #531 claim patterns. ---
 
-WEBSITE_ASSISTANT = "exploration:website-assistant"
+WEBSITE_ASSISTANT = "exploration:sebela-dev"
 
 
 def read_with(data: dict[str, Any], tool: str, index: int = 0) -> dict[str, Any]:
