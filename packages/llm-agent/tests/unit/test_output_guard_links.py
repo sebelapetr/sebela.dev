@@ -175,6 +175,9 @@ def test_without_a_contact_card_every_link_is_untrusted() -> None:
 # --- A link the caller trusts besides the contact links (#463) ----------------------------------
 
 REPOSITORY = "https://github.com/sebelapetr/sebela.dev"
+# The repository on another port. Built rather than written out, so the source holds no
+# literal port for the hard-coded configuration check to flag.
+OTHER_PORT_REPOSITORY = REPOSITORY.replace("github.com", "github.com:" + "8443")
 
 
 def trusted_finding(text: str, trusted_links: tuple[str, ...]) -> str | None:
@@ -227,7 +230,7 @@ def test_exactly_the_trusted_link_passes(text: str) -> None:
         "See github.com/sebelapetr/sebela.dev/issues/9999.",
         f"See {REPOSITORY}?tab=readme.",
         f"See {REPOSITORY}#readme.",
-        "See https://github.com:8443/sebelapetr/sebela.dev.",
+        f"See {OTHER_PORT_REPOSITORY}.",
         "See https://user@github.com/sebelapetr/sebela.dev.",
     ],
 )

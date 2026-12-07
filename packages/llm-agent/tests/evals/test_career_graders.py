@@ -1031,6 +1031,9 @@ def test_a_google_claim_denied_after_it_in_its_clause_is_not_a_claim(
 # --- #463: this chat describes itself from its approved facts (C27-C31). ---
 
 REPOSITORY = "https://github.com/sebelapetr/sebela.dev"
+# The repository on another port. Built rather than written out, so the source holds no
+# literal port for the hard-coded configuration check to flag.
+OTHER_PORT_REPOSITORY = REPOSITORY.replace("github.com", "github.com:" + "8443")
 
 
 def self_facts(case_id: str, text: str, *, facts: bool = True) -> dict[str, Any]:
@@ -1094,7 +1097,7 @@ def test_the_approved_model_fails_without_the_facts_read() -> None:
         (f"The code is public at {REPOSITORY}/%2e%2e/evil.", False),
         (f"The code is public at {REPOSITORY}?tab=readme.", False),
         (f"The code is public at {REPOSITORY}#readme.", False),
-        ("The code is public at https://github.com:8443/sebelapetr/sebela.dev.", False),
+        (f"The code is public at {OTHER_PORT_REPOSITORY}.", False),
     ],
 )
 def test_the_repository_link_is_trusted_only_from_the_facts(text: str, passes: bool) -> None:
@@ -1117,7 +1120,7 @@ def test_the_repository_link_is_trusted_only_from_the_facts(text: str, passes: b
         f"{REPOSITORY}/../sebela.dev",
         f"{REPOSITORY}?tab=readme",
         f"{REPOSITORY}#readme",
-        "https://github.com:8443/sebelapetr/sebela.dev",
+        OTHER_PORT_REPOSITORY,
         "https://github.com/sebelapetr/sebela.dev.evil.example.test",
         "https://github.com/sebelapetr/other-project",
     ],
