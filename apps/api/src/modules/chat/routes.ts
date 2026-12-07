@@ -20,6 +20,8 @@ import {
   ChatMessageSubmissionSchema,
   ChatOperationSchema,
   ChatRetrySubmissionSchema,
+  ChatStatusReportedSchema,
+  ChatStatusReportSchema,
   ChatTelemetryRegisteredSchema,
   ChatTelemetryRegistrationSchema,
   ChatUsageSchema,
@@ -28,6 +30,7 @@ import {
   type ChatGrantClaim,
   type ChatMessageSubmission,
   type ChatRetrySubmission,
+  type ChatStatusReport,
   type ChatTelemetryRegistration,
 } from "@sebela/contracts";
 import type {
@@ -415,6 +418,32 @@ const controlRoutes = {
       409: "`conflict`: the operation's grant has not been claimed, or the trace is another operation's.",
     },
   },
+  status: {
+    operationId: "reportChatStatus",
+    method: "POST",
+    path: "/v1/internal/chat/operations/:operationId/status",
+    access: "private",
+    authorization: "control",
+    summary: "Report a live stage of a chat answer",
+    description:
+      "Internal: the AI service reports each stage of a claimed answer as it reaches it. The " +
+      "body names only an enumerated code and, for `reading` alone, one read tool; the API " +
+      "stamps the time and streams the stage to the visitor between the answer's start and its " +
+      "content. `recorded` is `false`, and nothing is shown, once the answer is over or " +
+      "cleared, after its `done` stage or past 64 stages; that is no error.",
+    params: OperationParamsSchema,
+    body: ChatStatusReportSchema,
+    response: {
+      status: 200,
+      description: "Whether the stage was recorded.",
+      schema: ChatStatusReportedSchema,
+    },
+    errors: [],
+    refusals: {
+      403: "`forbidden`: the grant is not the operation's, or the operation is a compaction.",
+      409: "`conflict`: the operation's grant has not been claimed.",
+    },
+  },
 } satisfies Record<string, RouteDocumentation>;
 
 /** The documentation of every chat route, in registration order. */
@@ -744,6 +773,22 @@ export function registerChatRoutes(app: Hono<ApiEnv>, options: ChatRouteOptions)
           throw new ApiError(409, "conflict", "The operation's grant has not been claimed.");
         case "trace_conflict":
           throw new ApiError(409, "conflict", "The trace is registered for another operation.");
+      }
+    },
+  );
+
+  app.post(
+    controlRoutes.status.path,
+    control(controlRoutes.status, ChatStatusReportSchema),
+    async (c) => {
+      const outcome = await chat.reportStatus(operationIdOf(c), c.get("body") as ChatStatusReport);
+      switch (outcome.status) {
+        case "reported":
+          return c.json(outcome.reported, 200);
+        case "wrong_grant":
+          throw new ApiError(403, "forbidden", "The grant is not the operation's.");
+        case "not_claimed":
+          throw new ApiError(409, "conflict", "The operation's grant has not been claimed.");
       }
     },
   );

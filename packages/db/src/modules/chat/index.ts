@@ -27,6 +27,7 @@ import {
   identities,
   messages,
   operations,
+  operationStatuses,
   operationTombstones,
   requestClaims,
   spendReservations,
@@ -2157,12 +2158,52 @@ export function createChatPersistence(db: Database): ChatPersistence {
       return db.transaction((tx) => registerWithin(tx, input));
     },
 
-    recordStatus(input) {
-      return Promise.reject(new Error(`not implemented: ${input.code}`));
+    async recordStatus(input) {
+      return db.transaction(async (tx): Promise<ChatStatusResult> => {
+        // The operation's row lock serialises its stages, and the claim, reconcile, Stop and clear.
+        const locked = await lockWithGrant(tx, input.operationId, input.verifier);
+        if (locked === null) {
+          // A cleared conversation's answer: nothing is stored, its own grant is simply not shown.
+          const [tombstone] = await tx
+            .select({ verifier: operationTombstones.verifier })
+            .from(operationTombstones)
+            .where(eq(operationTombstones.operationId, input.operationId));
+          return tombstone?.verifier === input.verifier
+            ? { status: "skipped" }
+            : { status: "wrong_grant" };
+        }
+        const { row, grant } = locked;
+        if (row.kind !== "answer") return { status: "wrong_grant" };
+        if (grant.claimedAt === null) return { status: "not_claimed" };
+        if (row.status !== "running") return { status: "skipped" };
+        const stored = await tx
+          .select({ code: operationStatuses.code })
+          .from(operationStatuses)
+          .where(eq(operationStatuses.operationId, input.operationId));
+        if (stored.length >= input.limit || stored.some((stage) => stage.code === "done")) {
+          return { status: "skipped" };
+        }
+        await tx.insert(operationStatuses).values({
+          operationId: input.operationId,
+          seq: stored.length,
+          code: input.code,
+          tool: input.tool,
+          at: input.at,
+        });
+        return { status: "recorded" };
+      });
     },
 
-    listStatuses(operationId) {
-      return Promise.reject(new Error(`not implemented: ${operationId}`));
+    async listStatuses(operationId) {
+      return db
+        .select({
+          code: operationStatuses.code,
+          tool: operationStatuses.tool,
+          at: operationStatuses.at,
+        })
+        .from(operationStatuses)
+        .where(eq(operationStatuses.operationId, operationId))
+        .orderBy(asc(operationStatuses.seq));
     },
 
     async sweepExpiredTelemetry(at, limit) {

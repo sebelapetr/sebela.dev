@@ -1581,6 +1581,7 @@ describe("the visitor chat over HTTP", () => {
         "/v1/internal/chat/operations/:operationId/result",
         "/v1/internal/chat/operations/:operationId/compaction",
         "/v1/internal/chat/operations/:operationId/telemetry",
+        "/v1/internal/chat/operations/:operationId/status",
       ]);
       const credentials = [CONTROL_TOKEN, AI_TOKEN, RELAY_TOKEN];
       const privateRoutes = api.routes.filter(

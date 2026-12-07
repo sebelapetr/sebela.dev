@@ -767,7 +767,7 @@ describe("visitor chat service", () => {
         reported: { recorded: false },
       });
       await report(capped, { code: "done" });
-      await answer(capped);
+      await chat.reconcile(capped.operationId, answerFor(capped.grant));
       expect(
         (await chat.observe(caller, capped.operationId))?.events.filter(
           (event) => event.type === "status",
