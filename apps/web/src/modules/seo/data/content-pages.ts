@@ -1,6 +1,11 @@
+// What search engines read about content pages: each page's title, a plain-text description from
+// the start of its body and its canonical address (no structured data, no preview image of its
+// own), and every page's address for the sitemap after the site's own pages. llms.txt lists none.
 import type { Metadata } from "next";
 
+import { plainText } from "../../_shared";
 import type { PageListResult } from "../../profile";
+import { pageUrl } from "./page-metadata";
 import type { DiscoveryResult } from "./roadmap-discovery";
 
 /** What a content page's metadata rests on. */
@@ -17,17 +22,48 @@ export type SitemapDiscovery =
   | { readonly status: "missing" }
   | { readonly status: "unavailable" };
 
+/** The longest description, so a search result shows it whole. */
+const DESCRIPTION_MAX = 160;
+
+/** A Markdown block that holds no running text: a heading, a rule or raw HTML. */
+const NOT_PROSE = /^\s*(?:#{1,6}(?:\s|$)|(?:[-*_]\s*){3,}$|<)/;
+
+/** The body's first paragraph of running text as plain words, after any heading, rule or HTML. */
+function description(body: string): string {
+  const first = body
+    .trim()
+    .split(/\n\s*\n/)
+    .find((block) => block.trim() !== "" && !NOT_PROSE.test(block));
+  return first === undefined ? "" : plainText(first, DESCRIPTION_MAX);
+}
+
+/**
+ * A content page's metadata: its title as the page's title, the body's first paragraph as plain
+ * text within 160 characters (none without one) and its canonical address on `origin`.
+ */
 export function contentPageMetadata(origin: string, page: ContentPageFacts): Metadata {
-  throw new Error("not implemented", { cause: [origin, page] });
+  const text = description(page.body);
+  return {
+    title: page.title,
+    ...(text === "" ? {} : { description: text }),
+    alternates: { canonical: pageUrl(origin, `/${page.slug}`) },
+  };
 }
 
+/** Every content page's address in the API's order, whether the footer links to it or not. */
 export function contentPagePaths(list: Extract<PageListResult, { status: "ready" }>): string[] {
-  throw new Error("not implemented", { cause: list });
+  return list.pages.map((page) => `/${page.slug}`);
 }
 
+/**
+ * The discovery with the content pages' addresses. A page list that cannot be read makes the whole
+ * unavailable, so a crawler never keeps a sitemap with pages left out.
+ */
 export function withContentPages(
   discovery: DiscoveryResult,
   list: PageListResult,
 ): SitemapDiscovery {
-  throw new Error("not implemented", { cause: [discovery, list] });
+  if (list.status === "unavailable") return { status: "unavailable" };
+  if (discovery.status !== "ready") return discovery;
+  return { ...discovery, pagePaths: contentPagePaths(list) };
 }
