@@ -127,6 +127,7 @@ describe("portfolioSources", () => {
       servicesIntro: null,
       collaborationSteps: [],
       servicesNote: null,
+      focusAreas: [],
     };
     const text = (snapshot: PortfolioSnapshot) =>
       portfolioSources(snapshot)
@@ -137,6 +138,33 @@ describe("portfolioSources", () => {
     expect(text({ ...empty, person: { ...person, experienceSummary: null } })).not.toContain(
       "null",
     );
+  });
+
+  it("indexes the focus areas with the person in their order", () => {
+    const person = {
+      name: "Alex Example",
+      headline: "Engineer building evaluated retrieval systems",
+      shortBio: "Builds editorial tools and search for small publishers.",
+      experienceSummary: null,
+      longBio: null,
+      location: null,
+      availability: null,
+      servicesIntro: null,
+      collaborationSteps: [],
+      servicesNote: null,
+      focusAreas: [
+        { title: "Editorial search", sentence: "Search that small newsrooms can maintain." },
+        { title: "Evaluated assistants", sentence: "Assistants measured before they ship." },
+      ],
+    };
+    const source = portfolioSources({ ...empty, person }).find(
+      (candidate) => candidate.sourceId === "portfolio:profile:person",
+    );
+    const text = source?.chunks.map((chunk) => chunk.text).join("\n") ?? "";
+
+    expect(source?.sections.map((section) => section.headingPath.at(-1))).toContain("What I do");
+    expect(text).toContain("Editorial search: Search that small newsrooms can maintain.");
+    expect(text.indexOf("Editorial search")).toBeLessThan(text.indexOf("Evaluated assistants"));
   });
 
   it("skips a diary day without notes and keeps a testimonial with its experience", () => {
