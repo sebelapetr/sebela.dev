@@ -43,6 +43,20 @@
     ],
     "link": { "label": "Read the case study", "href": "/case-studies/projects/reading-assistant" }
   },
+  "focusAreas": [
+    {
+      "title": "Web platforms",
+      "sentence": "Web applications and their backends for logistics, retail and publishing, built to be maintained long after launch."
+    },
+    {
+      "title": "Integrations & automation",
+      "sentence": "Connecting the tools a team already uses and taking repetitive steps off its hands."
+    },
+    {
+      "title": "AI engineering",
+      "sentence": "Retrieval, small agents and the evaluations that keep them honest, built into real software."
+    }
+  ],
   "photo": {
     "file": "files/portrait.jpg",
     "altText": "A placeholder portrait of the fictional Alex Novara."

@@ -60,6 +60,20 @@
       "href": "/case-studies/projects/route-planner"
     }
   },
+  "focusAreas": [
+    {
+      "title": "Calm logistics software",
+      "sentence": "Dispatch and tracking tools for small fictional carriers."
+    },
+    {
+      "title": "Health care records",
+      "sentence": "Record keeping that a small fictional clinic can trust."
+    },
+    {
+      "title": "Checked assistants",
+      "sentence": "Small assistants that are tested by their own evaluations."
+    }
+  ],
   "photo": null,
   "cvPdf": {
     "file": "files/cv.pdf"
