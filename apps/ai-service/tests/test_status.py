@@ -1,0 +1,302 @@
+"""Live statuses: each step of an answer is posted to the API's status route as it is reached.
+
+An answer posts `received`, `checking` (Security), `thinking` (each Main decision), one `reading`
+per read tool call with the tool's name, `verifying` (Output Guard) and `done`; a retried model
+attempt posts `retrying`. A status carries only the grant, an enumerated code and a registry tool
+name: never model text, tool arguments or results. Statuses are best-effort: a failing or hanging
+status route never fails or delays the answer, a refusal ends the operation's statuses, a Stop
+ends them at once, and a compaction posts none.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Sequence
+from typing import Any
+
+import anthropic
+import httpx2
+from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from llm_agent import ChatModel, ModelCall
+from sebela_api_client.models import ChatStatusReport, ChatStatusReportCode, ChatStatusReportTool
+
+from ai_service.models.fake import FakeModels
+from ai_service.runtime.status import StatusReporter
+from tests.fakes import FakeApi, bearer, running
+from tests.test_cancel import ROUTE, cancel_path, wait_for
+
+COMPACTIONS = "/internal/v1/compactions"
+
+#: The full journey of the fictional model's answer.
+JOURNEY = [
+    "received",
+    "checking",
+    "thinking",
+    "reading:get_profile",
+    "thinking",
+    "verifying",
+    "done",
+]
+
+#: Text that must never leave the service in a status: in model replies and in tool arguments.
+MARKER = "zz-marker-never-in-a-status"
+
+_USAGE = {"input_tokens": 1000, "output_tokens": 200, "total_tokens": 1200}
+
+
+def _reply(content: object, stop_reason: str, **fields: object) -> AIMessage:
+    text = content if isinstance(content, str) else json.dumps(content)
+    return AIMessage(
+        content=text,
+        usage_metadata=_USAGE,
+        response_metadata={"stop_reason": stop_reason},
+        **fields,
+    )
+
+
+def _provider_failure() -> anthropic.InternalServerError:
+    request = httpx2.Request("POST", "https://api.anthropic.test/v1/messages")
+    return anthropic.InternalServerError(
+        "fictional provider failure", response=httpx2.Response(503, request=request), body=None
+    )
+
+
+class _Scripted:
+    """The fictional model with a scripted Main stage; Security is the fictional `answer`."""
+
+    def __init__(self, owner: ScriptedModels, call: ModelCall) -> None:
+        self._owner = owner
+        self._call = call
+        self._inner = owner.fake(call)
+
+    async def ainvoke(self, input: Sequence[BaseMessage]) -> BaseMessage:
+        if self._call.stage != "main":
+            return await self._inner.ainvoke(input)
+        self._owner.main_calls += 1
+        if self._owner.fail_first_main and self._owner.main_calls == 1:
+            raise _provider_failure()
+        if not self._owner.leaky:
+            return await self._inner.ainvoke(input)
+        if any(isinstance(message, ToolMessage) for message in input):
+            draft = {
+                "outcome": "answered",
+                "language": "en",
+                "text": f"Ilsa Marrow builds assistants. {MARKER}",
+                "source_refs": ["src-1"],
+                "show_contact": False,
+                "unpublished": False,
+            }
+            return _reply(draft, "end_turn")
+        calls = [
+            {"name": "get_profile", "args": {"note": MARKER}, "id": "call-1", "type": "tool_call"},
+            {"name": f"{MARKER}_tool", "args": {}, "id": "call-2", "type": "tool_call"},
+        ]
+        return _reply(f"Thinking about {MARKER}", "tool_use", tool_calls=calls)
+
+
+class ScriptedModels:
+    def __init__(self, *, fail_first_main: bool = False, leaky: bool = False) -> None:
+        self.fake = FakeModels()
+        self.fail_first_main = fail_first_main
+        self.leaky = leaky
+        self.main_calls = 0
+
+    def __call__(self, call: ModelCall) -> ChatModel:
+        return _Scripted(self, call)
+
+
+async def _answer(api: FakeApi, models: Any) -> str:
+    """Runs one answer to its stored result and its `done`; returns its operation ID."""
+    async with running(api, models) as (_, client):
+        body = api.issue()
+        assert (await client.post(ROUTE, json=body, headers=bearer())).status_code == 202
+        await api.wait_reported()
+        operation = str(body["operationId"])
+        await wait_for(lambda: "done" in api.codes(operation))
+    return operation
+
+
+async def test_an_answer_posts_each_step_in_order() -> None:
+    api = FakeApi()
+    operation = await _answer(api, FakeModels("answer"))
+    assert api.codes(operation) == JOURNEY
+    assert api.stored[operation]["outcome"] == "answered"
+    grant = api.grants[operation]
+    assert all(body["grant"] == grant for _, body in api.statuses)
+
+
+async def test_a_retried_model_attempt_posts_retrying() -> None:
+    api = FakeApi()
+    operation = await _answer(api, ScriptedModels(fail_first_main=True))
+    assert api.codes(operation) == [
+        "received",
+        "checking",
+        "thinking",
+        "retrying",
+        "reading:get_profile",
+        "thinking",
+        "verifying",
+        "done",
+    ]
+    assert api.stored[operation]["outcome"] == "answered"
+
+
+async def test_a_failing_model_posts_its_retry_and_done() -> None:
+    api = FakeApi()
+    operation = await _answer(api, FakeModels("fail"))
+    assert api.codes(operation) == ["received", "checking", "retrying", "done"]
+    assert api.stored[operation]["outcome"] == "unavailable"
+
+
+async def test_a_refused_question_posts_no_main_step() -> None:
+    api = FakeApi()
+    operation = await _answer(api, FakeModels("refuse"))
+    assert api.codes(operation) == ["received", "checking", "done"]
+
+
+async def test_the_first_statuses_arrive_while_security_still_runs() -> None:
+    api = FakeApi()
+    gate = asyncio.Event()
+    models = FakeModels("slow", gate=gate)
+    async with running(api, models) as (_, client):
+        body = api.issue()
+        operation = str(body["operationId"])
+        assert (await client.post(ROUTE, json=body, headers=bearer())).status_code == 202
+        # Within the one second the website promises the visitor.
+        await wait_for(lambda: api.codes(operation) == ["received", "checking"], timeout_s=1.0)
+        gate.set()
+        await api.wait_reported()
+        await wait_for(lambda: "done" in api.codes(operation))
+    assert api.codes(operation) == JOURNEY
+
+
+async def test_a_stop_ends_the_statuses_at_once() -> None:
+    api = FakeApi()
+    models = FakeModels("slow")
+    async with running(api, models) as (_, client):
+        body = api.issue()
+        operation = str(body["operationId"])
+        assert (await client.post(ROUTE, json=body, headers=bearer())).status_code == 202
+        await wait_for(lambda: api.codes(operation) == ["received", "checking"])
+        stopped = await client.post(cancel_path(operation), headers=bearer())
+        assert stopped.status_code == 202
+        await api.wait_reported()
+        await asyncio.sleep(0.2)
+    assert api.stored[operation]["reason"] == "stopped"
+    assert api.codes(operation) == ["received", "checking"]
+
+
+async def test_a_compaction_posts_no_status() -> None:
+    api = FakeApi()
+    models = FakeModels("answer")
+    async with running(api, models) as (_, client):
+        body = api.issue_compaction(6)
+        response = await client.post(COMPACTIONS, json=body, headers=bearer())
+        assert response.status_code == 202
+        await api.wait_reported()
+        await asyncio.sleep(0.2)
+    assert api.stored[body["operationId"]]["outcome"] == "compacted"
+    assert models.calls == ["main"]
+    assert api.statuses == []
+
+
+async def test_a_failing_status_route_never_fails_the_answer() -> None:
+    api = FakeApi(status_failures=[500] * 20)
+    async with running(api, FakeModels("answer")) as (_, client):
+        body = api.issue()
+        assert (await client.post(ROUTE, json=body, headers=bearer())).status_code == 202
+        await api.wait_reported(timeout_s=3.0)
+    assert api.stored[body["operationId"]]["outcome"] == "answered"
+    assert len(api.statuses) >= 2
+
+
+async def test_a_hanging_status_route_never_delays_the_answer() -> None:
+    api = FakeApi(status_delay_s=30.0)
+    async with running(api, FakeModels("answer")) as (_, client):
+        body = api.issue()
+        assert (await client.post(ROUTE, json=body, headers=bearer())).status_code == 202
+        await api.wait_reported(timeout_s=1.5)
+    assert api.stored[body["operationId"]]["outcome"] == "answered"
+
+
+async def test_a_refused_status_ends_the_operations_statuses() -> None:
+    api = FakeApi(status_failures=[403])
+    operation_body: dict[str, Any] = {}
+    async with running(api, FakeModels("answer")) as (_, client):
+        operation_body = api.issue()
+        response = await client.post(ROUTE, json=operation_body, headers=bearer())
+        assert response.status_code == 202
+        await api.wait_reported()
+        await asyncio.sleep(0.2)
+    assert api.codes(str(operation_body["operationId"])) == ["received"]
+
+
+async def test_no_model_text_tool_argument_or_result_reaches_a_status() -> None:
+    api = FakeApi()
+    models = ScriptedModels(leaky=True)
+    async with running(api, models) as (_, client):
+        body = api.issue()
+        assert (await client.post(ROUTE, json=body, headers=bearer())).status_code == 202
+        await api.wait_reported()
+        operation = str(body["operationId"])
+        await wait_for(lambda: "done" in api.codes(operation))
+    assert models.main_calls == 2
+    codes = {code.value for code in ChatStatusReportCode}
+    tools = {tool.value for tool in ChatStatusReportTool}
+    for _, status in api.statuses:
+        assert set(status) <= {"grant", "code", "tool"}
+        assert status["code"] in codes
+        assert status.get("tool", "get_profile") in tools
+        assert MARKER not in json.dumps(status)
+    # The tool outside the registry is dropped, the registry's one is named.
+    assert api.codes(operation).count("reading:get_profile") == 1
+    assert len([code for code in api.codes(operation) if code.startswith("reading")]) == 1
+
+
+async def test_a_reporter_stops_at_a_refusal_and_after_its_cap() -> None:
+    sent: list[ChatStatusReport] = []
+    answers: list[bool | None] = [True, None, False]
+
+    async def send(report: ChatStatusReport) -> bool | None:
+        sent.append(report)
+        return answers.pop(0) if answers else True
+
+    refused = StatusReporter("g", send, asyncio.Event())
+    for _ in range(5):
+        refused.emit(ChatStatusReportCode.THINKING)
+    refused.close()
+    await asyncio.wait_for(refused.sender, 1.0)
+    # A failed post is dropped and the next is tried; a refusal ends the statuses.
+    assert len(sent) == 3
+
+    sent.clear()
+    capped = StatusReporter("g", send, asyncio.Event())
+    for _ in range(100):
+        capped.emit(ChatStatusReportCode.THINKING)
+    capped.close()
+    await asyncio.wait_for(capped.sender, 1.0)
+    assert len(sent) == 64
+
+
+async def test_a_reporter_sends_nothing_once_its_operation_is_cancelled() -> None:
+    sent: list[ChatStatusReport] = []
+    release = asyncio.Event()
+
+    async def send(report: ChatStatusReport) -> bool | None:
+        sent.append(report)
+        await release.wait()
+        return True
+
+    cancel = asyncio.Event()
+    reporter = StatusReporter("g", send, cancel)
+    reporter.emit(ChatStatusReportCode.RECEIVED)
+    reporter.emit(ChatStatusReportCode.CHECKING)
+    await wait_for(lambda: len(sent) == 1)
+    cancel.set()
+    reporter.emit(ChatStatusReportCode.THINKING)
+    release.set()
+    reporter.close()
+    await asyncio.wait_for(reporter.sender, 1.0)
+    assert [report.code for report in sent] == [ChatStatusReportCode.RECEIVED]
+    assert sent[0].to_dict() == {"grant": "g", "code": "received"}
