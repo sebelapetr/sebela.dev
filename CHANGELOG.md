@@ -2,6 +2,64 @@
 
 All notable changes to sebela.dev, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are counted from the Conventional Commits since the previous version (docs/release-workflow.md, Versions). From v0.3.0 on, each section is byte for byte the notes of its GitHub release, added by the release workflow after a healthy deployment; the sections of v0.1.0 to v0.2.1 were rendered again in this format from the same commits, so they differ from the older notes of their releases. There is no Unreleased section, because every merge into master that builds an image is deployed.
 
+## [v0.9.0] - 2026-12-07
+
+### Features
+
+- **llm-agent**
+  - read the profile content and homepage cards in chat ([#560](https://github.com/sebelapetr/sebela.dev/pull/560))
+- **mcp-admin**
+  - upload media from disk through a local script ([#549](https://github.com/sebelapetr/sebela.dev/pull/549))
+- **testimonials**
+  - homepage testimonial with an approved English translation ([#528](https://github.com/sebelapetr/sebela.dev/pull/528))
+- **web**
+  - a project with a case study shows only its summary and a link on /experience ([#555](https://github.com/sebelapetr/sebela.dev/pull/555))
+  - a way back from case studies that returns where the visitor came from ([#543](https://github.com/sebelapetr/sebela.dev/pull/543))
+  - serve covers wide and sharp enough for 2x displays ([#539](https://github.com/sebelapetr/sebela.dev/pull/539))
+  - chat suggestions that show what the assistant can do ([#524](https://github.com/sebelapetr/sebela.dev/pull/524))
+  - split education into Education, Certifications, Courses and Milestones ([#514](https://github.com/sebelapetr/sebela.dev/pull/514))
+  - show an organization's description on the experience timeline ([#503](https://github.com/sebelapetr/sebela.dev/pull/503))
+  - show Currently Exploring on the homepage without progress numbers ([#497](https://github.com/sebelapetr/sebela.dev/pull/497))
+  - add the privacy page with footer and chat links ([#486](https://github.com/sebelapetr/sebela.dev/pull/486))
+- case study gallery block with a large-image dialog ([#541](https://github.com/sebelapetr/sebela.dev/pull/541))
+- selected work cards with covers ([#530](https://github.com/sebelapetr/sebela.dev/pull/530))
+- experience split and assistant evidence strip (#517, #520) ([#529](https://github.com/sebelapetr/sebela.dev/pull/529))
+- logos for education records, and optional logos on the CV ([#527](https://github.com/sebelapetr/sebela.dev/pull/527))
+- exploration case studies and engineering focus in chat (post-07 chat batch) ([#512](https://github.com/sebelapetr/sebela.dev/pull/512))
+- compose case studies from typed, interactive content blocks ([#508](https://github.com/sebelapetr/sebela.dev/pull/508))
+- selected explorations and a page for every case study ([#507](https://github.com/sebelapetr/sebela.dev/pull/507))
+- show an engineering focus list of topics on the profile ([#505](https://github.com/sebelapetr/sebela.dev/pull/505))
+- allow a case study on an exploration ([#499](https://github.com/sebelapetr/sebela.dev/pull/499))
+- dark-theme variant of an organization logo ([#492](https://github.com/sebelapetr/sebela.dev/pull/492))
+
+### Fixes
+
+- **docker**
+  - upgrade libssl3t64 and openssl-provider-legacy past the base image ([#556](https://github.com/sebelapetr/sebela.dev/pull/556))
+  - remove pnpm from the API and MCP Admin runtime images ([#509](https://github.com/sebelapetr/sebela.dev/pull/509))
+- **llm-agent**
+  - answer the chat suggested questions from the records ([#536](https://github.com/sebelapetr/sebela.dev/pull/536))
+- **web**
+  - serve the stale copy at once during an API outage ([#554](https://github.com/sebelapetr/sebela.dev/pull/554))
+  - show the dark-theme logo variant on the CV screen ([#533](https://github.com/sebelapetr/sebela.dev/pull/533))
+
+### Other changes
+
+- fix three flaky tests (invalidation budget, chat recovery, link-check linearity) ([#548](https://github.com/sebelapetr/sebela.dev/pull/548))
+- **web:** split the browser tests that run close to the timeout ([#544](https://github.com/sebelapetr/sebela.dev/pull/544))
+- **mcp-admin:** evals for the post-phase-7 content (E36–E40) ([#510](https://github.com/sebelapetr/sebela.dev/pull/510))
+
+**Full Changelog**: [v0.8.2...v0.9.0](https://github.com/sebelapetr/sebela.dev/compare/v0.8.2...v0.9.0)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:8c3a0ee2322305cefca41b6fc3bb66783615b401`, built for this release: `sebela-api-v0.9.0.spdx.json` and `sebela-api-v0.9.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-web:16f9ea8bd9100035dd3e2a9088d1c91fd57f2db3`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:f5623b8efe2198c12b6bcabf8aef38563d7597ce`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-ai-service:8c3a0ee2322305cefca41b6fc3bb66783615b401`, built for this release: `sebela-ai-service-v0.9.0.spdx.json` and `sebela-ai-service-v0.9.0.intoto.jsonl` are attached.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
 ## [v0.8.2] - 2026-12-01
 
 ### Highlights
@@ -491,6 +549,7 @@ No changes since v0.2.0; re-release of the same commit.
 - `ghcr.io/sebelapetr/sebela-web:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 - `ghcr.io/sebelapetr/sebela-mcp-admin:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 
+[v0.9.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.9.0
 [v0.8.2]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.8.2
 [v0.8.1]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.8.1
 [v0.8.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.8.0
