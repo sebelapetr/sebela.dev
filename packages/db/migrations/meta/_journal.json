@@ -295,6 +295,13 @@
       "when": 1796301131563,
       "tag": "0041_case_study_gallery_images",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796667566432,
+      "tag": "0042_content_pages",
+      "breakpoints": true
     }
   ]
 }
