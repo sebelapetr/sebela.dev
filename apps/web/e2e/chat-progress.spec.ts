@@ -8,10 +8,9 @@ import { serveChatStack } from "./chat-stack";
 // folded under the answer, Stop mid-way, reduced motion and what a screen reader hears. The
 // fictional model's `slow` scenario waits in the Security call for the gate, so an answer stays at
 // "Checking the question" while a test looks at it; its Security attempt gives up after 8 s, so
-// every wait for an open answer is short. Once the gate opens the fictional model answers at once,
-// so the approved text can reach the page before the later stages' reports do; the page drops a
-// stage reported after the text, so a summary holds the stages in order but may end early.
-// Nothing here calls a provider or Cloudflare.
+// every wait for an open answer is short. Once the gate opens the fictional model answers at once;
+// the AI service posts its queued stages before the result, so a summary holds the whole journey,
+// each stage timed. Nothing here calls a provider or Cloudflare.
 
 const answerText = "Ilsa Marrow is a fictional engineer who builds evaluated assistants.";
 const question = "What does Ilsa Marrow build?";
@@ -118,7 +117,7 @@ async function watchReveal(page: Page, text: string) {
   }, text);
 }
 
-/** Every stage of a summary, in the order they were reached, starting at the first. */
+/** Every stage of the fictional model's journey, in the order they are reached. */
 const allStages = [
   "Question received",
   "Checking the question",
@@ -128,23 +127,11 @@ const allStages = [
   "Checking the answer",
 ];
 
-/**
- * The summary's stages: at least the first `least`, in order, none out of place, each but the
- * last with the time it took (the last is timed only by a later report, which may not come).
- */
-async function expectStagesInOrder(page: Page, least: number, name = title) {
-  await expect(
-    stages(page, name)
-      .getByRole("listitem")
-      .nth(least - 1),
-  ).toBeVisible();
-  const said = await stages(page, name).getByRole("listitem").allTextContents();
-  expect(said.length).toBeLessThanOrEqual(allStages.length);
-  said.forEach((text, index) => {
-    const label = allStages[index] ?? "";
-    expect(text.slice(0, label.length)).toBe(label);
-    if (index < said.length - 1) expect(text).toMatch(/ · \d/u);
-  });
+/** The summary holds the whole journey in order, each stage with the time it took. */
+async function expectWholeJourney(page: Page, name = title) {
+  await expect(stages(page, name).getByRole("listitem")).toHaveText(
+    allStages.map((label) => new RegExp(`^${label} · \\d`, "u")),
+  );
 }
 
 const revealSeen = (page: Page) =>
@@ -186,7 +173,7 @@ test.describe("the live progress of an answer", () => {
 
     await summary(page).click();
     await expect(summary(page)).toHaveAttribute("aria-expanded", "true");
-    await expectStagesInOrder(page, 3);
+    await expectWholeJourney(page);
 
     // The approved answer appeared word by word on screen, yet was whole in the page from the
     // start, and its sources and cards came only after it.
@@ -300,7 +287,7 @@ test.describe("the live progress's layout", () => {
         await stack().openGate();
         await answered(page);
         await summary(page).click();
-        await expectStagesInOrder(page, 3);
+        await expectWholeJourney(page);
         const box = await summary(page).boundingBox();
         if (box === null) throw new Error("summary not laid out");
         expect(box.height).toBeGreaterThanOrEqual(44);
