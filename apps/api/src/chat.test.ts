@@ -1066,6 +1066,60 @@ describe("the visitor chat over HTTP", () => {
       expect(conversation).not.toContain("list_services");
     });
 
+    it("record the answer's language with a live status, and stream and replay it", async () => {
+      const { cookie } = await visitor();
+      const asked = (await (await ask(cookie)).json()) as { operationId: string };
+      const dispatch = lastDispatch();
+      const path = statusPath(dispatch.operationId);
+      await control(CLAIM, { operationId: dispatch.operationId, grant: dispatch.grant });
+
+      for (const language of ["de", "EN", "cs-CZ", "", null, 1, "Czech"]) {
+        const invalid = await control(path, { grant: dispatch.grant, code: "received", language });
+        expect(invalid.status, JSON.stringify(language)).toBe(400);
+        expect(await invalid.json()).toMatchObject({ error: { code: "validation_failed" } });
+      }
+      for (const report of [
+        { code: "received", language: "cs" },
+        { code: "reading", tool: "get_contact" },
+        { code: "done", language: "cs" },
+      ]) {
+        const recorded = await control(path, { grant: dispatch.grant, ...report });
+        expect(recorded.status).toBe(200);
+        expect(await recorded.json()).toEqual({ recorded: true });
+      }
+
+      const statusesOf = (frames: { event?: string; data: Record<string, unknown> }[]) =>
+        frames
+          .filter((frame) => frame.event === "chat" && frame.data["type"] === "status")
+          .map((frame) => [frame.data["code"], frame.data["language"]]);
+      const expected = [
+        ["received", "cs"],
+        ["reading", undefined],
+        ["done", "cs"],
+      ];
+      const live = await readFrames(
+        await request(eventsPath(asked.operationId), { headers: { cookie } }),
+        (frame) => frame.event === "chat" && frame.data["code"] === "done",
+      );
+      await live.cancel();
+      expect(statusesOf(live.frames)).toEqual(expected);
+      expect(live.frames.find((frame) => frame.data["code"] === "received")?.data).toEqual({
+        requestId: expect.any(String) as unknown,
+        messageId: expect.any(String) as unknown,
+        eventId: 1,
+        type: "status",
+        code: "received",
+        language: "cs",
+        at: clock.toISOString(),
+      });
+
+      await control(resultPath(dispatch.operationId), answerFor(dispatch.grant));
+      const replay = await readFrames(
+        await request(eventsPath(asked.operationId), { headers: { cookie } }),
+      );
+      expect(statusesOf(replay.frames)).toEqual(expected);
+    });
+
     it("count live statuses against a budget of their own, so they never spend the claim's and result's", async () => {
       api = backend.api({
         config: testConfig({

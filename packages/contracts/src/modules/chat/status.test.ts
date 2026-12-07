@@ -5,6 +5,7 @@ import {
   ChatStatusReportedSchema,
   ChatStreamEventSchema,
   advanceChatAttempt,
+  chatAnswerLanguages,
   chatReadToolNames,
   chatReplayEvents,
   chatStatusCodes,
@@ -119,6 +120,47 @@ describe("the status event", () => {
     },
   );
 
+  it("names the answer's languages", () => {
+    expect(chatAnswerLanguages).toEqual(["en", "cs"]);
+  });
+
+  it.each(chatStatusCodes.filter((code) => code !== "reading"))(
+    "accepts %s with the answer's language",
+    (code) => {
+      for (const language of chatAnswerLanguages) {
+        expect(ChatStreamEventSchema.parse({ ...status(1, code), language })).toEqual({
+          ...status(1, code),
+          language,
+        });
+      }
+    },
+  );
+
+  it("accepts reading with its tool and the answer's language", () => {
+    const raw = { ...status(1, "reading", "get_project"), language: "cs" };
+    expect(ChatStreamEventSchema.parse(raw)).toEqual(raw);
+  });
+
+  it.each([
+    ["another language", "de"],
+    ["an upper-case code", "EN"],
+    ["a locale", "cs-CZ"],
+    ["an empty language", ""],
+    ["a null language", null],
+    ["a language name", "Czech"],
+  ])("rejects %s", (_, language) => {
+    expect(ChatStreamEventSchema.safeParse({ ...status(1, "thinking"), language }).success).toBe(
+      false,
+    );
+  });
+
+  it("keeps the language among a status's own fields when it parses", () => {
+    const parsed = ChatStreamEventSchema.parse({ ...status(3, "received"), language: "en" });
+    expect(Object.keys(parsed).sort()).toEqual(
+      ["at", "code", "eventId", "language", "messageId", "requestId", "type"].sort(),
+    );
+  });
+
   it("keeps nothing but the identifiers, code, tool and time when it parses", () => {
     const parsed = ChatStreamEventSchema.parse(status(3, "reading", "list_experiences"));
     expect(Object.keys(parsed).sort()).toEqual(
@@ -141,6 +183,7 @@ describe("readChatStreamEvent", () => {
     ["a status with text", { ...status(1, "thinking"), text: forbiddenFields.text }],
     ["a status with tool arguments", { ...status(1, "reading", "get_project"), arguments: {} }],
     ["a status without its time", { ...ids, eventId: 1, type: "status", code: "done" }],
+    ["a status with an unknown language", { ...status(1, "received"), language: "de" }],
   ])("drops %s rather than failing the stream", (_, raw) => {
     expect(readChatStreamEvent(raw)).toEqual({ status: "dropped" });
   });
@@ -337,6 +380,18 @@ describe("statuses in a replay", () => {
     expect(validateChatStream(requestId, finished)).toMatchObject({ status: "complete" });
   });
 
+  it("replays a stored status's language with it", () => {
+    const named: ChatStatus[] = [
+      { code: "received", language: "cs", at },
+      { code: "done", at },
+    ];
+    expect(chatReplayEvents(requestId, pending, named)).toEqual([
+      start,
+      { ...status(1, "received"), language: "cs" },
+      status(2, "done"),
+    ]);
+  });
+
   it("replays as before without statuses", () => {
     expect(chatReplayEvents(requestId, answered)).toEqual([start, delta(1, "Hi"), complete(2)]);
   });
@@ -355,6 +410,20 @@ describe("the status report", () => {
     );
   });
 
+  it("may carry the answer's language on any stage", () => {
+    for (const code of chatStatusCodes.filter((stage) => stage !== "reading")) {
+      for (const language of chatAnswerLanguages) {
+        expect(ChatStatusReportSchema.parse({ grant, code, language })).toEqual({
+          grant,
+          code,
+          language,
+        });
+      }
+    }
+    const reading = { grant, code: "reading", tool: "get_contact", language: "en" };
+    expect(ChatStatusReportSchema.parse(reading)).toEqual(reading);
+  });
+
   it.each([
     ["no grant", { code: "thinking" }],
     ["an unknown code", { grant, code: "planning" }],
@@ -362,6 +431,10 @@ describe("the status report", () => {
     ["a tool on another code", { grant, code: "done", tool: "get_profile" }],
     ["a tool outside the registry", { grant, code: "reading", tool: "run_sql" }],
     ["a time of its own: the API stamps it", { grant, code: "thinking", at }],
+    ["another language", { grant, code: "received", language: "de" }],
+    ["an upper-case language", { grant, code: "received", language: "CS" }],
+    ["a null language", { grant, code: "received", language: null }],
+    ["a language as free text", { grant, code: "received", language: "the visitor's language" }],
     ...Object.entries(forbiddenFields).map(
       ([field, value]) =>
         [`a field ${field}`, { grant, code: "reading", tool: "get_project", [field]: value }] as [

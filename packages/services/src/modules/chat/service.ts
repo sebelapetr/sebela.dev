@@ -795,6 +795,7 @@ export function createChatService(
         verifier: digest(report.grant),
         code: report.code,
         tool: report.tool ?? null,
+        language: null,
         at: now(),
         limit: chatStatusMaxPerAttempt,
       });

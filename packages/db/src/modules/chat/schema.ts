@@ -198,6 +198,7 @@ export const operationStatuses = chatSchema.table(
     seq: integer("seq").notNull(),
     code: text("code").notNull(),
     tool: text("tool"),
+    language: text("language"),
     at: at("at").notNull(),
   },
   (table) => [

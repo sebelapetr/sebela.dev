@@ -3,6 +3,7 @@ CREATE TABLE "chat"."operation_statuses" (
 	"seq" integer NOT NULL,
 	"code" text NOT NULL,
 	"tool" text,
+	"language" text,
 	"at" timestamp with time zone NOT NULL,
 	CONSTRAINT "operation_statuses_operation_id_seq_pk" PRIMARY KEY("operation_id","seq"),
 	CONSTRAINT "operation_statuses_seq_nonnegative" CHECK ("chat"."operation_statuses"."seq" >= 0),

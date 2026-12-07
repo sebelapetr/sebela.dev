@@ -340,6 +340,7 @@ export {
   ChatStreamEventSchema,
   ChatSubmissionSchema,
   advanceChatAttempt,
+  chatAnswerLanguages,
   chatBlockTypes,
   chatErrorCodes,
   chatOutcomes,
@@ -403,6 +404,7 @@ export {
   chatTerminalForGeneration,
 } from "./modules/chat/index.js";
 export type {
+  ChatAnswerLanguage,
   ChatAttempt,
   ChatBlock,
   ChatBlockType,

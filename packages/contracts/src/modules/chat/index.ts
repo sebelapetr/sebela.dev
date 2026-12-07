@@ -12,6 +12,7 @@ export {
   ChatStreamEventSchema,
   ChatSubmissionSchema,
   advanceChatAttempt,
+  chatAnswerLanguages,
   chatBlockTypes,
   chatErrorCodes,
   chatOutcomes,
@@ -25,6 +26,7 @@ export {
   validateChatStream,
 } from "./stream.js";
 export type {
+  ChatAnswerLanguage,
   ChatAttempt,
   ChatBlock,
   ChatBlockType,

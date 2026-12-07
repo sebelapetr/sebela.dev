@@ -1888,6 +1888,7 @@ describe("chat persistence", () => {
         verifier: "grant-verifier",
         code,
         tool: null,
+        language: null,
         at: later(1000),
         limit: 64,
         ...overrides,
@@ -1909,11 +1910,28 @@ describe("chat persistence", () => {
       });
 
       await expect(chat.listStatuses(operation.id)).resolves.toEqual([
-        { code: "received", tool: null, at: later(1000) },
-        { code: "reading", tool: "list_experiences", at: later(2000) },
-        { code: "done", tool: null, at: later(3000) },
+        { code: "received", tool: null, language: null, at: later(1000) },
+        { code: "reading", tool: "list_experiences", language: null, at: later(2000) },
+        { code: "done", tool: null, language: null, at: later(3000) },
       ]);
       await expect(chat.listStatuses(randomUUID())).resolves.toEqual([]);
+    });
+
+    it("stores the answer's language with the stage that names it", async () => {
+      const operation = await claimed();
+      await report(operation.id, "received", { language: "cs" });
+      await report(operation.id, "reading", {
+        tool: "get_contact",
+        language: "en",
+        at: later(2000),
+      });
+      await report(operation.id, "done", { at: later(3000) });
+
+      await expect(chat.listStatuses(operation.id)).resolves.toEqual([
+        { code: "received", tool: null, language: "cs", at: later(1000) },
+        { code: "reading", tool: "get_contact", language: "en", at: later(2000) },
+        { code: "done", tool: null, language: null, at: later(3000) },
+      ]);
     });
 
     it("skips stages after done, past the limit and once the answer is over", async () => {
@@ -2017,6 +2035,27 @@ describe("chat persistence", () => {
           sql`INSERT INTO chat.operation_statuses (operation_id, seq, code, tool, at) VALUES (${operation.id}, 0, 'reading', NULL, now())`,
         ),
       ).rejects.toThrow();
+    });
+
+    it("keeps a stage's language to the answer's languages in the database", async () => {
+      const operation = await claimed();
+      for (const language of ["de", "EN", "", "Czech"]) {
+        await expect(
+          connection.db.execute(
+            sql`INSERT INTO chat.operation_statuses (operation_id, seq, code, tool, language, at) VALUES (${operation.id}, 0, 'received', NULL, ${language}, now())`,
+          ),
+          language,
+        ).rejects.toThrow();
+      }
+      for (const [seq, language] of [
+        [0, "en"],
+        [1, "cs"],
+      ] as const) {
+        await connection.db.execute(
+          sql`INSERT INTO chat.operation_statuses (operation_id, seq, code, tool, language, at) VALUES (${operation.id}, ${seq}, 'received', NULL, ${language}, now())`,
+        );
+      }
+      expect(await chat.listStatuses(operation.id)).toHaveLength(2);
     });
   });
 });

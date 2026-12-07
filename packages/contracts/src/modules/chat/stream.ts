@@ -245,6 +245,11 @@ export const chatReadToolNames = [
 
 export type ChatReadToolName = (typeof chatReadToolNames)[number];
 
+/** The languages an answer is written in: the agent selects one per attempt. */
+export const chatAnswerLanguages = ["en", "cs"] as const;
+
+export type ChatAnswerLanguage = (typeof chatAnswerLanguages)[number];
+
 /** The most statuses one attempt records; later reports are not recorded. */
 export const chatStatusMaxPerAttempt = 64;
 
@@ -311,6 +316,7 @@ export type ChatStreamEvent = z.infer<typeof ChatStreamEventSchema>;
 export interface ChatStatus {
   readonly code: ChatStatusCode;
   readonly tool?: ChatReadToolName;
+  readonly language?: ChatAnswerLanguage;
   readonly at: string;
 }
 

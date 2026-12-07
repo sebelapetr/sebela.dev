@@ -443,6 +443,8 @@ export interface ChatStatusRecord {
   code: string;
   /** The read tool's name of a `reading` stage; `null` for every other code. */
   tool: string | null;
+  /** The answer's language when the stage names it; `null` otherwise. */
+  language: string | null;
   at: Date;
 }
 
@@ -451,6 +453,7 @@ export interface ChatStatusInput {
   verifier: string;
   code: string;
   tool: string | null;
+  language: string | null;
   at: Date;
   /** How many stages an answer keeps at most. */
   limit: number;
@@ -2199,6 +2202,7 @@ export function createChatPersistence(db: Database): ChatPersistence {
         .select({
           code: operationStatuses.code,
           tool: operationStatuses.tool,
+          language: operationStatuses.language,
           at: operationStatuses.at,
         })
         .from(operationStatuses)

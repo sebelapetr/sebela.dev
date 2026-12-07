@@ -803,6 +803,28 @@ describe("visitor chat service", () => {
         report({ ...dispatch, operationId: "not-an-id" }, { code: "received" }),
       ).resolves.toEqual({ status: "wrong_grant" });
     });
+
+    it("streams and replays the answer's language with the stage that names it", async () => {
+      const caller = await newCaller();
+      const dispatch = await claimedAnswer(caller);
+
+      await report(dispatch, { code: "received", language: "cs" });
+      await report(dispatch, { code: "reading", tool: "get_contact" });
+      await report(dispatch, { code: "done", language: "cs" });
+      const pending = await chat.observe(caller, dispatch.operationId);
+      await chat.reconcile(dispatch.operationId, answerFor(dispatch.grant));
+      const completed = await chat.observe(caller, dispatch.operationId);
+
+      const base = { requestId: pending?.operation.requestId, messageId: pending?.assistant.id };
+      const stamped = "2031-03-10T12:00:00.000Z";
+      const statuses = [
+        { ...base, eventId: 1, type: "status", code: "received", language: "cs", at: stamped },
+        { ...base, eventId: 2, type: "status", code: "reading", tool: "get_contact", at: stamped },
+        { ...base, eventId: 3, type: "status", code: "done", language: "cs", at: stamped },
+      ];
+      expect(pending?.events.slice(1)).toEqual(statuses);
+      expect(completed?.events.slice(1, 4)).toEqual(statuses);
+    });
   });
 
   describe("retention", () => {
