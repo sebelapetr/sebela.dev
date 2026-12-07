@@ -19,7 +19,7 @@ export const navigationItems: readonly NavigationItem[] = [
 /** The id of every page's `<main>`: the target of the header's "Skip to content" link. */
 export const mainContentId = "main-content";
 
-/** Where the header's "Ask AI" button leads. */
+/** Where the header's "Ask my AI" button leads. */
 export const askRoute: string = routes.ask;
 
 /** The pages a navigation entry marks as current: its own and every page below it. */
@@ -32,8 +32,8 @@ const pageEntries: readonly string[] = [
 
 /**
  * The address of the navigation entry the page at `pathname` belongs to — an item, the name
- * (`/`) or Ask AI — or null for a page outside the navigation. Contact is never current: it is a
- * block of the homepage, not a page.
+ * (`/`) or Ask my AI — or null for a page outside the navigation. Contact is never current: it is
+ * a block of the homepage, not a page.
  */
 export function currentNavigationHref(pathname: string | null): string | null {
   if (pathname === null) return null;

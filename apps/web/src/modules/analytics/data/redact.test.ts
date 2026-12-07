@@ -66,7 +66,7 @@ describe("redactPayload", () => {
     hostname: "site.example.test",
     screen: "1280x720",
     language: "en",
-    title: "Ask AI",
+    title: "Ask my AI",
     url: `${SITE}/ask?c=${CONVERSATION}#latest`,
     referrer: `${SITE}/experience?from=hero`,
   };

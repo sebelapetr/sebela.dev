@@ -204,7 +204,7 @@ test.describe("the Ask page", () => {
     const response = await page.goto(`${stack().url}/ask`);
     expect(response?.status()).toBe(200);
     await expectLoaded(page);
-    await expect(page).toHaveTitle("Ask AI");
+    await expect(page).toHaveTitle("Ask my AI");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/u);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Ask my AI");
     // An assistant over the public profile, never the person.

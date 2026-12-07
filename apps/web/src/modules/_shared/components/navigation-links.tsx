@@ -34,7 +34,7 @@ export function HomeLink({
   );
 }
 
-/** The "Ask AI" button. */
+/** The "Ask my AI" button. */
 export function AskLink({
   current,
   onNavigate,
@@ -50,7 +50,7 @@ export function AskLink({
       onClick={() => onNavigate?.()}
       className={cn(buttonVariants())}
     >
-      Ask AI
+      Ask my AI
     </Link>
   );
 }
@@ -80,7 +80,10 @@ export function NavigationList({
             className={cn(
               "inline-flex min-h-11 items-center text-muted-foreground underline-offset-8 decoration-2 hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:underline",
               // Stacked, the items line up with the name above them.
-              stacked ? "type-heading w-full" : "px-3 text-sm font-medium whitespace-nowrap",
+              // Tighter at the narrowest desktop width, so the name beside them is not truncated.
+              stacked
+                ? "type-heading w-full"
+                : "px-2 text-sm font-medium whitespace-nowrap lg:px-3",
             )}
           >
             {item.label}
