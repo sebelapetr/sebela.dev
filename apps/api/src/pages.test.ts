@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -8,9 +11,25 @@ import {
   reservedPageSlugs,
 } from "@sebela/contracts";
 
-import { bearer, connection, json, openTestBackend, type TestBackend } from "./test-support.js";
+import {
+  bearer,
+  connection,
+  json,
+  openTestBackend,
+  testConfig,
+  type TestBackend,
+} from "./test-support.js";
 
 const PAGES = "/v1/pages";
+
+/**
+ * The documented request-body limit (`.env.example`), so the longest allowed body is proven to fit
+ * what a deployment accepts; the shared test limit is smaller.
+ */
+const documented = parseEnv(
+  readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"),
+);
+const config = testConfig({ bodyLimitBytes: Number(documented["API_BODY_LIMIT_BYTES"]) });
 
 /** A fictional privacy page with every field. */
 const privacy = {
@@ -44,7 +63,7 @@ describe("the content pages API", () => {
   });
 
   const request = (path: string, method = "GET", init: RequestInit = {}) =>
-    backend.api().app.request(path, { method, ...init }, connection());
+    backend.api({ config }).app.request(path, { method, ...init }, connection());
   const post = (body: object, headers = auth) => request(PAGES, "POST", json(body, headers));
   const patch = (slug: string, body: object, headers = auth) =>
     request(`${PAGES}/${slug}`, "PATCH", json(body, headers));
@@ -61,7 +80,10 @@ describe("the content pages API", () => {
       error: { code: string; fields?: FieldError[] };
     };
     expect(error.code).toBe(code);
-    if (path !== undefined) expect(error.fields?.map((field) => field.path)).toEqual([path]);
+    // A malformed slug may break more than one rule; every error names the field.
+    if (path !== undefined) {
+      expect(new Set(error.fields?.map((field) => field.path))).toEqual(new Set([path]));
+    }
   };
 
   it("reads no pages as an empty list and a missing page as not found", async () => {
