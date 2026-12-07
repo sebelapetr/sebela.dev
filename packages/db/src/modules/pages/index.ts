@@ -1,7 +1,10 @@
 // Content page persistence: the `site.pages` table behind a small interface. A page refers to
 // nothing and nothing refers to it, so only a taken slug refuses a create and only a missing slug
 // refuses an update or a delete.
+import { asc, eq, sql } from "drizzle-orm";
+
 import type { Database } from "../../database.js";
+import { pages } from "./schema.js";
 
 /** The writable fields of a content page. */
 export interface PageFields {
@@ -36,13 +39,50 @@ export interface PagePersistence {
   deletePage(slug: string): Promise<DeletePageResult>;
 }
 
+/** `clock_timestamp()`, not `now()`: it advances also within one transaction. */
+const now = sql`clock_timestamp()`;
+
+const columns = {
+  id: pages.id,
+  slug: pages.slug,
+  title: pages.title,
+  body: pages.body,
+  inFooter: pages.inFooter,
+  createdAt: pages.createdAt,
+  updatedAt: pages.updatedAt,
+};
+
 export function createPagePersistence(db: Database): PagePersistence {
-  const notImplemented = () => Promise.reject(new Error("Not implemented.", { cause: db }));
   return {
-    listPages: notImplemented,
-    findPage: notImplemented,
-    createPage: notImplemented,
-    updatePage: notImplemented,
-    deletePage: notImplemented,
+    listPages() {
+      return db
+        .select(columns)
+        .from(pages)
+        .orderBy(asc(sql`lower(${pages.title})`), asc(pages.slug));
+    },
+    async findPage(slug) {
+      const [row] = await db.select(columns).from(pages).where(eq(pages.slug, slug));
+      return row ?? null;
+    },
+    async createPage(fields) {
+      const [row] = await db
+        .insert(pages)
+        .values(fields)
+        .onConflictDoNothing({ target: pages.slug })
+        .returning(columns);
+      return row ? { ok: true, page: row } : { ok: false, reason: "conflict" };
+    },
+    async updatePage(slug, changes) {
+      const [row] = await db
+        .update(pages)
+        .set({ ...changes, updatedAt: now })
+        .where(eq(pages.slug, slug))
+        .returning(columns);
+      return row ? { ok: true, page: row } : { ok: false, reason: "not_found" };
+    },
+    async deletePage(slug) {
+      const [row] = await db.delete(pages).where(eq(pages.slug, slug)).returning({ id: pages.id });
+      return row ? { ok: true } : { ok: false, reason: "not_found" };
+    },
   };
 }
