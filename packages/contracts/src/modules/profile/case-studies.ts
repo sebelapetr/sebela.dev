@@ -44,7 +44,7 @@ export const CaseStudyCreateSchema = z
 export const CaseStudyUpdateSchema = z
   .strictObject(narrativeFields)
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .meta({ id: "CaseStudyUpdate" });
 
 /**

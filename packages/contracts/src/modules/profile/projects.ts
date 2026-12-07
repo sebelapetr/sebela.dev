@@ -137,7 +137,7 @@ export const ProjectCreateSchema = z
 export const ProjectUpdateSchema = z
   .strictObject({ ...scalarFields, ...relationFields })
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .superRefine(endFollowsStart)
   .superRefine(technologiesAreUnique)
   .meta({ id: "ProjectUpdate" });

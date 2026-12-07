@@ -58,7 +58,7 @@ export const MediaListSchema = z
 export const MediaUpdateSchema = z
   .strictObject({ altText: AltTextSchema })
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .meta({ id: "MediaUpdate" });
 
 /**

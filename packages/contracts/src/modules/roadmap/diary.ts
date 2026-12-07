@@ -168,7 +168,7 @@ export const TimeEntrySchema = z
     }),
   })
   .refine((entry) => (entry.resource === null) !== (entry.event === null), {
-    message: "A time entry belongs to exactly one resource or event.",
+    error: "A time entry belongs to exactly one resource or event.",
     path: ["event"],
   })
   .meta({ id: "TimeEntry" });

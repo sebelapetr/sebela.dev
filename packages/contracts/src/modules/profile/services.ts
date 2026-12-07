@@ -159,7 +159,7 @@ export const ServiceCreateSchema = z
 export const ServiceUpdateSchema = z
   .strictObject({ ...scalarFields, evidence: EvidenceInputListSchema })
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .superRefine(evidenceIsUnique)
   .meta({ id: "ServiceUpdate" });
 

@@ -84,7 +84,7 @@ const resourceFields = {
 
 const AreaSlugSchema = SlugSchema.refine(
   (slug) => !(reservedRoadmapAreaSlugs as readonly string[]).includes(slug),
-  { message: RESERVED_SLUG },
+  { error: RESERVED_SLUG },
 ).meta({
   description: `The stable address of the area; never ${reservedRoadmapAreaSlugs.join(", ")}.`,
 });

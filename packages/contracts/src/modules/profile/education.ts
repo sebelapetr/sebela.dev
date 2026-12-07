@@ -102,7 +102,7 @@ export const EducationCreateSchema = z
 export const EducationUpdateSchema = z
   .strictObject(scalarFields)
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .superRefine((change, context) => {
     if (change.startedOn !== undefined && change.endedOn !== undefined) {
       periodIsDated(change, context);

@@ -88,7 +88,7 @@ export const CurrentFocusCreateSchema = z
 export const CurrentFocusUpdateSchema = z
   .strictObject({ ...scalarFields, ...relationFields })
   .partial()
-  .refine((change) => Object.keys(change).length > 0, { message: "Change at least one field." })
+  .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
   .superRefine(topicsAreUnique)
   .meta({ id: "CurrentFocusUpdate" });
 
