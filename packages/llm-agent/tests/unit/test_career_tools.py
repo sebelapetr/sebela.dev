@@ -450,8 +450,9 @@ def main_inputs(models: ScriptedModels) -> list[int]:
 
 
 async def test_tool_results_never_push_the_main_input_over_its_cap() -> None:
-    # About 4200 tokens per list: three fit beside the chat prompt within the Main input cap, a
-    # fourth would not, so it is withheld instead of stopping the run as context_too_large.
+    # About 4200 tokens per list. The chat prompt and tool specs take about 10900 tokens of the
+    # 24000-token Main input cap (761 more since the assistant facts tool), so three lists fit with
+    # about 500 to spare and a fourth is withheld instead of stopping the run as context_too_large.
     big = _big(1550)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
@@ -512,8 +513,9 @@ async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
 
 
 async def test_history_gives_way_to_tool_results_within_the_main_input_cap() -> None:
-    # About 4200 tokens of history: it fits the history cap but not beside three 4200-token lists,
-    # so the history is dropped before the next decision and every result is still used.
+    # About 4200 tokens of history: it fits the history cap but not beside three 4200-token lists
+    # and the about 10900-token prompt and tool specs, so the history is dropped before the next
+    # decision and every result is still used.
     big = _big(1550)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
