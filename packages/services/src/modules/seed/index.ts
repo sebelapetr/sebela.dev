@@ -41,7 +41,8 @@ export type SeedKind =
   | "roadmapTimeEntries"
   | "roadmapProjectIdeas"
   | "roadmapFollowedSources"
-  | "roadmapGlossaryTerms";
+  | "roadmapGlossaryTerms"
+  | "pages";
 
 /** How many records of one kind a load created and how many existing ones it updated. */
 export interface SeedCount {
@@ -148,6 +149,7 @@ const emptyCounts = (): Counts => ({
   roadmapProjectIdeas: { created: 0, updated: 0 },
   roadmapFollowedSources: { created: 0, updated: 0 },
   roadmapGlossaryTerms: { created: 0, updated: 0 },
+  pages: { created: 0, updated: 0 },
 });
 
 const isRefusal = (error: unknown, ...codes: string[]) =>
