@@ -12,7 +12,7 @@ describe("navigationItems", () => {
     ]);
   });
 
-  it("leads Ask AI to the chat's address", () => {
+  it("leads Ask my AI to the chat's address", () => {
     expect(askRoute).toBe("/ask");
   });
 });

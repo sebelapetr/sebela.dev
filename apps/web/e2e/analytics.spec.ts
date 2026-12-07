@@ -110,7 +110,7 @@ async function walk(page: Page, url: string): Promise<string> {
     ["Experience", "/experience"],
     ["Services", "/services"],
     ["AI Roadmap", "/ai-roadmap"],
-    ["Ask AI", "/ask"],
+    ["Ask my AI", "/ask"],
   ] as const) {
     await header(page).getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(`${url}${path}`);
