@@ -1,5 +1,5 @@
 {
-  "id": "75f0eb1d-d7d2-4171-86c9-af49aad23746",
+  "id": "0232a109-12c1-4a48-8b92-4f6276221b13",
   "prevId": "bb149ec3-161c-4eff-869d-53bb8b93b233",
   "version": "7",
   "dialect": "postgresql",
@@ -1608,6 +1608,13 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "focus_areas": {
+          "name": "focus_areas",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "photo_id": {
           "name": "photo_id",
@@ -6274,73 +6281,6 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
-    },
-    "site.pages": {
-      "name": "pages",
-      "schema": "site",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "in_footer": {
-          "name": "in_footer",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "pages_slug_unique": {
-          "name": "pages_slug_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -6457,8 +6397,7 @@
     "auth": "auth",
     "audit": "audit",
     "retrieval": "retrieval",
-    "chat": "chat",
-    "site": "site"
+    "chat": "chat"
   },
   "sequences": {},
   "roles": {},

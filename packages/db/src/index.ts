@@ -152,6 +152,7 @@ export type {
   OrganizationPersistence,
   OrganizationRecord,
   CollaborationStepRecord,
+  FocusAreaRecord,
   PersonFields,
   AssistantEvidenceItemRecord,
   AssistantEvidenceRecord,

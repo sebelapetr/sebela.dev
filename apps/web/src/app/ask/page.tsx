@@ -16,7 +16,7 @@ class ContentUnavailableError extends Error {
 
 // A conversation is the visitor's own, so the page is kept out of search results.
 export const metadata: Metadata = {
-  title: "Ask AI",
+  title: "Ask my AI",
   robots: { index: false },
 };
 

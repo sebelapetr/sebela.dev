@@ -64,6 +64,7 @@ function snapshot(): PortfolioSnapshot {
       servicesIntro: null,
       collaborationSteps: [{ title: "Discovery", description: "A call about the problem." }],
       servicesNote: null,
+      focusAreas: [],
     },
     experiences: [
       {

@@ -145,6 +145,7 @@ export type {
 export type { CvPersistence, CvRecord } from "./cv.js";
 export type {
   CollaborationStepRecord,
+  FocusAreaRecord,
   CreatePersonResult,
   PersonFields,
   AssistantEvidenceItemRecord,

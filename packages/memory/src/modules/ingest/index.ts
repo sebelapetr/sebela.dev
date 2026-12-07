@@ -85,6 +85,10 @@ function portfolioRecords(snapshot: PortfolioSnapshot): PortfolioRecord[] {
             labelled("Availability", person.availability),
           ],
         },
+        {
+          heading: "What I do",
+          lines: person.focusAreas.map((area) => `${area.title}: ${area.sentence}`),
+        },
         { heading: "About", lines: [person.longBio] },
         {
           heading: "Working together",

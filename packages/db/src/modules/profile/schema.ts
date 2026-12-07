@@ -19,6 +19,7 @@ import {
 import type {
   AssistantEvidenceRecord,
   CollaborationStepRecord,
+  FocusAreaRecord,
   PersonLinkRecord,
 } from "./index.js";
 import type { HomepageCardRecord, ProjectHomepageCardRecord, ProjectLinkRecord } from "./types.js";
@@ -91,6 +92,7 @@ export const persons = profileSchema.table(
     servicesNote: text("services_note"),
     experienceSummary: text("experience_summary"),
     assistantEvidence: jsonb("assistant_evidence").$type<AssistantEvidenceRecord>(),
+    focusAreas: jsonb("focus_areas").$type<FocusAreaRecord[]>().notNull().default([]),
     photoId: uuid("photo_id").references(() => media.id),
     cvPdfId: uuid("cv_pdf_id").references(() => media.id),
     /** Whether the printable CV shows the organization and education logos. */

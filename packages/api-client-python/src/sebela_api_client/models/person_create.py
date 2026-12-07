@@ -12,6 +12,7 @@ from ..types import UNSET, Unset
 if TYPE_CHECKING:
     from ..models.assistant_evidence import AssistantEvidence
     from ..models.collaboration_step import CollaborationStep
+    from ..models.focus_area import FocusArea
     from ..models.person_link import PersonLink
 
 
@@ -39,6 +40,8 @@ class PersonCreate:
         experience_summary (None | str | Unset): Plain text: one sentence on what the experience is about, shown after
             the years of experience on the homepage.
         assistant_evidence (AssistantEvidence | None | Unset):
+        focus_areas (list[FocusArea] | Unset): The areas of the person's work the homepage shows under What I do, at
+            most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them.
         photo_id (None | Unset | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | Unset | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is
             never generated.
@@ -61,6 +64,7 @@ class PersonCreate:
     services_note: None | str | Unset = UNSET
     experience_summary: None | str | Unset = UNSET
     assistant_evidence: AssistantEvidence | None | Unset = UNSET
+    focus_areas: list[FocusArea] | Unset = UNSET
     photo_id: None | Unset | UUID = UNSET
     cv_pdf_id: None | Unset | UUID = UNSET
     cv_show_logos: bool | Unset = False
@@ -146,6 +150,13 @@ class PersonCreate:
         else:
             assistant_evidence = self.assistant_evidence
 
+        focus_areas: list[dict[str, Any]] | Unset = UNSET
+        if not isinstance(self.focus_areas, Unset):
+            focus_areas = []
+            for focus_areas_item_data in self.focus_areas:
+                focus_areas_item = focus_areas_item_data.to_dict()
+                focus_areas.append(focus_areas_item)
+
         photo_id: None | str | Unset
         if isinstance(self.photo_id, Unset):
             photo_id = UNSET
@@ -195,6 +206,8 @@ class PersonCreate:
             field_dict["experienceSummary"] = experience_summary
         if assistant_evidence is not UNSET:
             field_dict["assistantEvidence"] = assistant_evidence
+        if focus_areas is not UNSET:
+            field_dict["focusAreas"] = focus_areas
         if photo_id is not UNSET:
             field_dict["photoId"] = photo_id
         if cv_pdf_id is not UNSET:
@@ -208,6 +221,7 @@ class PersonCreate:
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         from ..models.assistant_evidence import AssistantEvidence
         from ..models.collaboration_step import CollaborationStep
+        from ..models.focus_area import FocusArea
         from ..models.person_link import PersonLink
 
         d = dict(src_dict)
@@ -338,6 +352,15 @@ class PersonCreate:
             d.pop("assistantEvidence", UNSET)
         )
 
+        _focus_areas = d.pop("focusAreas", UNSET)
+        focus_areas: list[FocusArea] | Unset = UNSET
+        if _focus_areas is not UNSET:
+            focus_areas = []
+            for focus_areas_item_data in _focus_areas:
+                focus_areas_item = FocusArea.from_dict(focus_areas_item_data)
+
+                focus_areas.append(focus_areas_item)
+
         def _parse_photo_id(data: object) -> None | Unset | UUID:
             if data is None:
                 return data
@@ -389,6 +412,7 @@ class PersonCreate:
             services_note=services_note,
             experience_summary=experience_summary,
             assistant_evidence=assistant_evidence,
+            focus_areas=focus_areas,
             photo_id=photo_id,
             cv_pdf_id=cv_pdf_id,
             cv_show_logos=cv_show_logos,

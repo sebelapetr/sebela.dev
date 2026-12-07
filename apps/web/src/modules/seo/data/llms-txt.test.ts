@@ -121,6 +121,7 @@ function profile(overrides: Partial<HomepageProfile> = {}): HomepageProfile {
     careerStartedOn: null,
     experienceSummary: null,
     assistantEvidence: null,
+    focusAreas: [],
     experiences: [experience()],
     projects: [],
     technologies: [],
