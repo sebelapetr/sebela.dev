@@ -52,6 +52,7 @@ export const fictionalPerson = {
   servicesNote: "None.",
   experienceSummary: null,
   assistantEvidence: null,
+  focusAreas: [],
   photoId: null,
   cvPdfId: null,
   createdAt: "2026-01-01T00:00:00.000Z",
