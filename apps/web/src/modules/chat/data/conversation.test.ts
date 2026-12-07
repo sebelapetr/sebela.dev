@@ -36,6 +36,7 @@ describe("startChatTurn", () => {
       outcome: null,
       error: null,
       model: null,
+      statuses: [],
     });
   });
 });
@@ -243,6 +244,85 @@ describe("receiveChatEvent with statuses", () => {
     ]);
 
     expect(receiveChatEvent(answering, status(2, { code: "verifying" }))).toBe(answering);
+  });
+
+  it("starts without stages", () => {
+    expect(startChatTurn(REQUEST, "Q?").statuses).toEqual([]);
+  });
+
+  it("keeps the stages in the order they came, with the tool of a reading", () => {
+    const turn = receiveAll(startChatTurn(REQUEST, "Q?"), [
+      event(0, { type: "start" }),
+      status(1, { code: "received", at: "2026-12-07T10:00:00.000Z" }),
+      status(2, { code: "checking", at: "2026-12-07T10:00:00.200Z" }),
+      status(3, {
+        code: "reading",
+        tool: "list_experiences",
+        at: "2026-12-07T10:00:01.000Z",
+      }),
+    ]);
+
+    expect(turn.statuses).toEqual([
+      { code: "received", at: "2026-12-07T10:00:00.000Z" },
+      { code: "checking", at: "2026-12-07T10:00:00.200Z" },
+      { code: "reading", tool: "list_experiences", at: "2026-12-07T10:00:01.000Z" },
+    ]);
+  });
+
+  it("keeps the stages once the answer arrived", () => {
+    const turn = receiveAll(startChatTurn(REQUEST, "Q?"), [
+      event(0, { type: "start" }),
+      status(1, { code: "thinking" }),
+      event(2, { type: "text_delta", text: "Casey" }),
+      status(3, { code: "verifying" }),
+      event(4, { type: "complete", outcome: "answered" }),
+    ]);
+
+    expect(turn.statuses.map(({ code }) => code)).toEqual(["thinking"]);
+  });
+
+  it("drops a stage stamped before the one already shown", () => {
+    const started = receiveAll(startChatTurn(REQUEST, "Q?"), [
+      event(0, { type: "start" }),
+      status(1, { code: "thinking", at: "2026-12-07T10:00:02.000Z" }),
+    ]);
+
+    const late = receiveChatEvent(
+      started,
+      status(2, { code: "checking", at: "2026-12-07T10:00:01.000Z" }),
+    );
+
+    expect(late.statuses.map(({ code }) => code)).toEqual(["thinking"]);
+  });
+
+  it("drops the stages of another request", () => {
+    const started = receiveChatEvent(startChatTurn(REQUEST, "Q?"), event(0, { type: "start" }));
+    const foreign = {
+      ...status(1, { code: "checking" }),
+      requestId: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    };
+
+    expect(receiveChatEvent(started, foreign)).toBe(started);
+  });
+
+  it("drops the stages of an attempt that was replaced", () => {
+    const first = receiveAll(startChatTurn(REQUEST, "Q?"), [
+      event(0, { type: "start" }),
+      status(1, { code: "checking" }),
+      event(2, { type: "error", code: "timeout", retryable: true }),
+    ]);
+
+    const again = restartChatTurn(first);
+
+    expect(again.statuses).toEqual([]);
+    expect(receiveChatEvent(again, status(3, { code: "thinking" })).statuses).toEqual([]);
+  });
+
+  it("records no more stages than one attempt may have", () => {
+    const events: unknown[] = [event(0, { type: "start" })];
+    for (let id = 1; id <= 70; id += 1) events.push(status(id, { code: "retrying" }));
+
+    expect(receiveAll(startChatTurn(REQUEST, "Q?"), events).statuses).toHaveLength(64);
   });
 });
 

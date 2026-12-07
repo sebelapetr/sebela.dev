@@ -12,6 +12,7 @@ import {
   type ChatOutcome,
   type ChatRelatedLink,
   type ChatSource,
+  type ChatStatus,
 } from "@sebela/contracts";
 
 import type { ChatAdmissionCode } from "./admission";
@@ -64,6 +65,11 @@ export interface ChatTurn {
    * so far, or one stored without it.
    */
   readonly model: ChatTurnModel | null;
+  /**
+   * The stages the current attempt reported, in order: none for a new or replaced attempt or an
+   * answer restored from history.
+   */
+  readonly statuses: readonly ChatStatus[];
 }
 
 /** A question just sent: pending, with no answer yet. */
@@ -80,6 +86,7 @@ export function startChatTurn(requestId: string, question: string): ChatTurn {
     outcome: null,
     error: null,
     model: null,
+    statuses: [],
   };
 }
 

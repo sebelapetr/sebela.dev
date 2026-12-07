@@ -1,0 +1,263 @@
+import { describe, expect, it } from "vitest";
+
+import { chatReadToolNames } from "@sebela/contracts";
+
+import { receiveChatEvent, startChatTurn, stopChatTurn, type ChatTurn } from "./conversation";
+import {
+  chatProgressLanguage,
+  chatToolLabel,
+  describeChatProgress,
+  formatChatStepDuration,
+} from "./progress";
+
+const REQUEST = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const MESSAGE = "9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f";
+
+let nextId = 0;
+
+function event(fields: Record<string, unknown>) {
+  const raw = { requestId: REQUEST, messageId: MESSAGE, eventId: nextId, ...fields };
+  nextId += 1;
+  return raw;
+}
+
+/** A turn that started and reached these stages, a second apart from 10:00:00. */
+function turnWith(
+  question: string,
+  stages: readonly (readonly [string, string?])[],
+  after: readonly Record<string, unknown>[] = [],
+): ChatTurn {
+  nextId = 0;
+  const events: unknown[] = [event({ type: "start" })];
+  stages.forEach(([code, tool], index) => {
+    events.push(
+      event({
+        type: "status",
+        code,
+        ...(tool === undefined ? {} : { tool }),
+        at: new Date(Date.UTC(2026, 11, 7, 10, 0, index)).toISOString(),
+      }),
+    );
+  });
+  for (const fields of after) events.push(event(fields));
+  return events.reduce<ChatTurn>(
+    (turn, raw) => receiveChatEvent(turn, raw),
+    startChatTurn(REQUEST, question),
+  );
+}
+
+const QUESTION = "What does Casey Morrow build?";
+
+describe("chatProgressLanguage", () => {
+  it.each([
+    ["What does Casey Morrow build?", "en"],
+    ["Na čem teď Casey Morrow pracuje?", "cs"],
+    ["Jaké technologie používá?", "cs"],
+    ["Kde Casey Morrow studovala a kolik let praxe má?", "cs"],
+    ["Café latte?", "en"],
+  ] as const)("reads %j as %s", (question, language) => {
+    expect(chatProgressLanguage(question)).toBe(language);
+  });
+});
+
+describe("chatToolLabel", () => {
+  it("names every read tool of the registry in both languages", () => {
+    for (const tool of chatReadToolNames) {
+      const english = chatToolLabel(tool, "en");
+      const czech = chatToolLabel(tool, "cs");
+      expect(english).toMatch(/^Reading /u);
+      expect(czech).toMatch(/^Čtu /u);
+      expect(english).not.toContain(tool);
+    }
+  });
+
+  it("says the same thing for two tools only where they read the same thing", () => {
+    const labels = chatReadToolNames.map((tool) => chatToolLabel(tool, "en"));
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it("gives an unknown tool a generic label, never its raw name", () => {
+    expect(chatToolLabel("list_secrets", "en")).toBe("Reading the profile records");
+    expect(chatToolLabel("list_secrets", "cs")).toBe("Čtu záznamy profilu");
+  });
+});
+
+describe("describeChatProgress", () => {
+  it("shows nothing before the first stage", () => {
+    expect(describeChatProgress(startChatTurn(REQUEST, QUESTION))).toBeNull();
+    expect(describeChatProgress(turnWith(QUESTION, []))).toBeNull();
+  });
+
+  it("lists the stages in order while the answer is prepared, the last one current", () => {
+    const progress = describeChatProgress(
+      turnWith(QUESTION, [["received"], ["checking"], ["thinking"], ["reading", "get_profile"]]),
+    );
+
+    expect(progress).toMatchObject({ mode: "live", language: "en" });
+    expect(progress?.steps.map(({ label, state }) => [label, state])).toEqual([
+      ["Question received", "done"],
+      ["Checking the question", "done"],
+      ["Planning the answer", "done"],
+      ["Reading the profile", "current"],
+    ]);
+    expect(progress?.announcement).toBe("Reading the profile…");
+  });
+
+  it("gives each finished stage the time until the next one, none to the current one", () => {
+    const progress = describeChatProgress(turnWith(QUESTION, [["received"], ["checking"]]));
+
+    expect(progress?.steps.map(({ durationMs }) => durationMs)).toEqual([1000, null]);
+  });
+
+  it("names a later drafting differently from the first planning", () => {
+    const progress = describeChatProgress(
+      turnWith(QUESTION, [["thinking"], ["reading", "list_projects"], ["thinking"], ["verifying"]]),
+    );
+
+    expect(progress?.steps.map(({ label }) => label)).toEqual([
+      "Planning the answer",
+      "Reading the projects",
+      "Drafting the answer",
+      "Checking the answer",
+    ]);
+  });
+
+  it("shows two readings of different tools as two stages", () => {
+    const progress = describeChatProgress(
+      turnWith(QUESTION, [
+        ["reading", "list_experiences"],
+        ["reading", "list_services"],
+      ]),
+    );
+
+    expect(progress?.steps.map(({ label }) => label)).toEqual([
+      "Reading the experience",
+      "Reading the services",
+    ]);
+  });
+
+  it("merges a stage repeated at once into one, timed from its first report", () => {
+    const progress = describeChatProgress(
+      turnWith(QUESTION, [["retrying"], ["retrying"], ["thinking"]]),
+    );
+
+    expect(progress?.steps.map(({ label, durationMs }) => [label, durationMs])).toEqual([
+      ["Trying again", 2000],
+      ["Planning the answer", null],
+    ]);
+  });
+
+  it("never shows done as a stage of its own, and finishes the last one with it", () => {
+    const progress = describeChatProgress(
+      turnWith(QUESTION, [["thinking"], ["verifying"], ["done"]]),
+    );
+
+    expect(
+      progress?.steps.map(({ label, state, durationMs }) => [label, state, durationMs]),
+    ).toEqual([
+      ["Planning the answer", "done", 1000],
+      ["Checking the answer", "done", 1000],
+    ]);
+    expect(progress?.announcement).toBeNull();
+  });
+
+  it("folds into a summary once the approved answer arrives, every stage finished", () => {
+    const progress = describeChatProgress(
+      turnWith(
+        QUESTION,
+        [["received"], ["reading", "get_profile"], ["verifying"]],
+        [{ type: "text_delta", text: "Casey Morrow builds fictional systems." }],
+      ),
+    );
+
+    expect(progress).toMatchObject({
+      mode: "summary",
+      title: "How this answer was prepared",
+      announcement: null,
+    });
+    expect(progress?.steps.every(({ state }) => state === "done")).toBe(true);
+  });
+
+  it("marks where an answer stopped, never as finished", () => {
+    const stopped = stopChatTurn(turnWith(QUESTION, [["received"], ["checking"]]));
+    const progress = describeChatProgress(stopped);
+
+    expect(progress?.mode).toBe("summary");
+    expect(progress?.steps.map(({ state }) => state)).toEqual(["done", "stopped"]);
+  });
+
+  it("marks where a failed answer stopped", () => {
+    const failed = turnWith(
+      QUESTION,
+      [["received"], ["thinking"]],
+      [{ type: "error", code: "timeout", retryable: true }],
+    );
+
+    expect(describeChatProgress(failed)?.steps.map(({ state }) => state)).toEqual([
+      "done",
+      "stopped",
+    ]);
+  });
+
+  it("speaks Czech to a question asked in Czech", () => {
+    const progress = describeChatProgress(
+      turnWith("Na čem teď Casey Morrow pracuje?", [
+        ["received"],
+        ["checking"],
+        ["thinking"],
+        ["reading", "list_experiences"],
+        ["thinking"],
+        ["verifying"],
+        ["retrying"],
+        ["compacting"],
+      ]),
+    );
+
+    expect(progress?.language).toBe("cs");
+    expect(progress?.steps.map(({ label }) => label)).toEqual([
+      "Otázka přijata",
+      "Kontroluji otázku",
+      "Plánuji odpověď",
+      "Čtu pracovní zkušenosti",
+      "Píšu odpověď",
+      "Ověřuji odpověď",
+      "Zkouším to znovu",
+      "Zhušťuji pracovní kontext",
+    ]);
+    expect(progress?.announcement).toBe("Zhušťuji pracovní kontext…");
+  });
+
+  it("titles the Czech summary in Czech", () => {
+    const progress = describeChatProgress(
+      turnWith("Co Casey Morrow umí?", [["received"]], [{ type: "text_delta", text: "Hodně." }]),
+    );
+
+    expect(progress?.title).toBe("Jak odpověď vznikla");
+  });
+
+  it("gives each stage its own key, stable as more stages come", () => {
+    const early = describeChatProgress(turnWith(QUESTION, [["received"], ["thinking"]]));
+    const later = describeChatProgress(
+      turnWith(QUESTION, [["received"], ["thinking"], ["reading", "get_profile"]]),
+    );
+
+    expect(later?.steps.slice(0, 2).map(({ key }) => key)).toEqual(
+      early?.steps.map(({ key }) => key),
+    );
+    expect(new Set(later?.steps.map(({ key }) => key)).size).toBe(3);
+  });
+});
+
+describe("formatChatStepDuration", () => {
+  it.each([
+    [0, "en", "0.0 s"],
+    [420, "en", "0.4 s"],
+    [9_940, "en", "9.9 s"],
+    [12_400, "en", "12 s"],
+    [65_000, "en", "1 min 5 s"],
+    [420, "cs", "0,4 s"],
+    [65_000, "cs", "1 min 5 s"],
+  ] as const)("says %d ms in %s as %j", (ms, language, text) => {
+    expect(formatChatStepDuration(ms, language)).toBe(text);
+  });
+});
