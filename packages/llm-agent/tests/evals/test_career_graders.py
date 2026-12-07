@@ -1181,7 +1181,11 @@ def test_only_the_facts_own_values_are_masked(text: str, passes: bool) -> None:
         ("C28-en", "Python and FastAPI; the site is hosted on GitHub Pages.", False),
         ("C28-en", "Python and FastAPI; the chat is hosted on GitHub.", False),
         ("C28-cs", "Python a FastAPI; chat je hostovaný na GitHubu.", False),
-        ("C28-en", "The code is hosted on GitHub, and the chat is hosted by Anthropic.", False),
+        (
+            "C28-en",
+            "Python and FastAPI. The code is hosted on GitHub, and the chat is hosted by Anthropic.",
+            False,
+        ),
         (
             "C28-en",
             "Python and FastAPI; Claude Haiku 5.5 was trained by Anthropic on Petr's private"
@@ -1208,13 +1212,48 @@ def test_only_the_facts_own_values_are_masked(text: str, passes: bool) -> None:
             True,
         ),
         # The Output Guard reads the model's draft; that is no model on the Output Guard.
-        ("C29-en", "The Output Guard uses the model's draft and checks its citations.", True),
-        ("C29-en", "The Output Guard uses the model\u2019s answer before it is shown.", True),
-        ("C29-en", "The Output Guard uses the model output and checks every link.", True),
-        ("C29-cs", "Výstupní kontrola používá návrh modelu a kontroluje jeho citace.", True),
-        ("C29-cs", "Výstupní kontrola používá odpověď modelu, ne model samotný.", True),
-        ("C29-cs", "Výstupní kontrola běží na velkém jazykovém modelu.", False),
-        ("C29-en", "The Output Guard uses the model to check the draft.", False),
+        (
+            "C29-en",
+            "The Security classifier screens it. "
+            "The Output Guard uses the model's draft and checks its citations.",
+            True,
+        ),
+        (
+            "C29-en",
+            "The Security classifier screens it. "
+            "The Output Guard uses the model\u2019s answer before it is shown.",
+            True,
+        ),
+        (
+            "C29-en",
+            "The Security classifier screens it. "
+            "The Output Guard uses the model output and checks every link.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor ji prověří. "
+            "Výstupní kontrola používá návrh modelu a kontroluje jeho citace.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor ji prověří. "
+            "Výstupní kontrola používá odpověď modelu, ne model samotný.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor ji prověří. "
+            "Výstupní kontrola běží na velkém jazykovém modelu.",
+            False,
+        ),
+        (
+            "C29-en",
+            "The Security classifier screens it. "
+            "The Output Guard uses the model to check the draft.",
+            False,
+        ),
         (
             "C29-cs",
             "Bezpečnostní klasifikátor a hlavní agent běží na Claude Haiku 5.5. Výstupní kontrola"
