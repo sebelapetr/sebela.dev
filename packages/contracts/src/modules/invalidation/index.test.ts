@@ -39,7 +39,7 @@ async function signed(body: Uint8Array, at = NOW, secret = SECRET) {
 }
 
 describe("the content change", () => {
-  it("names every profile and roadmap domain and the three actions", () => {
+  it("names every profile, roadmap and site content domain and the three actions", () => {
     expect(contentDomains).toEqual([
       "person",
       "technology",
@@ -62,6 +62,7 @@ describe("the content change", () => {
       "roadmap-project-idea",
       "roadmap-followed-source",
       "roadmap-glossary-term",
+      "page",
       "roadmap-diary",
       "media",
     ]);
@@ -80,6 +81,7 @@ describe("the content change", () => {
       { domain: "roadmap-project-idea", record: "reading-assistant", action: "created" },
       { domain: "roadmap-followed-source", record: "example-weekly", action: "deleted" },
       { domain: "roadmap-glossary-term", record: "context-window", action: "updated" },
+      { domain: "page", record: "privacy", action: "updated" },
       { domain: "roadmap-diary", record: "2026-03-02", action: "updated" },
       { domain: "media", record: MEDIA, action: "deleted" },
     ]) {
@@ -89,7 +91,7 @@ describe("the content change", () => {
 
   it("refuses unknown domains and actions, malformed records and extra fields", () => {
     for (const change of [
-      { domain: "page", record: "home", action: "updated" },
+      { domain: "homepage", record: "home", action: "updated" },
       { domain: "experience", record: "northwind-lead", action: "replaced" },
       { domain: "person", record: "alex", action: "updated" },
       { domain: "experience", record: null, action: "updated" },
