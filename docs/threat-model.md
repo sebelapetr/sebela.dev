@@ -44,6 +44,10 @@ Module paths are relative to `packages/llm-agent/src/llm_agent/`, test paths to 
 
 The website renders the approved answer text as plain text: no HTML, no markdown and no automatic links (`apps/web`, module `chat`). Links a visitor can follow come only from the typed blocks, the sources and the contact card, which the Output Guard builds in code. This is why a host name that slips into the prose past the Output Guard's link check (the residual forms of gap 3) is not clickable today. The check is built for this rendering: it replaces the link forms a reader is likely to type into a browser, and its remaining blind spots (row 5), such as `evil.zip`, are readable but not clickable. Rendering automatic links or markdown would make them clickable, so such a change needs the check widened first. A change to that rendering changes the impact of every row that ends in "a wrong answer text" and must be checked against this document.
 
+## What a live status carries
+
+While an answer is prepared, the website shows its stage from `status` events (#465). Besides `start` and the `progress` keepalive, a status is the only stream event the API passes on before the Output Guard has approved the whole answer, so it must reveal nothing a refused or unfinished answer holds. The contract (`packages/contracts`, `ChatStatusReportSchema` and the `status` event of `ChatStreamEventSchema`) is strict: an enumerated code, a read tool's name from the agent's fixed registry for `reading` only, and the time the API stamps. It never carries model text, a draft, tool arguments or results, a classifier verdict, a guard detail or a cost, and the API refuses any other field. A status shows that a stage was reached, not what it found. The AI service reports a status only under the operation's own claimed grant with the control token, at most 64 per attempt, and no status changes the operation, its deadline or its spend. The website treats a status as display only: it ignores an unknown or out-of-order one and never lets one end, extend or replace an answer.
+
 ## Open gaps
 
 Found while writing and reviewing this document, with the outcome of each.
