@@ -8,7 +8,9 @@
  *   `start`, `text_delta`, `block` (one complete typed block), `sources` (at most once),
  *   `related` (at most once, one or two links), `complete` (with its outcome) and `error` (with a
  *   stable code and whether retrying can help), and `status` (a stage of the work: an enumerated
- *   code, a read tool's name from the fixed registry and a time — nothing else).
+ *   code, a read tool's name from the fixed registry, the answer's language as `en` or `cs`
+ *   when the agent has selected it, and a time — nothing else). A status may name the language
+ *   on any code; the first one an attempt names is the answer's.
  * - An attempt begins with `start`, or fails at once with `error`. Exactly one terminal event —
  *   `complete` or `error` — ends it; nothing may follow. A stream that ends earlier is
  *   interrupted. An event whose identifier is not above the last accepted one is a duplicate and
@@ -253,13 +255,24 @@ export type ChatAnswerLanguage = (typeof chatAnswerLanguages)[number];
 /** The most statuses one attempt records; later reports are not recorded. */
 export const chatStatusMaxPerAttempt = 64;
 
-/** A status's own fields: its code and, for `reading` only, the tool. */
+/**
+ * A status's own fields: its code, for `reading` only the tool, and optionally on any code the
+ * answer's language once the agent has selected it.
+ */
 export const chatStatusFields = {
   code: z.enum(chatStatusCodes),
   tool: z
     .enum(chatReadToolNames)
     .optional()
     .meta({ description: "The read tool of a `reading` status; absent for every other code." }),
+  language: z
+    .enum(chatAnswerLanguages)
+    .optional()
+    .meta({
+      description:
+        "The answer's language once the agent has selected it, on any code; the first status of " +
+        "an attempt that names one decides it.",
+    }),
 };
 
 /** Whether a status names a tool exactly when it is a `reading`. */
@@ -289,8 +302,8 @@ export const ChatStreamEventSchema = z
       .refine(chatStatusToolFits, toolFitsMessage)
       .meta({
         description:
-          "A stage of the attempt: only its code, a read tool's name and the time — never text, " +
-          "tool arguments or results, or any classifier or guard detail.",
+          "A stage of the attempt: only its code, a read tool's name, the answer's language and " +
+          "the time — never text, tool arguments or results, or any classifier or guard detail.",
       }),
     z.object({ ...eventBase, type: z.literal("text_delta"), text: z.string().min(1).max(4000) }),
     z.object({ ...eventBase, type: z.literal("block"), block: ChatBlockSchema }),

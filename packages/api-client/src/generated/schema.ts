@@ -1617,7 +1617,7 @@ export interface paths {
         put?: never;
         /**
          * Report a live stage of a chat answer
-         * @description Internal: the AI service reports each stage of a claimed answer as it reaches it. The body names only an enumerated code and, for `reading` alone, one read tool; the API stamps the time and streams the stage to the visitor between the answer's start and its content. `recorded` is `false`, and nothing is shown, once the answer is over or cleared, after its `done` stage or past 64 stages; that is no error.
+         * @description Internal: the AI service reports each stage of a claimed answer as it reaches it. The body names only an enumerated code, for `reading` alone one read tool, and on any stage optionally the answer's language (`en` or `cs`; the first stage naming one decides it); the API stamps the time and streams the stage to the visitor between the answer's start and its content. `recorded` is `false`, and nothing is shown, once the answer is over or cleared, after its `done` stage or past 64 stages; that is no error.
          */
         post: operations["reportChatStatus"];
         delete?: never;
@@ -3470,6 +3470,11 @@ export interface components {
              * @enum {string}
              */
             tool?: "get_profile" | "get_contact" | "list_experiences" | "list_projects" | "get_project" | "list_services" | "list_explorations" | "get_exploration" | "list_education" | "list_current_focus" | "get_roadmap" | "get_roadmap_area" | "get_learning_diary" | "get_learning_statistics" | "list_books" | "list_events";
+            /**
+             * @description The answer's language once the agent has selected it, on any code; the first status of an attempt that names one decides it.
+             * @enum {string}
+             */
+            language?: "en" | "cs";
         };
         Health: {
             /** @constant */

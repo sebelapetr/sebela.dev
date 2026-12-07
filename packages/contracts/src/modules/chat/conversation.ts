@@ -23,6 +23,7 @@ import {
   ChatBlockSchema,
   ChatRelatedLinkSchema,
   ChatSourceSchema,
+  chatAnswerLanguages,
   chatErrorCodes,
   chatOutcomes,
   chatQuestionMaxLength,
@@ -349,7 +350,7 @@ export const ChatGenerationResultSchema = z
     grant: GrantSchema,
     outcome: z.enum(chatGenerationOutcomes),
     reason: z.string().min(1).max(64).nullable(),
-    language: z.enum(["en", "cs"]),
+    language: z.enum(chatAnswerLanguages),
     text: z.string().max(chatAnswerMaxLength),
     blocks: z.array(ChatBlockSchema).max(blockLimit),
     sources: z.array(ChatSourceSchema).max(8),
@@ -434,7 +435,7 @@ export const ChatSummaryReferenceSchema = z
  */
 export const ChatContextSummarySchema = z
   .strictObject({
-    language: z.enum(["en", "cs"]),
+    language: z.enum(chatAnswerLanguages),
     goals: SummaryLines(5),
     openQuestions: SummaryLines(5),
     covered: SummaryLines(8),

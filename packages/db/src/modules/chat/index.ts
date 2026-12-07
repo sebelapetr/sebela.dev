@@ -2191,6 +2191,7 @@ export function createChatPersistence(db: Database): ChatPersistence {
           seq: stored.length,
           code: input.code,
           tool: input.tool,
+          language: input.language,
           at: input.at,
         });
         return { status: "recorded" };

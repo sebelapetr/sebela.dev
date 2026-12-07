@@ -16,6 +16,7 @@ import {
   chatTelemetryExportHorizonMs,
   chatTelemetryRetentionDays,
   chatTerminalForGeneration,
+  type ChatAnswerLanguage,
   type ChatAssistantMessage,
   type ChatCompactionResult,
   type ChatContextSummary,
@@ -110,10 +111,14 @@ const toOperation = (record: ChatOperationRecord): ChatOperation => ({
   compaction: record.kind === "compaction" ? record.compaction : null,
 });
 
-/** A stored stage as the stream numbers it: only the route's validated code and tool were stored. */
+/**
+ * A stored stage as the stream numbers it: only the route's validated code, tool and language were
+ * stored.
+ */
 const toStatus = (record: ChatStatusRecord): ChatStatus => ({
   code: record.code as ChatStatusCode,
   ...(record.tool === null ? {} : { tool: record.tool as ChatReadToolName }),
+  ...(record.language === null ? {} : { language: record.language as ChatAnswerLanguage }),
   at: record.at.toISOString(),
 });
 
@@ -795,7 +800,7 @@ export function createChatService(
         verifier: digest(report.grant),
         code: report.code,
         tool: report.tool ?? null,
-        language: null,
+        language: report.language ?? null,
         at: now(),
         limit: chatStatusMaxPerAttempt,
       });

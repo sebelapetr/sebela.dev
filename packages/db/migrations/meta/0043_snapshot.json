@@ -5577,6 +5577,10 @@
         "operation_statuses_tool_reading": {
           "name": "operation_statuses_tool_reading",
           "value": "(\"chat\".\"operation_statuses\".\"code\" = 'reading') = (\"chat\".\"operation_statuses\".\"tool\" IS NOT NULL)"
+        },
+        "operation_statuses_language_known": {
+          "name": "operation_statuses_language_known",
+          "value": "\"chat\".\"operation_statuses\".\"language\" IN ('en', 'cs')"
         }
       },
       "isRLSEnabled": false

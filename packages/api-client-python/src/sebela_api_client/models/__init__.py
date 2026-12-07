@@ -89,6 +89,7 @@ from .chat_source_record import ChatSourceRecord
 from .chat_source_record_kind import ChatSourceRecordKind
 from .chat_status_report import ChatStatusReport
 from .chat_status_report_code import ChatStatusReportCode
+from .chat_status_report_language import ChatStatusReportLanguage
 from .chat_status_report_tool import ChatStatusReportTool
 from .chat_status_reported import ChatStatusReported
 from .chat_summary_reference import ChatSummaryReference
@@ -405,6 +406,7 @@ __all__ = (
     "ChatSourceRecordKind",
     "ChatStatusReport",
     "ChatStatusReportCode",
+    "ChatStatusReportLanguage",
     "ChatStatusReportTool",
     "ChatStatusReported",
     "ChatSummaryReference",

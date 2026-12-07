@@ -109,7 +109,8 @@ def sync_detailed(
     """Report a live stage of a chat answer
 
      Internal: the AI service reports each stage of a claimed answer as it reaches it. The body names
-    only an enumerated code and, for `reading` alone, one read tool; the API stamps the time and streams
+    only an enumerated code, for `reading` alone one read tool, and on any stage optionally the answer's
+    language (`en` or `cs`; the first stage naming one decides it); the API stamps the time and streams
     the stage to the visitor between the answer's start and its content. `recorded` is `false`, and
     nothing is shown, once the answer is over or cleared, after its `done` stage or past 64 stages; that
     is no error.
@@ -147,7 +148,8 @@ def sync(
     """Report a live stage of a chat answer
 
      Internal: the AI service reports each stage of a claimed answer as it reaches it. The body names
-    only an enumerated code and, for `reading` alone, one read tool; the API stamps the time and streams
+    only an enumerated code, for `reading` alone one read tool, and on any stage optionally the answer's
+    language (`en` or `cs`; the first stage naming one decides it); the API stamps the time and streams
     the stage to the visitor between the answer's start and its content. `recorded` is `false`, and
     nothing is shown, once the answer is over or cleared, after its `done` stage or past 64 stages; that
     is no error.
@@ -180,7 +182,8 @@ async def asyncio_detailed(
     """Report a live stage of a chat answer
 
      Internal: the AI service reports each stage of a claimed answer as it reaches it. The body names
-    only an enumerated code and, for `reading` alone, one read tool; the API stamps the time and streams
+    only an enumerated code, for `reading` alone one read tool, and on any stage optionally the answer's
+    language (`en` or `cs`; the first stage naming one decides it); the API stamps the time and streams
     the stage to the visitor between the answer's start and its content. `recorded` is `false`, and
     nothing is shown, once the answer is over or cleared, after its `done` stage or past 64 stages; that
     is no error.
@@ -216,7 +219,8 @@ async def asyncio(
     """Report a live stage of a chat answer
 
      Internal: the AI service reports each stage of a claimed answer as it reaches it. The body names
-    only an enumerated code and, for `reading` alone, one read tool; the API stamps the time and streams
+    only an enumerated code, for `reading` alone one read tool, and on any stage optionally the answer's
+    language (`en` or `cs`; the first stage naming one decides it); the API stamps the time and streams
     the stage to the visitor between the answer's start and its content. `recorded` is `false`, and
     nothing is shown, once the answer is over or cleared, after its `done` stage or past 64 stages; that
     is no error.
