@@ -139,9 +139,9 @@ A slug is unique within its file.
   routes use is refused, as through the API.
 - Pages load after the supporting content and before the diary, are matched by slug on a rerun
   and are never referenced by other records.
-- The demo's one page, `privacy`, is the fictional persona's privacy page, linked from the footer:
-  a fictional controller, a contact on a reserved example domain and the processing the site does
-  described generically.
+- The demo's one page, `colophon`, is the fictional persona's colophon, linked from the footer:
+  how the fictional site is made, with a contact on a reserved example domain. `privacy` is
+  reserved: the website's own privacy route serves the privacy information.
 
 ## Attached files
 

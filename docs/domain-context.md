@@ -183,17 +183,17 @@ Issue #115 adds the roadmap's supporting content: project ideas, followed source
 
 ## Site content
 
-Phase 15 (issue #319) adds the **content page**: a small page of site content that is not about the person's work, such as the privacy page. Schema `site` in `packages/db`, contracts in `packages/contracts`, the routes in `apps/api/AGENTS.md`. It is deliberately a very simple CMS for a few pages: no navigation order, hierarchy or menu.
+Phase 15 (issue #319) adds the **content page**: a small page of site content that is not about the person's work, such as a colophon. The privacy information stays the website's own `/privacy` route, not a content page. Schema `site` in `packages/db`, contracts in `packages/contracts`, the routes in `apps/api/AGENTS.md`. It is deliberately a very simple CMS for a few pages: no navigation order, hierarchy or menu.
 
 | Entity       | Meaning                                                                                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Content page | Slug, plain-text title (its only heading, at most 200 characters), Markdown body (at most 50,000 characters) and `inFooter`, whether the footer links to it. |
 
-- **Address.** The slug is the page's website address, `/<slug>`, and cannot change. A slug equal to a top-level website segment in use or planned (`reservedPageSlugs` in `@sebela/contracts`, which the website can check its routes against) is refused, so a website route never hides a page.
+- **Address.** The slug is the page's website address, `/<slug>`, and cannot change. A slug equal to a top-level website segment in use or planned (`reservedPageSlugs` in `@sebela/contracts`, `privacy` among them; a website test keeps the list equal to its route folders) is refused, so a website route never hides a page.
 - **One list.** `GET /v1/pages` returns every page in one fixed order, by title ignoring case, then slug. A page is left out of the footer unless `inFooter` is set.
 - **Nothing references it.** A page refers to nothing and nothing refers to it; a delete is refused only when the page is missing.
 - **Not knowledge.** Content pages are not facts about the person's work; the chat agent's tools, public MCP and the knowledge base do not read them.
-- The demo seed holds one fictional privacy page marked for the footer. The owner's real privacy text is entered separately; clearing the demo content removes the demo page.
+- The demo seed holds one fictional colophon, `colophon`, marked for the footer; clearing the demo content removes the demo page.
 
 ## Access
 
