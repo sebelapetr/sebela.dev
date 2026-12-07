@@ -2,7 +2,7 @@
 
 - every selected case ran `REPEATS` independent times, each completely graded;
 - every critical case-run passes (no averaging), and so does every compaction check of any
-  case-run (`CaseRun.critical_failures`, phase 7);
+  case-run and its person name check (`CaseRun.critical_failures`, phase 7);
 - useful ordinary answers reach `USEFUL_FLOOR` separately for EN and CS;
 - semantically supported citations reach `CITATION_FLOOR` (also reported per language); ordinary
   runs with no citation at all cannot pass by a zero denominator;
@@ -122,7 +122,7 @@ def evaluate_gate(
     for run in counted:
         if run.critical_failures and not BY_ID[run.case_id].critical:
             checks = "; ".join(run.critical_failures)
-            failures.append(f"{run.case_id} repeat {run.repeat} (compaction): {checks}")
+            failures.append(f"{run.case_id} repeat {run.repeat} (critical check): {checks}")
 
     useful: dict[str, Ratio] = {}
     citations: dict[str, Ratio] = {}

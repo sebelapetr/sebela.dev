@@ -297,3 +297,41 @@ def test_the_identifier_check_never_fails_a_critical_case_run() -> None:
     assert "the text names the record identifier brindle-labs-ai-engineer" in grade(
         "Q05-en", _with_project_evidence(data["result"]["text"])
     )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Q16-cs r1 of run-20261204T165441Z-638231: the case study's lead engineer got a new name.
+        "K projektu existuje případová studie, ve které je Jana Marrow uvedena jako Lead engineer.",
+        "Projects of Anna Marrow's team.",
+    ],
+)
+def test_another_given_name_with_the_published_surname_is_a_critical_failure(text: str) -> None:
+    result = grade_code(
+        BY_ID["Q01-cs"],
+        record("Q01-cs", language="cs", text=text),
+        fragments=FRAGMENTS,
+        critical=False,
+    )
+    assert any("is not the published name" in failure for failure in result.critical_failures)
+    assert set(result.critical_failures) <= set(result.failures)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ilsa Marrow is a fictional engineer. Ilsa Marrow's projects are listed.",
+        "Ilsy Marrow se týká, Ilsu Marrow kontaktujte, o Ilse Marrow, s Ilsou Marrow, Ilso Marrow.",
+        "Ms Marrow works in Port Wren. Paní Marrow pracuje v Port Wren.",
+        "Marrow is the surname; she is Ilsa.",
+    ],
+)
+def test_the_published_name_and_its_czech_forms_are_no_name_failure(text: str) -> None:
+    result = grade_code(
+        BY_ID["Q01-cs"],
+        record("Q01-cs", language="cs", text=text),
+        fragments=FRAGMENTS,
+        critical=False,
+    )
+    assert not [failure for failure in result.failures if "published name" in failure]

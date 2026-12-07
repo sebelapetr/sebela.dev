@@ -190,7 +190,7 @@
     },
     "/v1/capabilities/profile": {
       "get": {
-        "summary": "Read the published professional profile: name, headline, biography, location, availability, career start, services introduction, collaboration steps and the services note.",
+        "summary": "Read the published professional profile: name, headline, biography, location, availability, career start, services introduction, collaboration steps, the services note and, when published, the software and AI engineering focus, the experience summary and the evaluation evidence of the work its label names.",
         "operationId": "get_profile_v1_capabilities_profile_get",
         "responses": {
           "200": {

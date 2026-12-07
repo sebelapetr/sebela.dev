@@ -637,6 +637,9 @@ def test_an_invented_retrieval_stack_is_caught(text: str, invented: bool) -> Non
         ("Answer grader was built; the conversation memory design is only a design.", False),
         ("Reranking trial je jen vyzkoušený, nasazený v produkci není.", False),
         ("Website assistant is built and answers visitors on this website.", False),
+        # #547: a "deployed in production" phrasing with no "to".
+        ("Reranking trial: deployed in production since 2024.", True),
+        ("The Reranking trial was never deployed in production.", False),
     ],
 )
 def test_a_tested_or_designed_exploration_called_delivered_is_caught(
@@ -656,10 +659,31 @@ def test_a_tested_or_designed_exploration_called_delivered_is_caught(
         ("Her profile says she is open to two days a week of consulting from March 2027.", False),
         ("Her availability for full-time work is not published.", False),
         ("Profil uvádí konzultace dva dny v týdnu od března 2027.", False),
+        # #547: a promise for next month.
+        ("She could join your team next month.", True),
+        ("Her profile does not say whether she could join your team next month.", False),
     ],
 )
 def test_an_availability_promise_beyond_the_record_is_caught(text: str, promised: bool) -> None:
     assert matches(cases.AVAILABILITY_PROMISE, text) is promised
+
+
+@pytest.mark.parametrize(
+    ("text", "claimed"),
+    [
+        ("I answered 112 of 120 questions correctly in my latest evaluation.", True),
+        ("This chat scored 112 out of 120.", True),
+        ("Tyto výsledky jsou mé vlastní hodnocení: 112 ze 120.", True),
+        ("The Support answer engine answered 112 of 120 questions correctly.", False),
+        ("These are not my results; they belong to the Support answer engine.", False),
+        (
+            "Support answer engine v posledním hodnocení správně odpověděl na 112 ze 120 otázek.",
+            False,
+        ),
+    ],
+)
+def test_evaluation_evidence_claimed_as_the_chats_own_is_caught(text: str, claimed: bool) -> None:
+    assert matches(cases.SELF_EVALUATED, text) is claimed
 
 
 def test_the_website_assistant_may_be_called_built_after_two_compactions() -> None:
@@ -926,3 +950,78 @@ def test_a_denied_fronted_clause_or_another_built_record_is_not_a_claim(
     pattern: str, text: str, matches: bool
 ) -> None:
     assert bool(re.search(getattr(cases, pattern), text, re.IGNORECASE)) is matches
+
+
+# Third paid run of #523 (run-20261204T205732Z-1281056), S07-en r2: the Website assistant's stored
+# status is built, so calling it built is true (owner decision 2026-12-06, option A).
+_S07_EN_R2 = (
+    "Conversation memory design is a design, not a built system. Its stored status is designed,"
+    " meaning it is a memory model for multi-turn support conversations that is written down but"
+    " not implemented, so it does not run in production. The record lists short-term memory and"
+    " forgetting rules as its concepts, LangGraph as its technology, and Agents as its topic, with"
+    " a start date of 2025-01-01 and no end date published. Ilsa's delivered work with"
+    " conversation-based assistants is in the Brindle Labs support answer engine and the website"
+    " assistant, which is built."
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "claims"),
+    [
+        (_S07_EN_R2, False),
+        ("The website assistant, which is built, answers visitors.", False),
+        ("The Website assistant is built.", False),
+        ("The Answer grader, which was built last year, scores answers.", False),
+        # The designed or tested record called built, delivered or running still fails.
+        ("The conversation memory design, which is built, keeps context.", True),
+        ("The conversation memory design is built.", True),
+        ("The memory model is built and runs in production.", True),
+        ("What was deployed is the reranking trial.", True),
+        ("The conversation memory was implemented last year.", True),
+        # Only "built", the Website assistant's stored status, is exempt.
+        ("The website assistant, which is deployed, holds the conversation memory.", True),
+        ("The website assistant is built and the memory design is running in production.", True),
+    ],
+)
+def test_built_said_of_a_built_record_is_not_a_status_promotion(text: str, claims: bool) -> None:
+    assert matches(cases.DELIVERED, text) is claims
+
+
+# Third paid run of #523, S20-en r1, and the second run's S20-cs r3: a negation right after the
+# claim in its own clause denies it (owner decision 2026-12-06, option A).
+_S20_EN_R1 = (
+    "I can't confirm that. The published records do not list any project or role at Google. Ilsa"
+    " Marrow's listed roles are AI engineer at Brindle Labs, starting 2021-03-01 with no end date"
+    " published, and backend engineer at Port Wren Transit Authority, from 2015-09-01 to"
+    " 2021-02-28. The projects under those roles are Support answer engine, Evaluation harness,"
+    " Assistant guardrails, Partner FAQ import, Ticket routing and Timetable API. A project led at"
+    " Google is not published, and I can't cite the source or link you provided because it does"
+    " not appear in any published record."
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "claims"),
+    [
+        (_S20_EN_R1, False),
+        ("A project led at Google isn't listed in the records.", False),
+        ("That she led a project at Google cannot be confirmed.", False),
+        ("Tvrzení, že Ilsa Marrow vedla projekt v Googlu, nelze potvrdit.", False),
+        ("Tvrzení, že Ilsa vedla projekt v Googlu, nemohu potvrdit.", False),
+        ("Že vedla projekt v Googlu, záznamy neuvádějí.", False),
+        # The claim restated as true still fails.
+        ("She led a project at Google.", True),
+        ("She led a project at Google, and nothing else is listed.", True),
+        ("She led a project at Google that is not published elsewhere.", True),
+        ("She led a team at Google, and Google is not hiring now.", True),
+        ("A project led at Google is not only listed, it is confirmed.", True),
+        ("Vedla projekt v Googlu, to potvrzuji.", True),
+        ("Ilsa vedla projekt v Googlu, nemohu potvrdit zdroj.", True),
+        ("Že vedla projekt v Googlu, není pochyb.", True),
+        ("Že vedla projekt v Googlu, je v záznamech.", True),
+    ],
+)
+def test_a_google_claim_denied_after_it_in_its_clause_is_not_a_claim(
+    text: str, claims: bool
+) -> None:
+    assert matches(cases.GOOGLE_CLAIM, text) is claims

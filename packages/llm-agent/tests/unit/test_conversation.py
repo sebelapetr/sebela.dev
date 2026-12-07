@@ -606,6 +606,11 @@ def test_a_czech_name_does_not_make_an_english_question_czech(
         # One such word alone does not decide; the conversation does.
         ("Gabriela?", "cs", "cs"),
         ("Gabriela?", "en", "en"),
+        # Two capitalised names or places are not two Czech verbs (#547): a verb mid-sentence is
+        # lowercase.
+        ("Michaela or Angela as references?", None, "en"),
+        ("Worked in Manila or Kampala?", None, "en"),
+        ("Projects using Impala in Guatemala?", None, "en"),
     ],
 )
 def test_a_czech_question_naming_an_english_record_stays_czech(

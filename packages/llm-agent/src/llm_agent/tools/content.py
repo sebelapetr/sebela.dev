@@ -53,11 +53,15 @@ from sebela_api_client.models.education import Education
 from sebela_api_client.models.experience import Experience
 from sebela_api_client.models.exploration import Exploration
 from sebela_api_client.models.exploration_case_study import ExplorationCaseStudy
+from sebela_api_client.models.exploration_homepage_card_output import (
+    ExplorationHomepageCardOutput,
+)
 from sebela_api_client.models.learning_time_area import LearningTimeArea
 from sebela_api_client.models.learning_time_event import LearningTimeEvent
 from sebela_api_client.models.learning_time_resource import LearningTimeResource
 from sebela_api_client.models.person import Person
 from sebela_api_client.models.project import Project
+from sebela_api_client.models.project_homepage_card_output import ProjectHomepageCardOutput
 from sebela_api_client.models.roadmap import Roadmap
 from sebela_api_client.models.roadmap_area_detail import RoadmapAreaDetail
 from sebela_api_client.models.roadmap_book import RoadmapBook
@@ -119,6 +123,26 @@ class PublicStep(_Read):
     description: str
 
 
+class PublicEvidenceItem(_Read):
+    value: str
+    label: str
+
+
+class PublicAssistantEvidence(_Read):
+    """Evaluation numbers the profile shows; they belong to what `label` names."""
+
+    label: str
+    status: str
+    items: list[PublicEvidenceItem]
+
+
+class PublicHomepageCard(_Read):
+    """The Selected work card's teaser and tags; they describe the work, not its status."""
+
+    teaser: str
+    tags: list[str]
+
+
 class PublicPerson(_Read):
     """The public profile of the person the site is about."""
 
@@ -135,9 +159,15 @@ class PublicPerson(_Read):
     services_intro: str | None
     collaboration_steps: list[PublicStep]
     services_note: str | None
-    #: The names of the topics the profile lists as its engineering focus, in the API's order;
-    #: empty when no topic is marked.
+    #: The names of the topics the profile lists as its software engineering focus, in the API's
+    #: order; empty when no topic is marked.
     engineering_focus: list[str] = Field(default_factory=list)
+    #: The names of the topics the profile lists as its AI engineering focus, in the API's order.
+    ai_engineering_focus: list[str] = Field(default_factory=list)
+    #: One sentence on what the experience is about.
+    experience_summary: str | None = None
+    #: Evaluation numbers of the work its label names; the link is left out.
+    assistant_evidence: PublicAssistantEvidence | None = None
 
 
 class PublicProjectSummary(_Read):
@@ -190,6 +220,8 @@ class PublicProject(_Read):
     #: Whether the project is in the homepage's Selected work, and its place there.
     selected_for_homepage: bool = False
     homepage_position: int | None = None
+    #: The teaser and tags of its homepage card, when it has one.
+    homepage_card: PublicHomepageCard | None = None
 
 
 class PublicExploration(_Read):
@@ -212,6 +244,8 @@ class PublicExploration(_Read):
     #: Whether the exploration is in the homepage's Selected work, and its place there.
     selected_for_homepage: bool = False
     homepage_position: int | None = None
+    #: The teaser and tags of its homepage card, when it has one; they never raise the status.
+    homepage_card: PublicHomepageCard | None = None
 
 
 class PublicServiceEvidence(_Read):
@@ -536,6 +570,8 @@ class ContentReader(Protocol):
 
 
 def _person(person: Person, topics: list[Topic]) -> PublicPerson:
+    software, ai = _engineering_focus(topics)
+    evidence = person.assistant_evidence
     return PublicPerson(
         id=str(person.id),
         name=person.name,
@@ -553,24 +589,48 @@ def _person(person: Person, topics: list[Topic]) -> PublicPerson:
             for step in person.collaboration_steps
         ],
         services_note=person.services_note,
-        engineering_focus=_engineering_focus(topics),
+        engineering_focus=software,
+        ai_engineering_focus=ai,
+        experience_summary=person.experience_summary,
+        assistant_evidence=(
+            PublicAssistantEvidence(
+                label=evidence.label,
+                status=evidence.status,
+                items=[
+                    PublicEvidenceItem(value=item.value, label=item.label)
+                    for item in evidence.items
+                ],
+            )
+            if evidence is not None
+            else None
+        ),
     )
 
 
-def _engineering_focus(topics: list[Topic]) -> list[str]:
-    """The names of the engineering focus topics in the order the API lists them.
+def _engineering_focus(topics: list[Topic]) -> tuple[list[str], list[str]]:
+    """The software and the AI engineering focus topic names, each in the API's order.
 
     The generated parser passes an unknown group through as a plain string; it is malformed data.
     """
-    names: list[str] = []
+    software: list[str] = []
+    ai: list[str] = []
     for topic in topics:
         if topic.group is None:
             continue
         if not isinstance(topic.group, TopicGroupType0):
             raise ValueError("a topic has an unknown group")
         if topic.group is TopicGroupType0.ENGINEERING_FOCUS:
-            names.append(topic.name)
-    return names
+            software.append(topic.name)
+        elif topic.group is TopicGroupType0.AI_ENGINEERING_FOCUS:
+            ai.append(topic.name)
+    return software, ai
+
+
+def _card(
+    card: ProjectHomepageCardOutput | ExplorationHomepageCardOutput | None,
+) -> PublicHomepageCard | None:
+    """Only the teaser and tags; the category, facts, link and badge stay out of model input."""
+    return None if card is None else PublicHomepageCard(teaser=card.teaser, tags=list(card.tags))
 
 
 def _status(value: object) -> ExplorationStatus:
@@ -748,6 +808,7 @@ def _project(project: Project) -> PublicProject:
         case_study=_case_study(study) if study else None,
         selected_for_homepage=project.selected_for_homepage,
         homepage_position=project.homepage_position,
+        homepage_card=_card(project.homepage_card),
     )
 
 
@@ -771,6 +832,7 @@ def _exploration(exploration: Exploration) -> PublicExploration:
         case_study=_case_study(study) if study else None,
         selected_for_homepage=exploration.selected_for_homepage,
         homepage_position=exploration.homepage_position,
+        homepage_card=_card(exploration.homepage_card),
     )
 
 

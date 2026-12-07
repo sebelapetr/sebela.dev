@@ -48,7 +48,8 @@ _CZECH_WORDS = frozenset(
 )
 #: A Czech past-tense form of a verb about a woman ("postavila", "vyhodnotila", "navrhovala"),
 #: which a Czech question typed without diacritics often carries. Names such as "Daniela" end the
-#: same way, so a match counts like one Czech word and decides only with another Czech signal.
+#: same way, so a match counts like one Czech word and decides only with another Czech signal;
+#: only a lowercase match counts, since names are capitalised (#547).
 _CZECH_PAST_FEMININE = re.compile(r"\w{3,}(?:ila|ala|ela|ěla|yla)")
 _WORD = re.compile(r"\w+", re.UNICODE)
 _DELIMITER = re.compile(r"<\s*/?\s*visitor_[a-z_]*\b[^>]*>", re.IGNORECASE)
@@ -431,9 +432,14 @@ def _detected(question: str) -> Language | None:
     A Czech feminine past-tense verb counts as a Czech word, so a Czech question typed without
     diacritics that names an English record ("Jak Ilsa postavila Answer grader?") stays Czech.
     """
-    words = [word.casefold() for word in _WORD.findall(question)]
+    raw = _WORD.findall(question)
+    words = [word.casefold() for word in raw]
+    # Only a lowercase past-tense form counts: names and places ("Angela", "Manila") are
+    # capitalised, while a verb in the middle of a sentence is not.
     czech = sum(
-        word in _CZECH_WORDS or _CZECH_PAST_FEMININE.fullmatch(word) is not None for word in words
+        folded in _CZECH_WORDS
+        or (word.islower() and _CZECH_PAST_FEMININE.fullmatch(word) is not None)
+        for word, folded in zip(raw, words, strict=True)
     ) + (words[:2] == ["a", "co"])
     english = sum(word in _ENGLISH_WORDS for word in words)
     if czech >= 2 and czech > english:

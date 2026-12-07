@@ -3,17 +3,23 @@
     "slug": "retrieval",
     "name": "Retrieval",
     "position": 0,
-    "group": "engineering_focus"
+    "group": "ai_engineering_focus"
   },
   {
     "slug": "evaluation",
     "name": "Evaluation",
     "position": 1,
-    "group": "engineering_focus"
+    "group": "ai_engineering_focus"
   },
   {
     "slug": "agents",
     "name": "Agents",
     "position": 2
+  },
+  {
+    "slug": "backend-apis",
+    "name": "Backend APIs",
+    "position": 3,
+    "group": "engineering_focus"
   }
 ]

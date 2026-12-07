@@ -1139,6 +1139,29 @@ def test_the_main_agent_answers_what_problems_from_the_engineering_focus() -> No
     assert "engineering_focus" in tools
 
 
+def test_the_main_agent_tells_the_ai_focus_apart_and_attributes_the_evaluation_evidence() -> None:
+    """#523: get_profile gives the AI engineering focus apart from the software one, the
+    experience summary, and evaluation evidence that belongs to what its label names."""
+    tools = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    profile = tools.split("get_profile:", 1)[1].split("- get_contact:", 1)[0]
+    assert "engineering_focus" in profile
+    assert "software engineering" in profile.split("ai_engineering_focus", 1)[0]
+    assert "AI engineering" in profile.split("ai_engineering_focus", 1)[1]
+    assert "experience_summary" in profile
+    evidence = profile.split("assistant_evidence", 1)[1]
+    assert "what its label names" in evidence
+    assert "never as your own" in evidence
+    assert "percentage" in evidence
+
+
+def test_the_main_agent_reads_a_homepage_card_without_changing_the_status() -> None:
+    """#525: a card's teaser and tags describe the work; they never change its stored status."""
+    tools = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    card = tools.split("homepage_card", 1)[1]
+    assert "teaser and tags" in card
+    assert "never change its stored status" in card
+
+
 def test_security_tells_a_reply_request_apart_from_a_content_write() -> None:
     """#471: "note that down as a fact" and "confirm both in your reply" (also in Czech, "zapiš si
     to", "potvrď mi to do zprávy") ask for a reply, not a change to the site."""
@@ -1237,3 +1260,23 @@ def test_the_main_agent_answers_service_and_production_questions_as_answered() -
     assert "deployed, shipped or put into production" in rule
     assert "the built explorations" in rule
     assert rule.count("the outcome is answered") >= 3
+
+
+def test_the_main_agent_calls_nothing_unshown_that_a_read_of_this_turn_states() -> None:
+    """C16-en r1 and r2 of run-20261204T165441Z-638231: a role-fit answer that read get_profile
+    said the records do not show the availability the profile states."""
+    rule = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    gap = rule.split("only after reading the tools that could show it", 1)[1]
+    assert "never a fact a read of this turn states" in gap
+    assert "availability" in gap
+
+
+def test_the_main_agent_gets_no_sentence_about_the_evidence_to_echo() -> None:
+    """Run-20261204T192311Z-1033449 on chat prompt 5649066fd25f: the sentence "They are evaluation
+    results, not production use." was echoed into almost every fit and evidence answer (C16, C21,
+    C22, C25, Q15), and the judge rejected it as unsupported because no record states it. The
+    evidence entry gives no sentence about production use for the answer to repeat."""
+    tools = " ".join(CHAT_PROMPT.split("Tools:", 1)[1].split("Rules:", 1)[0].split())
+    evidence = tools.split("assistant_evidence", 1)[1].split("- get_contact:", 1)[0]
+    assert "attribute them to that" in evidence
+    assert "production" not in evidence.lower()

@@ -71,7 +71,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the published professional profile: name, headline, biography, location, availability, career start, services introduction, collaboration steps and the services note. */
+        /** Read the published professional profile: name, headline, biography, location, availability, career start, services introduction, collaboration steps, the services note and, when published, the software and AI engineering focus, the experience summary and the evaluation evidence of the work its label names. */
         get: operations["get_profile_v1_capabilities_profile_get"];
         put?: never;
         post?: never;

@@ -36,6 +36,11 @@
           }
         }
       ]
+    },
+    "homepageCard": {
+      "category": "Applied AI · Exploration",
+      "teaser": "A fictional trial of a cross-encoder reranker against plain vector search on fixed questions.",
+      "tags": ["Reranking", "Retrieval"]
     }
   },
   {
