@@ -107,6 +107,7 @@ services:
       API_RATE_LIMIT_KEY: ${API_RATE_LIMIT_KEY:-}
       API_RATE_LIMIT_MAX_TRACKED: ${API_RATE_LIMIT_MAX_TRACKED:-}
       API_RATE_LIMIT_UPLOAD: ${API_RATE_LIMIT_UPLOAD:-}
+      API_RATE_LIMIT_STATUS: ${API_RATE_LIMIT_STATUS:-}
       # In the stack the API notifies the website's container by its service name, never the
       # host's API_WEB_INVALIDATION_URL: with a signing secret, the receiver below; without one,
       # no notifications. The website's WEB_INVALIDATION_SECRET must be the same value.

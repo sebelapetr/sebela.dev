@@ -41,6 +41,11 @@ export interface ApiConfig {
     readonly key: RatePolicy;
     /** Per client, uploads, instead of the private budget; counted before the key is verified. */
     readonly upload: RatePolicy;
+    /**
+     * Per client, the AI service's live status reports, instead of the private budget, so a busy
+     * answer's stages never spend what its claim and result need.
+     */
+    readonly status: RatePolicy;
     /** Most callers tracked at once across all budgets; the oldest window is evicted beyond it. */
     readonly maxTrackedCallers: number;
   };
@@ -103,6 +108,7 @@ const ApiEnvironmentSchema = z.object({
   API_RATE_LIMIT_PRIVATE: ratePolicy,
   API_RATE_LIMIT_KEY: ratePolicy,
   API_RATE_LIMIT_UPLOAD: ratePolicy,
+  API_RATE_LIMIT_STATUS: ratePolicy,
   MEDIA_MAX_BYTES: positive,
   API_RATE_LIMIT_MAX_TRACKED: positive,
   // Present and empty switches notifications off; set, both are validated below.
@@ -238,6 +244,7 @@ export function readApiConfig(env: Readonly<Record<string, string | undefined>>)
       private: settings.API_RATE_LIMIT_PRIVATE,
       key: settings.API_RATE_LIMIT_KEY,
       upload: settings.API_RATE_LIMIT_UPLOAD,
+      status: settings.API_RATE_LIMIT_STATUS,
       maxTrackedCallers: settings.API_RATE_LIMIT_MAX_TRACKED,
     },
     websiteInvalidation: url === "" ? null : { url, secret },

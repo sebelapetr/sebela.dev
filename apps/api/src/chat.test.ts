@@ -1066,6 +1066,50 @@ describe("the visitor chat over HTTP", () => {
       expect(conversation).not.toContain("list_services");
     });
 
+    it("count live statuses against a budget of their own, so they never spend the claim's and result's", async () => {
+      api = backend.api({
+        config: testConfig({
+          chat: chatHttp,
+          rateLimits: {
+            private: { max: 3, windowMs: 60_000 },
+            status: { max: 5, windowMs: 60_000 },
+          },
+        }),
+        chatDispatcher: dispatcher,
+        chatTiming: timing,
+        now: () => clock.getTime(),
+      });
+      const { cookie } = await visitor();
+      await ask(cookie);
+      const dispatch = lastDispatch();
+      const path = statusPath(dispatch.operationId);
+      expect(
+        (await control(CLAIM, { operationId: dispatch.operationId, grant: dispatch.grant })).status,
+      ).toBe(200);
+
+      // More statuses than the whole private budget holds, all recorded.
+      for (const code of ["received", "checking", "thinking", "verifying", "retrying"]) {
+        expect((await control(path, { grant: dispatch.grant, code })).status, code).toBe(200);
+      }
+      const flooded = await control(path, { grant: dispatch.grant, code: "thinking" });
+      expect(flooded.status).toBe(429);
+      expect(flooded.headers.get("retry-after")).not.toBeNull();
+
+      // The claim, telemetry and result keep the private budget the statuses did not touch.
+      const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+      expect(
+        (await control(telemetryPath(dispatch.operationId), { grant: dispatch.grant, traceId }))
+          .status,
+      ).toBe(200);
+      const result = await control(resultPath(dispatch.operationId), answerFor(dispatch.grant));
+      expect(result.status).toBe(200);
+      expect(await result.json()).toMatchObject({ status: "completed" });
+      // And the private budget is now spent on its own.
+      expect(
+        (await control(CLAIM, { operationId: dispatch.operationId, grant: dispatch.grant })).status,
+      ).toBe(429);
+    });
+
     it("accept only the control token, which no other route accepts", async () => {
       const { cookie } = await visitor();
       await ask(cookie);
