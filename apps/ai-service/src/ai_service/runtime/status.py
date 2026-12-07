@@ -14,11 +14,14 @@ A status body is built only from enumerations and the operation's own grant
 (`ChatStatusReport`): no model text, thinking, tool argument or result, classifier reason,
 prompt or guard detail can reach it. The model input is passed through unchanged.
 
-Statuses are best-effort and never delay or fail the answer: they are queued and posted in order
-by the reporter's own task. A post that fails is dropped and the next is tried; a refusal (the
-API answers `recorded: false` or a 4xx) ends the operation's statuses. Nothing is posted once the
-operation is cancelled (a Stop, a shutdown), nothing beyond `MAX_STATUSES`, and after `close` the
-queue drains for at most `_DRAIN_S`.
+Statuses are best-effort and never fail the answer: they are queued and posted in order by the
+reporter's own task. Before the result is reported, `flush` waits for the queued ones for at most
+one post's bound, so the website, which drops a status that arrives after the answer, sees the
+whole journey; a slow or hanging status route delays the result by at most that bound.
+A post that fails is dropped and the next is tried; a refusal (the API answers `recorded: false`
+or a 4xx) ends the operation's statuses. Nothing is posted once the operation is cancelled (a
+Stop, a shutdown), nothing beyond `MAX_STATUSES`, and after `close` the queue drains for at most
+`_DRAIN_S`.
 """
 
 from __future__ import annotations
@@ -80,8 +83,13 @@ class StatusReporter:
             self._queue.put_nowait(None)
 
     async def flush(self, timeout_s: float) -> None:
-        """Closes, then waits up to `timeout_s` for the queued statuses to be posted."""
-        raise NotImplementedError
+        """Closes, then waits up to `timeout_s` for the queued statuses to be posted.
+
+        The sender is not cancelled when the bound passes: what is left keeps draining for the
+        rest of `_DRAIN_S` in the background, and the website drops what arrives late.
+        """
+        self.close()
+        await asyncio.wait({self.sender}, timeout=timeout_s)
 
     @contextmanager
     def bound(self) -> Iterator[None]:

@@ -22,8 +22,9 @@ Each operation:
    trace export, the claimed grant is bound to the exporter for the agent's one record and
    released when the operation ends (`runtime/telemetry.py`). An answer posts its live statuses
    while it runs (`runtime/status.py`): `received` just before the agent starts, its model steps
-   through the observed model factory, `done` when it ended unstopped; they are best-effort and
-   never delay the result report. A compaction posts none.
+   through the observed model factory, `done` when it ended unstopped; they are best-effort, and
+   the result report waits for the queued ones for at most one status post's bound
+   (`_STATUS_TIMEOUT_S`). A compaction posts none.
 
 `cancel` is the API's Stop of one operation: a running one stops its graph, model and tool work
 and reports `cancelled (stopped)` (zero, certain usage when it stopped before a model call; the
@@ -301,13 +302,16 @@ class Generations:
             interrupted = ended_by_cancel and not running.stopped
             if not (interrupted or result.usage.cost_uncertain):
                 cost = result.usage.cost_usd
-            return report_for(
+            report = report_for(
                 result,
                 grant=request.grant,
                 latency_ms=latency(),
                 interrupted=interrupted,
                 stopped=stopped,
             )
+            # The website drops a status that arrives after the answer: post the queued ones first.
+            await statuses.flush(_STATUS_TIMEOUT_S)
+            return report
         finally:
             statuses.close()
             if self._ceiling is not None and reservation is not None:
