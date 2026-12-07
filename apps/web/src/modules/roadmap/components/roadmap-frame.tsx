@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-import { Footer, mainContentId, SiteHeader } from "../../_shared";
+import { mainContentId, SiteHeader } from "../../_shared";
+import { SiteFooter } from "../../pages";
 import { RoadmapNav, type RoadmapSection } from "./roadmap-nav";
 
 /**
@@ -24,7 +25,7 @@ export function RoadmapFrame({
       <main id={mainContentId} className="layout-page flex flex-1 flex-col py-12 sm:py-16">
         {children}
       </main>
-      <Footer name={name} />
+      <SiteFooter name={name} />
     </>
   );
 }

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { buttonVariants } from "@sebela/ui/components/button";
 import { cn } from "@sebela/ui/lib/utils";
 
-import { Footer, ProseMarkdown, routes, mainContentId, SiteHeader } from "../../_shared";
+import { ProseMarkdown, routes, mainContentId, SiteHeader } from "../../_shared";
+import { SiteFooter } from "../../pages";
 import type { ServicesContent } from "../../profile";
 import { Collaboration } from "../components/collaboration";
 import { ServiceList } from "../components/service-list";
@@ -65,7 +66,7 @@ export function ServicesTemplate({ content }: { readonly content: ServicesConten
           </div>
         </section>
       </main>
-      <Footer name={content.name} />
+      <SiteFooter name={content.name} />
     </>
   );
 }

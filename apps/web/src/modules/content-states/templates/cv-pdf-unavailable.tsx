@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { buttonVariants } from "@sebela/ui/components/button";
 import { cn } from "@sebela/ui/lib/utils";
 
-import { cvPdfRoutes, routes } from "../../_shared";
+import { cvPdfRoutes, routes, type FooterPageLink } from "../../_shared";
 import { StatePage } from "../components/state-page";
 
 /**
@@ -12,9 +12,15 @@ import { StatePage } from "../components/state-page";
  * too slow). Says plainly that nothing was downloaded, sends the visitor to the live CV and offers
  * another attempt.
  */
-export function CvPdfUnavailableTemplate() {
+export function CvPdfUnavailableTemplate({
+  footerPages = [],
+}: {
+  /** The footer's content page rows; none when they could not be read. */
+  readonly footerPages?: readonly FooterPageLink[];
+}) {
   return (
     <StatePage
+      footerPages={footerPages}
       label="PDF unavailable"
       heading="The CV PDF could not be downloaded."
       action={
