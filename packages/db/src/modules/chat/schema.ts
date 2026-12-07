@@ -187,7 +187,8 @@ export const grants = chatSchema.table("grants", {
 /**
  * The live stages of a claimed answer, in the order the AI service reported them: an enumerated
  * code, a read tool's name for `reading`, the answer's language when the stage names it, and the
- * time the API stamped. Never text, arguments or results. At most the contract's per-attempt cap; deleted with the operation.
+ * time the API stamped. Never text, arguments or results. At most the contract's per-attempt cap;
+ * deleted with the operation.
  */
 export const operationStatuses = chatSchema.table(
   "operation_statuses",
