@@ -22,6 +22,7 @@ const alex = {
   servicesNote: null,
   experienceSummary: null,
   assistantEvidence: null,
+  focusAreas: [],
 };
 
 const role = {

@@ -34,6 +34,7 @@ describe("PersonCreateSchema", () => {
       servicesNote: null,
       experienceSummary: null,
       assistantEvidence: null,
+      focusAreas: [],
       photoId: null,
       cvPdfId: null,
       cvShowLogos: false,
@@ -58,6 +59,10 @@ describe("PersonCreateSchema", () => {
       experienceSummary:
         "Fictional systems for fictional logistics teams, lately with evaluated AI.",
       assistantEvidence,
+      focusAreas: [
+        { title: "Harbour systems", sentence: "Fictional software that keeps ships on schedule." },
+        { title: "Evaluated AI", sentence: "Assistants measured before they ship." },
+      ],
       photoId: "0b8f5c2e-1d4a-4f6b-9c3e-2a7d8e9f0a1b",
       cvPdfId: "1c9f6d3f-2e5b-4a7c-8d4f-3b8e9f0a1b2c",
       cvShowLogos: true,
@@ -117,6 +122,31 @@ describe("PersonCreateSchema", () => {
     ],
     ["an experience summary that is too long", { ...minimal, experienceSummary: "x".repeat(301) }],
     ["an empty experience summary", { ...minimal, experienceSummary: "  " }],
+    ["focus areas that are not a list", { ...minimal, focusAreas: null }],
+    [
+      "a focus area without a title",
+      { ...minimal, focusAreas: [{ title: "  ", sentence: "Something." }] },
+    ],
+    ["a focus area without a sentence", { ...minimal, focusAreas: [{ title: "Area" }] }],
+    [
+      "a focus area with an unexpected field",
+      { ...minimal, focusAreas: [{ title: "Area", sentence: "x", icon: "gear" }] },
+    ],
+    [
+      "a focus area title over 60 characters",
+      { ...minimal, focusAreas: [{ title: "x".repeat(61), sentence: "x" }] },
+    ],
+    [
+      "a focus area sentence over 240 characters",
+      { ...minimal, focusAreas: [{ title: "Area", sentence: "x".repeat(241) }] },
+    ],
+    [
+      "more than six focus areas",
+      {
+        ...minimal,
+        focusAreas: Array.from({ length: 7 }, () => ({ title: "x", sentence: "x" })),
+      },
+    ],
     [
       "assistant evidence with one item",
       {
@@ -234,6 +264,31 @@ describe("PersonUpdateSchema", () => {
       experienceSummary: null,
       assistantEvidence: null,
     });
+  });
+
+  it("replaces or clears the focus areas, trimmed, in their order", () => {
+    expect(
+      PersonUpdateSchema.parse({
+        focusAreas: [
+          { title: "  Second  ", sentence: " Listed first. " },
+          { title: "First", sentence: "Listed second." },
+        ],
+      }),
+    ).toEqual({
+      focusAreas: [
+        { title: "Second", sentence: "Listed first." },
+        { title: "First", sentence: "Listed second." },
+      ],
+    });
+    expect(PersonUpdateSchema.parse({ focusAreas: [] })).toEqual({ focusAreas: [] });
+  });
+
+  it("accepts six focus areas at their longest", () => {
+    const focusAreas = Array.from({ length: 6 }, () => ({
+      title: "x".repeat(60),
+      sentence: "x".repeat(240),
+    }));
+    expect(PersonUpdateSchema.parse({ focusAreas })).toEqual({ focusAreas });
   });
 
   it("accepts assistant evidence with two items and an experience summary of 300 characters", () => {

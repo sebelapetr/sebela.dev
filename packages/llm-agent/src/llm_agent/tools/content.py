@@ -143,6 +143,13 @@ class PublicHomepageCard(_Read):
     tags: list[str]
 
 
+class PublicFocusArea(_Read):
+    """One area of the person's work the homepage shows under What I do."""
+
+    title: str
+    sentence: str
+
+
 class PublicPerson(_Read):
     """The public profile of the person the site is about."""
 
@@ -168,6 +175,8 @@ class PublicPerson(_Read):
     experience_summary: str | None = None
     #: Evaluation numbers of the work its label names; the link is left out.
     assistant_evidence: PublicAssistantEvidence | None = None
+    #: The areas of the person's work the homepage shows under What I do, in their order.
+    focus_areas: list[PublicFocusArea] = Field(default_factory=list)
 
 
 class PublicProjectSummary(_Read):
@@ -592,6 +601,9 @@ def _person(person: Person, topics: list[Topic]) -> PublicPerson:
         engineering_focus=software,
         ai_engineering_focus=ai,
         experience_summary=person.experience_summary,
+        focus_areas=[
+            PublicFocusArea(title=area.title, sentence=area.sentence) for area in person.focus_areas
+        ],
         assistant_evidence=(
             PublicAssistantEvidence(
                 label=evidence.label,

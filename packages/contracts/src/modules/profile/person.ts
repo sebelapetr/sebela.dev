@@ -19,6 +19,16 @@ export const CollaborationStepSchema = z
     description: "One step of how the person works with a client, in its intended order.",
   });
 
+export const FocusAreaSchema = z
+  .strictObject({
+    title: text(60).meta({ description: "Plain text: the name of the area." }),
+    sentence: text(240).meta({ description: "Plain text: one sentence on the area." }),
+  })
+  .meta({
+    id: "FocusArea",
+    description: "One area of the person's work, shown on the homepage, in its intended order.",
+  });
+
 export const AssistantEvidenceItemSchema = z
   .strictObject({
     value: text(8).meta({
@@ -97,6 +107,14 @@ const optional = {
         "experience on the homepage.",
     }),
   assistantEvidence: AssistantEvidenceSchema.nullable(),
+  focusAreas: z
+    .array(FocusAreaSchema)
+    .max(6)
+    .meta({
+      description:
+        "The areas of the person's work the homepage shows under What I do, at most six, in their " +
+        "intended order. A list replaces the stored one as a whole; an empty list clears them.",
+    }),
   photoId: mediaReference("The identifier of the person's photo, an uploaded image."),
   cvPdfId: mediaReference(
     "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated.",
@@ -136,6 +154,7 @@ export const PersonCreateSchema = z
     servicesNote: optional.servicesNote.default(null),
     experienceSummary: optional.experienceSummary.default(null),
     assistantEvidence: optional.assistantEvidence.default(null),
+    focusAreas: optional.focusAreas.default([]),
     photoId: optional.photoId.default(null),
     cvPdfId: optional.cvPdfId.default(null),
     cvShowLogos: optional.cvShowLogos.default(false),
@@ -154,6 +173,7 @@ export type AssistantEvidence = z.infer<typeof AssistantEvidenceSchema>;
 export type AssistantEvidenceItem = z.infer<typeof AssistantEvidenceItemSchema>;
 export type AssistantEvidenceLink = z.infer<typeof AssistantEvidenceLinkSchema>;
 export type CollaborationStep = z.infer<typeof CollaborationStepSchema>;
+export type FocusArea = z.infer<typeof FocusAreaSchema>;
 export type Person = z.infer<typeof PersonSchema>;
 export type PersonCreate = z.output<typeof PersonCreateSchema>;
 export type PersonUpdate = z.output<typeof PersonUpdateSchema>;

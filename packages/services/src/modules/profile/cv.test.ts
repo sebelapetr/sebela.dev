@@ -30,6 +30,7 @@ const alex: PersonCreate = {
   servicesNote: null,
   experienceSummary: null,
   assistantEvidence: null,
+  focusAreas: [],
   photoId: null,
   cvPdfId: null,
   cvShowLogos: false,
