@@ -148,6 +148,8 @@ class FakeApi:
     status_failures: list[int] = field(default_factory=list)
     #: How long each status post takes.
     status_delay_s: float = 0.0
+    #: The live statuses the API recorded (answered `recorded: true`), as (operation ID, code).
+    recorded: list[tuple[str, str]] = field(default_factory=list)
 
     def codes(self, operation: str) -> list[str]:
         """The status codes posted for `operation`, with a read tool's name after a colon."""
@@ -287,7 +289,11 @@ class FakeApi:
         if operation not in self.claimed:
             return httpx2.Response(409, json=error("conflict"))
         # A status after the stored result reaches no visitor any more.
-        return httpx2.Response(200, json={"recorded": operation not in self.stored})
+        recorded = operation not in self.stored
+        if recorded:
+            code = body["code"]
+            self.recorded.append((operation, f"{code}:{body['tool']}" if "tool" in body else code))
+        return httpx2.Response(200, json={"recorded": recorded})
 
     def _telemetry(self, operation: str, body: dict[str, Any]) -> httpx2.Response:
         self.registrations.append((operation, body))

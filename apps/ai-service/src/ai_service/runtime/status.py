@@ -79,6 +79,10 @@ class StatusReporter:
             self._closed_at = time.monotonic()
             self._queue.put_nowait(None)
 
+    async def flush(self, timeout_s: float) -> None:
+        """Closes, then waits up to `timeout_s` for the queued statuses to be posted."""
+        raise NotImplementedError
+
     @contextmanager
     def bound(self) -> Iterator[None]:
         """Observes the model attempts made inside this block (and the tasks it starts)."""

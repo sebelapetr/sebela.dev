@@ -4,8 +4,9 @@ An answer posts `received`, `checking` (Security), `thinking` (each Main decisio
 per read tool call with the tool's name, `verifying` (Output Guard) and `done`; a retried model
 attempt posts `retrying`. A status carries only the grant, an enumerated code and a registry tool
 name: never model text, tool arguments or results. Statuses are best-effort: a failing or hanging
-status route never fails or delays the answer, a refusal ends the operation's statuses, a Stop
-ends them at once, and a compaction posts none.
+status route never fails the answer and delays its result by at most one post's bound (the
+result waits for the queued statuses, so the visitor sees every step), a refusal ends the
+operation's statuses, a Stop ends them at once, and a compaction posts none.
 """
 
 from __future__ import annotations
@@ -211,13 +212,22 @@ async def test_a_failing_status_route_never_fails_the_answer() -> None:
     assert len(api.statuses) >= 2
 
 
-async def test_a_hanging_status_route_never_delays_the_answer() -> None:
+async def test_a_hanging_status_route_delays_the_answer_at_most_its_bound() -> None:
     api = FakeApi(status_delay_s=30.0)
     async with running(api, FakeModels("answer")) as (_, client):
         body = api.issue()
         assert (await client.post(ROUTE, json=body, headers=bearer())).status_code == 202
-        await api.wait_reported(timeout_s=1.5)
+        # The result waits for the queued statuses for at most one post's 2 s bound.
+        await api.wait_reported(timeout_s=3.5)
     assert api.stored[body["operationId"]]["outcome"] == "answered"
+
+
+async def test_every_status_is_recorded_before_the_result() -> None:
+    """A slow status route still shows the whole journey: the result waits for the queue."""
+    api = FakeApi(status_delay_s=0.05)
+    operation = await _answer(api, FakeModels("answer"))
+    assert [code for posted, code in api.recorded if posted == operation] == JOURNEY
+    assert api.stored[operation]["outcome"] == "answered"
 
 
 async def test_a_refused_status_ends_the_operations_statuses() -> None:
@@ -300,3 +310,34 @@ async def test_a_reporter_sends_nothing_once_its_operation_is_cancelled() -> Non
     await asyncio.wait_for(reporter.sender, 1.0)
     assert [report.code for report in sent] == [ChatStatusReportCode.RECEIVED]
     assert sent[0].to_dict() == {"grant": "g", "code": "received"}
+
+
+async def test_a_flush_posts_the_queued_statuses_within_its_bound() -> None:
+    sent: list[ChatStatusReport] = []
+
+    async def send(report: ChatStatusReport) -> bool | None:
+        sent.append(report)
+        await asyncio.sleep(0.01)
+        return True
+
+    reporter = StatusReporter("g", send, asyncio.Event())
+    for _ in range(3):
+        reporter.emit(ChatStatusReportCode.THINKING)
+    await asyncio.wait_for(reporter.flush(1.0), 1.0)
+    assert len(sent) == 3
+    assert reporter.sender.done()
+
+    release = asyncio.Event()
+
+    async def hang(report: ChatStatusReport) -> bool | None:
+        await release.wait()
+        return True
+
+    hanging = StatusReporter("g", hang, asyncio.Event())
+    hanging.emit(ChatStatusReportCode.THINKING)
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    await asyncio.wait_for(hanging.flush(0.2), 1.0)
+    assert loop.time() - started < 0.5
+    release.set()
+    await asyncio.wait_for(hanging.sender, 1.0)
