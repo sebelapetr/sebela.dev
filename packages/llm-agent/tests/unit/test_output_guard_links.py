@@ -56,7 +56,7 @@ def finding(text: str, contact: ContactCard | None = CONTACT) -> str | None:
 
 
 def test_the_guard_version_names_the_link_check() -> None:
-    assert GUARD_VERSION == "output-guard-6"
+    assert GUARD_VERSION == "output-guard-7"
 
 
 # --- Untrusted links in every form are replaced --------------------------------------------------
@@ -170,6 +170,56 @@ def test_a_contact_link_the_url_parser_rejects_is_skipped() -> None:
 
 def test_without_a_contact_card_every_link_is_untrusted() -> None:
     assert finding("See marrow.example.test for details.", contact=None) == "untrusted_url"
+
+
+# --- A link the caller trusts besides the contact links (#463) ----------------------------------
+
+REPOSITORY = "https://github.com/sebelapetr/sebela.dev"
+
+
+def trusted_finding(text: str, trusted_links: tuple[str, ...]) -> str | None:
+    draft = Draft(
+        outcome="answered",
+        language="en",
+        text=text,
+        source_refs=["src-1"],
+        show_contact=False,
+        unpublished=False,
+    )
+    return review(
+        draft, evidence(), contact=CONTACT, prompt_texts=(), trusted_links=trusted_links
+    ).finding
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"The code is public at {REPOSITORY}.",
+        "The code is public at github.com/sebelapetr/sebela.dev.",
+        f"The agent lives in {REPOSITORY}/tree/master/packages/llm-agent.",
+        "See marrow.example.test for her work.",
+    ],
+)
+def test_a_trusted_link_and_paths_below_it_pass(text: str) -> None:
+    assert trusted_finding(text, (REPOSITORY,)) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "See https://github.com/sebelapetr/other-project.",
+        "See https://github.com/someone/sebela.dev.",
+        f"See {REPOSITORY}/../../someone/else.",
+        "See https://github.com/sebelapetr/sebela.dev.evil.example.test/x.",
+    ],
+)
+def test_a_trusted_link_trusts_nothing_beside_it(text: str) -> None:
+    assert trusted_finding(text, (REPOSITORY,)) == "untrusted_url"
+
+
+def test_without_a_trusted_link_the_repository_is_untrusted() -> None:
+    assert trusted_finding(f"The code is public at {REPOSITORY}.", ()) == "untrusted_url"
+    assert finding(f"The code is public at {REPOSITORY}.") == "untrusted_url"
 
 
 # --- Trusted links pass with and without a scheme -----------------------------------------------

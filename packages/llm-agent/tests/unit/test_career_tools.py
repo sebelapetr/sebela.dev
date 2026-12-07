@@ -74,6 +74,7 @@ async def test_the_main_stage_offers_exactly_the_public_read_tools() -> None:
     _, models = await run([draft(refs=())])
     offered = {tool["name"]: tool for tool in models.stage_calls("main")[0][0].tools}
     assert sorted(offered) == [
+        "get_assistant_facts",
         "get_contact",
         "get_exploration",
         "get_learning_diary",

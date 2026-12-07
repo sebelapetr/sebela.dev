@@ -46,8 +46,10 @@ def tools(content: FakeContent) -> Tools:
 TOOL_CAPABILITIES = [name for name in READ_CAPABILITIES if name in TOOLS]
 
 
-def test_every_read_tool_but_the_contact_and_the_technologies_are_the_capabilities() -> None:
-    assert set(READ_CAPABILITIES) == (set(TOOLS) - {"get_contact"}) | {"list_technologies"}
+def test_every_read_tool_but_contact_facts_and_technologies_is_a_capability() -> None:
+    assert set(READ_CAPABILITIES) == (set(TOOLS) - {"get_contact", "get_assistant_facts"}) | {
+        "list_technologies"
+    }
     assert "get_contact" not in READ_CAPABILITIES
 
 
