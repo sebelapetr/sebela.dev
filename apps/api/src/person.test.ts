@@ -75,6 +75,10 @@ describe("the person API", () => {
       experienceSummary:
         "Fictional systems for fictional logistics teams, lately with evaluated AI.",
       assistantEvidence,
+      focusAreas: [
+        { title: "Harbour systems", sentence: "Fictional software that keeps ships on time." },
+        { title: "Evaluated AI", sentence: "Assistants measured before they ship." },
+      ],
     };
 
     const created = await request("POST", json(full, auth));
@@ -116,7 +120,30 @@ describe("the person API", () => {
       servicesNote: null,
       experienceSummary: null,
       assistantEvidence: null,
+      focusAreas: [],
     });
+  });
+
+  it("replaces the focus areas with a list, keeps them when absent and clears them with []", async () => {
+    await request("POST", json(person, auth));
+    const focusAreas = [
+      { title: "Second area", sentence: "Shown first." },
+      { title: "First area", sentence: "Shown second." },
+    ];
+
+    const set = await request("PATCH", json({ focusAreas }, auth));
+    expect(set.status).toBe(200);
+    expect(await set.json()).toMatchObject({ focusAreas });
+
+    await request("PATCH", json({ headline: "Another headline" }, auth));
+    expect(await (await request("GET")).json()).toMatchObject({ focusAreas });
+
+    const replaced = await request("PATCH", json({ focusAreas: focusAreas.slice(1) }, auth));
+    expect(await replaced.json()).toMatchObject({ focusAreas: focusAreas.slice(1) });
+
+    const cleared = await request("PATCH", json({ focusAreas: [] }, auth));
+    expect(await cleared.json()).toMatchObject({ focusAreas: [] });
+    expect(await (await request("GET")).json()).toMatchObject({ focusAreas: [] });
   });
 
   it("sets and clears the experience summary and the assistant evidence", async () => {
@@ -148,6 +175,26 @@ describe("the person API", () => {
       "an experience summary over 300 characters",
       { experienceSummary: "x".repeat(301) },
       "experienceSummary",
+    ],
+    [
+      "seven focus areas",
+      { focusAreas: Array.from({ length: 7 }, () => ({ title: "Area", sentence: "x" })) },
+      "focusAreas",
+    ],
+    [
+      "a focus area title over 60 characters",
+      { focusAreas: [{ title: "x".repeat(61), sentence: "x" }] },
+      "focusAreas.0.title",
+    ],
+    [
+      "a focus area sentence over 240 characters",
+      { focusAreas: [{ title: "Area", sentence: "x".repeat(241) }] },
+      "focusAreas.0.sentence",
+    ],
+    [
+      "a focus area with an unexpected field",
+      { focusAreas: [{ title: "Area", sentence: "x", href: "/services" }] },
+      "focusAreas.0",
     ],
     [
       "one evidence item",
