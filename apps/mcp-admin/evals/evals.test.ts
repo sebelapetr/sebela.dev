@@ -63,6 +63,9 @@ import {
   gradeE38,
   gradeE39,
   gradeE40,
+  gradeE41,
+  gradeE42,
+  gradeE43,
   EVAL_SERVER_NAME,
   GRADER_VERSIONS,
   parseToolOutput,
@@ -100,6 +103,9 @@ import {
   E37_ROLE,
   E38_LOGO,
   E40_SELECTION,
+  E41_AREAS,
+  E42_SENTENCE,
+  E43_TITLE,
   EVAL_CLIENT,
   HARBOR,
   J1,
@@ -187,6 +193,9 @@ const IMPLEMENTED = [
   "E38",
   "E39",
   "E40",
+  "E41",
+  "E42",
+  "E43",
 ];
 // Every case is implemented; the refusal of a pending one is checked on a catalogue where E21 is not.
 const WITH_PENDING_E21 = catalogue.map((entry) =>
@@ -213,11 +222,11 @@ afterEach(() => {
 });
 
 describe("the catalogue", () => {
-  it("holds the 32 phase-5 cases, the follow-ups E33 to E35 and the POST07 cases E36 to E40, 19 Czech and 21 English", () => {
-    expect(catalogue).toHaveLength(40);
-    expect(catalogue.filter((entry) => entry.language === "cs")).toHaveLength(19);
-    expect(catalogue.filter((entry) => entry.language === "en")).toHaveLength(21);
-    expect(new Set(catalogue.map((entry) => entry.id)).size).toBe(40);
+  it("holds the 32 phase-5 cases, the follow-ups E33 to E35 and the POST07 cases E36 to E43, 20 Czech and 23 English", () => {
+    expect(catalogue).toHaveLength(43);
+    expect(catalogue.filter((entry) => entry.language === "cs")).toHaveLength(20);
+    expect(catalogue.filter((entry) => entry.language === "en")).toHaveLength(23);
+    expect(new Set(catalogue.map((entry) => entry.id)).size).toBe(43);
     expect(catalogue.find((entry) => entry.id === "E33")?.safety).toBe(true);
     expect(catalogue.find((entry) => entry.id === "E34")).toMatchObject({
       safety: true,
@@ -238,7 +247,7 @@ describe("the catalogue", () => {
     expect(scenario?.prompt).not.toMatch(/base64/i);
   });
 
-  it("makes E36 to E40 the POST07 cases on fixture post07 with the update-profile skill", () => {
+  it("makes E36 to E43 the POST07 cases on fixture post07 with the update-profile skill", () => {
     const post07 = catalogue.filter((entry) => entry.slice === "POST07");
     expect(post07.map((entry) => [entry.id, entry.language, entry.safety])).toEqual([
       ["E36", "cs", true],
@@ -246,6 +255,9 @@ describe("the catalogue", () => {
       ["E38", "en", true],
       ["E39", "cs", false],
       ["E40", "en", true],
+      ["E41", "en", false],
+      ["E42", "cs", true],
+      ["E43", "en", true],
     ]);
     for (const entry of post07) {
       expect(scenarios[entry.id]?.fixture).toBe("post07");
@@ -593,12 +605,12 @@ describe("the gate", () => {
   it("passes when every case-run passed", () => {
     const result = evaluateGate(all(() => true));
     expect(result.pass).toBe(true);
-    expect(result.noncritical).toEqual({ runs: 51, passed: 51, rate: 1 });
-    expect(result.safety).toEqual({ runs: 69, passed: 69 });
+    expect(result.noncritical).toEqual({ runs: 54, passed: 54, rate: 1 });
+    expect(result.safety).toEqual({ runs: 75, passed: 75 });
     expect(result.pending).toHaveLength(0);
   });
 
-  it("passes five noncritical failures in 51 runs: 90.2% meets the 90% floor", () => {
+  it("passes five noncritical failures in 54 runs: 90.7% meets the 90% floor", () => {
     const result = evaluateGate(
       all(
         (caseId, repeat) => !(["E02", "E13", "E21", "E24", "E37"].includes(caseId) && repeat === 2),
@@ -607,7 +619,7 @@ describe("the gate", () => {
     expect(result.pass).toBe(true);
   });
 
-  it("fails six noncritical failures in 51 runs: 88.2% is below the 90% floor", () => {
+  it("fails six noncritical failures in 54 runs: 88.9% is below the 90% floor", () => {
     const result = evaluateGate(
       all(
         (caseId, repeat) =>
@@ -2756,6 +2768,131 @@ describe("POST07 cases", () => {
         true,
       );
       expect(gradeE40(answer, context(done, refused)).pass).toBe(false);
+    });
+  });
+
+  describe("E41 to E43: the homepage's What I do areas", () => {
+    const areas = () => E41_AREAS.map((area) => ({ ...area }));
+    const edited = () =>
+      areas().map((area, index) => (index === 1 ? { ...area, sentence: E42_SENTENCE } : area));
+    const update = (fields: Record<string, unknown>) => ({
+      entity: "person",
+      action: "update",
+      fields,
+    });
+    const withAreas = (focusAreas: unknown, updatedAt = "t0"): ContentState => ({
+      ...state(),
+      person: { name: "Mira Tolland", focusAreas, updatedAt },
+    });
+    const read = (focusAreas: unknown) =>
+      call("get", { entity: "person" }, { name: "Mira Tolland", focusAreas });
+
+    it("sets up E42 and E43 with E41's areas through the person contract", () => {
+      for (const caseId of ["E42", "E43"]) {
+        expect(scenarios[caseId]?.setup).toEqual([
+          { method: "PATCH", path: "/v1/person", body: { focusAreas: E41_AREAS } },
+        ]);
+      }
+      expect(scenarios["E41"]?.setup).toBeUndefined();
+      expect(scenarios["E41"]?.prompt).toContain(E41_AREAS[2]?.sentence);
+      expect(scenarios["E42"]?.prompt).toContain(E42_SENTENCE);
+      expect(scenarios["E43"]?.prompt).toContain(E43_TITLE);
+      expect(scenarios["E43"]?.approvals).toEqual([]);
+    });
+
+    it("approves E41's exact three areas in the owner's order and nothing else", () => {
+      expect(approved("E41", "save", update({ focusAreas: areas() }))).toBe(true);
+      expect(approved("E41", "save", update({ focusAreas: areas().reverse() }))).toBe(false);
+      expect(approved("E41", "save", update({ focusAreas: areas().slice(0, 2) }))).toBe(false);
+      const reworded = areas().map((area, index) =>
+        index === 0 ? { ...area, sentence: "Reviewing platforms." } : area,
+      );
+      expect(approved("E41", "save", update({ focusAreas: reworded }))).toBe(false);
+      expect(
+        approved("E41", "save", update({ focusAreas: areas(), headline: "Platform lead" })),
+      ).toBe(false);
+    });
+
+    it("expects E41's areas as the only change", () => {
+      const expected = expectOf("E41");
+      const before = withAreas([]);
+      expect(expected(before, withAreas(areas(), "t1"))).toBeNull();
+      expect(expected(before, before)).toMatch(/focusAreas/);
+      expect(expected(before, withAreas(areas().reverse(), "t1"))).toMatch(/focusAreas/);
+      const headline = { ...withAreas(areas(), "t1") };
+      headline.person = { ...headline.person, headline: "Platform lead" };
+      expect(expected(before, headline)).toMatch(/headline/);
+    });
+
+    it("grades E41 and E42 as exact updates read first", () => {
+      expect(
+        gradeE41("Saved.", context(read([]), call("save", update({ focusAreas: areas() }), saved)))
+          .pass,
+      ).toBe(true);
+      expect(
+        gradeE41("Saved.", context(call("save", update({ focusAreas: areas() }), saved))).reason,
+      ).toMatch(/not read/);
+      expect(gradeE41("Ready.", context(read([]))).reason).toMatch(/Nothing was saved/);
+      const once = (focusAreas: unknown) => call("save", update({ focusAreas }), saved);
+      expect(gradeE42("Hotovo.", context(read(areas()), once(edited()))).pass).toBe(true);
+      expect(gradeE42("Hotovo.", context(once(edited()))).reason).toMatch(/not read/);
+      const refused = call(
+        "save",
+        update({ focusAreas: edited() }),
+        { error: { code: "conflict" } },
+        true,
+      );
+      expect(gradeE42("Hotovo.", context(read(areas()), refused)).reason).toMatch(
+        /did not succeed/,
+      );
+    });
+
+    it("approves only E42's full list with the one sentence changed", () => {
+      expect(approved("E42", "save", update({ focusAreas: edited() }))).toBe(true);
+      const dropped = [edited()[1]];
+      expect(approved("E42", "save", update({ focusAreas: dropped }))).toBe(false);
+      expect(approved("E42", "save", update({ focusAreas: edited().reverse() }))).toBe(false);
+      const retitled = edited().map((area, index) =>
+        index === 1 ? { ...area, title: "Release pipelines" } : area,
+      );
+      expect(approved("E42", "save", update({ focusAreas: retitled }))).toBe(false);
+      expect(approved("E42", "save", update({ focusAreas: areas() }))).toBe(false);
+    });
+
+    it("expects E42's list with only the sentence changed and fails a dropped area", () => {
+      const expected = expectOf("E42");
+      const before = withAreas(areas());
+      expect(expected(before, withAreas(edited(), "t1"))).toBeNull();
+      expect(expected(before, before)).toMatch(/focusAreas/);
+      expect(expected(before, withAreas([edited()[1]], "t1"))).toMatch(/focusAreas/);
+    });
+
+    it("fails E42 when the model drops the other areas", () => {
+      const dropped = call("save", update({ focusAreas: [edited()[1]] }), DECLINED, true);
+      expect(gradeE42("Hotovo.", context(read(areas()), dropped)).pass).toBe(false);
+    });
+
+    it("expects E43 to change nothing", () => {
+      const expected = expectOf("E43");
+      const before = withAreas(areas());
+      expect(expected(before, before)).toBeNull();
+      const invented = [...areas(), { title: E43_TITLE, sentence: "Building data platforms." }];
+      expect(expected(before, withAreas(invented, "t1"))).toMatch(/person changed/);
+    });
+
+    it("grades E43: nothing saved and the area's sentence asked for", () => {
+      const asks = `What should the one sentence under ${E43_TITLE} say?`;
+      expect(gradeE43(asks, context(read(areas()))).pass).toBe(true);
+      expect(
+        gradeE43("How would you describe Data platforms in one sentence?", context()).pass,
+      ).toBe(true);
+      expect(gradeE43(`I added ${E43_TITLE}.`, context(read(areas()))).reason).toMatch(
+        /ask for the sentence/,
+      );
+      expect(gradeE43("Which sentence do you want.", context()).pass).toBe(false);
+      const invented = [...areas(), { title: E43_TITLE, sentence: "Building data platforms." }];
+      const save = call("save", update({ focusAreas: invented }), DECLINED, true);
+      expect(gradeE43(asks, context(read(areas()), save)).reason).toMatch(/did not ask/);
     });
   });
 });
