@@ -80,6 +80,30 @@ describe("readApiConfig", () => {
     );
   });
 
+  describe("status report budget", () => {
+    it("defaults to 600 per 60 seconds when absent or empty, so an older deployment still starts", () => {
+      const absent = readApiConfig({ ...env, API_RATE_LIMIT_STATUS: undefined });
+      const empty = readApiConfig({ ...env, API_RATE_LIMIT_STATUS: "" });
+
+      expect(absent.rateLimits.status).toEqual({ max: 600, windowMs: 60_000 });
+      expect(empty.rateLimits.status).toEqual({ max: 600, windowMs: 60_000 });
+    });
+
+    it("reads a set budget", () => {
+      const config = readApiConfig({ ...env, API_RATE_LIMIT_STATUS: "90/30" });
+
+      expect(config.rateLimits.status).toEqual({ max: 90, windowMs: 30_000 });
+    });
+
+    it("refuses a set budget without a positive limit and window", () => {
+      for (const value of ["0/60", "60/0", "60", "many/60"]) {
+        expect(() => readApiConfig({ ...env, API_RATE_LIMIT_STATUS: value })).toThrow(
+          /API_RATE_LIMIT_STATUS/,
+        );
+      }
+    });
+  });
+
   describe("website invalidation", () => {
     const configured = {
       ...env,
