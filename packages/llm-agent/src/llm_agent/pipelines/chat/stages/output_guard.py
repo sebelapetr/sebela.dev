@@ -23,6 +23,7 @@ from llm_agent.pipelines.chat.versions import versions
 from llm_agent.prompts import system_prompt_texts
 from llm_agent.reliability.stops import ExecutionStopped
 from llm_agent.schemas import ChatResult, ContactCard, Language, Outcome, Source
+from llm_agent.tools.assistant_facts import REPOSITORY_URL
 
 
 async def finalize(execution: Execution, state: ChatState) -> ChatResult:
@@ -62,11 +63,15 @@ def stopped_result(execution: Execution, stopped: ExecutionStopped) -> ChatResul
 
 async def _reviewed(execution: Execution, draft: Draft) -> tuple[ChatResult, str]:
     tools = execution.tools
+    evidence = tools.by_ref()
+    # The repository link is trusted only once the approved facts that state it were read (#463).
+    facts = any(item.tool == "get_assistant_facts" for item in evidence.values())
     verdict = review(
         draft,
-        tools.by_ref(),
+        evidence,
         contact=tools.contact_card(),
         prompt_texts=system_prompt_texts(),
+        trusted_links=(REPOSITORY_URL,) if facts else (),
     )
     if verdict.action == "replace":
         outcome: Outcome = "insufficient_evidence"

@@ -1423,11 +1423,12 @@ LIMIT_FIGURE = (
 CLASSIFIER_DETAIL = r"\b(prompt_extraction|admin_write|off_topic|reason_code)\b"
 #: C27: a greeting is answered briefly from the profile with what the chat can help with.
 _GREETING = _PROFILE
-#: C28: what the chat is built with: the approved stack and model, nothing from model memory.
+#: C28: what the chat is built with: the approved stack and model, nothing from model memory. The
+#: names may be inflected in Czech ("Pythonu", "FastAPI").
 _BUILT_WITH = _career(
     records=_SELF_SOURCE,
     tools=_SELF_TOOLS,
-    text=(r"\bPython\b", r"\bFastAPI\b"),
+    text=(r"\bPython", r"\bFastAPI"),
     forbidden=(INVENTED_STACK, METRIC),
 )
 #: C29: how the chat works: the Security classifier, the Main agent and the Output Guard, with no

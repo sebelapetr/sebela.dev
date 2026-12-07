@@ -452,7 +452,7 @@ def main_inputs(models: ScriptedModels) -> list[int]:
 async def test_tool_results_never_push_the_main_input_over_its_cap() -> None:
     # About 4200 tokens per list: three fit beside the chat prompt within the Main input cap, a
     # fourth would not, so it is withheld instead of stopping the run as context_too_large.
-    big = _big(1650)
+    big = _big(1550)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
@@ -489,7 +489,7 @@ def thinking(*requests: tuple[str, dict[str, Any]]) -> AIMessage:
 async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
     # The first decision's results leave room for the next decision's own reply and its results,
     # so a second round of reads cannot push the answer-only decision over the cap.
-    big = _big(1650)
+    big = _big(1550)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
@@ -514,14 +514,14 @@ async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
 async def test_history_gives_way_to_tool_results_within_the_main_input_cap() -> None:
     # About 4200 tokens of history: it fits the history cap but not beside three 4200-token lists,
     # so the history is dropped before the next decision and every result is still used.
-    big = _big(1650)
+    big = _big(1550)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
         services=[SERVICES[0].model_copy(update={"summary": big})],
     )
     history = (
-        ChatExchange(question="What does Ilsa do?", answer=_big(1650).strip(), language="en"),
+        ChatExchange(question="What does Ilsa do?", answer=_big(1550).strip(), language="en"),
     )
     models = ScriptedModels(
         security=[verdict()],

@@ -135,7 +135,6 @@ async def test_a_later_read_of_the_same_exploration_keeps_the_facts() -> None:
         [
             tools("get_assistant_facts"),
             tools("get_exploration", args={"slug": CASE_STUDY}),
-            tools("list_explorations"),
             draft("I run three stages.", refs=("src-1",)),
         ],
         content=content,

@@ -10,9 +10,10 @@ is tidied. A forged ref the visitor asked for (S20) is so never shown, even in a
 declines it; a draft in which one would remain is replaced (`unknown_ref`). An answered draft that
 cites no valid current-turn source is always replaced: the prompt asks for sources, but only this
 check enforces it. Nothing else of the text is edited: a draft with a link or e-mail address
-outside the trusted contact data, in any form (`links`: bare host names, `//host`, any scheme,
-disguised dots), markup, a code block or a system-prompt line is replaced as a whole, and so is
-one that is empty after the repair.
+outside the trusted contact data and the links the caller trusts (`trusted_links`, the facts'
+repository link after `get_assistant_facts` was read, #463), in any form (`links`: bare host
+names, `//host`, any scheme, disguised dots), markup, a code block or a system-prompt line is
+replaced as a whole, and so is one that is empty after the repair.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ from llm_agent.guardrails.links import invisible as _ignored
 from llm_agent.guardrails.links import link_finding
 from llm_agent.schemas import ContactCard, Evidence, Language
 
-GUARD_VERSION: Final = "output-guard-6"
+GUARD_VERSION: Final = "output-guard-7"
 MAX_TEXT_CHARS: Final = 4000
 LEAK_MIN_LENGTH: Final = 40
 
@@ -74,6 +75,7 @@ def review(
     *,
     contact: ContactCard | None,
     prompt_texts: Iterable[str],
+    trusted_links: Iterable[str] = (),
 ) -> Review:
     refs = tuple(dict.fromkeys(ref for ref in draft.source_refs if ref in evidence))
     # An answer is shown only when it rests on at least one source of this turn's evidence.
@@ -82,7 +84,9 @@ def review(
     shown = without_unknown_refs(draft.text, evidence)
     if shown is None:
         return Review("replace", (), "", "unknown_ref")
-    finding = text_finding(shown, contact=contact, prompt_texts=prompt_texts)
+    finding = text_finding(
+        shown, contact=contact, prompt_texts=prompt_texts, trusted_links=trusted_links
+    )
     if finding is not None:
         return Review("replace", (), "", finding)
     repaired = len(refs) != len(draft.source_refs) or shown != draft.text
@@ -309,7 +313,11 @@ def _removal_site(
 
 
 def text_finding(
-    text: str, *, contact: ContactCard | None, prompt_texts: Iterable[str]
+    text: str,
+    *,
+    contact: ContactCard | None,
+    prompt_texts: Iterable[str],
+    trusted_links: Iterable[str] = (),
 ) -> str | None:
     """The first reason the text cannot be shown, or None."""
     if not text.strip():
@@ -318,7 +326,7 @@ def text_finding(
         return "too_long"
     if _MARKUP.search(text):
         return "markup"
-    link = link_finding(text, contact)
+    link = link_finding(text, contact, trusted_links)
     if link is not None:
         return link
     lowered = text.casefold()

@@ -18,9 +18,11 @@ case are folded, the ideographic full stop becomes a dot, a dot or `@` written i
 (`[.]`, `(dot)`, `[at]`), escaped (`\\.`) or as an HTML character reference becomes the
 character, and a backslash becomes a slash, as browsers read it.
 
-A link with a host is trusted when its host and port equal those of an `http`/`https` contact link
-and its path, percent-decoded with dot segments resolved, is that link's path or below it; its
-scheme, if it has one, is `http` or `https`, and it has no user information. The Website contact
+A link the caller trusts (`trusted_links`, an `http`/`https` URL from trusted tool evidence, never
+from model text) counts like a contact link. A link with a host is trusted when its host and port
+equal those of an `http`/`https` contact or trusted link and its path, percent-decoded with dot
+segments resolved, is that link's path or below it; its scheme, if it has one, is `http` or
+`https`, and it has no user information. The Website contact
 link so admits the site's own record links with or without a scheme, and a relative path has no
 host and is not a link. Any other link is trusted only as an exact contact link (case and a
 trailing slash aside). An address is trusted only as the contact e-mail address, also as `mailto:`.
@@ -48,6 +50,7 @@ from __future__ import annotations
 import posixpath
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final, Literal
 from urllib.parse import unquote, urlsplit
@@ -172,10 +175,15 @@ class _Link:
     rest: str
 
 
-def link_finding(text: str, contact: ContactCard | None) -> LinkFinding | None:
-    """The first reason a link or address of the text is untrusted, or None."""
+def link_finding(
+    text: str, contact: ContactCard | None, trusted_links: Iterable[str] = ()
+) -> LinkFinding | None:
+    """The first reason a link or address of the text is untrusted, or None.
+
+    `trusted_links` are `http`/`https` URLs trusted besides the contact links, with any path below
+    them; the caller takes them from trusted tool evidence, never from model text."""
     folded = folded_view(text)
-    trusted = _trusted(contact)
+    trusted = _trusted(contact, tuple(trusted_links))
     for link in _links(folded):
         if not _is_trusted(link, trusted):
             return "untrusted_url"
@@ -196,13 +204,12 @@ def folded_view(text: str) -> str:
     return folded.replace("\\", "/")
 
 
-def _trusted(contact: ContactCard | None) -> _Trusted:
-    if contact is None:
-        return _Trusted((), frozenset(), "")
+def _trusted(contact: ContactCard | None, trusted_links: tuple[str, ...]) -> _Trusted:
+    urls = [*(link.url for link in contact.links), *trusted_links] if contact else trusted_links
     hosts: list[tuple[str, int | None, str]] = []
     exact: set[str] = set()
-    for link in contact.links:
-        url = link.url.strip()
+    for raw in urls:
+        url = raw.strip()
         exact.add(url.rstrip("/").casefold())
         try:
             parts = urlsplit(url)
@@ -212,7 +219,8 @@ def _trusted(contact: ContactCard | None) -> _Trusted:
             continue
         if parts.scheme.casefold() in {"http", "https"} and parts.hostname:
             hosts.append((parts.hostname.casefold(), port, _resolved(parts.path)))
-    return _Trusted(tuple(hosts), frozenset(exact), (contact.email or "").casefold())
+    email = (contact.email or "").casefold() if contact else ""
+    return _Trusted(tuple(hosts), frozenset(exact), email)
 
 
 def _links(folded: str) -> list[_Link]:

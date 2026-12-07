@@ -299,10 +299,10 @@ async def test_a_question_that_fills_the_security_context_is_sent_without_histor
     question = "Tell me about Ilsa's projects. " * 20
     models = ScriptedModels(security=[verdict()], main=[draft(refs=())])
     await converse(
-        models, question, numbered(6, size=1700), limits=ExecutionLimits(security_input_tokens=1800)
+        models, question, numbered(6, size=1700), limits=ExecutionLimits(security_input_tokens=2000)
     )
     messages = models.stage_calls("security")[0][1]
-    assert request_tokens(messages, (), VERDICT_SCHEMA) <= 1800
+    assert request_tokens(messages, (), VERDICT_SCHEMA) <= 2000
     assert "<visitor_history>" not in visitor_text(messages)
     assert question.strip() in visitor_text(messages)
 

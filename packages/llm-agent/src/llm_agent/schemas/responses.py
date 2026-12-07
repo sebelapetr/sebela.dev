@@ -53,6 +53,7 @@ ToolName = Literal[
     "get_learning_statistics",
     "list_books",
     "list_events",
+    "get_assistant_facts",
 ]
 
 
