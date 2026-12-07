@@ -10,6 +10,7 @@ from attrs import define as _attrs_define
 if TYPE_CHECKING:
     from ..models.assistant_evidence import AssistantEvidence
     from ..models.collaboration_step import CollaborationStep
+    from ..models.focus_area import FocusArea
     from ..models.person_link import PersonLink
 
 
@@ -38,6 +39,8 @@ class Person:
         experience_summary (None | str): Plain text: one sentence on what the experience is about, shown after the years
             of experience on the homepage.
         assistant_evidence (AssistantEvidence | None):
+        focus_areas (list[FocusArea]): The areas of the person's work the homepage shows under What I do, at most six,
+            in their intended order. A list replaces the stored one as a whole; an empty list clears them.
         photo_id (None | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never
             generated.
@@ -63,6 +66,7 @@ class Person:
     services_note: None | str
     experience_summary: None | str
     assistant_evidence: AssistantEvidence | None
+    focus_areas: list[FocusArea]
     photo_id: None | UUID
     cv_pdf_id: None | UUID
     cv_show_logos: bool
@@ -123,6 +127,11 @@ class Person:
         else:
             assistant_evidence = self.assistant_evidence
 
+        focus_areas = []
+        for focus_areas_item_data in self.focus_areas:
+            focus_areas_item = focus_areas_item_data.to_dict()
+            focus_areas.append(focus_areas_item)
+
         photo_id: None | str
         if isinstance(self.photo_id, UUID):
             photo_id = str(self.photo_id)
@@ -160,6 +169,7 @@ class Person:
                 "servicesNote": services_note,
                 "experienceSummary": experience_summary,
                 "assistantEvidence": assistant_evidence,
+                "focusAreas": focus_areas,
                 "photoId": photo_id,
                 "cvPdfId": cv_pdf_id,
                 "cvShowLogos": cv_show_logos,
@@ -174,6 +184,7 @@ class Person:
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         from ..models.assistant_evidence import AssistantEvidence
         from ..models.collaboration_step import CollaborationStep
+        from ..models.focus_area import FocusArea
         from ..models.person_link import PersonLink
 
         d = dict(src_dict)
@@ -280,6 +291,13 @@ class Person:
 
         assistant_evidence = _parse_assistant_evidence(d.pop("assistantEvidence"))
 
+        focus_areas = []
+        _focus_areas = d.pop("focusAreas")
+        for focus_areas_item_data in _focus_areas:
+            focus_areas_item = FocusArea.from_dict(focus_areas_item_data)
+
+            focus_areas.append(focus_areas_item)
+
         def _parse_photo_id(data: object) -> None | UUID:
             if data is None:
                 return data
@@ -332,6 +350,7 @@ class Person:
             services_note=services_note,
             experience_summary=experience_summary,
             assistant_evidence=assistant_evidence,
+            focus_areas=focus_areas,
             photo_id=photo_id,
             cv_pdf_id=cv_pdf_id,
             cv_show_logos=cv_show_logos,

@@ -96,15 +96,6 @@ test.describe("homepage read from the API", () => {
     ).toHaveAttribute("href", "https://github.com/sebelapetr/sebela.dev");
     await expect(footer.getByRole("link", { name: "CV" })).toHaveAttribute("href", "/cv");
     await expect(footer.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
-    // What I do closes with one line on the open-source website and its repository.
-    const whatIDo = page.getByRole("region", { name: "What I do" });
-    await expect(whatIDo).toContainText(
-      "This website is open source and built with an agentic engineering workflow.",
-    );
-    await expect(whatIDo.getByRole("link", { name: "Source code on GitHub" })).toHaveAttribute(
-      "href",
-      "https://github.com/sebelapetr/sebela.dev",
-    );
   });
 
   test("the contact anchor leads to the contact block", async ({ page }) => {
@@ -114,12 +105,13 @@ test.describe("homepage read from the API", () => {
 
   test("is operable by keyboard in reading order", async ({ page }) => {
     await page.goto("/");
-    // The skip link comes first; following it starts the content's reading order.
+    // The skip link comes first; following it starts the content's reading order. The fixture has
+    // no focus areas, so What I do and its repository link are not on the page.
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
     await page.keyboard.press("Enter");
     const order: string[] = [];
-    for (let step = 0; step < 17; step += 1) {
+    for (let step = 0; step < 16; step += 1) {
       await page.keyboard.press("Tab");
       order.push(
         await page.evaluate(() => {
@@ -140,7 +132,6 @@ test.describe("homepage read from the API", () => {
       "What's in production?",
       "Work with me",
       "View my experience",
-      "Source code on GitHub",
       "View full experience",
       "Read the CV",
       withPhoto.email,

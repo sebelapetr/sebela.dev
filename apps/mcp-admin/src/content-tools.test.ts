@@ -327,6 +327,25 @@ describe("describe", () => {
     expect(link).toContain("href");
   });
 
+  it("describes the person's focus areas as an optional list of at most six titled sentences", async () => {
+    const { client } = await open();
+
+    const outcome = await call(client, "describe", { entity: "person" });
+
+    const description = outcome.json as {
+      create: { properties: Record<string, unknown>; required?: string[] };
+      update: { properties: Record<string, unknown>; $defs?: Record<string, unknown> };
+    };
+    expect(Object.keys(description.create.properties)).toContain("focusAreas");
+    expect(Object.keys(description.update.properties)).toContain("focusAreas");
+    expect(description.create.required ?? []).not.toContain("focusAreas");
+    const field = JSON.stringify(description.update.properties["focusAreas"]);
+    expect(field).toContain("FocusArea");
+    expect(field).toContain('"maxItems":6');
+    const area = JSON.stringify(description.update.$defs?.["FocusArea"]);
+    for (const key of ["title", "sentence"]) expect(area).toContain(key);
+  });
+
   it("describes both education logo variants as media that several records may share", async () => {
     const { client, api } = await open();
     const before = api.calls.length;
@@ -937,6 +956,66 @@ describe("updates", () => {
       fields,
       { experienceSummary: null, assistantEvidence: null },
     ]);
+  });
+
+  it("saves the person's focus areas whole, and clears them with an empty list", async () => {
+    const { client, api } = await open();
+    const focusAreas = [
+      { title: "Harbour reviews", sentence: "Fictional reviews of quay software." },
+      { title: "Tide pipelines", sentence: "Fictional delivery pipelines for tide tables." },
+      { title: "Buoy evaluations", sentence: "Fictional evaluation harnesses for buoys." },
+    ];
+
+    const saved = await call(client, "save", {
+      entity: "person",
+      action: "update",
+      fields: { focusAreas },
+    });
+    const read = await call(client, "get", { entity: "person" });
+    const cleared = await call(client, "save", {
+      entity: "person",
+      action: "update",
+      fields: { focusAreas: [] },
+    });
+
+    expect(saved.isError).toBe(false);
+    expect(read.isError).toBe(false);
+    expect(JSON.stringify(read.json)).toContain("Tide pipelines");
+    expect(cleared.isError).toBe(false);
+    const patches = api.calls.filter((entry) => entry.method === "PATCH");
+    expect(patches.map((entry): unknown => JSON.parse(entry.body ?? "null"))).toEqual([
+      { focusAreas },
+      { focusAreas: [] },
+    ]);
+  });
+
+  it.each([
+    [
+      "seven areas",
+      Array.from({ length: 7 }, (_, index) => ({
+        title: `Area ${String(index + 1)}`,
+        sentence: "A fictional sentence.",
+      })),
+      "focusAreas",
+    ],
+    [
+      "a title over sixty characters",
+      [{ title: "x".repeat(61), sentence: "A fictional sentence." }],
+      "focusAreas.0.title",
+    ],
+  ])("refuses focus areas with %s before calling the API", async (_name, focusAreas, path) => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+
+    const outcome = await call(client, "save", {
+      entity: "person",
+      action: "update",
+      fields: { focusAreas },
+    });
+
+    expect(errorOf(outcome)?.code).toBe("field");
+    expect(errorOf(outcome)?.fields).toContainEqual(expect.objectContaining({ path }));
+    expect(work(api, before).filter((entry) => entry.method !== "GET")).toEqual([]);
   });
 
   it.each([

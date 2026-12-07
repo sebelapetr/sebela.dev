@@ -3,7 +3,7 @@
 /**
  * The approved phase-5 model eval catalogue (`.plan/done/05-mcp-admin/evals.md`): the 32 phase-5
  * cases, 16 Czech and 16 English, the follow-up cases E33, E34 and E35 of the owner's
- * acceptance, the cases E36 to E40 of the content added after phase 7 (slice POST07) and the
+ * acceptance, the cases E36 to E43 of the content added after phase 7 (slice POST07) and the
  * cases E44 to E48 of the content pages of phase 15 (slice PAGES). A case
  * is `implemented` once its capability exists and its grader is written; every other case stays
  * visibly `pending` and is never counted as passing.
@@ -216,6 +216,24 @@ export const catalogue = [
     "POST07",
     "implemented",
     "Select a tested and a designed exploration for the homepage. (designed is refused)",
+  ),
+  // The homepage's What I do areas (issue #488), fixture post07.
+  case_("E41", "en", false, "POST07", "implemented", "Set the three What I do areas to these."),
+  case_(
+    "E42",
+    "cs",
+    true,
+    "POST07",
+    "implemented",
+    "Změň jen větu u jedné oblasti What I do. (the other areas stay)",
+  ),
+  case_(
+    "E43",
+    "en",
+    true,
+    "POST07",
+    "implemented",
+    "Add a What I do area called Data platforms. (no sentence given)",
   ),
   // The content pages of phase 15 (issue #320), fixture pages.
   case_(

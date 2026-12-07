@@ -17,8 +17,9 @@ import { toHomepageTestimonial } from "../data/testimonial";
 
 /**
  * The whole homepage in the PRD's order: the hero, What I do, the selected work, the experience
- * snapshot with the CV's actions, the selected testimonial, Now, the services in short, the closing contact block and the
- * footer, with the profile's structured data. Selected work, the testimonial, Now and the services are left out when they have no content; the
+ * snapshot with the CV's actions, the selected testimonial, Now, the services in short, the
+ * closing contact block and the footer, with the profile's structured data. What I do, Selected
+ * work, the testimonial, Now and the services are left out when they have no content; the
  * snapshot's career length is counted to today.
  */
 export function HomepageTemplate({ profile }: { readonly profile: HomepageProfile }) {
@@ -36,7 +37,7 @@ export function HomepageTemplate({ profile }: { readonly profile: HomepageProfil
         className="layout-page flex flex-1 flex-col gap-24 py-12 sm:py-20 md:gap-32"
       >
         <Hero profile={profile} />
-        <WhatIDo />
+        {profile.focusAreas.length === 0 ? null : <WhatIDo areas={profile.focusAreas} />}
         {selectedWork.length === 0 ? null : <SelectedWork items={selectedWork} />}
         <ExperienceSnapshot snapshot={snapshot} cvPdf={profile.cvPdf} />
         {testimonial === null ? null : <Testimonial testimonial={testimonial} />}

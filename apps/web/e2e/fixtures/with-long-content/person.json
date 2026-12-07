@@ -29,5 +29,19 @@
     }
   ],
   "servicesNote": "Software delivery for logistics is Maximiliana's long-standing practice; the AI work is a newer focus, shown as independent R&D and never as delivered client work.",
+  "focusAreas": [
+    {
+      "title": "Freight forwarding, warehouse operations and customs papers",
+      "sentence": "Maximiliana turns *fictional* freight forwarding, warehouse operations and customs paperwork into dependable software that small teams keep running themselves, with documentation, tests and a hand-over that leaves nothing to guess."
+    },
+    {
+      "title": "Integrations between the tools a small team already uses",
+      "sentence": "Connecting the order system, the warehouse scanners, the accounting software and the customs portal so that nobody copies the same fictional numbers between four screens by hand again."
+    },
+    {
+      "title": "AI engineering as independent research and development",
+      "sentence": "A newer focus: small assistants over the team's own documents, measured by fixed question sets and shown as independent R&D, never as delivered client work for anyone."
+    }
+  ],
   "photo": null
 }

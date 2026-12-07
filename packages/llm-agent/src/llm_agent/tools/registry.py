@@ -480,12 +480,13 @@ def profile_view(person: PublicPerson) -> dict[str, Any]:
     """The public profile projection `get_profile` gives the model: no identifier, e-mail or links.
 
     The software and the AI engineering focus topics are included only when some are marked, the
-    experience summary and the evaluation evidence only when published. The AI service's profile
+    focus areas only when some are set, the experience summary and the evaluation evidence only
+    when published. The AI service's profile
     capability returns the same projection, so both paths stay equal.
     """
     view = person.model_dump(mode="json", exclude={"id", "email", "links"})
     # Without them, the profile is the one it was before.
-    for empty in ("engineering_focus", "ai_engineering_focus"):
+    for empty in ("engineering_focus", "ai_engineering_focus", "focus_areas"):
         if not view[empty]:
             del view[empty]
     for absent in ("experience_summary", "assistant_evidence"):

@@ -31,6 +31,16 @@
     { "title": "Review", "description": "A written review of the assistant and its evals." }
   ],
   "servicesNote": "Fixture note: no prices are published.",
+  "focusAreas": [
+    {
+      "title": "Backend services",
+      "sentence": "Fictional APIs and data pipelines for transit and support teams."
+    },
+    {
+      "title": "Retrieval and evaluation",
+      "sentence": "Source-grounded assistants with fixed question sets that keep their answers honest."
+    }
+  ],
   "photo": null,
   "cvPdf": null
 }

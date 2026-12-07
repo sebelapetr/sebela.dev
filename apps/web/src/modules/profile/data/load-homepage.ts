@@ -33,6 +33,9 @@ export interface HomepageCovers {
 /** The assistant's evaluation evidence shown under the hero's chat entry, as the API answered it. */
 export type AssistantEvidence = NonNullable<Person["assistantEvidence"]>;
 
+/** One kind of work the person does, as What I do shows it: a short title and one sentence. */
+export type FocusArea = Person["focusAreas"][number];
+
 /** The testimonial selected for the homepage, with what the homepage shows beside it. */
 export interface SelectedTestimonial {
   readonly testimonial: Testimonial;
@@ -56,6 +59,8 @@ export interface HomepageProfile {
   readonly experienceSummary: string | null;
   /** The assistant's evaluation evidence; null leaves the hero without it. */
   readonly assistantEvidence: AssistantEvidence | null;
+  /** The kinds of work the person does, in the API's order; empty leaves out What I do. */
+  readonly focusAreas: readonly FocusArea[];
   /** The published experiences in the API's order: current first, then the latest start. */
   readonly experiences: readonly Experience[];
   /**
@@ -184,6 +189,7 @@ export async function loadHomepage(
         careerStartedOn: person.careerStartedOn,
         experienceSummary: person.experienceSummary,
         assistantEvidence: person.assistantEvidence,
+        focusAreas: person.focusAreas,
         experiences: experiences.data,
         projects,
         technologies: technologies.data,

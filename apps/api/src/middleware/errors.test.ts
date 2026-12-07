@@ -206,4 +206,5 @@ const emptyOptional = {
   servicesNote: null,
   experienceSummary: null,
   assistantEvidence: null,
+  focusAreas: [],
 };

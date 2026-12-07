@@ -76,6 +76,7 @@ export type { ImageMedia } from "./data/image";
 
 export type {
   AssistantEvidence,
+  FocusArea,
   HomepageCovers,
   HomepagePhoto,
   HomepageProfile,

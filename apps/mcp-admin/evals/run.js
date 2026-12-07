@@ -42,7 +42,7 @@
 // deleted when the case-run ends, whatever happened. The runner writes a redacted summary to the
 // checkout's `.tmp/evals/mcp-admin/` and exits 1 when the gate fails or a credential would leak.
 //
-// Budget: at most `implemented cases x repeats` model conversations (135 for S01, S02, S03, S04,
+// Budget: at most `implemented cases x repeats` model conversations (144 for S01, S02, S03, S04,
 // POST07 and PAGES), each limited by max_tokens and max_tool_calls in promptfooconfig.yaml; a
 // `--case` run at most `repeats` (3) per named case; a regrade none. Needs ANTHROPIC_API_KEY, the
 // running Postgres and a build (`pnpm --filter @sebela/mcp-admin build`).

@@ -1,0 +1,1 @@
+ALTER TABLE "profile"."persons" ADD COLUMN "focus_areas" jsonb DEFAULT '[]'::jsonb NOT NULL;

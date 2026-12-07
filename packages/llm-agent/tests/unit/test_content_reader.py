@@ -31,6 +31,7 @@ PERSON_JSON: dict[str, Any] = {
     "servicesNote": None,
     "experienceSummary": None,
     "assistantEvidence": None,
+    "focusAreas": [],
     "photoId": None,
     "cvPdfId": None,
     "cvShowLogos": False,
@@ -940,6 +941,27 @@ async def test_the_person_carries_the_experience_summary_and_the_evaluation_evid
             {"value": "112/120", "label": "answers with a source"},
         ],
     }
+
+
+async def test_the_person_carries_the_focus_areas_in_their_order() -> None:
+    areas = [
+        {"title": "Retrieval", "sentence": "Source-grounded answers for support teams."},
+        {"title": "Evaluation", "sentence": "Fixed question sets that keep answers honest."},
+    ]
+    person_routes = {
+        "/v1/person": (200, {**PERSON_JSON, "focusAreas": areas}),
+        "/v1/topics": (200, []),
+    }
+    async with ApiContentReader(BASE_URL, transport=routes([], **person_routes)) as reader:
+        person = await reader.read_person()
+    assert [area.model_dump(mode="json") for area in person.focus_areas] == areas
+
+
+async def test_a_person_without_focus_areas_reads_an_empty_list() -> None:
+    person_routes = {"/v1/person": (200, PERSON_JSON), "/v1/topics": (200, [])}
+    async with ApiContentReader(BASE_URL, transport=routes([], **person_routes)) as reader:
+        person = await reader.read_person()
+    assert person.focus_areas == []
 
 
 async def test_a_person_without_summary_or_evidence_reads_them_as_none() -> None:

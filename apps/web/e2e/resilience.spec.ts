@@ -181,7 +181,6 @@ test.describe("a profile without any optional content", () => {
   }) => {
     await page.goto(`${website.url}/`);
     await expect(page.locator("main h2")).toHaveText([
-      "What I do",
       "Experience",
       "Have a project or a role in mind?",
     ]);
