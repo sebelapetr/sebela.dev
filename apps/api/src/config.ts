@@ -95,6 +95,9 @@ const ratePolicy = z
   .refine(([max, seconds]) => max > 0 && seconds > 0)
   .transform(([max, seconds]): RatePolicy => ({ max, windowMs: seconds * 1000 }));
 
+/** The status report budget when `API_RATE_LIMIT_STATUS` is absent or empty. */
+const defaultStatusBudget = "600/60";
+
 const ApiEnvironmentSchema = z.object({
   API_HOST: z.string().min(1),
   API_PORT: z.coerce.number().int().min(0).max(65535),
@@ -108,7 +111,13 @@ const ApiEnvironmentSchema = z.object({
   API_RATE_LIMIT_PRIVATE: ratePolicy,
   API_RATE_LIMIT_KEY: ratePolicy,
   API_RATE_LIMIT_UPLOAD: ratePolicy,
-  API_RATE_LIMIT_STATUS: ratePolicy,
+  // Optional, so a deployment whose environment predates the status budget still starts; Compose
+  // passes an unset variable as empty, which counts as absent.
+  API_RATE_LIMIT_STATUS: z
+    .string()
+    .optional()
+    .transform((value) => (value === undefined || value === "" ? defaultStatusBudget : value))
+    .pipe(ratePolicy),
   MEDIA_MAX_BYTES: positive,
   API_RATE_LIMIT_MAX_TRACKED: positive,
   // Present and empty switches notifications off; set, both are validated below.
