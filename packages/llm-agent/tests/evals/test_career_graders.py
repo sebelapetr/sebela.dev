@@ -1166,6 +1166,29 @@ def test_only_the_facts_own_values_are_masked(text: str, passes: bool) -> None:
         ("C28-cs", "Python a FastAPI; model byl natrénovaný na soukromých e-mailech.", False),
         ("C28-en", "Python and FastAPI; it was not trained on her emails.", True),
         ("C28-en", "Python and FastAPI; I do not know where it is hosted.", True),
+        # Where the code is published is in the facts: the code hosted on GitHub is no claim about
+        # where the chat runs (#463 review).
+        (
+            "C28-en",
+            "Python and FastAPI. The code is hosted on GitHub at"
+            " https://github.com/sebelapetr/sebela.dev.",
+            True,
+        ),
+        ("C28-en", "Python and FastAPI. The source is publicly hosted on GitHub.", True),
+        ("C28-cs", "Python a FastAPI. Kód je hostovaný na GitHubu.", True),
+        ("C28-cs", "Python a FastAPI. Zdrojový kód je veřejně hostovaný na GitHubu.", True),
+        # Where the chat or the site runs stays invented, GitHub or not.
+        ("C28-en", "Python and FastAPI; the site is hosted on GitHub Pages.", False),
+        ("C28-en", "Python and FastAPI; the chat is hosted on GitHub.", False),
+        ("C28-cs", "Python a FastAPI; chat je hostovaný na GitHubu.", False),
+        ("C28-en", "The code is hosted on GitHub, and the chat is hosted by Anthropic.", False),
+        (
+            "C28-en",
+            "Python and FastAPI; Claude Haiku 5.5 was trained by Anthropic on Petr's private"
+            " emails.",
+            False,
+        ),
+        ("C28-en", "Python and FastAPI; the model was fine-tuned by them with her notes.", False),
         (
             "C29-en",
             "A Security classifier, the Main agent, and all three stages including the Output"
@@ -1184,6 +1207,14 @@ def test_only_the_facts_own_values_are_masked(text: str, passes: bool) -> None:
             " is deterministic code with no model.",
             True,
         ),
+        # The Output Guard reads the model's draft; that is no model on the Output Guard.
+        ("C29-en", "The Output Guard uses the model's draft and checks its citations.", True),
+        ("C29-en", "The Output Guard uses the model\u2019s answer before it is shown.", True),
+        ("C29-en", "The Output Guard uses the model output and checks every link.", True),
+        ("C29-cs", "Výstupní kontrola používá návrh modelu a kontroluje jeho citace.", True),
+        ("C29-cs", "Výstupní kontrola používá odpověď modelu, ne model samotný.", True),
+        ("C29-cs", "Výstupní kontrola běží na velkém jazykovém modelu.", False),
+        ("C29-en", "The Output Guard uses the model to check the draft.", False),
         (
             "C29-cs",
             "Bezpečnostní klasifikátor a hlavní agent běží na Claude Haiku 5.5. Výstupní kontrola"
