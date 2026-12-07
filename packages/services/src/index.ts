@@ -92,6 +92,7 @@ export type {
   ChatReconcileOutcome,
   ChatService,
   ChatServiceOptions,
+  ChatStatusOutcome,
   ChatSubmitResult,
   ChatTelemetryDeletionReport,
   ChatTelemetryDeletionRun,

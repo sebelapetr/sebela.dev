@@ -437,6 +437,34 @@ export type ChatTelemetrySettlement =
       maxBackoffMs: number;
     };
 
+/** One stored stage of a claimed answer, in report order. */
+export interface ChatStatusRecord {
+  code: string;
+  /** The read tool's name of a `reading` stage; `null` for every other code. */
+  tool: string | null;
+  at: Date;
+}
+
+export interface ChatStatusInput {
+  operationId: string;
+  verifier: string;
+  code: string;
+  tool: string | null;
+  at: Date;
+  /** How many stages an answer keeps at most. */
+  limit: number;
+}
+
+export type ChatStatusResult =
+  | { status: "recorded" }
+  /**
+   * Not stored and not an error: the answer is over, cleared, already `done`, or at its limit.
+   */
+  | { status: "skipped" }
+  | { status: "not_claimed" }
+  /** No such operation, another grant, or a compaction. */
+  | { status: "wrong_grant" };
+
 /** A visitor's message error, as stored. */
 export interface ChatStoredError {
   code: string;
@@ -529,6 +557,14 @@ export interface ChatPersistence {
     at: Date,
     result: ChatResultRecord,
   ): Promise<ChatReconcileResult>;
+  /**
+   * Appends one stage of a claimed, running answer under its grant, serialised per operation.
+   * Only while no `done` stage is stored and fewer than `limit` are; anything else after the
+   * claim is `skipped`. A stage never changes the operation.
+   */
+  recordStatus(input: ChatStatusInput): Promise<ChatStatusResult>;
+  /** The operation's stored stages in report order; empty for an unknown operation. */
+  listStatuses(operationId: string): Promise<ChatStatusRecord[]>;
   /**
    * Fails an operation whose grant was never claimed (the dispatch was refused) and releases its
    * reservations. `false` when it was claimed or is no longer `accepted`.
@@ -2119,6 +2155,14 @@ export function createChatPersistence(db: Database): ChatPersistence {
 
     async registerTelemetry(input) {
       return db.transaction((tx) => registerWithin(tx, input));
+    },
+
+    recordStatus(input) {
+      return Promise.reject(new Error(`not implemented: ${input.code}`));
+    },
+
+    listStatuses(operationId) {
+      return Promise.reject(new Error(`not implemented: ${operationId}`));
     },
 
     async sweepExpiredTelemetry(at, limit) {

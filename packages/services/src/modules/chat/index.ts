@@ -28,6 +28,7 @@ export type {
   ChatRetryOutcome,
   ChatService,
   ChatServiceOptions,
+  ChatStatusOutcome,
   ChatStopOutcome,
   ChatSubmitResult,
   ChatTelemetryDeletionReport,

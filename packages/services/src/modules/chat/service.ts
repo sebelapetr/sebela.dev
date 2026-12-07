@@ -772,6 +772,10 @@ export function createChatService(
       return { status: result.status };
     },
 
+    reportStatus(operationId, report) {
+      return Promise.reject(new Error(`not implemented: ${operationId} ${report.code}`));
+    },
+
     async compact(caller, submission, context) {
       const recovered = async (): Promise<ChatCompactResult | null> => {
         const earlier = await persistence.findOperationByRequest(
@@ -985,6 +989,7 @@ export const unconfiguredChat: ChatService = {
   observe: chatOff,
   claim: chatOff,
   reconcile: chatOff,
+  reportStatus: chatOff,
   compact: chatOff,
   reconcileCompaction: chatOff,
   dispatchRefused: chatOff,

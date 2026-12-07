@@ -13,6 +13,8 @@ import type {
   ChatProgressStage,
   ChatRetrySubmission,
   ChatSourceKind,
+  ChatStatusReport,
+  ChatStatusReported,
   ChatStreamEvent,
   ChatTelemetryRegistered,
   ChatTelemetryRegistration,
@@ -167,6 +169,13 @@ export type ChatReconcileOutcome =
   | { status: "wrong_grant" }
   | { status: "invalid" };
 
+export type ChatStatusOutcome =
+  /** `recorded: false` when the answer is over, already `done` or at the per-attempt cap. */
+  | { status: "reported"; reported: ChatStatusReported }
+  | { status: "not_claimed" }
+  /** Another grant, an unknown operation or a compaction. */
+  | { status: "wrong_grant" };
+
 export type ChatTelemetryOutcome =
   | { status: "registered"; registered: ChatTelemetryRegistered }
   | { status: "not_claimed" }
@@ -240,6 +249,11 @@ export interface ChatService {
   observe(caller: ChatCaller, operationId: string): Promise<ChatObservation | null>;
   claim(claim: ChatGrantClaim): Promise<ChatClaimOutcome>;
   reconcile(operationId: string, body: unknown): Promise<ChatReconcileOutcome>;
+  /**
+   * Records one stage of a claimed, running answer under its grant, stamped with the service's
+   * clock, for the visitor's stream. Never changes the answer, its deadline or its cost.
+   */
+  reportStatus(operationId: string, report: ChatStatusReport): Promise<ChatStatusOutcome>;
   /**
    * Compacts the caller's working context. A request id already used is recovered and an active
    * operation refuses before any challenge; a context of fewer than three exchanges is a local
