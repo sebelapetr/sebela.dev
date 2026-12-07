@@ -3,8 +3,8 @@
 // page.
 import {
   advanceChatAttempt,
+  readChatStreamEvent,
   ChatProgressSchema,
-  ChatStreamEventSchema,
   startChatAttempt,
   type ChatAttempt,
   type ChatBlock,
@@ -90,8 +90,8 @@ export function isChatTurnOpen(turn: ChatTurn): boolean {
 
 /**
  * Applies one raw event to the turn. An ended turn, a duplicate, an event for another request
- * (a late event of a cancelled one) and a progress sign of life change nothing and return the same
- * turn. A malformed or misplaced event fails the turn as an invalid stream, keeping what was
+ * (a late event of a cancelled one), a progress sign of life and a status that is unknown or out
+ * of place change nothing and return the same turn. A malformed or misplaced event fails the turn as an invalid stream, keeping what was
  * received. Pure.
  */
 export function receiveChatEvent(turn: ChatTurn, raw: unknown): ChatTurn {
@@ -99,9 +99,10 @@ export function receiveChatEvent(turn: ChatTurn, raw: unknown): ChatTurn {
   if (isProgressFrame(raw)) {
     return ChatProgressSchema.safeParse(raw).success ? turn : fail(turn, "invalid_stream");
   }
-  const parsed = ChatStreamEventSchema.safeParse(raw);
-  if (!parsed.success) return fail(turn, "invalid_stream");
-  const event = parsed.data;
+  const read = readChatStreamEvent(raw);
+  if (read.status === "dropped") return turn;
+  if (read.status === "malformed") return fail(turn, "invalid_stream");
+  const event = read.event;
   if (event.requestId !== turn.requestId) return turn;
 
   const step = advanceChatAttempt(turn.attempt, event);

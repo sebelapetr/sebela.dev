@@ -208,6 +208,44 @@ describe("receiveChatEvent with progress", () => {
   });
 });
 
+describe("receiveChatEvent with statuses", () => {
+  const at = "2026-12-07T10:00:00.000Z";
+  const status = (eventId: number, fields: Record<string, unknown>) =>
+    event(eventId, { type: "status", at, ...fields });
+
+  it("keeps the answer streaming through its stages and takes the answer after them", () => {
+    const turn = receiveAll(startChatTurn(REQUEST, "Q?"), [
+      event(0, { type: "start" }),
+      status(1, { code: "checking" }),
+      status(2, { code: "reading", tool: "list_experiences" }),
+      status(3, { code: "done" }),
+      event(4, { type: "text_delta", text: "Casey Morrow builds fictional systems." }),
+      event(5, { type: "complete", outcome: "answered" }),
+    ]);
+
+    expect(turn).toMatchObject({ status: "complete", outcome: "answered", error: null });
+  });
+
+  it.each([
+    ["an unknown code", { code: "planning" }],
+    ["model text", { code: "thinking", text: "draft" }],
+    ["tool arguments", { code: "reading", tool: "get_project", arguments: { slug: "x" } }],
+  ])("drops a status with %s without failing the turn", (_, fields) => {
+    const started = receiveChatEvent(startChatTurn(REQUEST, "Q?"), event(0, { type: "start" }));
+
+    expect(receiveChatEvent(started, status(1, fields))).toBe(started);
+  });
+
+  it("ignores a status after the answer began", () => {
+    const answering = receiveAll(startChatTurn(REQUEST, "Q?"), [
+      event(0, { type: "start" }),
+      event(1, { type: "text_delta", text: "Casey" }),
+    ]);
+
+    expect(receiveChatEvent(answering, status(2, { code: "verifying" }))).toBe(answering);
+  });
+});
+
 describe("rejectChatTurn", () => {
   it.each([
     ["challenge_failed", true],
