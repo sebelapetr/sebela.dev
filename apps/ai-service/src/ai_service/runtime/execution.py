@@ -21,8 +21,9 @@ Each operation:
    its own result route, with bounded retries until a few seconds after the deadline. With a
    trace export, the claimed grant is bound to the exporter for the agent's one record and
    released when the operation ends (`runtime/telemetry.py`). An answer posts its live statuses
-   while it runs (`runtime/status.py`): `received` just before the agent starts, its model steps
-   through the observed model factory, `done` when it ended unstopped; they are best-effort, and
+   while it runs (`runtime/status.py`): `received`, naming the answer's language the agent will
+   select, just before the agent starts, its model steps through the observed model factory,
+   `done` when it ended unstopped; they are best-effort, and
    the result report waits for the queued ones for at most one status post's bound
    (`_STATUS_TIMEOUT_S`). A compaction posts none.
 
@@ -61,7 +62,7 @@ from ai_service.runtime.mapping import (
     stopped_report,
     summary_for,
 )
-from ai_service.runtime.status import StatusReporter
+from ai_service.runtime.status import StatusReporter, answer_language
 from ai_service.runtime.telemetry import TraceExporter
 from ai_service.schemas import (
     MAX_ALLOWANCE_USD,
@@ -274,7 +275,10 @@ class Generations:
         async def send(report: ChatStatusReport) -> bool | None:
             return await self._control.report_status(operation, report, timeout_s=_STATUS_TIMEOUT_S)
 
-        statuses = StatusReporter(request.grant, send, cancel)
+        history = tuple(history_for(request.history))
+        summary = summary_for(request.summary)
+        language = answer_language(request.question, history, summary)
+        statuses = StatusReporter(request.grant, send, cancel, language=language)
         self._senders.add(statuses.sender)
         statuses.sender.add_done_callback(self._senders.discard)
         statuses.emit(ChatStatusReportCode.RECEIVED)
@@ -285,8 +289,8 @@ class Generations:
                     ChatRequest(
                         question=request.question,
                         today=request.today,
-                        history=tuple(history_for(request.history)),
-                        summary=summary_for(request.summary),
+                        history=history,
+                        summary=summary,
                         admission_elapsed_s=admission_elapsed,
                         execution_id=str(request.operation_id),
                     ),

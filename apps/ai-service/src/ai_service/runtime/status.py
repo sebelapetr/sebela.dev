@@ -11,8 +11,11 @@ after it, unless the answer was stopped. A compaction binds no reporter and so p
 the API refuses a compaction's grant on the status route and no visitor waits on a compaction.
 
 A status body is built only from enumerations and the operation's own grant
-(`ChatStatusReport`): no model text, thinking, tool argument or result, classifier reason,
-prompt or guard detail can reach it. The model input is passed through unchanged.
+(`ChatStatusReport`). The answer's language (`answer_language`, the agent's own decision on the
+agent's own input) is named on the first status and again on each next one until one is
+recorded, so the API learns it once per answer. No model text, thinking, tool argument or result,
+classifier reason, prompt or guard detail can reach a status. The model input is passed through
+unchanged.
 
 Statuses are best-effort and never fail the answer: they are queued and posted in order by the
 reporter's own task. Before the result is reported, `flush` waits for the queued ones for at most
@@ -34,7 +37,11 @@ from contextlib import contextmanager
 from typing import Final
 
 from langchain_core.messages import AIMessage, BaseMessage
-from llm_agent import ChatModel, ModelCall, ModelFactory
+from llm_agent import ChatExchange, ChatModel, ContextSummary, ModelCall, ModelFactory
+
+# The agent's own language decision, the one source of it; the root package does not export it,
+# and exporting it would change the agent's runtime fingerprint (`versions()`).
+from llm_agent.guardrails.input import select_language
 from sebela_api_client.models import (
     ChatStatusReport,
     ChatStatusReportCode,
@@ -69,6 +76,8 @@ class StatusReporter:
         language: ChatStatusReportLanguage | None = None,
     ) -> None:
         self._grant = grant
+        #: Named on each post until one is recorded, so the API learns it once per answer.
+        self._language = language
         self._send = send
         self._cancel = cancel
         self._queue: asyncio.Queue[ChatStatusReport | None] = asyncio.Queue()
@@ -154,12 +163,30 @@ class StatusReporter:
                     return
             if report is None or self._cancel.is_set():
                 return
+            if self._language is not None:
+                report = ChatStatusReport(
+                    grant=report.grant, code=report.code, tool=report.tool, language=self._language
+                )
             try:
                 recorded = await self._send(report)
             except Exception:
                 recorded = None
             if recorded is False:
                 return
+            if recorded:
+                self._language = None
+
+
+def answer_language(
+    question: str, history: Sequence[ChatExchange], summary: ContextSummary | None
+) -> ChatStatusReportLanguage:
+    """The language the agent selects for an answer to exactly this question, history and summary.
+
+    It calls the agent's own `select_language` on the agent's own input, so it never disagrees
+    with the language the answer is written in; nothing of the input leaves in a status.
+    """
+    selected = select_language(question, history, summary.language if summary else None)
+    return ChatStatusReportLanguage(selected)
 
 
 class _Observed:

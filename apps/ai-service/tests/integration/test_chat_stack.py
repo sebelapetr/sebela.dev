@@ -61,6 +61,9 @@ EVENT_FIELDS = {
 }
 #: A status names its read tool only for `reading` (#465).
 STATUS_TOOL = "tool"
+#: A status may name the answer's language, the agent's own selection, as an enum value only.
+STATUS_LANGUAGE = "language"
+LANGUAGES = {"en", "cs"}
 EVENT_BASE = {"type", "requestId", "messageId", "eventId"}
 #: Words that would mean the agent's internals left the service.
 HIDDEN = ("draft", "reasoning", "evidence", "trace", "usage", "source_refs", "grant")
@@ -528,6 +531,9 @@ def assert_only_approved_output(events: list[dict[str, Any]]) -> None:
         fields = EVENT_BASE | EVENT_FIELDS[event["type"]]
         if event["type"] == "status" and event["code"] == "reading":
             fields = fields | {STATUS_TOOL}
+        if event["type"] == "status" and STATUS_LANGUAGE in event:
+            assert event[STATUS_LANGUAGE] in LANGUAGES, event
+            fields = fields | {STATUS_LANGUAGE}
         assert set(event) == fields, event
     text = json.dumps(events)
     for word in HIDDEN:
@@ -578,6 +584,9 @@ def test_an_answer_survives_a_disconnect_and_is_generated_once(stack: Stack) -> 
     text = "".join(event["text"] for event in events if event["type"] == "text_delta")
     assert "Ilsa Marrow" in text
     assert_only_approved_output(events)
+    # The first stage names the answer's language, the agent's own selection, and no other does.
+    named = [(event["code"], event.get("language")) for event in events if "language" in event]
+    assert named == [("received", "en")]
     assert [frame.id for frame in frames if frame.event == "chat"] == [
         str(event["eventId"]) for event in events
     ]

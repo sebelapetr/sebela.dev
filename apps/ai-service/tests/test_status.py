@@ -256,17 +256,23 @@ async def test_an_english_answer_names_its_language_once_on_its_first_status() -
 
 
 async def test_a_czech_answer_names_its_language_once_on_its_first_status() -> None:
+    question = "Kdo je Ilsa Marrow a co umí?"
     api = FakeApi()
-    operation = await _answer(api, FakeModels("answer"), question="Kdo je Ilsa Marrow a co umí?")
+    operation = await _answer(api, FakeModels("answer"), question=question)
     assert _languages(api, operation) == [("received", "cs")]
-    assert api.stored[operation]["language"] == "cs"
+    # The fictional model drafts in English whatever it is told; a fixed reply is written in the
+    # language the agent selected, so a failed answer shows the status names that same language.
+    api = FakeApi()
+    failed = await _answer(api, FakeModels("fail"), question=question)
+    assert _languages(api, failed) == [("received", "cs")]
+    assert api.stored[failed]["language"] == "cs"
 
 
 async def test_the_named_language_is_the_agents_own_decision() -> None:
     """A short follow-up inherits the earlier exchange's language, as the agent decides it."""
     history = [{**exchange, "language": "cs"} for exchange in exchange_bodies(1)]
     api = FakeApi()
-    operation = await _answer(api, FakeModels("answer"), question="Brindle Labs?", history=history)
+    operation = await _answer(api, FakeModels("fail"), question="Brindle Labs?", history=history)
     assert _languages(api, operation) == [("received", "cs")]
     assert api.stored[operation]["language"] == "cs"
 
