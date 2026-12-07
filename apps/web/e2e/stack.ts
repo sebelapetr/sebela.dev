@@ -18,6 +18,8 @@ export type Fixture =
   | "with-events"
   | "with-experience"
   | "with-long-content"
+  | "with-pages"
+  | "with-pages-only"
   | "with-photo"
   | "with-roadmap"
   | "with-sparse-content"

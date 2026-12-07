@@ -488,7 +488,7 @@ test.describe("an API that fails, stays silent and comes back", () => {
   }
 
   test("an unknown address is still not found, not unavailable", async ({ page }) => {
-    const response = await page.goto(`${website.url}/missing-page`);
+    const response = await page.goto(`${website.url}/missing/page`);
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(notFound);
   });
@@ -513,7 +513,7 @@ test.describe("an API that fails, stays silent and comes back", () => {
   });
 
   // One test per page, each with its own budget (docs/testing.md, Per-test budget).
-  for (const path of ["/experience", "/missing-page", "/cv/pdf/unavailable", "/ai-roadmap"]) {
+  for (const path of ["/experience", "/missing/page", "/cv/pdf/unavailable", "/ai-roadmap"]) {
     test(`the failure state of ${path} fits every width and mode, accessible and keyboard reachable`, async ({
       page,
     }) => {
