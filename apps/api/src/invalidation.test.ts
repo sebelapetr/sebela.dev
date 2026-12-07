@@ -750,16 +750,16 @@ describe("notifying the website of committed content writes", () => {
   });
 
   it("names the content page each page write changed", async () => {
-    const page = { slug: "privacy", title: "Privacy", body: "Fictional.", inFooter: true };
+    const page = { slug: "colophon", title: "Colophon", body: "Fictional.", inFooter: true };
     expect((await send("/v1/pages", "POST", json(page, auth))).status).toBe(201);
-    expect((await send("/v1/pages/privacy", "PATCH", json({ inFooter: false }, auth))).status).toBe(
-      200,
-    );
-    expect((await send("/v1/pages/privacy", "DELETE", { headers: auth })).status).toBe(204);
+    expect(
+      (await send("/v1/pages/colophon", "PATCH", json({ inFooter: false }, auth))).status,
+    ).toBe(200);
+    expect((await send("/v1/pages/colophon", "DELETE", { headers: auth })).status).toBe(204);
 
     expect(await delivered()).toEqual(
       (["created", "updated", "deleted"] as const).map((action) => [
-        { domain: "page", record: "privacy", action },
+        { domain: "page", record: "colophon", action },
       ]),
     );
   });

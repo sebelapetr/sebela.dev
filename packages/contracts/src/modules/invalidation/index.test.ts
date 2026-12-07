@@ -81,7 +81,7 @@ describe("the content change", () => {
       { domain: "roadmap-project-idea", record: "reading-assistant", action: "created" },
       { domain: "roadmap-followed-source", record: "example-weekly", action: "deleted" },
       { domain: "roadmap-glossary-term", record: "context-window", action: "updated" },
-      { domain: "page", record: "privacy", action: "updated" },
+      { domain: "page", record: "colophon", action: "updated" },
       { domain: "roadmap-diary", record: "2026-03-02", action: "updated" },
       { domain: "media", record: MEDIA, action: "deleted" },
     ]) {

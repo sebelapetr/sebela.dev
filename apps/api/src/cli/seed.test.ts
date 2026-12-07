@@ -388,9 +388,9 @@ describe("the seed CLI", () => {
       expect(result.out).toMatch(/followed sources: \d+ created, 0 updated/);
       expect(result.out).toMatch(/glossary terms: \d+ created, 0 updated/);
 
-      // One fictional privacy page, linked from the footer.
+      // One fictional colophon page, linked from the footer.
       const pages = await read("/v1/pages", PageListSchema);
-      expect(pages.map(({ slug, inFooter }) => [slug, inFooter])).toEqual([["privacy", true]]);
+      expect(pages.map(({ slug, inFooter }) => [slug, inFooter])).toEqual([["colophon", true]]);
       expect(pages[0]?.body).toContain("@novara.example.test");
       expect(result.out).toMatch(/content pages: 1 created, 0 updated/);
 

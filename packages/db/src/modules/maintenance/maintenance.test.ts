@@ -70,7 +70,7 @@ describe("maintenance persistence: clearing the content", () => {
     });
     expect(area.ok).toBe(true);
     await connection.db.execute(
-      sql`insert into site.pages (slug, title, body) values ('privacy', 'Privacy', 'Fictional.')`,
+      sql`insert into site.pages (slug, title, body) values ('colophon', 'Colophon', 'Fictional.')`,
     );
   };
 

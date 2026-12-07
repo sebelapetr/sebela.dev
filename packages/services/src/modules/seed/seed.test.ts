@@ -1622,14 +1622,14 @@ describe("seed service", () => {
   });
 
   describe("the content pages", () => {
-    /** The fixture with a fictional privacy page in the footer and a page left out of it. */
+    /** The fixture with a fictional page in the footer and a page left out of it. */
     const withPages = (): SeedFiles => {
       const files = fixture();
       files["pages.json"] = [
         {
-          slug: "privacy",
-          title: "Privacy",
-          body: "The fictional controller, reachable at hello@example.com.",
+          slug: "about-this-site",
+          title: "About this site",
+          body: "A fictional demo site, reachable at hello@example.com.",
           inFooter: true,
         },
         { slug: "colophon", title: "Colophon", body: "Set in a fictional typeface." },
@@ -1643,8 +1643,8 @@ describe("seed service", () => {
       });
 
       expect(await pages.listPages()).toMatchObject([
+        { slug: "about-this-site", title: "About this site", inFooter: true },
         { slug: "colophon", inFooter: false },
-        { slug: "privacy", title: "Privacy", inFooter: true },
       ]);
     });
 
@@ -1656,11 +1656,11 @@ describe("seed service", () => {
       });
       expect(withoutUpdatedAt(await snapshot())).toEqual(withoutUpdatedAt(before));
 
-      await pages.updatePage("privacy", { title: "Edited", inFooter: false });
+      await pages.updatePage("about-this-site", { title: "Edited", inFooter: false });
       await load(withPages());
 
-      await expect(pages.getPage("privacy")).resolves.toMatchObject({
-        title: "Privacy",
+      await expect(pages.getPage("about-this-site")).resolves.toMatchObject({
+        title: "About this site",
         inFooter: true,
       });
     });
@@ -1670,6 +1670,7 @@ describe("seed service", () => {
       files["pages.json"] = [
         { slug: "cv", title: "Fictional", body: "Fictional." },
         { slug: "Not A Slug", title: "Fictional", body: "Fictional." },
+        { slug: "privacy", title: "Fictional", body: "Fictional." },
       ];
 
       const error = await refusal(load(files));
@@ -1678,6 +1679,7 @@ describe("seed service", () => {
       expect(error.fields?.map(({ path }) => path)).toEqual([
         "pages.json[0].slug",
         "pages.json[1].slug",
+        "pages.json[2].slug",
       ]);
       await expectEmpty();
     });

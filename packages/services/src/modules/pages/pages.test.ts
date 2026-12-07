@@ -6,10 +6,10 @@ import { createTemporaryDatabase, type TemporaryDatabase } from "@sebela/db/test
 
 import { createPageService, type PageService } from "./index.js";
 
-/** A fictional privacy page, linked from the footer. */
-const privacy: PageCreate = {
-  slug: "privacy",
-  title: "Privacy",
+/** A fictional colophon page, linked from the footer. */
+const colophon: PageCreate = {
+  slug: "colophon",
+  title: "Colophon",
   body: "## Who processes your data\n\nThe fictional controller, reachable at hello@example.com.",
   inFooter: true,
 };
@@ -39,19 +39,19 @@ describe("the content page service", () => {
   });
 
   it("creates a page as its contract reads it and lists it", async () => {
-    const created = await pages.createPage(privacy);
+    const created = await pages.createPage(colophon);
     expect(PageSchema.parse(created)).toEqual(created);
-    expect(created).toMatchObject(privacy);
+    expect(created).toMatchObject(colophon);
     expect(created.updatedAt).toBe(created.createdAt);
-    await expect(pages.getPage(privacy.slug)).resolves.toEqual(created);
+    await expect(pages.getPage(colophon.slug)).resolves.toEqual(created);
     const listed = await pages.listPages();
     expect(PageListSchema.parse(listed)).toEqual([created]);
   });
 
   it("lists pages by title, then slug", async () => {
-    await pages.createPage({ ...privacy, slug: "terms", title: "Terms" });
-    await pages.createPage({ ...privacy, slug: "imprint-b", title: "Imprint" });
-    await pages.createPage({ ...privacy, slug: "imprint-a", title: "imprint" });
+    await pages.createPage({ ...colophon, slug: "terms", title: "Terms" });
+    await pages.createPage({ ...colophon, slug: "imprint-b", title: "Imprint" });
+    await pages.createPage({ ...colophon, slug: "imprint-a", title: "imprint" });
     const listed = await pages.listPages();
     expect(listed.map(({ slug }) => slug)).toEqual(["imprint-a", "imprint-b", "terms"]);
   });
@@ -65,22 +65,22 @@ describe("the content page service", () => {
   });
 
   it("refuses a taken slug as a conflict", async () => {
-    await pages.createPage(privacy);
-    await expect(pages.createPage({ ...privacy, title: "Another" })).rejects.toMatchObject({
+    await pages.createPage(colophon);
+    await expect(pages.createPage({ ...colophon, title: "Another" })).rejects.toMatchObject({
       code: "conflict",
     });
   });
 
   it("changes only the given fields and moves updatedAt", async () => {
-    const created = await pages.createPage(privacy);
-    const updated = await pages.updatePage(privacy.slug, { inFooter: false });
+    const created = await pages.createPage(colophon);
+    const updated = await pages.updatePage(colophon.slug, { inFooter: false });
     expect(updated).toEqual({ ...created, inFooter: false, updatedAt: updated.updatedAt });
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));
   });
 
   it("deletes a page", async () => {
-    await pages.createPage(privacy);
-    await pages.deletePage(privacy.slug);
-    await expect(pages.getPage(privacy.slug)).rejects.toMatchObject({ code: "not_found" });
+    await pages.createPage(colophon);
+    await pages.deletePage(colophon.slug);
+    await expect(pages.getPage(colophon.slug)).rejects.toMatchObject({ code: "not_found" });
   });
 });

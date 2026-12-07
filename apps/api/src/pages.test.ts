@@ -31,10 +31,10 @@ const documented = parseEnv(
 );
 const config = testConfig({ bodyLimitBytes: Number(documented["API_BODY_LIMIT_BYTES"]) });
 
-/** A fictional privacy page with every field. */
-const privacy = {
-  slug: "privacy",
-  title: "Privacy",
+/** A fictional colophon page with every field. */
+const colophon = {
+  slug: "colophon",
+  title: "Colophon",
   body: "## Who processes your data\n\nThe fictional controller, reachable at hello@example.com.",
   inFooter: true,
 };
@@ -92,24 +92,29 @@ describe("the content pages API", () => {
   });
 
   it("creates a page and reads it publicly, every page by title, then slug", async () => {
-    const created = await post(privacy);
+    const created = await post(colophon);
     expect(created.status).toBe(201);
-    expect(created.headers.get("location")).toBe(`${PAGES}/${privacy.slug}`);
+    expect(created.headers.get("location")).toBe(`${PAGES}/${colophon.slug}`);
     const body = PageSchema.parse(await created.json());
-    expect(body).toMatchObject(privacy);
+    expect(body).toMatchObject(colophon);
     expect(body.updatedAt).toBe(body.createdAt);
     await post({ slug: "imprint-b", title: "imprint", body: "Fictional." });
     await post({ slug: "imprint-a", title: "Imprint", body: "Fictional." });
     await post({ slug: "about", title: "Zebra", body: "Fictional." });
 
     const listed = PageListSchema.parse(await read(PAGES));
-    expect(listed.map((page) => page.slug)).toEqual(["imprint-a", "imprint-b", "privacy", "about"]);
-    expect(listed[2]).toEqual(body);
-    expect(PageSchema.parse(await read(`${PAGES}/${privacy.slug}`))).toEqual(body);
+    expect(listed.map((page) => page.slug)).toEqual([
+      "colophon",
+      "imprint-a",
+      "imprint-b",
+      "about",
+    ]);
+    expect(listed[0]).toEqual(body);
+    expect(PageSchema.parse(await read(`${PAGES}/${colophon.slug}`))).toEqual(body);
   });
 
   it("takes no filter, paging or sorting parameters on the list", async () => {
-    await post(privacy);
+    await post(colophon);
     await post({ slug: "terms", title: "Terms", body: "Fictional.", inFooter: false });
     const all = await read(PAGES);
     expect(await read(`${PAGES}?inFooter=true&limit=1&sort=-title`)).toEqual(all);
@@ -121,7 +126,7 @@ describe("the content pages API", () => {
     expect(PageSchema.parse(await created.json()).inFooter).toBe(false);
     for (const inFooter of ["true", 1, null]) {
       await expectRefusal(
-        await post({ ...privacy, inFooter }),
+        await post({ ...colophon, inFooter }),
         400,
         "validation_failed",
         "inFooter",
@@ -136,16 +141,25 @@ describe("the content pages API", () => {
   });
 
   it("refuses a taken slug as a conflict and keeps the first page", async () => {
-    await post(privacy);
-    await expectRefusal(await post({ ...privacy, title: "Another" }), 409, "conflict");
-    expect(await read(`${PAGES}/${privacy.slug}`)).toMatchObject({ title: privacy.title });
+    await post(colophon);
+    await expectRefusal(await post({ ...colophon, title: "Another" }), 409, "conflict");
+    expect(await read(`${PAGES}/${colophon.slug}`)).toMatchObject({ title: colophon.title });
   });
 
   it("refuses every reserved website segment as a field error on the slug", async () => {
     for (const slug of reservedPageSlugs) {
-      await expectRefusal(await post({ ...privacy, slug }), 400, "validation_failed", "slug");
+      await expectRefusal(await post({ ...colophon, slug }), 400, "validation_failed", "slug");
     }
     expect(await read(PAGES)).toEqual([]);
+  });
+
+  it("refuses the website's own privacy route with a clear error on the slug", async () => {
+    const response = await post({ ...colophon, slug: "privacy" });
+    expect(response.status).toBe(400);
+    const { error } = (await response.json()) as { error: { fields?: FieldError[] } };
+    expect(error.fields).toEqual([
+      { path: "slug", message: "This slug is reserved for a website route." },
+    ]);
   });
 
   it("refuses malformed slugs, bounds on title and body, and unknown fields", async () => {
@@ -159,15 +173,15 @@ describe("the content pages API", () => {
       ["body", "x".repeat(pageBodyMaxLength + 1)],
     ] as const) {
       await expectRefusal(
-        await post({ ...privacy, [field]: value }),
+        await post({ ...colophon, [field]: value }),
         400,
         "validation_failed",
         field,
       );
     }
-    await expectRefusal(await post({ ...privacy, position: 1 }), 400, "validation_failed");
+    await expectRefusal(await post({ ...colophon, position: 1 }), 400, "validation_failed");
     const longest = {
-      ...privacy,
+      ...colophon,
       title: "x".repeat(pageTitleMaxLength),
       body: "x".repeat(pageBodyMaxLength),
     };
@@ -176,13 +190,13 @@ describe("the content pages API", () => {
   });
 
   it("changes only the sent fields, moves updatedAt and never the slug", async () => {
-    const created = PageSchema.parse(await (await post(privacy)).json());
+    const created = PageSchema.parse(await (await post(colophon)).json());
 
-    const response = await patch(privacy.slug, { inFooter: false });
+    const response = await patch(colophon.slug, { inFooter: false });
     expect(response.status).toBe(200);
     const updated = PageSchema.parse(await response.json());
     expect(updated).toMatchObject({
-      ...privacy,
+      ...colophon,
       inFooter: false,
       id: created.id,
       createdAt: created.createdAt,
@@ -190,46 +204,46 @@ describe("the content pages API", () => {
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));
 
     const retitled = PageSchema.parse(
-      await (await patch(privacy.slug, { title: "Privacy notice" })).json(),
+      await (await patch(colophon.slug, { title: "About this site" })).json(),
     );
     expect(retitled).toMatchObject({
-      title: "Privacy notice",
-      body: privacy.body,
+      title: "About this site",
+      body: colophon.body,
       inFooter: false,
     });
     expect(Date.parse(retitled.updatedAt)).toBeGreaterThan(Date.parse(updated.updatedAt));
 
-    await expectRefusal(await patch(privacy.slug, { slug: "renamed" }), 400, "validation_failed");
-    await expectRefusal(await patch(privacy.slug, {}), 400, "validation_failed");
+    await expectRefusal(await patch(colophon.slug, { slug: "renamed" }), 400, "validation_failed");
+    await expectRefusal(await patch(colophon.slug, {}), 400, "validation_failed");
     await expectRefusal(
-      await patch(privacy.slug, { title: "" }),
+      await patch(colophon.slug, { title: "" }),
       400,
       "validation_failed",
       "title",
     );
     await expectRefusal(await request(`${PAGES}/renamed`), 404, "not_found");
-    expect(await read(`${PAGES}/${privacy.slug}`)).toEqual(retitled);
+    expect(await read(`${PAGES}/${colophon.slug}`)).toEqual(retitled);
   });
 
   it("deletes a page and refuses to change or delete a missing one", async () => {
-    await post(privacy);
-    expect((await remove(privacy.slug)).status).toBe(204);
-    await expectRefusal(await request(`${PAGES}/${privacy.slug}`), 404, "not_found");
+    await post(colophon);
+    expect((await remove(colophon.slug)).status).toBe(204);
+    await expectRefusal(await request(`${PAGES}/${colophon.slug}`), 404, "not_found");
     await expectRefusal(await patch("missing", { title: "Missing" }), 404, "not_found");
     await expectRefusal(await remove("missing"), 404, "not_found");
   });
 
   it("refuses every write without a valid API key and changes nothing", async () => {
     const wrong = bearer("not-a-key");
-    expect((await post(privacy, {})).status).toBe(401);
-    expect((await post(privacy, wrong)).status).toBe(401);
+    expect((await post(colophon, {})).status).toBe(401);
+    expect((await post(colophon, wrong)).status).toBe(401);
     expect(await read(PAGES)).toEqual([]);
 
-    expect((await post(privacy)).status).toBe(201);
+    expect((await post(colophon)).status).toBe(201);
     for (const headers of [{}, wrong]) {
-      expect((await patch(privacy.slug, { title: "Changed" }, headers)).status).toBe(401);
-      expect((await remove(privacy.slug, headers)).status).toBe(401);
+      expect((await patch(colophon.slug, { title: "Changed" }, headers)).status).toBe(401);
+      expect((await remove(colophon.slug, headers)).status).toBe(401);
     }
-    expect(await read(`${PAGES}/${privacy.slug}`)).toMatchObject(privacy);
+    expect(await read(`${PAGES}/${colophon.slug}`)).toMatchObject(colophon);
   });
 });

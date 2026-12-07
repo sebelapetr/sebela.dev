@@ -12,8 +12,8 @@ import {
 
 /** A fictional content page with every writable field. */
 const page = {
-  slug: "privacy",
-  title: "Privacy",
+  slug: "colophon",
+  title: "Colophon",
   body: "## Who processes your data\n\nThe fictional controller, reachable at hello@example.com.",
   inFooter: true,
 };
@@ -81,7 +81,9 @@ describe("PageCreateSchema", () => {
     for (const segment of [
       "ai-roadmap",
       "ask",
+      "case-studies",
       "cv",
+      "privacy",
       "experience",
       "services",
       "health",
@@ -103,14 +105,14 @@ describe("PageCreateSchema", () => {
 describe("PageUpdateSchema", () => {
   it("accepts any one field, the footer flag among them", () => {
     expect(PageUpdateSchema.parse({ inFooter: false })).toEqual({ inFooter: false });
-    expect(PageUpdateSchema.parse({ title: "Privacy notice" })).toEqual({
-      title: "Privacy notice",
+    expect(PageUpdateSchema.parse({ title: "About this site" })).toEqual({
+      title: "About this site",
     });
     expect(PageUpdateSchema.parse({ body: "Changed." })).toEqual({ body: "Changed." });
   });
 
   it("does not fill the footer flag when it is not sent", () => {
-    expect(PageUpdateSchema.parse({ title: "Privacy" })).not.toHaveProperty("inFooter");
+    expect(PageUpdateSchema.parse({ title: "Colophon" })).not.toHaveProperty("inFooter");
   });
 
   it("refuses an empty change, a slug change and a non-boolean footer flag", () => {
