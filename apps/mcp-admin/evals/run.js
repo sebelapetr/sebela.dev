@@ -28,8 +28,9 @@
 // Up to CASE_RUN_CONCURRENCY case-runs run at once; the summary keeps them in catalogue order.
 //
 // Every case-run gets its own API on a fresh temporary database seeded from the case's fixture
-// (`fixtures/s01`, `fixtures/s02`, `fixtures/s03`, `fixtures/s04` or `fixtures/post07`), two ephemeral API keys (`eval` for the
-// model's client and `studio-desktop` for another of the owner's clients) and its own MCP server.
+// (`fixtures/s01`, `fixtures/s02`, `fixtures/s03`, `fixtures/s04`, `fixtures/post07` or
+// `fixtures/pages`), two ephemeral API keys (`eval` for the model's client and `studio-desktop`
+// for another of the owner's clients) and its own MCP server.
 // Between Promptfoo and MCP Admin sits the controlled client adapter (`client.js`): it asks the
 // scripted owner before every write tool call and plays the case's controlled events. Setup edits and concurrent
 // edits go through the API with the other key. The keys reach Promptfoo only through the
@@ -41,10 +42,10 @@
 // deleted when the case-run ends, whatever happened. The runner writes a redacted summary to the
 // checkout's `.tmp/evals/mcp-admin/` and exits 1 when the gate fails or a credential would leak.
 //
-// Budget: at most `implemented cases x repeats` model conversations (120 for S01, S02, S03, S04 and POST07), each
-// limited by max_tokens and max_tool_calls in promptfooconfig.yaml; a `--case` run at most
-// `repeats` (3) per named case; a regrade none. Needs ANTHROPIC_API_KEY, the running Postgres and a build
-// (`pnpm --filter @sebela/mcp-admin build`).
+// Budget: at most `implemented cases x repeats` model conversations (135 for S01, S02, S03, S04,
+// POST07 and PAGES), each limited by max_tokens and max_tool_calls in promptfooconfig.yaml; a
+// `--case` run at most `repeats` (3) per named case; a regrade none. Needs ANTHROPIC_API_KEY, the
+// running Postgres and a build (`pnpm --filter @sebela/mcp-admin build`).
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -661,7 +662,7 @@ export function pinnedSettings() {
     timeoutMs: 120000,
     clock: "2026-11-17T12:00:00+01:00 Europe/Prague (prompt only)",
     dataset:
-      "fixtures/s01 (S01 cases), fixtures/s02 (S02 cases), fixtures/s03 (S03 cases), fixtures/s04 (S04 cases), fixtures/post07 (POST07 cases)",
+      "fixtures/s01 (S01 cases), fixtures/s02 (S02 cases), fixtures/s03 (S03 cases), fixtures/s04 (S04 cases), fixtures/post07 (POST07 cases), fixtures/pages (PAGES cases)",
     repeats: gates.repeats,
     caseRunConcurrency: CASE_RUN_CONCURRENCY,
     noncriticalFloor: gates.noncriticalFloor,
@@ -685,7 +686,7 @@ async function main() {
     if (existsSync(file)) process.loadEnvFile(file);
   }
   if (plan.checkFixture) {
-    for (const fixture of /** @type {const} */ (["s01", "s02", "s03", "s04", "post07"])) {
+    for (const fixture of /** @type {const} */ (["s01", "s02", "s03", "s04", "post07", "pages"])) {
       const api = await startApi({
         seedFolder: fixtureFolder(fixture),
         keyNames: [EVAL_CLIENT, OTHER_CLIENT],

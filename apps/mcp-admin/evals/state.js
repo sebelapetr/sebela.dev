@@ -46,6 +46,8 @@ export const COLLECTIONS = Object.freeze({
   topic: "/v1/topics",
   "roadmap-book": "/v1/roadmap/books",
   "roadmap-event": "/v1/roadmap/events",
+  // Content pages; a state stored before pages were graded has none, which compares as no pages.
+  page: "/v1/pages",
 });
 
 /**
