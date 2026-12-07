@@ -257,6 +257,10 @@ class Generations:
                 latency_ms=latency(),
                 versions=versions(),
             )
+        # Built before the reservation, so an error here leaves no reservation unsettled.
+        history = tuple(history_for(request.history))
+        summary = summary_for(request.summary)
+        language = answer_language(request.question, history, summary)
         allowance = min(request.allowance_usd, claim.allowance_usd, MAX_ALLOWANCE_USD)
         reservation = None
         if self._ceiling is not None:
@@ -275,9 +279,6 @@ class Generations:
         async def send(report: ChatStatusReport) -> bool | None:
             return await self._control.report_status(operation, report, timeout_s=_STATUS_TIMEOUT_S)
 
-        history = tuple(history_for(request.history))
-        summary = summary_for(request.summary)
-        language = answer_language(request.question, history, summary)
         statuses = StatusReporter(request.grant, send, cancel, language=language)
         self._senders.add(statuses.sender)
         statuses.sender.add_done_callback(self._senders.discard)
