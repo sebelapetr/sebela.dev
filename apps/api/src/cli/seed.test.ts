@@ -19,6 +19,7 @@ import {
   ExplorationListSchema,
   MediaListSchema,
   OrganizationListSchema,
+  PageListSchema,
   PersonSchema,
   ProjectListSchema,
   RoadmapBookListSchema,
@@ -270,6 +271,7 @@ describe("the seed CLI", () => {
     glossaryTerms: (await read("/v1/roadmap/glossary-terms", RoadmapGlossaryTermListSchema)).map(
       (term) => term.slug,
     ),
+    pages: (await read("/v1/pages", PageListSchema)).map((page) => [page.slug, page.inFooter]),
   });
 
   describe("with the demo seed", () => {
@@ -385,6 +387,12 @@ describe("the seed CLI", () => {
       expect(result.out).toMatch(/project ideas: \d+ created, 0 updated/);
       expect(result.out).toMatch(/followed sources: \d+ created, 0 updated/);
       expect(result.out).toMatch(/glossary terms: \d+ created, 0 updated/);
+
+      // One fictional privacy page, linked from the footer.
+      const pages = await read("/v1/pages", PageListSchema);
+      expect(pages.map(({ slug, inFooter }) => [slug, inFooter])).toEqual([["privacy", true]]);
+      expect(pages[0]?.body).toContain("example.com");
+      expect(result.out).toMatch(/content pages: 1 created, 0 updated/);
 
       const person = await read("/v1/person", PersonSchema);
       expect(person.photoId).not.toBeNull();
