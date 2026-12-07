@@ -17,6 +17,14 @@ export interface CollaborationStepRecord {
   description: string;
 }
 
+/** One area of the person's work, shown on the homepage, in its intended order. */
+export interface FocusAreaRecord {
+  /** Plain text. */
+  title: string;
+  /** Plain text: one sentence. */
+  sentence: string;
+}
+
 /** One number of the assistant evidence. */
 export interface AssistantEvidenceItemRecord {
   value: string;
@@ -54,6 +62,8 @@ export interface PersonFields {
   /** Plain text: one sentence on what the experience is about. */
   experienceSummary: string | null;
   assistantEvidence: AssistantEvidenceRecord | null;
+  /** The homepage's What I do areas in their order; empty when there are none. */
+  focusAreas: FocusAreaRecord[];
 }
 
 /** Media attached to the person, by media id; `null` while none is attached. */
@@ -118,6 +128,7 @@ export const personColumns = {
   servicesNote: persons.servicesNote,
   experienceSummary: persons.experienceSummary,
   assistantEvidence: persons.assistantEvidence,
+  focusAreas: persons.focusAreas,
   photoId: persons.photoId,
   cvPdfId: persons.cvPdfId,
   cvShowLogos: persons.cvShowLogos,
