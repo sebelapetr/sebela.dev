@@ -157,6 +157,7 @@ from .figure_block import FigureBlock
 from .figure_block_output import FigureBlockOutput
 from .figure_block_props import FigureBlockProps
 from .figure_block_props_output import FigureBlockPropsOutput
+from .focus_area import FocusArea
 from .gallery_block import GalleryBlock
 from .gallery_block_output import GalleryBlockOutput
 from .gallery_block_props import GalleryBlockProps
@@ -468,6 +469,7 @@ __all__ = (
     "FigureBlockOutput",
     "FigureBlockProps",
     "FigureBlockPropsOutput",
+    "FocusArea",
     "GalleryBlock",
     "GalleryBlockOutput",
     "GalleryBlockProps",
