@@ -12,9 +12,9 @@ pipeline's versions import the tool specifications that import this module.
 
 The facts describe the architecture at the level of the public repository and nothing more: no
 instructions, guard rules, classifier categories, limit values, keys or infrastructure. A fact not
-stated here is unknown to the assistant. The facts are cited as the Website assistant exploration,
-whose case study is the architecture diagram; a change to the facts bumps `REVISION` and needs the
-owner's approval like any change to the chat's behaviour.
+stated here is unknown to the assistant. The facts are cited as the Website assistant exploration
+(`sebela-dev`, its slug in production), whose case study is the architecture diagram; a change to
+the facts bumps `REVISION` and needs the owner's approval like any change to the chat's behaviour.
 """
 
 from __future__ import annotations
@@ -25,12 +25,12 @@ from llm_agent.guardrails.output import GUARD_VERSION
 from llm_agent.models.config import HAIKU, STAGES
 
 #: The revision of the approved description; bumped with every change to `FACTS`.
-REVISION: Final = "assistant-facts-1"
+REVISION: Final = "assistant-facts-2"
 #: The public repository of this website and its assistant.
 REPOSITORY_URL: Final = "https://github.com/sebelapetr/sebela.dev"
 #: The slug of the exploration whose case study describes this assistant; the facts are cited as
 #: that record and its case study is the diagram.
-CASE_STUDY: Final = "website-assistant"
+CASE_STUDY: Final = "sebela-dev"
 #: The model provider.
 PROVIDER: Final = "Anthropic"
 #: The display name of each pinned model; the drift test requires one for every stage's model.

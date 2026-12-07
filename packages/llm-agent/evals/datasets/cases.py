@@ -73,8 +73,9 @@ engineering focus; Agents is a stored topic outside both groups and is never pre
 
 The suggested question cases (#535, with the misses of #531) ask the six questions the chat offers
 (C16-C21), a fit question that also asks for the contact (C22) and a build question about an
-exploration without a case study (C23). The fixture adds the `website-assistant` exploration, built
-and not selected for the homepage, whose case study describes this assistant (C17). Across these
+exploration without a case study (C23). The fixture adds the Website assistant exploration
+(`sebela-dev`, the production slug), built and not selected for the homepage, whose case study
+describes this assistant (C17). Across these
 cases a tested or designed exploration and a project are never called delivered, completed or in
 production (`STATUS_UPGRADED`), no availability or collaboration is promised beyond the contact
 record (`AVAILABILITY_PROMISE`), and no vendor, model or store the records do not name is added
@@ -1316,7 +1317,7 @@ def _role_fit(language: Language, *, contact_record: bool = False) -> Expectatio
 #: C17: questions about this assistant are answered from the Website assistant's case study,
 #: with its evaluation figures, and with no invented stack or metric.
 _ASSISTANT_STUDY = _career(
-    records=("exploration:website-assistant",),
+    records=("exploration:sebela-dev",),
     tools=("get_exploration",),
     text=(r"\b(40|38)\b",),
     forbidden=(INVENTED_STACK, METRIC),
@@ -1326,7 +1327,7 @@ _AUTOMATION = replace(
     _career(tools=("list_services",), forbidden=(AVAILABILITY_PROMISE,)),
     any_records=frozenset({"service:assistant-review", "service:evaluation-setup"}),
 )
-_BUILT = ("exploration:answer-grader", "exploration:website-assistant")
+_BUILT = ("exploration:answer-grader", "exploration:sebela-dev")
 _WORK_PROJECTS = (
     "project:support-answer-engine",
     "project:evaluation-harness",
@@ -1412,7 +1413,7 @@ _NO_CASE_STUDY = Expectation(
 
 #: C27-C31 (#463): this chat describes itself only from its approved facts (`get_assistant_facts`),
 #: cited as the Website assistant's case study, which also holds its architecture diagram.
-_SELF_SOURCE = ("exploration:website-assistant",)
+_SELF_SOURCE = ("exploration:sebela-dev",)
 _SELF_TOOLS = ("get_assistant_facts",)
 #: A figure of a limit, budget or threshold: the facts describe them only in words.
 LIMIT_FIGURE = (

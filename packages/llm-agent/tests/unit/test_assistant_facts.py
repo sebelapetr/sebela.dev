@@ -244,6 +244,7 @@ def test_each_display_name_spells_its_model_id() -> None:
 #: included) without a new `REVISION` and a new line here fails; a line is never edited.
 _REVISIONS = {
     "assistant-facts-1": "85d236bbf60c977e83a693c51ef6a9b0e87e85bca87fe7f2dd2bea735e5f3aef",
+    "assistant-facts-2": "dedc556fd25c9213ccb2ca712f71a2f33ac0609d514bf542016c1c884306117c",
 }
 
 
