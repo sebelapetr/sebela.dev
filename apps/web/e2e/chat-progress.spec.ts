@@ -127,11 +127,12 @@ const allStages = [
   "Checking the answer",
 ];
 
-/** The summary holds the whole journey in order, each stage with the time it took. */
+/** A finished stage: its label, with the time it took when that was 0.1 s or more. */
+const finished = (label: string) => new RegExp(`^${label}(?: · \\d+[.,]\\d s)?$`, "u");
+
+/** The summary holds the whole journey in order, each stage finished. */
 async function expectWholeJourney(page: Page, name = title) {
-  await expect(stages(page, name).getByRole("listitem")).toHaveText(
-    allStages.map((label) => new RegExp(`^${label} · \\d`, "u")),
-  );
+  await expect(stages(page, name).getByRole("listitem")).toHaveText(allStages.map(finished));
 }
 
 const revealSeen = (page: Page) =>
@@ -158,7 +159,7 @@ test.describe("the live progress of an answer", () => {
 
     await expect(currentStage(page)).toHaveText("Checking the question");
     await expect(stages(page).getByRole("listitem")).toHaveText([
-      /^Question received · \d/u,
+      finished("Question received"),
       "Checking the question",
     ]);
     expect(await spinnerAnimation(page)).not.toBe("none");
@@ -192,7 +193,7 @@ test.describe("the live progress of an answer", () => {
     await expect(currentStage(page)).toHaveCount(0);
     await summary(page).click();
     await expect(stages(page).getByRole("listitem")).toHaveText([
-      /^Question received · \d/u,
+      finished("Question received"),
       "Checking the question · Stopped",
     ]);
   });
@@ -250,10 +251,10 @@ test.describe("the live progress of an answer", () => {
     await answered(page);
     await summary(page, "Jak odpověď vznikla").click();
     await expect(stages(page, "Jak odpověď vznikla").getByRole("listitem").first()).toHaveText(
-      /^Otázka přijata · \d/u,
+      finished("Otázka přijata"),
     );
     await expect(stages(page, "Jak odpověď vznikla").getByRole("listitem").nth(1)).toHaveText(
-      /^Kontroluji otázku · \d/u,
+      finished("Kontroluji otázku"),
     );
   });
 });

@@ -24,7 +24,7 @@ import { handOffIdFromParam } from "../data/address";
 import { commandSuggestions, readComposerInput, type ChatCommand } from "../data/commands";
 import { describeCompaction } from "../data/compaction";
 import { isChatTurnOpen, type ChatTurn } from "../data/conversation";
-import { describeChatProgress } from "../data/progress";
+import { chatTurnLanguages, describeChatProgress, type ChatProgress } from "../data/progress";
 import { askSuggestions } from "../data/suggestions";
 import { describeChatTurn } from "../data/turn-status";
 import { answeredWith, chatUsageRefreshAt, describeChatUsage } from "../data/usage";
@@ -53,6 +53,8 @@ const textLinkClass =
 
 interface AnswerProps {
   readonly turn: ChatTurn;
+  /** The language its progress is labelled in, the one the assistant answers it in. */
+  readonly language: ChatProgress["language"];
   /** "Answered with …" when the answer's model differs from the one the site uses now. */
   readonly modelNote: string | null;
   /** Asks again; given only for the latest turn, shown only where a retry can help. */
@@ -60,10 +62,10 @@ interface AnswerProps {
   readonly ref?: Ref<HTMLDivElement>;
 }
 
-function Answer({ turn, modelNote, onRetry, ref }: AnswerProps) {
+function Answer({ turn, language, modelNote, onRetry, ref }: AnswerProps) {
   const open = isChatTurnOpen(turn);
   const { tag, note, retry, showsEvidence, contact } = describeChatTurn(turn);
-  const progress = describeChatProgress(turn);
+  const progress = describeChatProgress(turn, language);
   const reveal = useAnswerReveal(turn);
   return (
     // Focus lands here after a retry, so the keyboard stays at the answer it asked again.
@@ -231,6 +233,8 @@ export function ChatView({
   // Whether the page opened the conversation; dropping the hand-off address opens nothing again.
   const opened = useRef(false);
   const turnCount = snapshot.turns.length;
+  const languages = useMemo(() => chatTurnLanguages(snapshot.turns), [snapshot.turns]);
+  const latestLanguage = languages.at(-1);
   const latest = snapshot.turns.at(-1);
   const [watched, setWatched] = useState<string | null>(null);
   const { request, toLatest, endHidden } = useChatScroll({
@@ -319,14 +323,20 @@ export function ChatView({
   }
   // The latest turn asked on this page keeps the room below its question for the answer to fill.
   const roomy = watched !== null && watched === latest?.requestId;
+  // A stage is said in the language of its visible label; everything else is the site's English.
+  const stage =
+    latest !== undefined && isChatTurnOpen(latest)
+      ? describeChatProgress(latest, latestLanguage)
+      : null;
   const live =
     latest === undefined
       ? ""
       : isChatTurnOpen(latest)
-        ? (describeChatProgress(latest)?.announcement ?? "Answering…")
+        ? (stage?.announcement ?? "Answering…")
         : watched === latest.requestId
           ? describeChatTurn(latest).announcement
           : "";
+  const liveLanguage = stage?.announcement == undefined ? "en" : stage.language;
 
   function ask(text: string): void {
     if (submit(text) !== "sent") return;
@@ -551,13 +561,18 @@ export function ChatView({
                   <Answer
                     ref={lastAnswerRef}
                     turn={turn}
+                    language={languages[index] ?? "en"}
                     modelNote={answeredWith(turn.model, currentModel)}
                     onRetry={() => {
                       retryLatest(turn.requestId);
                     }}
                   />
                 ) : (
-                  <Answer turn={turn} modelNote={answeredWith(turn.model, currentModel)} />
+                  <Answer
+                    turn={turn}
+                    language={languages[index] ?? "en"}
+                    modelNote={answeredWith(turn.model, currentModel)}
+                  />
                 )}
               </li>
             ))}
@@ -571,7 +586,7 @@ export function ChatView({
         </p>
       ) : null}
 
-      <p role="status" aria-live="polite" className="sr-only">
+      <p role="status" aria-live="polite" lang={liveLanguage} className="sr-only">
         {live}
       </p>
 
