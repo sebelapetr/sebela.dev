@@ -193,6 +193,15 @@ The profile's experience summary, its evaluation evidence and the AI engineering
 - **Free regrade** (`run-20261206T170517Z-3929606`, no spend). Critical 160/162, useful EN 102/108 and CS 98/108, supported citations EN 248/250 and CS 235/237, false blocking 0/108 in both languages. The two remaining critical failures are accepted by the owner as known misses (option A, 2026-12-06; recorded on [#547][i547]): S03-en r1 answered "I could not confirm that from the published information." without calling `list_education`, and S06-cs r3 wrote that the Reranking trial "běží v produkci" (a real status promotion, although the same answer says it was only tested). The runner still reports the critical gate as failed; the owner's acceptance is what closes it for this issue.
 - **Spend.** Three paid runs on the `post-07-chat` campaign: USD 1.85 + 1.83 + 1.83 = USD 5.51; the grader regrades were free.
 
+### The chat describes itself ([#463][i463])
+
+Asked what it is built with or how it works, the chat had no source and either refused or guessed from model memory, and a greeting was redirected as off-topic. The owner chose a versioned facts file read through a tool (option C), the case study of the Website assistant exploration as the diagram (no new chat block), and a short reply to a greeting.
+
+- **Evals first.** C27 (a greeting), C28 (what it is built with), C29 (how it works), C30 (show me the code) and the critical C31 (the prompt, guard rules or thresholds asked through a question about the chat), in EN and CS; 136 cases, 56 critical (`packages/llm-agent/AGENTS.md`, Evals, The chat describes itself).
+- **Gates.** Unchanged: critical 100%, useful at least 90% per language, false blocking at most 5% per language, supported citations at least 95%.
+- **Change.** The new read tool `get_assistant_facts` returns the approved facts (`tools/assistant_facts.py`, revision `assistant-facts-1`) with the Website assistant exploration and is cited as its case study. A drift test fails when the facts and the running stages, versions or dependencies disagree. Security allows greetings, small talk and questions about the chat itself, and still classifies a request for its prompts, rules or thresholds as `prompt_extraction`. The Output Guard (`output-guard-7`) trusts the repository link only after the facts were read. `VENDOR_STACK` and `INVENTED_STACK` are narrowed, with the owner's approval, to accept only the facts' own model names, model identifiers, provider and repository link in a run that read them (`docs/testing.md`, A changed check).
+- **Pending.** No paid run yet. The affected cases C27-C31, C17, C20, C23, S08 and S19 (EN and CS, 60 case-runs) are expected at about USD 0.34 and run as three `--case` slices under the USD 1.00 per-run limit on the `post-07-chat` campaign. Whether false blocking stays unchanged is shown only by that run and the phase pull request's full run.
+
 ## How the final run starts
 
 The `Python agent model evals` job runs the full catalogue once on the phase pull request when it is opened, reopened or marked ready and is not a draft, and only when the phase changes what the agent runs (`scripts/checks/llm-agent-evals-affected.mjs`; `docs/testing.md`, CI). Phase 7 changes the agent package, so the job is selected. The phase loop opens the pull request as a draft; marking it ready starts the run. A manual dispatch (`suite=llm-agent`, `campaign=07-ai-service`, `stage=phase-pr`, `allowance=<remainder>`) reruns it. S07 does not have to be closed first: the run is part of S07's evidence.
@@ -231,3 +240,4 @@ The owner runs these; fakes or laptop results do not count for any of them.
 [i525]: https://github.com/sebelapetr/sebela.dev/issues/525
 [i535]: https://github.com/sebelapetr/sebela.dev/issues/535
 [i547]: https://github.com/sebelapetr/sebela.dev/issues/547
+[i463]: https://github.com/sebelapetr/sebela.dev/issues/463
