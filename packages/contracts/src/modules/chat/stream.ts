@@ -199,6 +199,69 @@ export const ChatBlockSchema = z
 
 export type ChatBlock = z.infer<typeof ChatBlockSchema>;
 
+/**
+ * The stages of an answer attempt the AI service reports while it works: the question is received,
+ * checked (Security), the answer drafted (Main), records read (one `reading` per read tool call,
+ * with the tool's name), the answer verified (Output Guard) and done; `compacting` and `retrying`
+ * mark a context compaction and a retried model call. A code is all a status says.
+ */
+export const chatStatusCodes = [
+  "received",
+  "checking",
+  "thinking",
+  "reading",
+  "verifying",
+  "compacting",
+  "retrying",
+  "done",
+] as const;
+
+export type ChatStatusCode = (typeof chatStatusCodes)[number];
+
+/**
+ * The agent's fixed registry of read tools (`packages/llm-agent`, `ToolName`); a `reading` status
+ * names one of them and nothing else.
+ */
+export const chatReadToolNames = [
+  "get_profile",
+  "get_contact",
+  "list_experiences",
+  "list_projects",
+  "get_project",
+  "list_services",
+  "list_explorations",
+  "get_exploration",
+  "list_education",
+  "list_current_focus",
+  "get_roadmap",
+  "get_roadmap_area",
+  "get_learning_diary",
+  "get_learning_statistics",
+  "list_books",
+  "list_events",
+] as const;
+
+export type ChatReadToolName = (typeof chatReadToolNames)[number];
+
+/** The most statuses one attempt records; later reports are not recorded. */
+export const chatStatusMaxPerAttempt = 64;
+
+/** A status's own fields: its code and, for `reading` only, the tool. */
+export const chatStatusFields = {
+  code: z.enum(chatStatusCodes),
+  tool: z
+    .enum(chatReadToolNames)
+    .optional()
+    .meta({ description: "The read tool of a `reading` status; absent for every other code." }),
+};
+
+/** Whether a status names a tool exactly when it is a `reading`. */
+export function chatStatusToolFits(status: { code: ChatStatusCode; tool?: unknown }): boolean {
+  return (status.code === "reading") === (status.tool !== undefined);
+}
+
+const toolFitsMessage = "A `reading` status names its tool; no other status names one.";
+
 const eventBase = {
   requestId: z.uuid(),
   messageId: z.uuid(),
@@ -209,6 +272,19 @@ const eventBase = {
 export const ChatStreamEventSchema = z
   .discriminatedUnion("type", [
     z.object({ ...eventBase, type: z.literal("start") }),
+    z
+      .strictObject({
+        ...eventBase,
+        type: z.literal("status"),
+        ...chatStatusFields,
+        at: z.iso.datetime({ offset: true }).meta({ description: "When the API recorded it." }),
+      })
+      .refine(chatStatusToolFits, toolFitsMessage)
+      .meta({
+        description:
+          "A stage of the attempt: only its code, a read tool's name and the time — never text, " +
+          "tool arguments or results, or any classifier or guard detail.",
+      }),
     z.object({ ...eventBase, type: z.literal("text_delta"), text: z.string().min(1).max(4000) }),
     z.object({ ...eventBase, type: z.literal("block"), block: ChatBlockSchema }),
     z.object({ ...eventBase, type: z.literal("sources"), sources: ChatSourcesSchema }),
@@ -228,6 +304,28 @@ export const ChatStreamEventSchema = z
   .meta({ id: "ChatStreamEvent" });
 
 export type ChatStreamEvent = z.infer<typeof ChatStreamEventSchema>;
+
+/** One stage of an attempt as the API stored it, before it is numbered into the stream. */
+export interface ChatStatus {
+  readonly code: ChatStatusCode;
+  readonly tool?: ChatReadToolName;
+  readonly at: string;
+}
+
+/** A raw event read: a valid event, a status to drop, or a malformed event that fails a stream. */
+export type ChatStreamEventRead =
+  | { readonly status: "event"; readonly event: ChatStreamEvent }
+  | { readonly status: "dropped" }
+  | { readonly status: "malformed" };
+
+/**
+ * Reads one raw event. A `status` that does not parse — an unknown code, a missing or foreign
+ * tool, any field beyond its code, tool and time — is dropped, never shown and never fatal; any
+ * other event that does not parse is malformed. Pure; never throws.
+ */
+export function readChatStreamEvent(raw: unknown): ChatStreamEventRead {
+  throw new Error(`not implemented: ${typeof raw}`);
+}
 
 /** How an attempt ended. */
 export type ChatTerminal =
@@ -260,6 +358,7 @@ export type ChatOrderViolation =
 export type ChatEventStep =
   | { readonly status: "accepted"; readonly attempt: ChatAttempt }
   | { readonly status: "duplicate" }
+  | { readonly status: "ignored" }
   | { readonly status: "invalid"; readonly reason: ChatOrderViolation };
 
 /** An attempt for the request, before any event. */

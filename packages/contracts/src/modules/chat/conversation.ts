@@ -26,6 +26,7 @@ import {
   chatErrorCodes,
   chatOutcomes,
   chatQuestionMaxLength,
+  type ChatStatus,
   type ChatStreamEvent,
   type ChatTerminal,
 } from "./stream.js";
@@ -516,7 +517,9 @@ export function chatTerminalForGeneration(
 export function chatReplayEvents(
   requestId: string,
   message: ChatAssistantMessage,
+  statuses: readonly ChatStatus[] = [],
 ): ChatStreamEvent[] {
+  if (statuses.length > 0) throw new Error("not implemented");
   const ids = { requestId, messageId: message.id };
   const events: ChatStreamEvent[] = [{ ...ids, eventId: 0, type: "start" }];
   const next = () => events.length;

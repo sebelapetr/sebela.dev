@@ -105,12 +105,13 @@ export function receiveChatEvent(turn: ChatTurn, raw: unknown): ChatTurn {
   if (event.requestId !== turn.requestId) return turn;
 
   const step = advanceChatAttempt(turn.attempt, event);
-  if (step.status === "duplicate") return turn;
+  if (step.status === "duplicate" || step.status === "ignored") return turn;
   if (step.status === "invalid") return fail(turn, "invalid_stream");
 
   const next: ChatTurn = { ...turn, attempt: step.attempt, status: "streaming" };
   switch (event.type) {
     case "start":
+    case "status":
       return next;
     case "text_delta":
       return { ...next, text: turn.text + event.text };
