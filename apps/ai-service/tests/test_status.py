@@ -2,8 +2,9 @@
 
 An answer posts `received`, `checking` (Security), `thinking` (each Main decision), one `reading`
 per read tool call with the tool's name, `verifying` (Output Guard) and `done`; a retried model
-attempt posts `retrying`. A status carries only the grant, an enumerated code and a registry tool
-name: never model text, tool arguments or results. Statuses are best-effort: a failing or hanging
+attempt posts `retrying`. A status carries only the grant, an enumerated code, a registry tool
+name and, once per answer, the answer language the agent selected: never model text, tool
+arguments or results. Statuses are best-effort: a failing or hanging
 status route never fails the answer and delays its result by at most one post's bound (the
 result waits for the queued statuses, so the visitor sees every step), a refusal ends the
 operation's statuses, a Stop ends them at once, and a compaction posts none.
@@ -20,11 +21,16 @@ import anthropic
 import httpx2
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from llm_agent import ChatModel, ModelCall
-from sebela_api_client.models import ChatStatusReport, ChatStatusReportCode, ChatStatusReportTool
+from sebela_api_client.models import (
+    ChatStatusReport,
+    ChatStatusReportCode,
+    ChatStatusReportLanguage,
+    ChatStatusReportTool,
+)
 
 from ai_service.models.fake import FakeModels
 from ai_service.runtime.status import StatusReporter
-from tests.fakes import FakeApi, bearer, running
+from tests.fakes import FakeApi, bearer, exchange_bodies, running
 from tests.test_cancel import ROUTE, cancel_path, wait_for
 
 COMPACTIONS = "/internal/v1/compactions"
@@ -107,10 +113,13 @@ class ScriptedModels:
         return _Scripted(self, call)
 
 
-async def _answer(api: FakeApi, models: Any) -> str:
-    """Runs one answer to its stored result and its `done`; returns its operation ID."""
+async def _answer(api: FakeApi, models: Any, **request: Any) -> str:
+    """Runs one answer to its stored result and its `done`; returns its operation ID.
+
+    `request` overrides fields of the generation request (the question, the history).
+    """
     async with running(api, models) as (_, client):
-        body = api.issue()
+        body = {**api.issue(), **request}
         assert (await client.post(ROUTE, json=body, headers=bearer())).status_code == 202
         await api.wait_reported()
         operation = str(body["operationId"])
@@ -230,6 +239,75 @@ async def test_every_status_is_recorded_before_the_result() -> None:
     assert api.stored[operation]["outcome"] == "answered"
 
 
+def _languages(api: FakeApi, operation: str) -> list[tuple[str, str]]:
+    """(code, language) of each posted status of `operation` that names a language."""
+    return [
+        (body["code"], body["language"])
+        for posted, body in api.statuses
+        if posted == operation and "language" in body
+    ]
+
+
+async def test_an_english_answer_names_its_language_once_on_its_first_status() -> None:
+    api = FakeApi()
+    operation = await _answer(api, FakeModels("answer"))
+    assert _languages(api, operation) == [("received", "en")]
+    assert api.stored[operation]["language"] == "en"
+
+
+async def test_a_czech_answer_names_its_language_once_on_its_first_status() -> None:
+    api = FakeApi()
+    operation = await _answer(api, FakeModels("answer"), question="Kdo je Ilsa Marrow a co umí?")
+    assert _languages(api, operation) == [("received", "cs")]
+    assert api.stored[operation]["language"] == "cs"
+
+
+async def test_the_named_language_is_the_agents_own_decision() -> None:
+    """A short follow-up inherits the earlier exchange's language, as the agent decides it."""
+    history = [{**exchange, "language": "cs"} for exchange in exchange_bodies(1)]
+    api = FakeApi()
+    operation = await _answer(api, FakeModels("answer"), question="Brindle Labs?", history=history)
+    assert _languages(api, operation) == [("received", "cs")]
+    assert api.stored[operation]["language"] == "cs"
+
+
+async def test_a_failed_or_stopped_answer_still_names_its_language_once() -> None:
+    api = FakeApi()
+    failed = await _answer(api, FakeModels("fail"))
+    assert _languages(api, failed) == [("received", "en")]
+
+    api = FakeApi()
+    async with running(api, FakeModels("slow")) as (_, client):
+        body = api.issue()
+        stopped = str(body["operationId"])
+        assert (await client.post(ROUTE, json=body, headers=bearer())).status_code == 202
+        await wait_for(lambda: api.codes(stopped) == ["received", "checking"])
+        assert (await client.post(cancel_path(stopped), headers=bearer())).status_code == 202
+        await api.wait_reported()
+    assert _languages(api, stopped) == [("received", "en")]
+
+
+async def test_a_reporter_names_its_language_until_a_status_is_recorded() -> None:
+    sent: list[ChatStatusReport] = []
+    answers: list[bool | None] = [None, True]
+
+    async def send(report: ChatStatusReport) -> bool | None:
+        sent.append(report)
+        return answers.pop(0) if answers else True
+
+    reporter = StatusReporter("g", send, asyncio.Event(), language=ChatStatusReportLanguage.CS)
+    for code in (ChatStatusReportCode.RECEIVED, ChatStatusReportCode.CHECKING):
+        reporter.emit(code)
+    reporter.emit(ChatStatusReportCode.THINKING)
+    await asyncio.wait_for(reporter.flush(1.0), 1.0)
+    # The first post was not delivered, so the next names the language; none after it does.
+    assert [report.to_dict() for report in sent] == [
+        {"grant": "g", "code": "received", "language": "cs"},
+        {"grant": "g", "code": "checking", "language": "cs"},
+        {"grant": "g", "code": "thinking"},
+    ]
+
+
 async def test_a_refused_status_ends_the_operations_statuses() -> None:
     api = FakeApi(status_failures=[403])
     operation_body: dict[str, Any] = {}
@@ -255,7 +333,8 @@ async def test_no_model_text_tool_argument_or_result_reaches_a_status() -> None:
     codes = {code.value for code in ChatStatusReportCode}
     tools = {tool.value for tool in ChatStatusReportTool}
     for _, status in api.statuses:
-        assert set(status) <= {"grant", "code", "tool"}
+        assert set(status) <= {"grant", "code", "tool", "language"}
+        assert status.get("language", "en") in {"en", "cs"}
         assert status["code"] in codes
         assert status.get("tool", "get_profile") in tools
         assert MARKER not in json.dumps(status)

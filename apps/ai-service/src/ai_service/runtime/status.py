@@ -35,7 +35,12 @@ from typing import Final
 
 from langchain_core.messages import AIMessage, BaseMessage
 from llm_agent import ChatModel, ModelCall, ModelFactory
-from sebela_api_client.models import ChatStatusReport, ChatStatusReportCode, ChatStatusReportTool
+from sebela_api_client.models import (
+    ChatStatusReport,
+    ChatStatusReportCode,
+    ChatStatusReportLanguage,
+    ChatStatusReportTool,
+)
 from sebela_api_client.types import UNSET
 
 #: Posts one status; True recorded, False refused (no more statuses), None not delivered.
@@ -55,7 +60,14 @@ _current: contextvars.ContextVar[StatusReporter | None] = contextvars.ContextVar
 class StatusReporter:
     """The ordered, best-effort statuses of one answer; create it inside the running loop."""
 
-    def __init__(self, grant: str, send: Send, cancel: asyncio.Event) -> None:
+    def __init__(
+        self,
+        grant: str,
+        send: Send,
+        cancel: asyncio.Event,
+        *,
+        language: ChatStatusReportLanguage | None = None,
+    ) -> None:
         self._grant = grant
         self._send = send
         self._cancel = cancel
