@@ -163,6 +163,10 @@ test.describe("the live progress of an answer", () => {
       "Checking the question",
     ]);
     expect(await spinnerAnimation(page)).not.toBe("none");
+    // The gate holds the question check, so that stage takes at least this long and its
+    // duration must show once it is finished.
+    const held = Date.now();
+    await expect.poll(() => Date.now() - held).toBeGreaterThanOrEqual(500);
 
     await stack().openGate();
     await answered(page);
@@ -175,6 +179,9 @@ test.describe("the live progress of an answer", () => {
     await summary(page).click();
     await expect(summary(page)).toHaveAttribute("aria-expanded", "true");
     await expectWholeJourney(page);
+    await expect(stages(page).getByRole("listitem").nth(1)).toHaveText(
+      /^Checking the question · \d+[.,]\d s$/u,
+    );
 
     // The approved answer appeared word by word on screen, yet was whole in the page from the
     // start, and its sources and cards came only after it.
