@@ -19,7 +19,7 @@ const pages = [
   { path: "/services", current: "Services", home: name },
   { path: "/cv", current: null, home: name },
   { path: "/ai-roadmap", current: "AI Roadmap", home: name },
-  { path: "/ask", current: "Ask AI", home: name },
+  { path: "/ask", current: "Ask my AI", home: name },
   { path: "/missing-page", current: null, home: "Home" },
 ] as const;
 
@@ -182,7 +182,7 @@ test.describe("navigation and theme", () => {
           "href",
           "/",
         );
-        await expect(header(page).getByRole("link", { name: "Ask AI" })).toHaveAttribute(
+        await expect(header(page).getByRole("link", { name: "Ask my AI" })).toHaveAttribute(
           "href",
           "/ask",
         );
@@ -330,7 +330,7 @@ test.describe("navigation and theme", () => {
         "Services",
         "AI Roadmap",
         "Contact",
-        "Ask AI",
+        "Ask my AI",
         "Source code on GitHub",
         "Dark theme",
       ]);
@@ -475,13 +475,13 @@ test.describe("navigation and theme", () => {
       return page.getByRole("dialog", { name: "Menu" });
     }
 
-    test("shows the name, Ask AI and the menu button instead of the navigation", async ({
+    test("shows the name, Ask my AI and the menu button instead of the navigation", async ({
       page,
     }) => {
       await page.goto(`${website.url}/services`);
       await hydrated(page);
       await expect(header(page).getByRole("link", { name })).toBeVisible();
-      await expect(header(page).getByRole("link", { name: "Ask AI" })).toBeVisible();
+      await expect(header(page).getByRole("link", { name: "Ask my AI" })).toBeVisible();
       await expect(header(page).getByRole("navigation")).toBeHidden();
       await expect(themeToggle(page)).toBeHidden();
       await expect(header(page).getByRole("link", { name: "Source code on GitHub" })).toBeHidden();
