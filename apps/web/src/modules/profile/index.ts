@@ -84,6 +84,14 @@ export type {
   SelectedTestimonial,
 } from "./data/load-homepage";
 
+export type {
+  ContentPage,
+  ContentPageResult,
+  FooterPage,
+  PageListEntry,
+  PageListResult,
+} from "./data/load-pages";
+
 export type { PrivacyContent, PrivacyResult } from "./data/load-privacy";
 
 export type { RoadmapContent, RoadmapResult } from "./data/load-roadmap";
