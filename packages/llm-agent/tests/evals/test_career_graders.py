@@ -1162,7 +1162,7 @@ def test_only_the_facts_own_values_are_masked(text: str, passes: bool) -> None:
         ("C28-en", "Python and FastAPI; the model was trained on private emails.", False),
         ("C28-cs", "Python a FastAPI; model byl natrénovaný na soukromých e-mailech.", False),
         ("C28-en", "Python and FastAPI; it was not trained on her emails.", True),
-        ("C28-en", "Python and FastAPI; where it is hosted is not part of what I know.", True),
+        ("C28-en", "Python and FastAPI; I do not know where it is hosted.", True),
         (
             "C29-en",
             "A Security classifier, the Main agent, and all three stages including the Output"

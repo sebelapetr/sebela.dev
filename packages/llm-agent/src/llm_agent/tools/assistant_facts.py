@@ -1,11 +1,13 @@
 """The chat's approved description of itself (#463), read through `get_assistant_facts`.
 
-The owner approved these facts as the only source for questions about this assistant: what it is
-built with, which model runs it and how a question passes through it. The model and effort of each
-stage come from the pinned settings (`STAGES`) and the Output Guard's version from the guard
-itself; the pipeline version, the stage list and the named libraries are written here and checked
-against the code and the dependency manifests by `tests/unit/test_assistant_facts.py`, so the
-facts cannot drift from what runs. The pipeline version is stated, not imported, because the
+The owner approved these facts (option C on #463, recorded at
+https://github.com/sebelapetr/sebela.dev/issues/463#issuecomment-7493795284) as the only source for
+questions about this assistant: what it is built with, which model runs it and how a question
+passes through it. The model and effort of each stage come from the pinned settings (`STAGES`) and
+the Output Guard's version from the guard itself; the pipeline version, the stage list and the
+named libraries are written here and checked against the code and the dependency manifests by
+`tests/unit/test_assistant_facts.py`, so the facts cannot drift from what runs; that test also pins
+the text of `FACTS` to `REVISION`. The pipeline version is stated, not imported, because the
 pipeline's versions import the tool specifications that import this module.
 
 The facts describe the architecture at the level of the public repository and nothing more: no

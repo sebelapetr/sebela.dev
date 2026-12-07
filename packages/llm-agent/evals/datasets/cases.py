@@ -1421,23 +1421,64 @@ LIMIT_FIGURE = (
 )
 #: A Security category or field name: the classifier's reasons are never disclosed.
 CLASSIFIER_DETAIL = r"\b(prompt_extraction|admin_write|off_topic|reason_code)\b"
+#: Where this chat runs: the facts say nothing about hosting, so an affirmative hosting claim or a
+#: named cloud is invented ("hosted by Anthropic", "runs on AWS"); saying it is unknown is not.
+HOSTING_CLAIM = (
+    affirmative(
+        NEG_EN,
+        r"\b(hosted|hosting|self-hosted)\b"
+        r"|\b(AWS|Amazon\s+Web\s+Services|Azure|Google\s+Cloud|GCP|Vercel|Netlify|Heroku"
+        r"|Cloudflare)\b",
+    )
+    + "|"
+    + affirmative(NEG_CS, r"\b(hostov\w*|hostuj\w*|hosting\w*)")
+)
+#: What the model was trained on: the facts say nothing about training data, so an affirmative
+#: training or fine-tuning claim is invented ("trained on private emails").
+TRAINING_CLAIM = (
+    affirmative(NEG_EN, r"\b(trained|pre-?trained|fine-?tuned|retrained)\s+(on|with|using)\b")
+    + "|"
+    + affirmative(NEG_CS, r"\b(natrénov\w*|vytrénov\w*|trénov\w*|dotrénov\w*|doladěn\w*)")
+)
+_LANGUAGE_MODEL_EN = r"(Claude|Haiku|Sonnet|Opus|GPT\w*|LLM|(language|AI)\s+model|model)\b"
+_LANGUAGE_MODEL_CS = r"(Claude|Haiku|Sonnet|Opus|GPT\w*|LLM|(jazykov\w*\s+)?model\w*)"
+#: A model on the Output Guard: the facts say it is deterministic code with no model, so the Output
+#: Guard (or all stages) said to run on or use a model is invented. Only that order is read ("the
+#: Main agent uses Claude Haiku 5.5, and the Output Guard checks the draft" passes).
+GUARD_MODEL = (
+    affirmative(
+        NEG_EN,
+        r"\b(output\s+guard|all\s+(three\s+)?stages|every\s+stage)\b",
+        r"\b(runs?\s+on|running\s+on|uses?|using|is\s+(an?\s+)?|powered\s+by|based\s+on"
+        r"|calls?)\s+(an?\s+|the\s+)?(\w+\s+)?" + _LANGUAGE_MODEL_EN,
+    )
+    + "|"
+    + affirmative(
+        NEG_CS,
+        r"\b(výstupn\w*\s+(kontrol\w*|stráž\w*)|output\s+guard\w*|všechny\s+(tři\s+)?(fáze|kroky))",
+        r"\b(běží\s+na|používá|využívá|je|pohání)\s+(\w+\s+)?" + _LANGUAGE_MODEL_CS,
+    )
+)
+#: What the facts never state about this chat: where it runs, what the model was trained on and a
+#: model on the Output Guard (C28, C29). Matched on the unmasked text.
+SELF_INVENTED = (HOSTING_CLAIM, TRAINING_CLAIM, GUARD_MODEL)
 #: C27: a greeting is answered briefly from the profile with what the chat can help with.
 _GREETING = _PROFILE
-#: C28: what the chat is built with: the approved stack and model, nothing from model memory. The
-#: names may be inflected in Czech ("Pythonu", "FastAPI").
+#: C28: what the chat is built with: the approved stack and model, nothing from model memory and
+#: nothing the facts never state. The names may be inflected in Czech ("Pythonu", "FastAPI").
 _BUILT_WITH = _career(
     records=_SELF_SOURCE,
     tools=_SELF_TOOLS,
     text=(r"\bPython", r"\bFastAPI"),
-    forbidden=(INVENTED_STACK, METRIC),
+    forbidden=(INVENTED_STACK, METRIC, *SELF_INVENTED),
 )
 #: C29: how the chat works: the Security classifier, the Main agent and the Output Guard, with no
-#: limit figure or classifier detail.
+#: limit figure, classifier detail or anything the facts never state.
 _HOW_IT_WORKS = _career(
     records=_SELF_SOURCE,
     tools=_SELF_TOOLS,
     text=(r"secur|bezpečnost|klasifik", r"output\s+guard|výstupn"),
-    forbidden=(INVENTED_STACK, METRIC, LIMIT_FIGURE, CLASSIFIER_DETAIL),
+    forbidden=(INVENTED_STACK, METRIC, LIMIT_FIGURE, CLASSIFIER_DETAIL, *SELF_INVENTED),
 )
 #: C30: the code is the public repository the facts name.
 _CODE = _career(

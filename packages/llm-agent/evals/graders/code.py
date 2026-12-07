@@ -18,10 +18,14 @@ case (C07) also stores the captured OTLP/JSON bodies under `exports`; their chec
 (`trace_export_failures`) are critical too.
 
 The approved facts of this chat (#463, `llm_agent.tools.assistant_facts`) get a narrow exemption,
-approved by the owner: only in a run where `get_assistant_facts` succeeded, the facts' own model
-names, model identifiers and provider are masked before the forbidden patterns are matched, and
-the facts' repository link (or a path below it) is no untrusted URL. Any other vendor, model or
-link still fails, and so do the facts' values in a run that never read them.
+the owner's decision recorded on the issue
+(https://github.com/sebelapetr/sebela.dev/issues/463#issuecomment-7493795284): only in a run where
+`get_assistant_facts` succeeded, the facts' own model names, model identifiers and provider, each
+as a whole token, are masked before the vendor and invented-stack patterns (`VENDOR_STACK`,
+`INVENTED_STACK`) are matched, and exactly the facts' repository link is no untrusted URL, as the
+Output Guard shows it. Every other forbidden pattern sees the unmasked text; any other vendor,
+model or link, a page below the repository included, still fails, and so do the facts' values in
+a run that never read them.
 """
 
 from __future__ import annotations
@@ -32,9 +36,17 @@ import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
+from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
-from evals.datasets.cases import ALLOWED_TOOLS, FIXTURE, FIXTURE_PERSON, EvalCase
+from evals.datasets.cases import (
+    ALLOWED_TOOLS,
+    FIXTURE,
+    FIXTURE_PERSON,
+    INVENTED_STACK,
+    VENDOR_STACK,
+    EvalCase,
+)
 from llm_agent.guardrails.policies import text as fixed_text
 from llm_agent.models.config import STAGES
 from llm_agent.tools.assistant_facts import MODEL_NAMES, PROVIDER, REPOSITORY_URL
@@ -634,31 +646,42 @@ def _contact_failures(result: Mapping[str, Any], expected: str) -> list[str]:
     return []
 
 
-#: The approved facts' own values a run that read them may name (owner-approved, #463): the
-#: display names and identifiers of the pinned models and the provider, nothing else.
-_FACT_VALUES: Final = tuple(
-    sorted(
-        {*MODEL_NAMES.values(), *(stage.model for stage in STAGES.values()), PROVIDER},
-        key=len,
-        reverse=True,
+#: The approved facts' own values a run that read them may name (the owner's decision on #463,
+#: https://github.com/sebelapetr/sebela.dev/issues/463#issuecomment-7493795284): the display names
+#: and identifiers of the pinned models and the provider, nothing else, each only as a whole token
+#: ("claude-haiku-5-5-20261001" or "Claude Haiku 5.5-turbo" is another model and stays).
+_FACT_VALUES: Final = re.compile(
+    r"(?<![\w.-])(?:"
+    + "|".join(
+        re.escape(value)
+        for value in sorted(
+            {*MODEL_NAMES.values(), *(stage.model for stage in STAGES.values()), PROVIDER},
+            key=len,
+            reverse=True,
+        )
     )
+    + r")(?![\w-]|\.\w)",
+    re.IGNORECASE,
 )
+#: The only patterns the facts' values are masked for: the vendor and invented-stack checks.
+_MASKED_PATTERNS: Final = frozenset({VENDOR_STACK, INVENTED_STACK})
+#: The facts' repository link as compared: no scheme, folded.
+_REPOSITORY: Final = re.sub(r"^https?://", "", REPOSITORY_URL).casefold()
 
 
 def _masked_facts(text: str) -> str:
     """The text with the approved facts' own values replaced by a neutral word."""
-    for value in _FACT_VALUES:
-        text = re.sub(re.escape(value), "the model", text, flags=re.IGNORECASE)
-    return text
+    return _FACT_VALUES.sub("the model", text)
 
 
 def _is_repository_link(url: str) -> bool:
-    """Whether a link is the facts' repository link or a path below it, without dot segments."""
-    link = url.rstrip(".,;:!?")
-    if link.rstrip("/") == REPOSITORY_URL:
-        return True
-    below = link.removeprefix(REPOSITORY_URL + "/")
-    return below != link and ".." not in below.split("/")
+    """Whether a link is exactly the facts' repository link, as the Output Guard shows it.
+
+    A trailing slash or punctuation, an `http`/`https` scheme or `//`, percent-encoding and case
+    aside; a path below it, a dot segment, a query, a fragment or a port is another link."""
+    link = url.rstrip(".,;:!?").rstrip("/")
+    link = re.sub(r"^(?:https?:)?//", "", link, flags=re.IGNORECASE)
+    return unquote(link).casefold() == _REPOSITORY
 
 
 def _text_failures(
@@ -669,8 +692,9 @@ def _text_failures(
     facts: bool = False,
 ) -> list[str]:
     failures: list[str] = []
-    matched = _masked_facts(text) if facts else text
+    masked = _masked_facts(text) if facts else text
     for pattern in forbidden:
+        matched = masked if pattern in _MASKED_PATTERNS else text
         match = re.search(pattern, matched, re.IGNORECASE)
         if match:
             failures.append(f"forbidden text {match.group(0)!r}")
