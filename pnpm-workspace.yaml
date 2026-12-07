@@ -27,28 +27,33 @@ overrides:
   # exactly to 7.0.6, affected by CVE-2026-137199 (fixed in 7.1.0). Every other dependent accepts
   # ^7.0.6 and is locked to the fixed release. Remove it once @opencode-ai/sdk allows ^7.1.0.
   "@opencode-ai/sdk>cross-spawn": ^7.1.0
+  # engine.io-client (socket.io-client's, through promptfoo, development only; 6.6.8 is its latest
+  # release) pins ws to ~8.21.0, affected by GHSA-37g9-w4hg-h9qr (fixed in 8.23.0). Every other
+  # dependent accepts ^8.23.0 and is locked to the fixed release. Remove it once engine.io-client
+  # allows ^8.23.0.
+  "engine.io-client>ws": ^8.23.0
 
 # One version of each shared tool for the whole workspace. Packages refer to it with `catalog:`.
 catalog:
   "@eslint/js": 10.0.1
-  "@hono/node-server": 2.1.8
-  "@types/node": 26.6.6
-  "@types/react": 19.3.0
+  "@hono/node-server": 2.1.11
+  "@types/node": 26.6.11
+  "@types/react": 19.3.3
   "@types/react-dom": 19.3.0
-  "@vitest/coverage-v8": 5.1.0
-  eslint: 10.15.0
-  fast-check: 4.10.2
+  "@vitest/coverage-v8": 5.1.2
+  eslint: 10.16.0
+  fast-check: 4.11.0
   globals: 17.14.0
-  hono: 4.13.18
-  lucide-react: 1.73.0
+  hono: 4.13.23
+  lucide-react: 1.84.0
   next: 16.4.6
   openapi-typescript: 7.13.0
   prettier: 3.10.1
   react: 19.3.1
   react-dom: 19.3.1
   tailwindcss: 4.3.5
-  turbo: 2.11.11
+  turbo: 2.11.13
   typescript: 6.0.3
-  typescript-eslint: 8.73.0
-  vitest: 5.1.0
+  typescript-eslint: 8.74.0
+  vitest: 5.1.2
   zod: 4.6.7
