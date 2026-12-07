@@ -3288,7 +3288,7 @@ export interface components {
             position?: number;
         };
         PageCreate: {
-            /** @description The stable address of the page on the website, `/<slug>`; it cannot change and is never one of the website's own segments (ai-roadmap, api, ask, case-studies, cv, experience, health, internal, mcp, media, og, services, _next). */
+            /** @description The stable address of the page on the website, `/<slug>`; it cannot change and is never one of the website's own segments (ai-roadmap, api, ask, case-studies, cv, experience, health, internal, mcp, media, og, privacy, services, _next). */
             slug: string;
             /** @description Plain text; the page's only heading. */
             title: string;

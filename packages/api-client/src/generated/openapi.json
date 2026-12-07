@@ -20950,7 +20950,7 @@
             "minLength": 1,
             "maxLength": 100,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The stable address of the page on the website, `/<slug>`; it cannot change and is never one of the website's own segments (ai-roadmap, api, ask, case-studies, cv, experience, health, internal, mcp, media, og, services, _next)."
+            "description": "The stable address of the page on the website, `/<slug>`; it cannot change and is never one of the website's own segments (ai-roadmap, api, ask, case-studies, cv, experience, health, internal, mcp, media, og, privacy, services, _next)."
           },
           "title": {
             "type": "string",
