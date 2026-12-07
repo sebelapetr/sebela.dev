@@ -42,10 +42,19 @@ describe("PageMarkdown", () => {
     expect(headingLevels(render("### Only\n\n#### Below\n\nText."))).toEqual([2, 3]);
   });
 
-  it("never renders an h1 and never goes deeper than h6", () => {
+  it("never renders an h1 and never skips a level on the way down", () => {
     const html = render("# One\n\n## Two\n\n###### Six\n\nText.");
 
-    expect(headingLevels(html)).toEqual([2, 3, 6]);
+    expect(headingLevels(html)).toEqual([2, 3, 4]);
+    expect(headingLevels(render("# Top\n\n### Detail\n\n## Back\n\n#### Deep"))).toEqual([
+      2, 3, 3, 4,
+    ]);
+  });
+
+  it("never goes deeper than h6", () => {
+    const html = render("# 1\n\n## 2\n\n### 3\n\n#### 4\n\n##### 5\n\n###### 6");
+
+    expect(headingLevels(html)).toEqual([2, 3, 4, 5, 6, 6]);
   });
 
   it.each([
