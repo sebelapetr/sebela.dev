@@ -105,7 +105,7 @@ The `deploy` job of `.github/workflows/release.yml` runs after the images are pu
 
 ## Clearing the demo content
 
-Production starts with the fictional demo seed. Before the real content is entered, `infra/scripts/clear-demo.sh --confirm <database>` backs up first and, only when that succeeds, runs the API's `clear-content` maintenance command: every table of the profile and the AI roadmap is emptied and their stored media files are deleted. The migrations, API keys and the audit stay, so the database is empty, migrated and ready for content. The confirmation must name the production database.
+Production starts with the fictional demo seed. Before the real content is entered, `infra/scripts/clear-demo.sh --confirm <database>` backs up first and, only when that succeeds, runs the API's `clear-content` maintenance command: every table of the profile, the AI roadmap and the content pages is emptied and their stored media files are deleted. The migrations, API keys and the audit stay, so the database is empty, migrated and ready for content. The confirmation must name the production database.
 
 ## Migration compatibility rule
 
