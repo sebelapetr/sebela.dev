@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { chatReadToolNames } from "@sebela/contracts";
 
-import { receiveChatEvent, startChatTurn, stopChatTurn, type ChatTurn } from "./conversation";
 import {
-  chatToolLabel,
-  chatTurnLanguages,
-  describeChatProgress,
-  formatChatStepDuration,
-} from "./progress";
+  receiveChatEvent,
+  restartChatTurn,
+  startChatTurn,
+  stopChatTurn,
+  type ChatTurn,
+} from "./conversation";
+import { chatToolLabel, describeChatProgress, formatChatStepDuration } from "./progress";
 
 const REQUEST = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const MESSAGE = "9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f";
@@ -21,20 +22,24 @@ function event(fields: Record<string, unknown>) {
   return raw;
 }
 
-/** A turn that started and reached these stages, a second apart from 10:00:00. */
+/**
+ * A turn that started and reached these stages, a second apart from 10:00:00. A stage is its code,
+ * its tool (or null) and the language its status reports.
+ */
 function turnWith(
   question: string,
-  stages: readonly (readonly [string, string?])[],
+  stages: readonly (readonly [string, (string | null)?, string?])[],
   after: readonly Record<string, unknown>[] = [],
 ): ChatTurn {
   nextId = 0;
   const events: unknown[] = [event({ type: "start" })];
-  stages.forEach(([code, tool], index) => {
+  stages.forEach(([code, tool, language], index) => {
     events.push(
       event({
         type: "status",
         code,
-        ...(tool === undefined ? {} : { tool }),
+        ...(tool == undefined ? {} : { tool }),
+        ...(language === undefined ? {} : { language }),
         at: new Date(Date.UTC(2026, 11, 7, 10, 0, index)).toISOString(),
       }),
     );
@@ -47,23 +52,6 @@ function turnWith(
 }
 
 const QUESTION = "What does Casey Morrow build?";
-
-describe("chatTurnLanguages", () => {
-  it("labels a question that says no language in the language of the turn before it", () => {
-    const turns = [
-      startChatTurn(REQUEST, "Jak Ilsa postavila Answer grader?"),
-      startChatTurn(REQUEST, "Brindle Labs?"),
-      startChatTurn(REQUEST, "Odpověz anglicky: co dělá?"),
-      startChatTurn(REQUEST, "Brindle Labs?"),
-    ];
-
-    expect(chatTurnLanguages(turns)).toEqual(["cs", "cs", "en", "en"]);
-  });
-
-  it("starts in English", () => {
-    expect(chatTurnLanguages([startChatTurn(REQUEST, "Brindle Labs?")])).toEqual(["en"]);
-  });
-});
 
 describe("chatToolLabel", () => {
   it("names every read tool of the registry in both languages", () => {
@@ -263,17 +251,73 @@ describe("describeChatProgress", () => {
     expect(progress?.steps.map(({ durationMs }) => durationMs)).toEqual([null, 100, 860, null]);
   });
 
-  it("labels the stages in the language it is given", () => {
-    const progress = describeChatProgress(turnWith("Brindle Labs?", [["received"]]), "cs");
+  it("labels the stages in the language the attempt's status reports", () => {
+    const progress = describeChatProgress(turnWith("Brindle Labs?", [["received", null, "cs"]]));
 
     expect(progress).toMatchObject({ language: "cs", title: "Jak odpověď vznikla" });
     expect(progress?.steps.map(({ label }) => label)).toEqual(["Otázka přijata"]);
   });
 
-  it("speaks Czech to a question asked in Czech", () => {
+  it("speaks English until a status reports the language, whatever the question looks like", () => {
+    const progress = describeChatProgress(
+      turnWith("Na čem teď Casey Morrow pracuje?", [["received"], ["checking"]]),
+    );
+
+    expect(progress?.language).toBe("en");
+    expect(progress?.steps.map(({ label }) => label)).toEqual([
+      "Question received",
+      "Checking the question",
+    ]);
+  });
+
+  it("keeps the first language the attempt reported", () => {
+    const progress = describeChatProgress(
+      turnWith(QUESTION, [["received", null, "cs"], ["checking", null, "en"], ["thinking"]]),
+    );
+
+    expect(progress?.language).toBe("cs");
+    expect(progress?.announcement).toBe("Plánuji odpověď…");
+  });
+
+  it("switches to the language once it arrives on a later status", () => {
+    const progress = describeChatProgress(
+      turnWith(QUESTION, [["received"], ["checking", null, "cs"]]),
+    );
+
+    expect(progress?.language).toBe("cs");
+    expect(progress?.steps.map(({ label }) => label)).toEqual([
+      "Otázka přijata",
+      "Kontroluji otázku",
+    ]);
+  });
+
+  it("forgets the language of an attempt that was replaced", () => {
+    const first = turnWith(
+      QUESTION,
+      [["received", null, "cs"]],
+      [{ type: "error", code: "timeout", retryable: true }],
+    );
+    const again = [
+      event({ type: "start" }),
+      event({ type: "status", code: "received", at: "2026-12-07T10:00:05.000Z" }),
+    ].reduce<ChatTurn>((turn, raw) => receiveChatEvent(turn, raw), restartChatTurn(first));
+
+    expect(describeChatProgress(again)?.language).toBe("en");
+  });
+
+  it("drops a status reporting a language it does not know", () => {
+    const progress = describeChatProgress(
+      turnWith(QUESTION, [["received", null, "de"], ["checking"]]),
+    );
+
+    expect(progress?.language).toBe("en");
+    expect(progress?.steps.map(({ label }) => label)).toEqual(["Checking the question"]);
+  });
+
+  it("speaks Czech to an attempt that reports Czech", () => {
     const progress = describeChatProgress(
       turnWith("Na čem teď Casey Morrow pracuje?", [
-        ["received"],
+        ["received", null, "cs"],
         ["checking"],
         ["thinking"],
         ["reading", "list_experiences"],
@@ -300,7 +344,11 @@ describe("describeChatProgress", () => {
 
   it("titles the Czech summary in Czech", () => {
     const progress = describeChatProgress(
-      turnWith("Co Casey Morrow umí?", [["received"]], [{ type: "text_delta", text: "Hodně." }]),
+      turnWith(
+        "Co Casey Morrow umí?",
+        [["received", null, "cs"]],
+        [{ type: "text_delta", text: "Hodně." }],
+      ),
     );
 
     expect(progress?.title).toBe("Jak odpověď vznikla");

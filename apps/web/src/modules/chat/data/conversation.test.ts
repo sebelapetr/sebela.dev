@@ -231,6 +231,7 @@ describe("receiveChatEvent with statuses", () => {
     ["an unknown code", { code: "planning" }],
     ["model text", { code: "thinking", text: "draft" }],
     ["tool arguments", { code: "reading", tool: "get_project", arguments: { slug: "x" } }],
+    ["an unknown language", { code: "received", language: "de" }],
   ])("drops a status with %s without failing the turn", (_, fields) => {
     const started = receiveChatEvent(startChatTurn(REQUEST, "Q?"), event(0, { type: "start" }));
 
@@ -266,6 +267,19 @@ describe("receiveChatEvent with statuses", () => {
       { code: "received", at: "2026-12-07T10:00:00.000Z" },
       { code: "checking", at: "2026-12-07T10:00:00.200Z" },
       { code: "reading", tool: "list_experiences", at: "2026-12-07T10:00:01.000Z" },
+    ]);
+  });
+
+  it("keeps the language a stage reports", () => {
+    const turn = receiveAll(startChatTurn(REQUEST, "Q?"), [
+      event(0, { type: "start" }),
+      status(1, { code: "received", language: "cs", at: "2026-12-07T10:00:00.000Z" }),
+      status(2, { code: "checking", at: "2026-12-07T10:00:00.200Z" }),
+    ]);
+
+    expect(turn.statuses).toEqual([
+      { code: "received", language: "cs", at: "2026-12-07T10:00:00.000Z" },
+      { code: "checking", at: "2026-12-07T10:00:00.200Z" },
     ]);
   });
 
