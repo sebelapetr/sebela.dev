@@ -126,6 +126,7 @@ export function receiveChatEvent(turn: ChatTurn, raw: unknown): ChatTurn {
       const status: ChatStatus = {
         code: event.code,
         ...(event.tool === undefined ? {} : { tool: event.tool }),
+        ...(event.language === undefined ? {} : { language: event.language }),
         at: event.at,
       };
       return fitsAfter(turn.statuses, status)

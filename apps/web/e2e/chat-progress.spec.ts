@@ -243,13 +243,18 @@ test.describe("the live progress of an answer", () => {
     expect(said).toContain("Checking the question…");
   });
 
-  test("speaks Czech to a question asked in Czech", async ({ page }) => {
+  test("speaks Czech once the attempt reports Czech", async ({ page }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await openAsk(page, stack().url);
     await ask(page, "Co Ilsa Marrow umí?");
     await expect(currentStage(page)).toHaveText("Kontroluji otázku");
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: testInfo.outputPath("progress-czech-live.png") });
     await stack().openGate();
     await answered(page);
     await summary(page, "Jak odpověď vznikla").click();
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: testInfo.outputPath("progress-czech-summary.png") });
     await expect(stages(page, "Jak odpověď vznikla").getByRole("listitem").first()).toHaveText(
       finished("Otázka přijata"),
     );

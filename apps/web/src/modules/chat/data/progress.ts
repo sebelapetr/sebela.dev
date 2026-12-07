@@ -1,11 +1,18 @@
 // What the chat says about an answer being prepared: the stages its attempt reported, labelled for
 // the visitor in the language the assistant answers in, with how long each took by the API's
-// clock. The stream carries only codes and read tool names; every word the visitor sees is chosen
-// here.
-import type { ChatReadToolName, ChatStatus, ChatStatusCode } from "@sebela/contracts";
+// clock. The stream carries only codes, read tool names and the answer's language; every word the
+// visitor sees is chosen here.
+import type {
+  ChatAnswerLanguage,
+  ChatReadToolName,
+  ChatStatus,
+  ChatStatusCode,
+} from "@sebela/contracts";
 
 import { isChatTurnOpen, type ChatTurn } from "./conversation";
-import { chatProgressLanguage, type ChatProgressLanguage } from "./question-language";
+
+/** The language the stages are labelled in: the one the assistant answers in. */
+export type ChatProgressLanguage = ChatAnswerLanguage;
 
 /** One stage as shown: finished, the one in progress, or where an answer stopped. */
 export interface ChatProgressStep {
@@ -75,15 +82,11 @@ const titles: Labels = { en: "How this answer was prepared", cs: "Jak odpověď 
 const stoppedLabels: Labels = { en: "Stopped", cs: "Zastaveno" };
 
 /**
- * The language each turn's stages are labelled in, in order: the language the assistant answers it
- * in, where a question that says none keeps the language of the turn before it.
+ * The language of an attempt's answer: the first one its statuses reported (the agent's own
+ * choice, normally on `received`), English until one arrives.
  */
-export function chatTurnLanguages(turns: readonly ChatTurn[]): ChatProgressLanguage[] {
-  const languages: ChatProgressLanguage[] = [];
-  for (const turn of turns) {
-    languages.push(chatProgressLanguage(turn.question, languages.at(-1)));
-  }
-  return languages;
+function languageOf(statuses: readonly ChatStatus[]): ChatProgressLanguage {
+  return statuses.find((status) => status.language !== undefined)?.language ?? "en";
 }
 
 /** What a read tool reads, in the visitor's language; an unknown tool gets a generic label. */
@@ -141,15 +144,14 @@ function durationOf(stage: Stage): number | null {
  * and nothing of it arrived the stages are live, the last one in progress. Once the approved
  * answer arrives or the turn ends they fold into a summary: every stage finished when the answer
  * arrived, completed or reported `done`; the last one is where it stopped when the turn failed or
- * was stopped, even after `done`. Labels are in `language` (`chatTurnLanguages` gives a turn's in
- * its conversation). Durations come only from the API's timestamps, none under 0.1 s. Pure.
+ * was stopped, even after `done`. Labels are in the first language the attempt's statuses
+ * reported, English until one does. Durations come only from the API's timestamps, none under
+ * 0.1 s. Pure.
  */
-export function describeChatProgress(
-  turn: ChatTurn,
-  language: ChatProgressLanguage = chatProgressLanguage(turn.question),
-): ChatProgress | null {
+export function describeChatProgress(turn: ChatTurn): ChatProgress | null {
   const { stages, finished } = stagesOf(turn.statuses);
   if (stages.length === 0) return null;
+  const language = languageOf(turn.statuses);
 
   const live = isChatTurnOpen(turn) && turn.text === "";
   // An attempt reports `done` for a timed-out or unavailable result too: a failed or stopped turn
