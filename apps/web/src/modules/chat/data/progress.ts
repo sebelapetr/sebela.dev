@@ -4,6 +4,7 @@
 import type { ChatReadToolName, ChatStatus, ChatStatusCode } from "@sebela/contracts";
 
 import { isChatTurnOpen, type ChatTurn } from "./conversation";
+import { chatProgressLanguage } from "./question-language";
 
 /** The language the stages are labelled in, chosen from the question. */
 export type ChatProgressLanguage = "en" | "cs";
@@ -75,38 +76,9 @@ const titles: Labels = { en: "How this answer was prepared", cs: "Jak odpověď 
 
 const stoppedLabels: Labels = { en: "Stopped", cs: "Zastaveno" };
 
-/** Letters only Czech (and Slovak) writes; é or á alone also appear in English loanwords. */
-const czechLetters = /[čďěňřšťůž]/iu;
-
-/** Short words a Czech question almost always has and an English one never does. */
-const czechWords = new Set([
-  "co",
-  "jak",
-  "jaký",
-  "jaká",
-  "jaké",
-  "jací",
-  "kde",
-  "kdy",
-  "kdo",
-  "kolik",
-  "proč",
-  "je",
-  "jsou",
-  "se",
-  "na",
-  "má",
-  "umí",
-]);
-
-/**
- * The language to label the stages in: Czech when the question has a letter only Czech writes or
- * a common Czech word, English otherwise. The site has no locale; the answer follows the question.
- */
-export function chatProgressLanguage(question: string): ChatProgressLanguage {
-  if (czechLetters.test(question)) return "cs";
-  const words = question.toLowerCase().match(/\p{L}+/gu) ?? [];
-  return words.some((word) => czechWords.has(word)) ? "cs" : "en";
+/** The language each turn's stages are labelled in, in order. */
+export function chatTurnLanguages(turns: readonly ChatTurn[]): ChatProgressLanguage[] {
+  return turns.map((turn) => chatProgressLanguage(turn.question));
 }
 
 /** What a read tool reads, in the visitor's language; an unknown tool gets a generic label. */
@@ -163,11 +135,13 @@ function durationOf(stage: Stage): number | null {
  * arrived, completed or reported `done`; otherwise the last one is where it stopped. Durations
  * come only from the API's timestamps. Pure.
  */
-export function describeChatProgress(turn: ChatTurn): ChatProgress | null {
+export function describeChatProgress(
+  turn: ChatTurn,
+  language: ChatProgressLanguage = chatProgressLanguage(turn.question),
+): ChatProgress | null {
   const { stages, finished } = stagesOf(turn.statuses);
   if (stages.length === 0) return null;
 
-  const language = chatProgressLanguage(turn.question);
   const live = isChatTurnOpen(turn) && turn.text === "";
   const complete = finished || turn.text !== "" || turn.status === "complete";
   const lastState: ChatProgressStep["state"] = complete ? "done" : live ? "current" : "stopped";

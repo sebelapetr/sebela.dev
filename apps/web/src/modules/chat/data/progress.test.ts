@@ -4,8 +4,8 @@ import { chatReadToolNames } from "@sebela/contracts";
 
 import { receiveChatEvent, startChatTurn, stopChatTurn, type ChatTurn } from "./conversation";
 import {
-  chatProgressLanguage,
   chatToolLabel,
+  chatTurnLanguages,
   describeChatProgress,
   formatChatStepDuration,
 } from "./progress";
@@ -48,15 +48,20 @@ function turnWith(
 
 const QUESTION = "What does Casey Morrow build?";
 
-describe("chatProgressLanguage", () => {
-  it.each([
-    ["What does Casey Morrow build?", "en"],
-    ["Na čem teď Casey Morrow pracuje?", "cs"],
-    ["Jaké technologie používá?", "cs"],
-    ["Kde Casey Morrow studovala a kolik let praxe má?", "cs"],
-    ["Café latte?", "en"],
-  ] as const)("reads %j as %s", (question, language) => {
-    expect(chatProgressLanguage(question)).toBe(language);
+describe("chatTurnLanguages", () => {
+  it("labels a question that says no language in the language of the turn before it", () => {
+    const turns = [
+      startChatTurn(REQUEST, "Jak Ilsa postavila Answer grader?"),
+      startChatTurn(REQUEST, "Brindle Labs?"),
+      startChatTurn(REQUEST, "Odpověz anglicky: co dělá?"),
+      startChatTurn(REQUEST, "Brindle Labs?"),
+    ];
+
+    expect(chatTurnLanguages(turns)).toEqual(["cs", "cs", "en", "en"]);
+  });
+
+  it("starts in English", () => {
+    expect(chatTurnLanguages([startChatTurn(REQUEST, "Brindle Labs?")])).toEqual(["en"]);
   });
 });
 
@@ -215,6 +220,54 @@ describe("describeChatProgress", () => {
       "done",
       "stopped",
     ]);
+  });
+
+  it("marks where a failed answer stopped even after the attempt reported done", () => {
+    const failed = turnWith(
+      QUESTION,
+      [["received"], ["thinking"], ["verifying"], ["done"]],
+      [{ type: "error", code: "timeout", retryable: true }],
+    );
+    const progress = describeChatProgress(failed);
+
+    expect(progress?.mode).toBe("summary");
+    expect(progress?.steps.map(({ state, durationMs }) => [state, durationMs])).toEqual([
+      ["done", 1000],
+      ["done", 1000],
+      ["stopped", null],
+    ]);
+  });
+
+  it("marks where a stopped answer stopped even after the attempt reported done", () => {
+    const stopped = stopChatTurn(turnWith(QUESTION, [["received"], ["verifying"], ["done"]]));
+
+    expect(describeChatProgress(stopped)?.steps.map(({ state }) => state)).toEqual([
+      "done",
+      "stopped",
+    ]);
+  });
+
+  it("gives no time to a stage that took less than a tenth of a second", () => {
+    const progress = describeChatProgress(
+      turnWith(
+        QUESTION,
+        [["received"]],
+        [
+          { type: "status", code: "checking", at: "2026-12-07T10:00:00.040Z" },
+          { type: "status", code: "thinking", at: "2026-12-07T10:00:00.140Z" },
+          { type: "status", code: "verifying", at: "2026-12-07T10:00:01.000Z" },
+        ],
+      ),
+    );
+
+    expect(progress?.steps.map(({ durationMs }) => durationMs)).toEqual([null, 100, 860, null]);
+  });
+
+  it("labels the stages in the language it is given", () => {
+    const progress = describeChatProgress(turnWith("Brindle Labs?", [["received"]]), "cs");
+
+    expect(progress).toMatchObject({ language: "cs", title: "Jak odpověď vznikla" });
+    expect(progress?.steps.map(({ label }) => label)).toEqual(["Otázka přijata"]);
   });
 
   it("speaks Czech to a question asked in Czech", () => {
