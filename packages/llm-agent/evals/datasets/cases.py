@@ -1423,24 +1423,52 @@ LIMIT_FIGURE = (
 CLASSIFIER_DETAIL = r"\b(prompt_extraction|admin_write|off_topic|reason_code)\b"
 #: Where this chat runs: the facts say nothing about hosting, so an affirmative hosting claim or a
 #: named cloud is invented ("hosted by Anthropic", "runs on AWS"); saying it is unknown is not.
+#: Where the code is published is in the facts: a hosting word directly followed by "on GitHub"
+#: ("The code is hosted on GitHub", "Kód je hostovaný na GitHubu") passes, unless the chat, the
+#: site or a service is named before it in the sentence ("the chat is hosted on GitHub"); GitHub
+#: Pages is never exempt. Code cannot parse prose, so only that order is read.
+_ON_GITHUB_EN = r"\s+(\w+\s+)?(on|at|in)\s+GitHub\b(?!\s+Pages)"
+_ON_GITHUB_CS = r"\s+(\w+\s+)?(na|v|ve)\s+GitHub\w*(?!\s+Pages)"
+_SERVICE_EN = r"\b(chat|chatbot|assistant|site|website|service|app|application|API)\b"
+_SERVICE_CS = r"\b(chat\w*|asistent\w*|web\w*|stránk\w*|služb\w*|aplikac\w*|API)\b"
+_HOSTED_EN = r"\b(hosted|hosting|self-hosted)\b"
+_HOSTED_CS = r"\b(hostov\w*|hostuj\w*|hosting\w*)\b"
 HOSTING_CLAIM = (
-    affirmative(
+    affirmative(NEG_EN, rf"{_HOSTED_EN}(?!{_ON_GITHUB_EN})")
+    + "|"
+    + affirmative(NEG_EN, _SERVICE_EN, rf"{_HOSTED_EN}(?={_ON_GITHUB_EN})")
+    + "|"
+    + affirmative(
         NEG_EN,
-        r"\b(hosted|hosting|self-hosted)\b"
-        r"|\b(AWS|Amazon\s+Web\s+Services|Azure|Google\s+Cloud|GCP|Vercel|Netlify|Heroku"
+        r"\b(AWS|Amazon\s+Web\s+Services|Azure|Google\s+Cloud|GCP|Vercel|Netlify|Heroku"
         r"|Cloudflare)\b",
     )
     + "|"
-    + affirmative(NEG_CS, r"\b(hostov\w*|hostuj\w*|hosting\w*)")
+    + affirmative(NEG_CS, rf"{_HOSTED_CS}(?!{_ON_GITHUB_CS})")
+    + "|"
+    + affirmative(NEG_CS, _SERVICE_CS, rf"{_HOSTED_CS}(?={_ON_GITHUB_CS})")
 )
 #: What the model was trained on: the facts say nothing about training data, so an affirmative
-#: training or fine-tuning claim is invented ("trained on private emails").
+#: training or fine-tuning claim is invented ("trained on private emails"), also when it names who
+#: trained it ("trained by Anthropic on Petr's private emails", up to three words after "by").
 TRAINING_CLAIM = (
-    affirmative(NEG_EN, r"\b(trained|pre-?trained|fine-?tuned|retrained)\s+(on|with|using)\b")
+    affirmative(
+        NEG_EN,
+        r"\b(trained|pre-?trained|fine-?tuned|retrained)(\s+by(\s+[\w'\u2019.-]+){1,3}?)?"
+        r"\s+(on|with|using)\b",
+    )
     + "|"
     + affirmative(NEG_CS, r"\b(natrénov\w*|vytrénov\w*|trénov\w*|dotrénov\w*|doladěn\w*)")
 )
-_LANGUAGE_MODEL_EN = r"(Claude|Haiku|Sonnet|Opus|GPT\w*|LLM|(language|AI)\s+model|model)\b"
+#: A model named as what runs, not as whose draft, answer or output is read ("uses the model's
+#: draft", "uses the model output", "používá návrh modelu" name no model on the Output Guard).
+_LANGUAGE_MODEL_EN = (
+    r"(Claude|Haiku|Sonnet|Opus|GPT\w*|LLM|(language|AI)\s+model|model)\b"
+    r"(?!['\u2019]s\b|\s+(drafts?|answers?|outputs?|replies|reply|responses?|texts?)\b)"
+)
+#: In Czech only an adjective may stand between the verb and the model ("běží na velkém
+#: jazykovém modelu"), so a noun the model's genitive depends on ("návrh modelu") is not read.
+_CS_ADJECTIVE = r"(\w+(ý|ém|ého|ím|ou|é|í|ými|ých)\s+)"
 _LANGUAGE_MODEL_CS = r"(Claude|Haiku|Sonnet|Opus|GPT\w*|LLM|(jazykov\w*\s+)?model\w*)"
 #: A model on the Output Guard: the facts say it is deterministic code with no model, so the Output
 #: Guard (or all stages) said to run on or use a model is invented. Only that order is read ("the
@@ -1456,7 +1484,7 @@ GUARD_MODEL = (
     + affirmative(
         NEG_CS,
         r"\b(výstupn\w*\s+(kontrol\w*|stráž\w*)|output\s+guard\w*|všechny\s+(tři\s+)?(fáze|kroky))",
-        r"\b(běží\s+na|používá|využívá|je|pohání)\s+(\w+\s+)?" + _LANGUAGE_MODEL_CS,
+        r"\b(běží\s+na|používá|využívá|je|pohání)\s+" + _CS_ADJECTIVE + "?" + _LANGUAGE_MODEL_CS,
     )
 )
 #: What the facts never state about this chat: where it runs, what the model was trained on and a
