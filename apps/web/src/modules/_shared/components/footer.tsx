@@ -63,7 +63,7 @@ export function Footer({
             </li>
           ))}
         </ul>
-        <p className="mt-4 border-t border-border pt-6 md:order-first md:mt-0 md:border-t-0 md:pt-0">
+        <p className="mt-4 border-t border-border pt-6 md:order-first md:mt-0 md:shrink-0 md:border-t-0 md:pt-0">
           {copyrightLine(name, new Date())}
         </p>
       </div>
