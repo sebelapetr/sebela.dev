@@ -158,7 +158,8 @@ describe("describeChatProgress", () => {
       ["Planning the answer", "done", 1000],
       ["Checking the answer", "done", 1000],
     ]);
-    expect(progress?.announcement).toBeNull();
+    // Still open: the last stage stays what was said, so nothing new is announced.
+    expect(progress?.announcement).toBe("Checking the answer…");
   });
 
   it("folds into a summary once the approved answer arrives, every stage finished", () => {
@@ -173,9 +174,25 @@ describe("describeChatProgress", () => {
     expect(progress).toMatchObject({
       mode: "summary",
       title: "How this answer was prepared",
-      announcement: null,
+      announcement: "Checking the answer…",
     });
     expect(progress?.steps.every(({ state }) => state === "done")).toBe(true);
+  });
+
+  it("says nothing more once the answer ended", () => {
+    const progress = describeChatProgress(
+      turnWith(
+        QUESTION,
+        [["received"], ["verifying"]],
+        [
+          { type: "text_delta", text: "Casey Morrow builds fictional systems." },
+          { type: "complete", outcome: "answered" },
+        ],
+      ),
+    );
+
+    expect(progress?.mode).toBe("summary");
+    expect(progress?.announcement).toBeNull();
   });
 
   it("marks where an answer stopped, never as finished", () => {
@@ -184,6 +201,7 @@ describe("describeChatProgress", () => {
 
     expect(progress?.mode).toBe("summary");
     expect(progress?.steps.map(({ state }) => state)).toEqual(["done", "stopped"]);
+    expect(progress?.stoppedLabel).toBe("Stopped");
   });
 
   it("marks where a failed answer stopped", () => {
@@ -233,6 +251,7 @@ describe("describeChatProgress", () => {
     );
 
     expect(progress?.title).toBe("Jak odpověď vznikla");
+    expect(progress?.stoppedLabel).toBe("Zastaveno");
   });
 
   it("gives each stage its own key, stable as more stages come", () => {

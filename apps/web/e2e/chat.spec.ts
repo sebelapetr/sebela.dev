@@ -328,9 +328,14 @@ test.describe("the Ask page", () => {
       .getByRole("button", { name: `What has ${name} actually deployed to production?` })
       .click();
     await answered(page);
-    await expect
-      .poll(() => page.evaluate(() => (window as unknown as { announced: string[] }).announced))
-      .toEqual(["Answering…", expect.stringContaining(answerText)]);
+    const said = () =>
+      page.evaluate(() => (window as unknown as { announced: string[] }).announced);
+    await expect.poll(async () => (await said()).at(-1)).toContain(answerText);
+    // Before the answer only "Answering…" and the stages it reaches (chat-progress.spec.ts), each
+    // a short phrase; the answer itself is said once, whole.
+    const before = (await said()).slice(0, -1);
+    expect(before[0]).toBe("Answering…");
+    expect(before.every((text) => text.endsWith("…") && !text.includes(answerText))).toBe(true);
   });
 
   test("keeps the composer at the bottom of a phone's screen", async ({ page }) => {

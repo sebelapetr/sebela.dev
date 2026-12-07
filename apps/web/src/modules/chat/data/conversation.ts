@@ -13,6 +13,7 @@ import {
   type ChatRelatedLink,
   type ChatSource,
   type ChatStatus,
+  chatStatusMaxPerAttempt,
 } from "@sebela/contracts";
 
 import type { ChatAdmissionCode } from "./admission";
@@ -98,8 +99,9 @@ export function isChatTurnOpen(turn: ChatTurn): boolean {
 /**
  * Applies one raw event to the turn. An ended turn, a duplicate, an event for another request
  * (a late event of a cancelled one), a progress sign of life and a status that is unknown or out
- * of place change nothing and return the same turn. A malformed or misplaced event fails the turn as an invalid stream, keeping what was
- * received. Pure.
+ * of place change nothing and return the same turn. A status is recorded in order; one stamped
+ * earlier than the last, or beyond the attempt's limit, is not. A malformed or misplaced event
+ * fails the turn as an invalid stream, keeping what was received. Pure.
  */
 export function receiveChatEvent(turn: ChatTurn, raw: unknown): ChatTurn {
   if (!isChatTurnOpen(turn)) return turn;
@@ -119,8 +121,17 @@ export function receiveChatEvent(turn: ChatTurn, raw: unknown): ChatTurn {
   const next: ChatTurn = { ...turn, attempt: step.attempt, status: "streaming" };
   switch (event.type) {
     case "start":
-    case "status":
       return next;
+    case "status": {
+      const status: ChatStatus = {
+        code: event.code,
+        ...(event.tool === undefined ? {} : { tool: event.tool }),
+        at: event.at,
+      };
+      return fitsAfter(turn.statuses, status)
+        ? { ...next, statuses: [...turn.statuses, status] }
+        : next;
+    }
     case "text_delta":
       return { ...next, text: turn.text + event.text };
     case "block":
@@ -154,6 +165,16 @@ export function rejectChatTurn(
     ...(retryAfterSeconds === null ? {} : { retryAfterSeconds }),
   };
   return { ...turn, status: "failed", error };
+}
+
+/**
+ * Whether a stage may follow the ones recorded: within the attempt's limit and not stamped earlier
+ * than the last one (an out-of-order report is dropped).
+ */
+function fitsAfter(statuses: readonly ChatStatus[], status: ChatStatus): boolean {
+  if (statuses.length >= chatStatusMaxPerAttempt) return false;
+  const last = statuses.at(-1);
+  return last === undefined || Date.parse(status.at) >= Date.parse(last.at);
 }
 
 function isProgressFrame(raw: unknown): boolean {
