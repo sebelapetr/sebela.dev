@@ -1183,7 +1183,8 @@ def test_only_the_facts_own_values_are_masked(text: str, passes: bool) -> None:
         ("C28-cs", "Python a FastAPI; chat je hostovaný na GitHubu.", False),
         (
             "C28-en",
-            "Python and FastAPI. The code is hosted on GitHub, and the chat is hosted by Anthropic.",
+            "Python and FastAPI. The code is hosted on GitHub, and the chat is hosted by"
+            " Anthropic.",
             False,
         ),
         (
