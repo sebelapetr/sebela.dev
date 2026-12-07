@@ -15379,6 +15379,15 @@
               }
             ]
           },
+          "focusAreas": {
+            "default": [],
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FocusArea"
+            },
+            "description": "The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them."
+          },
           "photoId": {
             "default": null,
             "anyOf": [
@@ -15546,6 +15555,29 @@
         "additionalProperties": false,
         "description": "Where the evidence is explained, a path within the site; external addresses are rejected."
       },
+      "FocusArea": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Plain text: the name of the area."
+          },
+          "sentence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "description": "Plain text: one sentence on the area."
+          }
+        },
+        "required": [
+          "title",
+          "sentence"
+        ],
+        "additionalProperties": false,
+        "description": "One area of the person's work, shown on the homepage, in its intended order."
+      },
       "PersonUpdate": {
         "type": "object",
         "properties": {
@@ -15691,6 +15723,14 @@
                 "type": "null"
               }
             ]
+          },
+          "focusAreas": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FocusArea"
+            },
+            "description": "The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them."
           },
           "photoId": {
             "anyOf": [
@@ -21775,6 +21815,14 @@
               }
             ]
           },
+          "focusAreas": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FocusArea"
+            },
+            "description": "The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them."
+          },
           "photoId": {
             "anyOf": [
               {
@@ -21832,6 +21880,7 @@
           "servicesNote",
           "experienceSummary",
           "assistantEvidence",
+          "focusAreas",
           "photoId",
           "cvPdfId",
           "cvShowLogos",

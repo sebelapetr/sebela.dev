@@ -43,6 +43,7 @@ function person(overrides: Partial<Person> = {}): Person {
     servicesNote: null,
     experienceSummary: null,
     assistantEvidence: null,
+    focusAreas: [],
     photoId: PHOTO_ID,
     cvPdfId: null,
     cvShowLogos: false,
@@ -319,6 +320,7 @@ describe("loadHomepage", () => {
         careerStartedOn: null,
         experienceSummary: null,
         assistantEvidence: null,
+        focusAreas: [],
         experiences: [],
         projects: [],
         technologies: [],
@@ -683,6 +685,21 @@ describe("loadHomepage", () => {
 
       expect(result.profile.experienceSummary).toBe("A fictional summary for tests.");
       expect(result.profile.assistantEvidence).toEqual(assistantEvidence);
+    });
+
+    it("keeps the focus areas in the API's order, exactly as it answered them", async () => {
+      const focusAreas = [
+        { title: "Fictional systems", sentence: "Made-up software for the tests." },
+        { title: "Fictional automation", sentence: "Made-up steps taken off made-up hands." },
+      ];
+      const { client } = clientWith({
+        "/v1/person": () => json(person({ photoId: null, focusAreas })),
+      });
+
+      const result = await loadHomepage(client, OPTIONS);
+      if (result.status !== "ready") throw new Error("not ready");
+
+      expect(result.profile.focusAreas).toEqual(focusAreas);
     });
 
     it("keeps the roadmap's current learning as the API answered it", async () => {

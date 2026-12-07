@@ -1,5 +1,5 @@
 {
-  "id": "e86c9535-1b8a-44a2-9508-86ed35417f4c",
+  "id": "0232a109-12c1-4a48-8b92-4f6276221b13",
   "prevId": "bb149ec3-161c-4eff-869d-53bb8b93b233",
   "version": "7",
   "dialect": "postgresql",
@@ -1608,6 +1608,13 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "focus_areas": {
+          "name": "focus_areas",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "photo_id": {
           "name": "photo_id",
@@ -5489,81 +5496,6 @@
         "messages_user_has_text": {
           "name": "messages_user_has_text",
           "value": "\"chat\".\"messages\".\"role\" <> 'user' OR (\"chat\".\"messages\".\"text\" IS NOT NULL AND \"chat\".\"messages\".\"status\" = 'completed')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "chat.operation_statuses": {
-      "name": "operation_statuses",
-      "schema": "chat",
-      "columns": {
-        "operation_id": {
-          "name": "operation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tool": {
-          "name": "tool",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "operation_statuses_operation_id_operations_id_fk": {
-          "name": "operation_statuses_operation_id_operations_id_fk",
-          "tableFrom": "operation_statuses",
-          "tableTo": "operations",
-          "schemaTo": "chat",
-          "columnsFrom": [
-            "operation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "operation_statuses_operation_id_seq_pk": {
-          "name": "operation_statuses_operation_id_seq_pk",
-          "columns": [
-            "operation_id",
-            "seq"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "operation_statuses_seq_nonnegative": {
-          "name": "operation_statuses_seq_nonnegative",
-          "value": "\"chat\".\"operation_statuses\".\"seq\" >= 0"
-        },
-        "operation_statuses_tool_reading": {
-          "name": "operation_statuses_tool_reading",
-          "value": "(\"chat\".\"operation_statuses\".\"code\" = 'reading') = (\"chat\".\"operation_statuses\".\"tool\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false

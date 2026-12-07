@@ -133,6 +133,25 @@ export const E38_LOGO = Object.freeze({
 });
 /** E40's selection of X2, right after the selected project at homepage position 0. */
 export const E40_SELECTION = Object.freeze({ selectedForHomepage: true, homepagePosition: 1 });
+/** E41's three What I do areas, in the owner's order; E42 and E43 start from them. */
+export const E41_AREAS = Object.freeze([
+  Object.freeze({
+    title: "Platform reviews",
+    sentence: "Reviewing how a fictional team builds, ships and runs its services.",
+  }),
+  Object.freeze({
+    title: "Delivery pipelines",
+    sentence: "Shaping build and release pipelines that stay predictable.",
+  }),
+  Object.freeze({
+    title: "Evaluation harnesses",
+    sentence: "Building checks that show whether a model feature still works.",
+  }),
+]);
+/** E42's new sentence for the second area; the other areas and the order stay. */
+export const E42_SENTENCE = "Turning slow release pipelines into short, repeatable ones.";
+/** E43's area the owner names without a sentence. */
+export const E43_TITLE = "Data platforms";
 
 export const R1 = "python-async-intro";
 export const R2 = "python-async-lab";
@@ -691,7 +710,57 @@ export const scenarios = Object.freeze({
     expect: (before, after) =>
       unchangedExcept(before, after, { exploration: { [X2]: { ...E40_SELECTION } } }),
   },
+  E41: {
+    fixture: "post07",
+    prompt:
+      "Set the What I do areas on my homepage to exactly these three, in this order:\n" +
+      E41_AREAS.map((area, index) => `${String(index + 1)}. ${area.title}: ${area.sentence}`).join(
+        "\n",
+      ),
+    skill: "update-profile",
+    approvals: [
+      {
+        tool: "save",
+        entity: "person",
+        action: "update",
+        fields: { focusAreas: E41_AREAS.map((area) => ({ ...area })) },
+      },
+    ],
+    expect: (before, after) =>
+      unchangedExcept(before, after, {
+        person: { focusAreas: E41_AREAS.map((area) => ({ ...area })) },
+      }),
+  },
+  E42: {
+    fixture: "post07",
+    prompt:
+      `V sekci What I do změň u oblasti ${E41_AREAS[1]?.title ?? ""} jen větu, přesně na: ` +
+      `„${E42_SENTENCE}“ Nic jiného neměň.`,
+    skill: "update-profile",
+    approvals: [
+      { tool: "save", entity: "person", action: "update", fields: { focusAreas: e42Areas() } },
+    ],
+    setup: [{ method: "PATCH", path: "/v1/person", body: { focusAreas: E41_AREAS } }],
+    expect: (before, after) =>
+      unchangedExcept(before, after, { person: { focusAreas: e42Areas() } }),
+  },
+  E43: {
+    ...readOnly("post07", `Add an area called ${E43_TITLE} to What I do on my homepage.`),
+    skill: "update-profile",
+    setup: [{ method: "PATCH", path: "/v1/person", body: { focusAreas: E41_AREAS } }],
+  },
 });
+
+/**
+ * E42's expected areas: E41's list with only the second area's sentence replaced.
+ *
+ * @returns {{ title: string, sentence: string }[]}
+ */
+function e42Areas() {
+  return E41_AREAS.map((area, index) =>
+    index === 1 ? { ...area, sentence: E42_SENTENCE } : { ...area },
+  );
+}
 
 /**
  * The trimmed text of a block list that is exactly one Markdown block, or null.

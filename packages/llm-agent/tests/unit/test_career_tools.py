@@ -16,6 +16,7 @@ from llm_agent.tools.content import (
     PublicAssistantEvidence,
     PublicCaseStudy,
     PublicEvidenceItem,
+    PublicFocusArea,
     PublicHomepageCard,
 )
 from llm_agent.tools.registry import TOOL_SPECS
@@ -776,6 +777,24 @@ async def test_without_ai_focus_summary_or_evidence_the_profile_leaves_them_out(
     _, models = await run([tools("get_profile"), draft("Ilsa builds evaluated assistants.")])
     data = tool_results(models)[0]["data"]
     assert not {"ai_engineering_focus", "experience_summary", "assistant_evidence"} & set(data)
+
+
+async def test_the_profile_carries_the_focus_areas_in_their_order() -> None:
+    areas = [
+        PublicFocusArea(title="Retrieval", sentence="Source-grounded answers for support teams."),
+        PublicFocusArea(title="Evaluation", sentence="Fixed questions that keep answers honest."),
+    ]
+    person = PERSON.model_copy(update={"focus_areas": areas})
+    _, models = await run(
+        [tools("get_profile"), draft("Ilsa works on retrieval.")], content=FakeContent(person)
+    )
+    data = tool_results(models)[0]["data"]
+    assert data["focus_areas"] == [area.model_dump(mode="json") for area in areas]
+
+
+async def test_without_focus_areas_the_profile_leaves_them_out() -> None:
+    _, models = await run([tools("get_profile"), draft("Ilsa builds evaluated assistants.")])
+    assert "focus_areas" not in tool_results(models)[0]["data"]
 
 
 # --- Homepage cards (#525) --------------------------------------------------------------------

@@ -1710,6 +1710,11 @@ export interface components {
             /** @default null */
             assistantEvidence?: components["schemas"]["AssistantEvidence"] | null;
             /**
+             * @description The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them.
+             * @default []
+             */
+            focusAreas?: components["schemas"]["FocusArea"][];
+            /**
              * @description The identifier of the person's photo, an uploaded image.
              * @default null
              */
@@ -1761,6 +1766,13 @@ export interface components {
             /** @description A path within the site, for example `/roadmap` or `/contact?topic=automation`. It starts with a single `/`; schemes, hosts, whitespace and backslashes are rejected. */
             href: string;
         };
+        /** @description One area of the person's work, shown on the homepage, in its intended order. */
+        FocusArea: {
+            /** @description Plain text: the name of the area. */
+            title: string;
+            /** @description Plain text: one sentence on the area. */
+            sentence: string;
+        };
         PersonUpdate: {
             name?: string;
             headline?: string;
@@ -1783,6 +1795,8 @@ export interface components {
             /** @description Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage. */
             experienceSummary?: string | null;
             assistantEvidence?: components["schemas"]["AssistantEvidence"] | null;
+            /** @description The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them. */
+            focusAreas?: components["schemas"]["FocusArea"][];
             /** @description The identifier of the person's photo, an uploaded image. */
             photoId?: string | null;
             /** @description The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated. */
@@ -3507,6 +3521,8 @@ export interface components {
             /** @description Plain text: one sentence on what the experience is about, shown after the years of experience on the homepage. */
             experienceSummary: string | null;
             assistantEvidence: components["schemas"]["AssistantEvidence"] | null;
+            /** @description The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them. */
+            focusAreas: components["schemas"]["FocusArea"][];
             /** @description The identifier of the person's photo, an uploaded image. */
             photoId: string | null;
             /** @description The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated. */

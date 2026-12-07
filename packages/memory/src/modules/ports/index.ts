@@ -268,6 +268,8 @@ export interface PortfolioPerson {
   readonly servicesIntro: string | null;
   readonly collaborationSteps: readonly { readonly title: string; readonly description: string }[];
   readonly servicesNote: string | null;
+  /** The areas of the person's work the homepage shows under What I do, in their order. */
+  readonly focusAreas: readonly { readonly title: string; readonly sentence: string }[];
 }
 
 interface Named {

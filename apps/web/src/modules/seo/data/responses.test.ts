@@ -12,6 +12,7 @@ const PROFILE: HomepageProfile = {
   careerStartedOn: null,
   experienceSummary: null,
   assistantEvidence: null,
+  focusAreas: [],
   experiences: [],
   projects: [],
   technologies: [],

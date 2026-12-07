@@ -36,7 +36,14 @@ const fictional: PersonFields = {
     ],
     link: { label: "Read the case study", href: "/projects/example" },
   },
+  focusAreas: [
+    { title: "Fictional systems", sentence: "Made-up services for made-up teams." },
+    { title: "Example agents", sentence: "Assistants that only exist in tests." },
+  ],
 };
+
+/** The fictional person's focus areas in the opposite order. */
+const reorderedFocusAreas = [...fictional.focusAreas].reverse();
 
 describe("profile persistence", () => {
   let database: TemporaryDatabase;
@@ -119,6 +126,19 @@ describe("profile persistence", () => {
       experienceSummary: null,
       assistantEvidence: null,
     });
+  });
+
+  it("replaces the focus areas in their order and clears them", async () => {
+    await profile.createPerson(fictional);
+    await expect(profile.updatePerson({ focusAreas: reorderedFocusAreas })).resolves.toMatchObject({
+      ok: true,
+      person: { focusAreas: reorderedFocusAreas },
+    });
+    await expect(profile.updatePerson({ focusAreas: [] })).resolves.toMatchObject({
+      ok: true,
+      person: { focusAreas: [] },
+    });
+    await expect(profile.findPerson()).resolves.toMatchObject({ focusAreas: [] });
   });
 
   it("keeps the CV logos off unless they are turned on", async () => {

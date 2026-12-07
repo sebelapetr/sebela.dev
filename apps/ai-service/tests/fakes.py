@@ -56,6 +56,7 @@ PERSON: dict[str, Any] = {
     "servicesNote": None,
     "experienceSummary": None,
     "assistantEvidence": None,
+    "focusAreas": [],
     "photoId": None,
     "cvPdfId": None,
     "cvShowLogos": False,

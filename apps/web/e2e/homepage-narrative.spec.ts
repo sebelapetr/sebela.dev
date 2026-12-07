@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -21,6 +23,11 @@ const workingOn = [
     href: "https://notes.example.test/answer-checker",
   },
 ] as const;
+
+// What I do shows the person's focus areas exactly as the fixture holds them, in its order.
+const { focusAreas } = JSON.parse(
+  readFileSync(new URL("fixtures/with-experience/person.json", import.meta.url), "utf8"),
+) as { readonly focusAreas: readonly { readonly title: string; readonly sentence: string }[] };
 
 const services = [
   { name: "Process automation", href: "/services#service-process-automation" },
@@ -101,15 +108,27 @@ test.describe("the homepage's narrative read from the API", () => {
     await expect(page.getByRole("contentinfo")).toBeVisible();
   });
 
-  test("says what kinds of work the person does, one sentence each", async ({ page }) => {
+  test("says what kinds of work the person does from the content, one sentence each", async ({
+    page,
+  }) => {
     await page.goto(website.url);
     const section = region(page, "What I do");
-    await expect(section.getByRole("heading", { level: 3 })).toHaveText([
-      "Software systems",
-      "Integrations & automation",
-      "AI engineering",
-    ]);
-    await expect(section.getByRole("listitem")).toHaveCount(3);
+    const areas = section.getByRole("listitem");
+    await expect(areas).toHaveCount(focusAreas.length);
+    await expect(section.getByRole("heading", { level: 3 })).toHaveText(
+      focusAreas.map(({ title }) => title),
+    );
+    for (const [index, { sentence }] of focusAreas.entries()) {
+      await expect(areas.nth(index).getByRole("paragraph")).toHaveText(sentence);
+    }
+    // What I do closes with one line on the open-source website and its repository.
+    await expect(section).toContainText(
+      "This website is open source and built with an agentic engineering workflow.",
+    );
+    await expect(section.getByRole("link", { name: "Source code on GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/sebelapetr/sebela.dev",
+    );
   });
 
   test("sums up the experience with the years, the summary, software and AI engineering and the CV", async ({
@@ -393,21 +412,24 @@ test.describe("the homepage's narrative read from the API", () => {
   }
 });
 
-test.describe("homepage without focus, explorations or services", () => {
-  test("leaves Now and the services out rather than showing filler", async ({ page }) => {
-    // The default fixture (with-photo) has a person and nothing else.
+test.describe("homepage without focus areas, focus, explorations or services", () => {
+  test("leaves What I do, Now and the services out rather than showing filler", async ({
+    page,
+  }) => {
+    // The default fixture (with-photo) has a person without focus areas and nothing else.
     await page.goto("/");
     const order = await page
       .locator("main > section")
       .evaluateAll((sections) =>
         sections.map((element) => element.getAttribute("aria-labelledby")),
       );
-    expect(order).toEqual([
-      "hero-heading",
-      "what-i-do-heading",
-      "experience-snapshot-heading",
-      "contact-heading",
-    ]);
+    expect(order).toEqual(["hero-heading", "experience-snapshot-heading", "contact-heading"]);
+    // The whole section goes, its open-source line with it.
+    await expect(page.getByRole("heading", { name: "What I do" })).toHaveCount(0);
+    await expect(page.getByRole("main")).not.toContainText("This website is open source");
+    await expect(
+      page.getByRole("main").getByRole("link", { name: "Source code on GitHub" }),
+    ).toHaveCount(0);
     // The header's navigation always links the AI Roadmap; the content must not.
     await expect(page.getByRole("main").getByRole("link", { name: "AI Roadmap" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "All services" })).toHaveCount(0);
