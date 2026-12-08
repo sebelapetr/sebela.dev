@@ -35,14 +35,24 @@ const NOT_PROSE = /^\s*(?:#{1,6}(?:\s|$)|(?:[-*_]\s*){3,}$|<)|\n\s*(?:=+|-+)\s*$
 const TAG_START = /^[A-Za-z/!?]$/;
 
 /**
- * The text with every `<` that starts a tag dropped. Taking out tags and Markdown marks can bring
- * one together, so the description drops each that is left; dropping a single `<` never forms
- * another.
+ * The text with every run of `<` that ends before a tag-start character dropped whole. Taking out
+ * tags and Markdown marks can bring a tag start together, so the description drops each that is
+ * left. A `<` that stays is followed only by another `<` of its run or by a character that starts
+ * no tag, so no tag start is left, and every character is read once.
  */
 function withoutTagStarts(text: string): string {
   let kept = "";
-  for (let at = 0; at < text.length; at += 1) {
-    if (text[at] !== "<" || !TAG_START.test(text[at + 1] ?? "")) kept += text.charAt(at);
+  let at = 0;
+  while (at < text.length) {
+    if (text[at] !== "<") {
+      kept += text.charAt(at);
+      at += 1;
+      continue;
+    }
+    let end = at;
+    while (text[end] === "<") end += 1;
+    if (!TAG_START.test(text.charAt(end))) kept += text.slice(at, end);
+    at = end;
   }
   return kept;
 }
