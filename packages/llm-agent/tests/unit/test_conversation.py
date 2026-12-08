@@ -395,7 +395,6 @@ def test_the_language_follows_a_switch_then_the_question_then_the_conversation(
     assert select_language(question, history) == expected
 
 
-
 def test_the_language_rule_is_the_public_select_language() -> None:
     # A caller that labels an answer by its language uses the agent's own rule, never a copy.
     import llm_agent

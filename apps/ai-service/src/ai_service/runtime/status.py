@@ -37,13 +37,14 @@ from contextlib import contextmanager
 from typing import Final
 
 from langchain_core.messages import AIMessage, BaseMessage
-from llm_agent import ChatExchange, ChatModel, ContextSummary, ModelCall, ModelFactory
-
-# The agent's own language decision, the one source of it. Private import: a temporary exception,
-# owner approval pending (packages/llm-agent/AGENTS.md, Public interface); follow-up: export it
-# from `llm_agent`. Exporting it now would mark the llm-agent evals affected (a paid CI run); the
-# model input is unchanged either way.
-from llm_agent.guardrails.input import select_language
+from llm_agent import (
+    ChatExchange,
+    ChatModel,
+    ContextSummary,
+    ModelCall,
+    ModelFactory,
+    select_language,  # the agent's own language decision, the one source of it
+)
 from sebela_api_client.models import (
     ChatStatusReport,
     ChatStatusReportCode,
