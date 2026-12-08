@@ -7,8 +7,8 @@
 // links, Markdown as plain text, the education records in their sections (Education,
 // Certifications, Courses, Milestones), a record's logo and its dark-theme variant, and the one
 // logo component that shows them, dates and periods in words, safe Markdown prose, and a
-// testimonial's quote with its approved translation and the figure that shows it. Importable from
-// client components; imports no other module.
+// testimonial's quote with its approved translation and the figure that shows it, and whether the
+// visitor asked for less motion. Importable from client components; imports no other module.
 export { CoverImage } from "./components/cover-image";
 export { CvActions } from "./components/cv-actions";
 export { Footer } from "./components/footer";
@@ -58,3 +58,4 @@ export {
 } from "./testimonial-quote";
 export { themeLogos, type ThemeLogos } from "./theme-logos";
 export { themeScript } from "./theme";
+export { useReducedMotion } from "./hooks/use-reduced-motion";

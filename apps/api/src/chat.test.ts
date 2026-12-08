@@ -68,6 +68,7 @@ const retryPath = (id: string) => `/v1/chat/operations/${id}/retry`;
 const COMPACT = "/v1/chat/conversation/compact";
 const compactionPath = (id: string) => `/v1/internal/chat/operations/${id}/compaction`;
 const telemetryPath = (id: string) => `/v1/internal/chat/operations/${id}/telemetry`;
+const statusPath = (id: string) => `/v1/internal/chat/operations/${id}/status`;
 
 const answerFor = (grant: string, text = "A fictional answer."): ChatGenerationResult => ({
   grant,
@@ -962,6 +963,207 @@ describe("the visitor chat over HTTP", () => {
       });
     });
 
+    it("record a claimed operation's live status, and stream it between the start and the answer", async () => {
+      const { cookie } = await visitor();
+      const asked = (await (await ask(cookie)).json()) as { operationId: string };
+      const dispatch = lastDispatch();
+      const path = statusPath(dispatch.operationId);
+
+      const unclaimed = await control(path, { grant: dispatch.grant, code: "received" });
+      expect(unclaimed.status).toBe(409);
+      expect(await unclaimed.json()).toEqual({ error: { code: "conflict", message: anyText } });
+      await control(CLAIM, { operationId: dispatch.operationId, grant: dispatch.grant });
+      const wrong = await control(path, { grant: "wrong-grant", code: "received" });
+      expect(wrong.status).toBe(403);
+      expect(await wrong.json()).toEqual({ error: { code: "forbidden", message: anyText } });
+      for (const body of [
+        { grant: dispatch.grant },
+        { grant: dispatch.grant, code: "typing" },
+        { grant: dispatch.grant, code: "reading" },
+        { grant: dispatch.grant, code: "thinking", tool: "list_services" },
+        { grant: dispatch.grant, code: "reading", tool: "fetch_url" },
+        { grant: dispatch.grant, code: "thinking", text: "A fictional draft." },
+        { grant: dispatch.grant, code: "thinking", at: clock.toISOString() },
+      ]) {
+        const invalid = await control(path, body);
+        expect(invalid.status, JSON.stringify(body)).toBe(400);
+        expect(await invalid.json()).toMatchObject({ error: { code: "validation_failed" } });
+      }
+      for (const token of [contentKey, AI_TOKEN, RELAY_TOKEN]) {
+        expect(
+          (await control(path, { grant: dispatch.grant, code: "received" }, token)).status,
+        ).toBe(401);
+      }
+      const anonymous = await request(path, {
+        method: "POST",
+        ...json({ grant: dispatch.grant, code: "received" }),
+      });
+      expect(anonymous.status).toBe(401);
+
+      for (const report of [
+        { code: "received" },
+        { code: "thinking" },
+        { code: "reading", tool: "list_services" },
+        { code: "verifying" },
+        { code: "done" },
+      ]) {
+        const recorded = await control(path, { grant: dispatch.grant, ...report });
+        expect(recorded.status).toBe(200);
+        expect(await recorded.json()).toEqual({ recorded: true });
+      }
+      const late = await control(path, { grant: dispatch.grant, code: "thinking" });
+      expect(late.status).toBe(200);
+      expect(await late.json()).toEqual({ recorded: false });
+
+      const live = await readFrames(
+        await request(eventsPath(asked.operationId), { headers: { cookie } }),
+        (frame) => frame.event === "chat" && frame.data["code"] === "done",
+      );
+      await live.cancel();
+      const liveStatuses = live.frames.filter(
+        (frame) => frame.event === "chat" && frame.data["type"] === "status",
+      );
+      expect(liveStatuses.map((frame) => [frame.id, frame.data["code"]])).toEqual([
+        ["1", "received"],
+        ["2", "thinking"],
+        ["3", "reading"],
+        ["4", "verifying"],
+        ["5", "done"],
+      ]);
+      const reading = liveStatuses[2]?.data ?? {};
+      expect(Object.keys(reading).sort()).toEqual(
+        ["at", "code", "eventId", "messageId", "requestId", "tool", "type"].sort(),
+      );
+      expect(reading).toMatchObject({
+        type: "status",
+        eventId: 3,
+        code: "reading",
+        tool: "list_services",
+        at: clock.toISOString(),
+      });
+
+      await control(resultPath(dispatch.operationId), answerFor(dispatch.grant));
+      const replay = await readFrames(
+        await request(eventsPath(asked.operationId), { headers: { cookie } }),
+      );
+      const chatFrames = replay.frames.filter((frame) => frame.event === "chat");
+      expect(chatFrames.map((frame) => frame.data["code"] ?? frame.data["type"])).toEqual([
+        "start",
+        "received",
+        "thinking",
+        "reading",
+        "verifying",
+        "done",
+        "text_delta",
+        "block",
+        "sources",
+        "complete",
+      ]);
+      expect(chatFrames.map((frame) => frame.id)).toEqual(
+        Array.from({ length: 10 }, (_, index) => String(index)),
+      );
+      const conversation = await (await request(CONVERSATION, { headers: { cookie } })).text();
+      expect(conversation).not.toContain("list_services");
+    });
+
+    it("record the answer's language with a live status, and stream and replay it", async () => {
+      const { cookie } = await visitor();
+      const asked = (await (await ask(cookie)).json()) as { operationId: string };
+      const dispatch = lastDispatch();
+      const path = statusPath(dispatch.operationId);
+      await control(CLAIM, { operationId: dispatch.operationId, grant: dispatch.grant });
+
+      for (const language of ["de", "EN", "cs-CZ", "", null, 1, "Czech"]) {
+        const invalid = await control(path, { grant: dispatch.grant, code: "received", language });
+        expect(invalid.status, JSON.stringify(language)).toBe(400);
+        expect(await invalid.json()).toMatchObject({ error: { code: "validation_failed" } });
+      }
+      for (const report of [
+        { code: "received", language: "cs" },
+        { code: "reading", tool: "get_contact" },
+        { code: "done", language: "cs" },
+      ]) {
+        const recorded = await control(path, { grant: dispatch.grant, ...report });
+        expect(recorded.status).toBe(200);
+        expect(await recorded.json()).toEqual({ recorded: true });
+      }
+
+      const statusesOf = (frames: { event?: string; data: Record<string, unknown> }[]) =>
+        frames
+          .filter((frame) => frame.event === "chat" && frame.data["type"] === "status")
+          .map((frame) => [frame.data["code"], frame.data["language"]]);
+      const expected = [
+        ["received", "cs"],
+        ["reading", undefined],
+        ["done", "cs"],
+      ];
+      const live = await readFrames(
+        await request(eventsPath(asked.operationId), { headers: { cookie } }),
+        (frame) => frame.event === "chat" && frame.data["code"] === "done",
+      );
+      await live.cancel();
+      expect(statusesOf(live.frames)).toEqual(expected);
+      expect(live.frames.find((frame) => frame.data["code"] === "received")?.data).toEqual({
+        requestId: expect.any(String) as unknown,
+        messageId: expect.any(String) as unknown,
+        eventId: 1,
+        type: "status",
+        code: "received",
+        language: "cs",
+        at: clock.toISOString(),
+      });
+
+      await control(resultPath(dispatch.operationId), answerFor(dispatch.grant));
+      const replay = await readFrames(
+        await request(eventsPath(asked.operationId), { headers: { cookie } }),
+      );
+      expect(statusesOf(replay.frames)).toEqual(expected);
+    });
+
+    it("count live statuses against a budget of their own, so they never spend the claim's and result's", async () => {
+      api = backend.api({
+        config: testConfig({
+          chat: chatHttp,
+          rateLimits: {
+            private: { max: 3, windowMs: 60_000 },
+            status: { max: 5, windowMs: 60_000 },
+          },
+        }),
+        chatDispatcher: dispatcher,
+        chatTiming: timing,
+        now: () => clock.getTime(),
+      });
+      const { cookie } = await visitor();
+      await ask(cookie);
+      const dispatch = lastDispatch();
+      const path = statusPath(dispatch.operationId);
+      expect(
+        (await control(CLAIM, { operationId: dispatch.operationId, grant: dispatch.grant })).status,
+      ).toBe(200);
+
+      // More statuses than the whole private budget holds, all recorded.
+      for (const code of ["received", "checking", "thinking", "verifying", "retrying"]) {
+        expect((await control(path, { grant: dispatch.grant, code })).status, code).toBe(200);
+      }
+      const flooded = await control(path, { grant: dispatch.grant, code: "thinking" });
+      expect(flooded.status).toBe(429);
+      expect(flooded.headers.get("retry-after")).not.toBeNull();
+
+      // The claim, telemetry and result keep the private budget the statuses did not touch.
+      const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+      expect(
+        (await control(telemetryPath(dispatch.operationId), { grant: dispatch.grant, traceId }))
+          .status,
+      ).toBe(200);
+      const result = await control(resultPath(dispatch.operationId), answerFor(dispatch.grant));
+      expect(result.status).toBe(200);
+      expect(await result.json()).toMatchObject({ status: "completed" });
+      // And the private budget is now spent on its own.
+      expect(
+        (await control(CLAIM, { operationId: dispatch.operationId, grant: dispatch.grant })).status,
+      ).toBe(429);
+    });
+
     it("accept only the control token, which no other route accepts", async () => {
       const { cookie } = await visitor();
       await ask(cookie);
@@ -1477,6 +1679,7 @@ describe("the visitor chat over HTTP", () => {
         "/v1/internal/chat/operations/:operationId/result",
         "/v1/internal/chat/operations/:operationId/compaction",
         "/v1/internal/chat/operations/:operationId/telemetry",
+        "/v1/internal/chat/operations/:operationId/status",
       ]);
       const credentials = [CONTROL_TOKEN, AI_TOKEN, RELAY_TOKEN];
       const privateRoutes = api.routes.filter(
@@ -1820,6 +2023,15 @@ describe("the visitor chat over HTTP", () => {
       const noGrant = await control(path, { outcome: "compacted" });
       expect(noGrant.status).toBe(400);
       expect(await noGrant.json()).toMatchObject({ error: { code: "validation_failed" } });
+      // A compaction reports no live status.
+      expect(
+        (
+          await control(statusPath(dispatch.operationId), {
+            grant: dispatch.grant,
+            code: "thinking",
+          })
+        ).status,
+      ).toBe(403);
       // An answer's operation takes no compaction report.
       await withExchanges(1);
       const answer = lastDispatch();
@@ -1933,6 +2145,12 @@ describe("the visitor chat over HTTP", () => {
         connection(),
       );
       expect(report.status).toBe(401);
+      const status = await off.app.request(
+        statusPath(randomUUID()),
+        { method: "POST", ...json({}, bearer(CONTROL_TOKEN)) },
+        connection(),
+      );
+      expect(status.status).toBe(401);
     });
   });
 });

@@ -3,8 +3,8 @@
 // page.
 import {
   advanceChatAttempt,
+  readChatStreamEvent,
   ChatProgressSchema,
-  ChatStreamEventSchema,
   startChatAttempt,
   type ChatAttempt,
   type ChatBlock,
@@ -12,6 +12,8 @@ import {
   type ChatOutcome,
   type ChatRelatedLink,
   type ChatSource,
+  type ChatStatus,
+  chatStatusMaxPerAttempt,
 } from "@sebela/contracts";
 
 import type { ChatAdmissionCode } from "./admission";
@@ -64,6 +66,11 @@ export interface ChatTurn {
    * so far, or one stored without it.
    */
   readonly model: ChatTurnModel | null;
+  /**
+   * The stages the current attempt reported, in order: none for a new or replaced attempt or an
+   * answer restored from history.
+   */
+  readonly statuses: readonly ChatStatus[];
 }
 
 /** A question just sent: pending, with no answer yet. */
@@ -80,6 +87,7 @@ export function startChatTurn(requestId: string, question: string): ChatTurn {
     outcome: null,
     error: null,
     model: null,
+    statuses: [],
   };
 }
 
@@ -90,28 +98,41 @@ export function isChatTurnOpen(turn: ChatTurn): boolean {
 
 /**
  * Applies one raw event to the turn. An ended turn, a duplicate, an event for another request
- * (a late event of a cancelled one) and a progress sign of life change nothing and return the same
- * turn. A malformed or misplaced event fails the turn as an invalid stream, keeping what was
- * received. Pure.
+ * (a late event of a cancelled one), a progress sign of life and a status that is unknown or out
+ * of place change nothing and return the same turn. A status is recorded in order; one stamped
+ * earlier than the last, or beyond the attempt's limit, is not. A malformed or misplaced event
+ * fails the turn as an invalid stream, keeping what was received. Pure.
  */
 export function receiveChatEvent(turn: ChatTurn, raw: unknown): ChatTurn {
   if (!isChatTurnOpen(turn)) return turn;
   if (isProgressFrame(raw)) {
     return ChatProgressSchema.safeParse(raw).success ? turn : fail(turn, "invalid_stream");
   }
-  const parsed = ChatStreamEventSchema.safeParse(raw);
-  if (!parsed.success) return fail(turn, "invalid_stream");
-  const event = parsed.data;
+  const read = readChatStreamEvent(raw);
+  if (read.status === "dropped") return turn;
+  if (read.status === "malformed") return fail(turn, "invalid_stream");
+  const event = read.event;
   if (event.requestId !== turn.requestId) return turn;
 
   const step = advanceChatAttempt(turn.attempt, event);
-  if (step.status === "duplicate") return turn;
+  if (step.status === "duplicate" || step.status === "ignored") return turn;
   if (step.status === "invalid") return fail(turn, "invalid_stream");
 
   const next: ChatTurn = { ...turn, attempt: step.attempt, status: "streaming" };
   switch (event.type) {
     case "start":
       return next;
+    case "status": {
+      const status: ChatStatus = {
+        code: event.code,
+        ...(event.tool === undefined ? {} : { tool: event.tool }),
+        ...(event.language === undefined ? {} : { language: event.language }),
+        at: event.at,
+      };
+      return fitsAfter(turn.statuses, status)
+        ? { ...next, statuses: [...turn.statuses, status] }
+        : next;
+    }
     case "text_delta":
       return { ...next, text: turn.text + event.text };
     case "block":
@@ -145,6 +166,16 @@ export function rejectChatTurn(
     ...(retryAfterSeconds === null ? {} : { retryAfterSeconds }),
   };
   return { ...turn, status: "failed", error };
+}
+
+/**
+ * Whether a stage may follow the ones recorded: within the attempt's limit and not stamped earlier
+ * than the last one (an out-of-order report is dropped).
+ */
+function fitsAfter(statuses: readonly ChatStatus[], status: ChatStatus): boolean {
+  if (statuses.length >= chatStatusMaxPerAttempt) return false;
+  const last = statuses.at(-1);
+  return last === undefined || Date.parse(status.at) >= Date.parse(last.at);
 }
 
 function isProgressFrame(raw: unknown): boolean {

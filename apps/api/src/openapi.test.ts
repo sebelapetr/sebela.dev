@@ -19,6 +19,7 @@ const CONTROL_ROUTES = new Set([
   "POST /v1/internal/chat/operations/:operationId/result",
   "POST /v1/internal/chat/operations/:operationId/compaction",
   "POST /v1/internal/chat/operations/:operationId/telemetry",
+  "POST /v1/internal/chat/operations/:operationId/status",
 ]);
 /** The public writes: a visitor's question, compaction, retry, Stop and clear of their own conversation. */
 const VISITOR_WRITES = new Set([
@@ -127,6 +128,21 @@ describe("the OpenAPI document and the reference", () => {
       "application/json": { schema: { $ref: "#/components/schemas/ChatTelemetryRegistered" } },
     });
     expect(Object.keys(registration.responses)).toEqual(
+      expect.arrayContaining(["400", "401", "403", "409"]),
+    );
+  });
+
+  it("documents the live status report under the control token", () => {
+    const report = operation("POST", "/v1/internal/chat/operations/:operationId/status");
+    expect(report.operationId).toBe("reportChatStatus");
+    expect(report.security).toEqual([{ controlToken: [] }]);
+    expect(report.requestBody?.content).toEqual({
+      "application/json": { schema: { $ref: "#/components/schemas/ChatStatusReport" } },
+    });
+    expect(report.responses["200"]?.content).toEqual({
+      "application/json": { schema: { $ref: "#/components/schemas/ChatStatusReported" } },
+    });
+    expect(Object.keys(report.responses)).toEqual(
       expect.arrayContaining(["400", "401", "403", "409"]),
     );
   });

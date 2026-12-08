@@ -24,12 +24,15 @@ import { handOffIdFromParam } from "../data/address";
 import { commandSuggestions, readComposerInput, type ChatCommand } from "../data/commands";
 import { describeCompaction } from "../data/compaction";
 import { isChatTurnOpen, type ChatTurn } from "../data/conversation";
+import { describeChatProgress } from "../data/progress";
 import { askSuggestions } from "../data/suggestions";
 import { describeChatTurn } from "../data/turn-status";
 import { answeredWith, chatUsageRefreshAt, describeChatUsage } from "../data/usage";
 import { chatTurnParts, useChatScroll } from "../hooks/use-chat-scroll";
+import { useAnswerReveal } from "../hooks/use-answer-reveal";
 import { useChatUsage, useConversation } from "../hooks/use-conversation";
 import { AnswerBlock, AnswerSources } from "./answer-blocks";
+import { AnswerProgress } from "./answer-progress";
 import { ClearConversation } from "./clear-conversation";
 import { CommandMenu, commandMenuId, commandOptionId } from "./command-menu";
 import { UsagePanel, UsageRestriction } from "./usage-panel";
@@ -60,6 +63,8 @@ interface AnswerProps {
 function Answer({ turn, modelNote, onRetry, ref }: AnswerProps) {
   const open = isChatTurnOpen(turn);
   const { tag, note, retry, showsEvidence, contact } = describeChatTurn(turn);
+  const progress = describeChatProgress(turn);
+  const reveal = useAnswerReveal(turn);
   return (
     // Focus lands here after a retry, so the keyboard stays at the answer it asked again.
     <div
@@ -81,8 +86,13 @@ function Answer({ turn, modelNote, onRetry, ref }: AnswerProps) {
       {turn.text.length === 0 && open ? (
         <p className="text-muted-foreground">Answering…</p>
       ) : turn.text.length === 0 ? null : (
-        <p className="max-w-prose text-pretty whitespace-pre-line">{turn.text}</p>
+        // The words still to come keep their place, invisible but already read by screen readers.
+        <p className="max-w-prose text-pretty whitespace-pre-line">
+          {reveal.shown}
+          {reveal.rest.length === 0 ? null : <span className="opacity-0">{reveal.rest}</span>}
+        </p>
       )}
+      {progress?.mode === "live" ? <AnswerProgress progress={progress} /> : null}
       {note === null ? null : <p className="text-sm text-muted-foreground">{note}</p>}
       {retry && onRetry !== undefined ? (
         <Button type="button" variant="outline" className="self-start" onClick={onRetry}>
@@ -96,7 +106,13 @@ function Answer({ turn, modelNote, onRetry, ref }: AnswerProps) {
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       ) : null}
-      {showsEvidence ? <AnswerEvidence turn={turn} /> : null}
+      {/* What follows the text keeps its place while the text is revealed, so a question asked
+          during the reveal is not pushed down from where it was scrolled; it is invisible, and so
+          neither read nor reachable by keyboard, until the reveal ends. */}
+      <div className={cn("contents", !reveal.done && "invisible")}>
+        {showsEvidence ? <AnswerEvidence turn={turn} /> : null}
+        {progress?.mode === "summary" ? <AnswerProgress progress={progress} /> : null}
+      </div>
     </div>
   );
 }
@@ -303,14 +319,18 @@ export function ChatView({
   }
   // The latest turn asked on this page keeps the room below its question for the answer to fill.
   const roomy = watched !== null && watched === latest?.requestId;
+  // A stage is said in the language of its visible label; everything else is the site's English.
+  const stage =
+    latest !== undefined && isChatTurnOpen(latest) ? describeChatProgress(latest) : null;
   const live =
     latest === undefined
       ? ""
       : isChatTurnOpen(latest)
-        ? "Answering…"
+        ? (stage?.announcement ?? "Answering…")
         : watched === latest.requestId
           ? describeChatTurn(latest).announcement
           : "";
+  const liveLanguage = stage !== null && stage.announcement !== null ? stage.language : "en";
 
   function ask(text: string): void {
     if (submit(text) !== "sent") return;
@@ -555,7 +575,7 @@ export function ChatView({
         </p>
       ) : null}
 
-      <p role="status" aria-live="polite" className="sr-only">
+      <p role="status" aria-live="polite" lang={liveLanguage} className="sr-only">
         {live}
       </p>
 

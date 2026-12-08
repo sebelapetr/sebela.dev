@@ -43,7 +43,14 @@ describe("rate limiting", () => {
 
   it("limits every registered route and unknown paths, private ones before key verification", async () => {
     const config = testConfig({
-      rateLimits: { health: once, public: once, private: once, key: once, upload: once },
+      rateLimits: {
+        health: once,
+        public: once,
+        private: once,
+        key: once,
+        upload: once,
+        status: once,
+      },
     });
     // A route path is its own sample URL, without Hono parameter patterns such as `{.+}`.
     const paths = backend.api().routes.map((route) => ({

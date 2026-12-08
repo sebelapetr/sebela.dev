@@ -12,9 +12,11 @@ import {
   chatHistoryExchangeLimit,
   chatRetentionDaysDefault,
   chatReplayEvents,
+  chatStatusMaxPerAttempt,
   chatTelemetryExportHorizonMs,
   chatTelemetryRetentionDays,
   chatTerminalForGeneration,
+  type ChatAnswerLanguage,
   type ChatAssistantMessage,
   type ChatCompactionResult,
   type ChatContextSummary,
@@ -26,6 +28,9 @@ import {
   type ChatOperationStatus,
   type ChatProgressStage,
   type ChatRestrictionReason,
+  type ChatReadToolName,
+  type ChatStatus,
+  type ChatStatusCode,
 } from "@sebela/contracts";
 import type {
   ChatCompactionRecord,
@@ -34,6 +39,7 @@ import type {
   ChatOperationRecord,
   ChatPersistence,
   ChatResultRecord,
+  ChatStatusRecord,
   ChatWorkingContextRecord,
 } from "@sebela/db";
 
@@ -57,6 +63,7 @@ import type {
   ChatRetryOutcome,
   ChatService,
   ChatServiceOptions,
+  ChatStatusOutcome,
   ChatSubmitResult,
   ChatTelemetryOutcome,
 } from "./types.js";
@@ -102,6 +109,17 @@ const toOperation = (record: ChatOperationRecord): ChatOperation => ({
   deadlineAt: record.deadlineAt.toISOString(),
   assistantMessageId: record.assistantMessageId,
   compaction: record.kind === "compaction" ? record.compaction : null,
+});
+
+/**
+ * A stored stage as the stream numbers it: only the route's validated code, tool and language were
+ * stored.
+ */
+const toStatus = (record: ChatStatusRecord): ChatStatus => ({
+  code: record.code as ChatStatusCode,
+  ...(record.tool === null ? {} : { tool: record.tool as ChatReadToolName }),
+  ...(record.language === null ? {} : { language: record.language as ChatAnswerLanguage }),
+  at: record.at.toISOString(),
 });
 
 /** A stored answer in the contract's shape; the schema guards that nothing else leaves. */
@@ -724,11 +742,14 @@ export function createChatService(
       // A compaction has no answer to observe; its progress is the operation itself.
       if (found?.assistant == null) return null;
       const assistant = toAssistant(found.assistant);
+      // Read after the operation: a stage is stored only while it runs, so a terminal operation's
+      // stages are final and its replay ids never shift.
+      const statuses = (await persistence.listStatuses(operationId)).map(toStatus);
       const elapsedMs = Math.max(0, now().getTime() - found.operation.admittedAt.getTime());
       return {
         operation: toOperation(found.operation),
         assistant,
-        events: chatReplayEvents(found.operation.requestId, assistant),
+        events: chatReplayEvents(found.operation.requestId, assistant, statuses),
         stage: stageOf(found.operation, elapsedMs),
         elapsedMs,
         terminal: found.operation.status !== "accepted" && found.operation.status !== "running",
@@ -768,6 +789,23 @@ export function createChatService(
       );
       if (result.status === "reconciled" || result.status === "already") {
         return { status: result.status, operation: toOperation(result.operation) };
+      }
+      return { status: result.status };
+    },
+
+    async reportStatus(operationId, report): Promise<ChatStatusOutcome> {
+      if (!uuidPattern.test(operationId)) return { status: "wrong_grant" };
+      const result = await persistence.recordStatus({
+        operationId,
+        verifier: digest(report.grant),
+        code: report.code,
+        tool: report.tool ?? null,
+        language: report.language ?? null,
+        at: now(),
+        limit: chatStatusMaxPerAttempt,
+      });
+      if (result.status === "recorded" || result.status === "skipped") {
+        return { status: "reported", reported: { recorded: result.status === "recorded" } };
       }
       return { status: result.status };
     },
@@ -985,6 +1023,7 @@ export const unconfiguredChat: ChatService = {
   observe: chatOff,
   claim: chatOff,
   reconcile: chatOff,
+  reportStatus: chatOff,
   compact: chatOff,
   reconcileCompaction: chatOff,
   dispatchRefused: chatOff,

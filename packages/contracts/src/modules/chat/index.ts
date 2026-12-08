@@ -1,7 +1,8 @@
 /**
  * The chat contract: the transport-free events of one answer attempt (`stream.ts`, phase 3) and
  * the visitor conversation the API serves with its internal generation control (`conversation.ts`,
- * phase 7). Both files are private; this entry is the module's interface.
+ * phase 7), with the live status of an answer (`status.ts`, #465). The files are private; this
+ * entry is the module's interface.
  */
 export {
   ChatBlockSchema,
@@ -11,15 +12,21 @@ export {
   ChatStreamEventSchema,
   ChatSubmissionSchema,
   advanceChatAttempt,
+  chatAnswerLanguages,
   chatBlockTypes,
   chatErrorCodes,
   chatOutcomes,
   chatQuestionMaxLength,
+  chatReadToolNames,
   chatSourceKinds,
+  chatStatusCodes,
+  chatStatusMaxPerAttempt,
+  readChatStreamEvent,
   startChatAttempt,
   validateChatStream,
 } from "./stream.js";
 export type {
+  ChatAnswerLanguage,
   ChatAttempt,
   ChatBlock,
   ChatBlockType,
@@ -27,10 +34,14 @@ export type {
   ChatEventStep,
   ChatOrderViolation,
   ChatOutcome,
+  ChatReadToolName,
   ChatRelatedLink,
   ChatSource,
   ChatSourceKind,
+  ChatStatus,
+  ChatStatusCode,
   ChatStreamEvent,
+  ChatStreamEventRead,
   ChatStreamValidation,
   ChatSubmission,
   ChatTerminal,
@@ -115,5 +126,7 @@ export type {
   ChatTelemetryRegistered,
   ChatTelemetryRegistration,
 } from "./telemetry.js";
+export { ChatStatusReportSchema, ChatStatusReportedSchema } from "./status.js";
+export type { ChatStatusReport, ChatStatusReported } from "./status.js";
 export { ChatUsageSchema, chatRestrictionReasons, chatUsageLevel } from "./usage.js";
 export type { ChatRestrictionReason, ChatUsage, ChatUsageLevel } from "./usage.js";

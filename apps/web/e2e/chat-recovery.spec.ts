@@ -163,8 +163,11 @@ test.describe("a question the person check does not confirm", () => {
     await answered(page);
     await retryButton(page).click();
     await answered(page);
+    // The stages said in between ("Checking the question…", chat-progress.spec.ts) are left out.
     await expect
-      .poll(() => announced(page))
+      .poll(async () =>
+        (await announced(page)).filter((text) => text === "Answering…" || !text.endsWith("…")),
+      )
       .toEqual([
         "Answering…",
         `${challengeNote} You can try again.`,

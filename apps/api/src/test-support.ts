@@ -51,6 +51,7 @@ export function testConfig(
       private: roomy,
       key: roomy,
       upload: roomy,
+      status: roomy,
       maxTrackedCallers: 1_000,
       ...rateLimits,
     },

@@ -15,6 +15,7 @@ const env = {
   API_RATE_LIMIT_PRIVATE: "60/60",
   API_RATE_LIMIT_KEY: "30/10",
   API_RATE_LIMIT_UPLOAD: "10/60",
+  API_RATE_LIMIT_STATUS: "600/60",
   MEDIA_MAX_BYTES: "10485760",
   API_RATE_LIMIT_MAX_TRACKED: "5000",
   API_WEB_INVALIDATION_URL: "",
@@ -39,6 +40,7 @@ describe("readApiConfig", () => {
         private: { max: 60, windowMs: 60_000 },
         key: { max: 30, windowMs: 10_000 },
         upload: { max: 10, windowMs: 60_000 },
+        status: { max: 600, windowMs: 60_000 },
         maxTrackedCallers: 5000,
       },
       websiteInvalidation: null,
@@ -76,6 +78,30 @@ describe("readApiConfig", () => {
     expect(() => readApiConfig({ ...env, API_RATE_LIMIT_PUBLIC: "10" })).toThrow(
       /API_RATE_LIMIT_PUBLIC/,
     );
+  });
+
+  describe("status report budget", () => {
+    it("defaults to 600 per 60 seconds when absent or empty, so an older deployment still starts", () => {
+      const absent = readApiConfig({ ...env, API_RATE_LIMIT_STATUS: undefined });
+      const empty = readApiConfig({ ...env, API_RATE_LIMIT_STATUS: "" });
+
+      expect(absent.rateLimits.status).toEqual({ max: 600, windowMs: 60_000 });
+      expect(empty.rateLimits.status).toEqual({ max: 600, windowMs: 60_000 });
+    });
+
+    it("reads a set budget", () => {
+      const config = readApiConfig({ ...env, API_RATE_LIMIT_STATUS: "90/30" });
+
+      expect(config.rateLimits.status).toEqual({ max: 90, windowMs: 30_000 });
+    });
+
+    it("refuses a set budget without a positive limit and window", () => {
+      for (const value of ["0/60", "60/0", "60", "many/60"]) {
+        expect(() => readApiConfig({ ...env, API_RATE_LIMIT_STATUS: value })).toThrow(
+          /API_RATE_LIMIT_STATUS/,
+        );
+      }
+    });
   });
 
   describe("website invalidation", () => {
