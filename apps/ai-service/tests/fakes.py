@@ -1,7 +1,7 @@
 """Fakes for the service's deterministic tests: a fictional API (public reads and control routes).
 
 No test calls a provider or a real API. The fake API answers the public person and technology
-reads and the two control routes over an httpx2 `MockTransport`; it records every claim and every
+reads and the control routes over an httpx2 `MockTransport`; it records every claim and every
 reported result. It is shared between two service instances to simulate a restart. Its bodies have
 the API document's shapes (`ChatGrantClaimed`, `ChatOperation`, `ErrorResponse`).
 """
@@ -142,6 +142,22 @@ class FakeApi:
     registrations: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     #: What a registration answers: `allowed`, `refused` or an error status.
     telemetry_export: str | int = "allowed"
+    #: Every live status the service posted, as (operation ID, body), in arrival order.
+    statuses: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    #: Error statuses the status route answers before it records, in order.
+    status_failures: list[int] = field(default_factory=list)
+    #: How long each status post takes.
+    status_delay_s: float = 0.0
+    #: The live statuses the API recorded (answered `recorded: true`), as (operation ID, code).
+    recorded: list[tuple[str, str]] = field(default_factory=list)
+
+    def codes(self, operation: str) -> list[str]:
+        """The status codes posted for `operation`, with a read tool's name after a colon."""
+        return [
+            f"{body['code']}:{body['tool']}" if "tool" in body else body["code"]
+            for posted, body in self.statuses
+            if posted == operation
+        ]
 
     def issue(self, deadline_s: float = 30.0) -> dict[str, Any]:
         """A fresh generation request body with its own operation and grant."""
@@ -210,6 +226,8 @@ class FakeApi:
         prefix, _, rest = path.partition("/v1/internal/chat/operations/")
         if not prefix and rest.endswith("/telemetry") and request.method == "POST":
             return self._telemetry(rest.removesuffix("/telemetry"), body)
+        if not prefix and rest.endswith("/status") and request.method == "POST":
+            return await self._status(rest.removesuffix("/status"), body)
         if not prefix and request.method == "POST":
             self.report_paths.append(path)
         if not prefix and rest.endswith("/result") and request.method == "POST":
@@ -259,6 +277,23 @@ class FakeApi:
                 "assistantMessageId": str(uuid.uuid4()),
             },
         )
+
+    async def _status(self, operation: str, body: dict[str, Any]) -> httpx2.Response:
+        self.statuses.append((operation, body))
+        if self.status_delay_s:
+            await asyncio.sleep(self.status_delay_s)
+        if self.status_failures:
+            return httpx2.Response(self.status_failures.pop(0), json=error("internal_error"))
+        if self.grants.get(operation) != body.get("grant") or self.kinds.get(operation) != "answer":
+            return httpx2.Response(403, json=error("forbidden"))
+        if operation not in self.claimed:
+            return httpx2.Response(409, json=error("conflict"))
+        # A status after the stored result reaches no visitor any more.
+        recorded = operation not in self.stored
+        if recorded:
+            code = body["code"]
+            self.recorded.append((operation, f"{code}:{body['tool']}" if "tool" in body else code))
+        return httpx2.Response(200, json={"recorded": recorded})
 
     def _telemetry(self, operation: str, body: dict[str, Any]) -> httpx2.Response:
         self.registrations.append((operation, body))

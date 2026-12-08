@@ -1655,6 +1655,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/chat/operations/{operationId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a live stage of a chat answer
+         * @description Internal: the AI service reports each stage of a claimed answer as it reaches it. The body names only an enumerated code, for `reading` alone one read tool, and on any stage optionally the answer's language (`en` or `cs`; the first stage naming one decides it); the API stamps the time and streams the stage to the visitor between the answer's start and its content. `recorded` is `false`, and nothing is shown, once the answer is over or cleared, after its `done` stage or past 64 stages; that is no error.
+         */
+        post: operations["reportChatStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/openapi.json": {
         parameters: {
             query?: never;
@@ -3511,6 +3531,21 @@ export interface components {
             grant: string;
             traceId: string;
         };
+        ChatStatusReport: {
+            grant: string;
+            /** @enum {string} */
+            code: "received" | "checking" | "thinking" | "reading" | "verifying" | "compacting" | "retrying" | "done";
+            /**
+             * @description The read tool of a `reading` status; absent for every other code.
+             * @enum {string}
+             */
+            tool?: "get_profile" | "get_contact" | "list_experiences" | "list_projects" | "get_project" | "list_services" | "list_explorations" | "get_exploration" | "list_education" | "list_current_focus" | "get_roadmap" | "get_roadmap_area" | "get_learning_diary" | "get_learning_statistics" | "list_books" | "list_events";
+            /**
+             * @description The answer's language once the agent has selected it, on any code; the first status of an attempt that names one decides it.
+             * @enum {string}
+             */
+            language?: "en" | "cs";
+        };
         Health: {
             /** @constant */
             status: "ok";
@@ -4946,6 +4981,9 @@ export interface components {
             export: "allowed" | "refused";
             /** Format: date-time */
             expiresAt: string;
+        };
+        ChatStatusReported: {
+            recorded: boolean;
         };
         /** @description How the project shows in the homepage's Selected work. Sent as a whole: a written card replaces the stored one and `null` removes it. Without a card the homepage shows the first sentence of an exploration's summary or a project's problem, and an exploration's topics. */
         ProjectHomepageCardOutput: {
@@ -16137,6 +16175,108 @@ export interface operations {
                 };
             };
             /** @description `conflict`: the operation's grant has not been claimed, or the trace is another operation's. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `payload_too_large`: the body exceeds the configured limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unsupported_media_type`: the body is not `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `rate_limited`: a rate-limit budget is exhausted. */
+            429: {
+                headers: {
+                    /** @description Seconds until the budget is renewed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `internal_error`: an unexpected failure, without details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reportChatStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatStatusReport"];
+            };
+        };
+        responses: {
+            /** @description Whether the stage was recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatStatusReported"];
+                };
+            };
+            /** @description `malformed_json`, `validation_failed` (a malformed path parameter or an invalid body or a broken domain rule, with `fields`), `credentials_in_url` (a credential was sent in the query string) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `unauthorized`: the control token is missing or wrong; no API key is accepted. */
+            401: {
+                headers: {
+                    /** @description `Bearer`. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `forbidden`: the grant is not the operation's, or the operation is a compaction. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `conflict`: the operation's grant has not been claimed. */
             409: {
                 headers: {
                     [name: string]: unknown;

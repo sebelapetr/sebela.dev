@@ -87,6 +87,11 @@ from .chat_source_output_record import ChatSourceOutputRecord
 from .chat_source_output_record_kind import ChatSourceOutputRecordKind
 from .chat_source_record import ChatSourceRecord
 from .chat_source_record_kind import ChatSourceRecordKind
+from .chat_status_report import ChatStatusReport
+from .chat_status_report_code import ChatStatusReportCode
+from .chat_status_report_language import ChatStatusReportLanguage
+from .chat_status_report_tool import ChatStatusReportTool
+from .chat_status_reported import ChatStatusReported
 from .chat_summary_reference import ChatSummaryReference
 from .chat_summary_reference_kind import ChatSummaryReferenceKind
 from .chat_telemetry_registered import ChatTelemetryRegistered
@@ -402,6 +407,11 @@ __all__ = (
     "ChatSourceOutputRecordKind",
     "ChatSourceRecord",
     "ChatSourceRecordKind",
+    "ChatStatusReport",
+    "ChatStatusReportCode",
+    "ChatStatusReportLanguage",
+    "ChatStatusReportTool",
+    "ChatStatusReported",
     "ChatSummaryReference",
     "ChatSummaryReferenceKind",
     "ChatTelemetryRegistered",

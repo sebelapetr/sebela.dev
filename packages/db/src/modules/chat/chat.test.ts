@@ -15,6 +15,7 @@ import {
   type ChatCompactionRecord,
   type ChatRequestClaimInput,
   type ChatRetryInput,
+  type ChatStatusInput,
   type ChatIdentityRecord,
   type ChatPersistence,
   type ChatResultRecord,
@@ -1877,6 +1878,184 @@ describe("chat persistence", () => {
         ).resolves.toEqual({ status: "mismatch" });
         await expect(chat.findActiveOperation(caller.identityId)).resolves.toEqual(operation);
       });
+    });
+  });
+
+  describe("statuses", () => {
+    const report = (operationId: string, code: string, overrides: Partial<ChatStatusInput> = {}) =>
+      chat.recordStatus({
+        operationId,
+        verifier: "grant-verifier",
+        code,
+        tool: null,
+        language: null,
+        at: later(1000),
+        limit: 64,
+        ...overrides,
+      });
+    const claimed = async (caller?: ChatIdentityRecord) => {
+      const operation = await admitted(admission(caller ?? (await identity())));
+      expect((await chat.claimGrant(operation.id, "grant-verifier", at)).status).toBe("claimed");
+      return operation;
+    };
+
+    it("stores the stages of a running answer in report order", async () => {
+      const operation = await claimed();
+      await expect(report(operation.id, "received")).resolves.toEqual({ status: "recorded" });
+      await expect(
+        report(operation.id, "reading", { tool: "list_experiences", at: later(2000) }),
+      ).resolves.toEqual({ status: "recorded" });
+      await expect(report(operation.id, "done", { at: later(3000) })).resolves.toEqual({
+        status: "recorded",
+      });
+
+      await expect(chat.listStatuses(operation.id)).resolves.toEqual([
+        { code: "received", tool: null, language: null, at: later(1000) },
+        { code: "reading", tool: "list_experiences", language: null, at: later(2000) },
+        { code: "done", tool: null, language: null, at: later(3000) },
+      ]);
+      await expect(chat.listStatuses(randomUUID())).resolves.toEqual([]);
+    });
+
+    it("stores the answer's language with the stage that names it", async () => {
+      const operation = await claimed();
+      await report(operation.id, "received", { language: "cs" });
+      await report(operation.id, "reading", {
+        tool: "get_contact",
+        language: "en",
+        at: later(2000),
+      });
+      await report(operation.id, "done", { at: later(3000) });
+
+      await expect(chat.listStatuses(operation.id)).resolves.toEqual([
+        { code: "received", tool: null, language: "cs", at: later(1000) },
+        { code: "reading", tool: "get_contact", language: "en", at: later(2000) },
+        { code: "done", tool: null, language: null, at: later(3000) },
+      ]);
+    });
+
+    it("skips stages after done, past the limit and once the answer is over", async () => {
+      const capped = await claimed();
+      await report(capped.id, "received", { limit: 2 });
+      await report(capped.id, "checking", { limit: 2 });
+      await expect(report(capped.id, "thinking", { limit: 2 })).resolves.toEqual({
+        status: "skipped",
+      });
+
+      const closed = await claimed();
+      await report(closed.id, "done");
+      await expect(report(closed.id, "verifying")).resolves.toEqual({ status: "skipped" });
+
+      const caller = await identity();
+      const finished = await claimed(caller);
+      await chat.reconcile(finished.id, "grant-verifier", later(2000), answered());
+      await expect(report(finished.id, "verifying")).resolves.toEqual({ status: "skipped" });
+
+      const stopper = await identity();
+      const stopped = await claimed(stopper);
+      await chat.stop(stopper.identityId, stopped.id, later(2000), timeout);
+      await expect(report(stopped.id, "verifying")).resolves.toEqual({ status: "skipped" });
+
+      expect(await chat.listStatuses(capped.id)).toHaveLength(2);
+      expect(await chat.listStatuses(closed.id)).toHaveLength(1);
+      await expect(chat.listStatuses(finished.id)).resolves.toEqual([]);
+      await expect(chat.listStatuses(stopped.id)).resolves.toEqual([]);
+    });
+
+    it("refuses another grant, an unknown operation and an unclaimed answer", async () => {
+      const operation = await admitted(admission(await identity()));
+      await expect(report(operation.id, "received")).resolves.toEqual({ status: "not_claimed" });
+      await expect(
+        report(operation.id, "received", { verifier: "other-verifier" }),
+      ).resolves.toEqual({ status: "wrong_grant" });
+      await expect(report(randomUUID(), "received")).resolves.toEqual({ status: "wrong_grant" });
+      await expect(chat.listStatuses(operation.id)).resolves.toEqual([]);
+    });
+
+    it("skips a cleared answer under its grant and refuses another grant", async () => {
+      const caller = await identity();
+      const operation = await claimed(caller);
+      const cleared = await chat.clear({
+        identityId: caller.identityId,
+        conversationId: caller.conversation.id,
+        at: later(2000),
+        error: { code: "cancelled", retryable: true },
+        tombstoneExpiresAt: later(86_400_000),
+      });
+      expect(cleared.status).toBe("cleared");
+
+      await expect(report(operation.id, "thinking")).resolves.toEqual({ status: "skipped" });
+      await expect(
+        report(operation.id, "thinking", { verifier: "other-verifier" }),
+      ).resolves.toEqual({ status: "wrong_grant" });
+    });
+
+    it("refuses a compaction's grant", async () => {
+      const caller = await identity();
+      for (let index = 0; index < 3; index += 1) {
+        await finish((await admitted(admission(caller))).id);
+      }
+      const gates: Partial<ChatAdmissionInput> = { ...admission(caller) };
+      delete gates.question;
+      const compaction = await chat.admitCompaction({
+        ...(gates as Omit<ChatAdmissionInput, "question">),
+        questionHash: "compact-hash",
+        minimumExchanges: 3,
+        exchangeLimit: 6,
+      });
+      if (compaction.status !== "admitted") throw new Error(`Expected: ${compaction.status}`);
+      const claim = await chat.claimGrant(compaction.operation.id, "grant-verifier", at);
+      expect(claim.status).toBe("claimed");
+
+      await expect(report(compaction.operation.id, "thinking")).resolves.toEqual({
+        status: "wrong_grant",
+      });
+    });
+
+    it("numbers concurrent stages without gaps or clashes", async () => {
+      const operation = await claimed();
+      const results = await Promise.all(
+        Array.from({ length: 8 }, (_, index) =>
+          report(operation.id, "thinking", { at: later(1000 + index) }),
+        ),
+      );
+      expect(results.every((result) => result.status === "recorded")).toBe(true);
+      expect(await chat.listStatuses(operation.id)).toHaveLength(8);
+    });
+
+    it("keeps a stage to its code and the read tool of reading in the database", async () => {
+      const operation = await claimed();
+      await expect(
+        connection.db.execute(
+          sql`INSERT INTO chat.operation_statuses (operation_id, seq, code, tool, at) VALUES (${operation.id}, 0, 'thinking', 'list_experiences', now())`,
+        ),
+      ).rejects.toThrow();
+      await expect(
+        connection.db.execute(
+          sql`INSERT INTO chat.operation_statuses (operation_id, seq, code, tool, at) VALUES (${operation.id}, 0, 'reading', NULL, now())`,
+        ),
+      ).rejects.toThrow();
+    });
+
+    it("keeps a stage's language to the answer's languages in the database", async () => {
+      const operation = await claimed();
+      for (const language of ["de", "EN", "", "Czech"]) {
+        await expect(
+          connection.db.execute(
+            sql`INSERT INTO chat.operation_statuses (operation_id, seq, code, tool, language, at) VALUES (${operation.id}, 0, 'received', NULL, ${language}, now())`,
+          ),
+          language,
+        ).rejects.toThrow();
+      }
+      for (const [seq, language] of [
+        [0, "en"],
+        [1, "cs"],
+      ] as const) {
+        await connection.db.execute(
+          sql`INSERT INTO chat.operation_statuses (operation_id, seq, code, tool, language, at) VALUES (${operation.id}, ${seq}, 'received', NULL, ${language}, now())`,
+        );
+      }
+      expect(await chat.listStatuses(operation.id)).toHaveLength(2);
     });
   });
 });

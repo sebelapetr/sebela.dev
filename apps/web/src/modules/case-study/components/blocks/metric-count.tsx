@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion } from "../../hooks/use-reduced-motion";
+import { useReducedMotion } from "../../../_shared";
 import { formatMetricValue, parseMetricValue } from "./metric-value";
 
 /** How long a figure takes to count up. */

@@ -1,5 +1,5 @@
 {
-  "id": "32c1ad2e-850d-4076-8035-e98308e116a3",
+  "id": "6497756d-1960-4d16-8572-f94c0dd415b4",
   "prevId": "0232a109-12c1-4a48-8b92-4f6276221b13",
   "version": "7",
   "dialect": "postgresql",
@@ -5500,6 +5500,91 @@
       },
       "isRLSEnabled": false
     },
+    "chat.operation_statuses": {
+      "name": "operation_statuses",
+      "schema": "chat",
+      "columns": {
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tool": {
+          "name": "tool",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "operation_statuses_operation_id_operations_id_fk": {
+          "name": "operation_statuses_operation_id_operations_id_fk",
+          "tableFrom": "operation_statuses",
+          "tableTo": "operations",
+          "schemaTo": "chat",
+          "columnsFrom": [
+            "operation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "operation_statuses_operation_id_seq_pk": {
+          "name": "operation_statuses_operation_id_seq_pk",
+          "columns": [
+            "operation_id",
+            "seq"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "operation_statuses_seq_nonnegative": {
+          "name": "operation_statuses_seq_nonnegative",
+          "value": "\"chat\".\"operation_statuses\".\"seq\" >= 0"
+        },
+        "operation_statuses_tool_reading": {
+          "name": "operation_statuses_tool_reading",
+          "value": "(\"chat\".\"operation_statuses\".\"code\" = 'reading') = (\"chat\".\"operation_statuses\".\"tool\" IS NOT NULL)"
+        },
+        "operation_statuses_language_known": {
+          "name": "operation_statuses_language_known",
+          "value": "\"chat\".\"operation_statuses\".\"language\" IN ('en', 'cs')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "chat.operation_tombstones": {
       "name": "operation_tombstones",
       "schema": "chat",
@@ -6281,73 +6366,6 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
-    },
-    "site.pages": {
-      "name": "pages",
-      "schema": "site",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "in_footer": {
-          "name": "in_footer",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "pages_slug_unique": {
-          "name": "pages_slug_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -6464,8 +6482,7 @@
     "auth": "auth",
     "audit": "audit",
     "retrieval": "retrieval",
-    "chat": "chat",
-    "site": "site"
+    "chat": "chat"
   },
   "sequences": {},
   "roles": {},

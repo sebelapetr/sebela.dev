@@ -30,6 +30,7 @@ from ai_service.runtime.admission import Admission
 from ai_service.runtime.capabilities import ReadCapabilities
 from ai_service.runtime.ceiling import DailyCeiling
 from ai_service.runtime.execution import Generations
+from ai_service.runtime.status import observed
 from ai_service.runtime.telemetry import TraceExporter, trace_masking
 from ai_service.schemas import CompactionRequest, GenerationRequest
 
@@ -81,7 +82,7 @@ def create_app(
                 )
                 telemetry.start()
             generations = Generations(
-                agent=ChatAgent(content=content, models=factory, telemetry=telemetry),
+                agent=ChatAgent(content=content, models=observed(factory), telemetry=telemetry),
                 control=control,
                 admission=Admission(settings.max_operations, settings.admission_wait_s),
                 ceiling=_ceiling(settings),

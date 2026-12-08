@@ -7,11 +7,15 @@
  *   an event identifier that grows by arrival order. Events form a discriminated union on `type`:
  *   `start`, `text_delta`, `block` (one complete typed block), `sources` (at most once),
  *   `related` (at most once, one or two links), `complete` (with its outcome) and `error` (with a
- *   stable code and whether retrying can help).
+ *   stable code and whether retrying can help), and `status` (a stage of the work: an enumerated
+ *   code, a read tool's name from the fixed registry, the answer's language as `en` or `cs`
+ *   when the agent has selected it, and a time — nothing else). A status may name the language
+ *   on any code; the first one an attempt names is the answer's.
  * - An attempt begins with `start`, or fails at once with `error`. Exactly one terminal event —
  *   `complete` or `error` — ends it; nothing may follow. A stream that ends earlier is
  *   interrupted. An event whose identifier is not above the last accepted one is a duplicate and
- *   is ignored.
+ *   is ignored. A status counts only between the start and the first content, before `done`;
+ *   elsewhere it is ignored, and a status that does not parse is dropped, never fatal.
  * - Links are safe: site paths (`/…`, never `//…`), or `http`/`https` addresses where a link may
  *   leave the site. Sources always point to an exact place on the site.
  *
@@ -199,6 +203,85 @@ export const ChatBlockSchema = z
 
 export type ChatBlock = z.infer<typeof ChatBlockSchema>;
 
+/**
+ * The stages of an answer attempt the AI service reports while it works: the question is received,
+ * checked (Security), the answer drafted (Main), records read (one `reading` per read tool call,
+ * with the tool's name), the answer verified (Output Guard) and done; `compacting` and `retrying`
+ * mark a context compaction and a retried model call. A code is all a status says.
+ */
+export const chatStatusCodes = [
+  "received",
+  "checking",
+  "thinking",
+  "reading",
+  "verifying",
+  "compacting",
+  "retrying",
+  "done",
+] as const;
+
+export type ChatStatusCode = (typeof chatStatusCodes)[number];
+
+/**
+ * The agent's fixed registry of read tools (`packages/llm-agent`, `ToolName`); a `reading` status
+ * names one of them and nothing else.
+ */
+export const chatReadToolNames = [
+  "get_profile",
+  "get_contact",
+  "list_experiences",
+  "list_projects",
+  "get_project",
+  "list_services",
+  "list_explorations",
+  "get_exploration",
+  "list_education",
+  "list_current_focus",
+  "get_roadmap",
+  "get_roadmap_area",
+  "get_learning_diary",
+  "get_learning_statistics",
+  "list_books",
+  "list_events",
+] as const;
+
+export type ChatReadToolName = (typeof chatReadToolNames)[number];
+
+/** The languages an answer is written in: the agent selects one per attempt. */
+export const chatAnswerLanguages = ["en", "cs"] as const;
+
+export type ChatAnswerLanguage = (typeof chatAnswerLanguages)[number];
+
+/** The most statuses one attempt records; later reports are not recorded. */
+export const chatStatusMaxPerAttempt = 64;
+
+/**
+ * A status's own fields: its code, for `reading` only the tool, and optionally on any code the
+ * answer's language once the agent has selected it.
+ */
+export const chatStatusFields = {
+  code: z.enum(chatStatusCodes),
+  tool: z
+    .enum(chatReadToolNames)
+    .optional()
+    .meta({ description: "The read tool of a `reading` status; absent for every other code." }),
+  language: z
+    .enum(chatAnswerLanguages)
+    .optional()
+    .meta({
+      description:
+        "The answer's language once the agent has selected it, on any code; the first status of " +
+        "an attempt that names one decides it.",
+    }),
+};
+
+/** Whether a status names a tool exactly when it is a `reading`. */
+export function chatStatusToolFits(status: { code: ChatStatusCode; tool?: unknown }): boolean {
+  return (status.code === "reading") === (status.tool !== undefined);
+}
+
+const toolFitsMessage = "A `reading` status names its tool; no other status names one.";
+
 const eventBase = {
   requestId: z.uuid(),
   messageId: z.uuid(),
@@ -209,6 +292,19 @@ const eventBase = {
 export const ChatStreamEventSchema = z
   .discriminatedUnion("type", [
     z.object({ ...eventBase, type: z.literal("start") }),
+    z
+      .strictObject({
+        ...eventBase,
+        type: z.literal("status"),
+        ...chatStatusFields,
+        at: z.iso.datetime({ offset: true }).meta({ description: "When the API recorded it." }),
+      })
+      .refine(chatStatusToolFits, toolFitsMessage)
+      .meta({
+        description:
+          "A stage of the attempt: only its code, a read tool's name, the answer's language and " +
+          "the time — never text, tool arguments or results, or any classifier or guard detail.",
+      }),
     z.object({ ...eventBase, type: z.literal("text_delta"), text: z.string().min(1).max(4000) }),
     z.object({ ...eventBase, type: z.literal("block"), block: ChatBlockSchema }),
     z.object({ ...eventBase, type: z.literal("sources"), sources: ChatSourcesSchema }),
@@ -229,6 +325,33 @@ export const ChatStreamEventSchema = z
 
 export type ChatStreamEvent = z.infer<typeof ChatStreamEventSchema>;
 
+/** One stage of an attempt as the API stored it, before it is numbered into the stream. */
+export interface ChatStatus {
+  readonly code: ChatStatusCode;
+  readonly tool?: ChatReadToolName;
+  readonly language?: ChatAnswerLanguage;
+  readonly at: string;
+}
+
+/** A raw event read: a valid event, a status to drop, or a malformed event that fails a stream. */
+export type ChatStreamEventRead =
+  | { readonly status: "event"; readonly event: ChatStreamEvent }
+  | { readonly status: "dropped" }
+  | { readonly status: "malformed" };
+
+/**
+ * Reads one raw event. A `status` that does not parse — an unknown code, a missing or foreign
+ * tool, any field beyond its code, tool and time — is dropped, never shown and never fatal; any
+ * other event that does not parse is malformed. Pure; never throws.
+ */
+export function readChatStreamEvent(raw: unknown): ChatStreamEventRead {
+  const parsed = ChatStreamEventSchema.safeParse(raw);
+  if (parsed.success) return { status: "event", event: parsed.data };
+  const isStatus =
+    typeof raw === "object" && raw !== null && "type" in raw && raw.type === "status";
+  return { status: isStatus ? "dropped" : "malformed" };
+}
+
 /** How an attempt ended. */
 export type ChatTerminal =
   | { readonly type: "complete"; readonly outcome: ChatOutcome }
@@ -244,6 +367,8 @@ export interface ChatAttempt {
   readonly started: boolean;
   readonly sources: boolean;
   readonly related: boolean;
+  /** Whether a status is still shown: after the start, before content, `done` or the end. */
+  readonly statusOpen: boolean;
   readonly terminal: ChatTerminal | null;
 }
 
@@ -260,6 +385,7 @@ export type ChatOrderViolation =
 export type ChatEventStep =
   | { readonly status: "accepted"; readonly attempt: ChatAttempt }
   | { readonly status: "duplicate" }
+  | { readonly status: "ignored" }
   | { readonly status: "invalid"; readonly reason: ChatOrderViolation };
 
 /** An attempt for the request, before any event. */
@@ -271,16 +397,20 @@ export function startChatAttempt(requestId: string): ChatAttempt {
     started: false,
     sources: false,
     related: false,
+    statusOpen: false,
     terminal: null,
   };
 }
 
 /**
  * Applies one validated event to an attempt: accepted with the new attempt, a duplicate to ignore
- * (its identifier is not above the last accepted one) or invalid with the order rule it breaks.
- * Identifiers rise strictly within an attempt, so an event with a lower identifier that was never
- * seen is still a duplicate: it is ignored, not reported as an order violation, because a replayed
- * or reordered delivery must not fail an answer that already moved past it.
+ * (its identifier is not above the last accepted one), ignored or invalid with the order rule it
+ * breaks. Identifiers rise strictly within an attempt, so an event with a lower identifier that
+ * was never seen is still a duplicate: it is ignored, not reported as an order violation, because
+ * a replayed or reordered delivery must not fail an answer that already moved past it.
+ * A `status` belongs between the start and the first content (`text_delta`, `block`, `sources`,
+ * `related`), before `done` and the terminal event; anywhere else it is ignored and changes
+ * nothing, because a late or stray stage must never fail or reopen an answer.
  * Pure; never throws.
  */
 export function advanceChatAttempt(attempt: ChatAttempt, event: ChatStreamEvent): ChatEventStep {
@@ -289,12 +419,27 @@ export function advanceChatAttempt(attempt: ChatAttempt, event: ChatStreamEvent)
     return invalid("foreign_message");
   }
   if (event.eventId <= attempt.lastEventId) return { status: "duplicate" };
+  if (event.type === "status") {
+    if (!attempt.statusOpen) return { status: "ignored" };
+    return accepted({
+      ...attempt,
+      lastEventId: event.eventId,
+      statusOpen: event.code !== "done",
+    });
+  }
   if (attempt.terminal !== null) return invalid("after_terminal");
 
-  const next = { ...attempt, messageId: event.messageId, lastEventId: event.eventId };
+  const next = {
+    ...attempt,
+    messageId: event.messageId,
+    lastEventId: event.eventId,
+    statusOpen: false,
+  };
   switch (event.type) {
     case "start":
-      return attempt.started ? invalid("repeated_start") : accepted({ ...next, started: true });
+      return attempt.started
+        ? invalid("repeated_start")
+        : accepted({ ...next, started: true, statusOpen: true });
     case "error":
       return accepted({
         ...next,
@@ -339,9 +484,10 @@ export type ChatStreamValidation =
 
 /**
  * Checks a whole received stream for one request: every event parses, the order holds and one
- * terminal event ends it. Returns the accepted events without duplicates; a stream without its
- * terminal event is interrupted; the first malformed or misplaced event makes it invalid. The
- * contract scenarios every chat adapter — mock or real — must satisfy.
+ * terminal event ends it. Returns the accepted events without duplicates, dropped statuses (an
+ * unknown code or any field beyond a status's own) and ignored ones; a stream without its terminal
+ * event is interrupted; the first malformed or misplaced event makes it invalid. The contract
+ * scenarios every chat adapter — mock or real — must satisfy.
  */
 export function validateChatStream(
   requestId: string,
@@ -350,13 +496,14 @@ export function validateChatStream(
   let attempt = startChatAttempt(requestId);
   const accepted: ChatStreamEvent[] = [];
   for (const [index, raw] of events.entries()) {
-    const parsed = ChatStreamEventSchema.safeParse(raw);
-    if (!parsed.success) return { status: "invalid", index, reason: "malformed_event" };
-    const step = advanceChatAttempt(attempt, parsed.data);
+    const read = readChatStreamEvent(raw);
+    if (read.status === "dropped") continue;
+    if (read.status === "malformed") return { status: "invalid", index, reason: "malformed_event" };
+    const step = advanceChatAttempt(attempt, read.event);
     if (step.status === "invalid") return { status: "invalid", index, reason: step.reason };
     if (step.status === "accepted") {
       attempt = step.attempt;
-      accepted.push(parsed.data);
+      accepted.push(read.event);
     }
   }
   return attempt.terminal === null

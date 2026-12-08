@@ -27,6 +27,7 @@ import {
   identities,
   messages,
   operations,
+  operationStatuses,
   operationTombstones,
   requestClaims,
   spendReservations,
@@ -437,6 +438,37 @@ export type ChatTelemetrySettlement =
       maxBackoffMs: number;
     };
 
+/** One stored stage of a claimed answer, in report order. */
+export interface ChatStatusRecord {
+  code: string;
+  /** The read tool's name of a `reading` stage; `null` for every other code. */
+  tool: string | null;
+  /** The answer's language when the stage names it; `null` otherwise. */
+  language: string | null;
+  at: Date;
+}
+
+export interface ChatStatusInput {
+  operationId: string;
+  verifier: string;
+  code: string;
+  tool: string | null;
+  language: string | null;
+  at: Date;
+  /** How many stages an answer keeps at most. */
+  limit: number;
+}
+
+export type ChatStatusResult =
+  | { status: "recorded" }
+  /**
+   * Not stored and not an error: the answer is over, cleared, already `done`, or at its limit.
+   */
+  | { status: "skipped" }
+  | { status: "not_claimed" }
+  /** No such operation, another grant, or a compaction. */
+  | { status: "wrong_grant" };
+
 /** A visitor's message error, as stored. */
 export interface ChatStoredError {
   code: string;
@@ -529,6 +561,14 @@ export interface ChatPersistence {
     at: Date,
     result: ChatResultRecord,
   ): Promise<ChatReconcileResult>;
+  /**
+   * Appends one stage of a claimed, running answer under its grant, serialised per operation.
+   * Only while no `done` stage is stored and fewer than `limit` are; anything else after the
+   * claim is `skipped`. A stage never changes the operation.
+   */
+  recordStatus(input: ChatStatusInput): Promise<ChatStatusResult>;
+  /** The operation's stored stages in report order; empty for an unknown operation. */
+  listStatuses(operationId: string): Promise<ChatStatusRecord[]>;
   /**
    * Fails an operation whose grant was never claimed (the dispatch was refused) and releases its
    * reservations. `false` when it was claimed or is no longer `accepted`.
@@ -2119,6 +2159,56 @@ export function createChatPersistence(db: Database): ChatPersistence {
 
     async registerTelemetry(input) {
       return db.transaction((tx) => registerWithin(tx, input));
+    },
+
+    async recordStatus(input) {
+      return db.transaction(async (tx): Promise<ChatStatusResult> => {
+        // The operation's row lock serialises its stages, and the claim, reconcile, Stop and clear.
+        const locked = await lockWithGrant(tx, input.operationId, input.verifier);
+        if (locked === null) {
+          // A cleared conversation's answer: nothing is stored, its own grant is simply not shown.
+          const [tombstone] = await tx
+            .select({ verifier: operationTombstones.verifier })
+            .from(operationTombstones)
+            .where(eq(operationTombstones.operationId, input.operationId));
+          return tombstone?.verifier === input.verifier
+            ? { status: "skipped" }
+            : { status: "wrong_grant" };
+        }
+        const { row, grant } = locked;
+        if (row.kind !== "answer") return { status: "wrong_grant" };
+        if (grant.claimedAt === null) return { status: "not_claimed" };
+        if (row.status !== "running") return { status: "skipped" };
+        const stored = await tx
+          .select({ code: operationStatuses.code })
+          .from(operationStatuses)
+          .where(eq(operationStatuses.operationId, input.operationId));
+        if (stored.length >= input.limit || stored.some((stage) => stage.code === "done")) {
+          return { status: "skipped" };
+        }
+        await tx.insert(operationStatuses).values({
+          operationId: input.operationId,
+          seq: stored.length,
+          code: input.code,
+          tool: input.tool,
+          language: input.language,
+          at: input.at,
+        });
+        return { status: "recorded" };
+      });
+    },
+
+    async listStatuses(operationId) {
+      return db
+        .select({
+          code: operationStatuses.code,
+          tool: operationStatuses.tool,
+          language: operationStatuses.language,
+          at: operationStatuses.at,
+        })
+        .from(operationStatuses)
+        .where(eq(operationStatuses.operationId, operationId))
+        .orderBy(asc(operationStatuses.seq));
     },
 
     async sweepExpiredTelemetry(at, limit) {

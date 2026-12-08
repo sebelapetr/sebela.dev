@@ -7,6 +7,7 @@ API in production) and models only through a `ModelFactory` (Anthropic in produc
 fakes in tests).
 """
 
+from llm_agent.guardrails.input import select_language
 from llm_agent.models.gateway import ChatModel, ModelCall, ModelFactory, anthropic_model_factory
 from llm_agent.observability.export import otlp_trace
 from llm_agent.observability.pseudonymization import (
@@ -196,5 +197,6 @@ __all__ = [
     "otlp_trace",
     "profile_view",
     "read_tool",
+    "select_language",
     "versions",
 ]

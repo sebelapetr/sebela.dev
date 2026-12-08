@@ -5,9 +5,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   ChatOperationSchema,
   ChatUsageSchema,
+  chatStatusMaxPerAttempt,
   type ChatCompactionResult,
   type ChatContextSummary,
   type ChatGenerationResult,
+  type ChatStatusReport,
 } from "@sebela/contracts";
 import { createPersistence, readDatabaseConfig, type Persistence } from "@sebela/db";
 import { createTemporaryDatabase, type TemporaryDatabase } from "@sebela/db/testing";
@@ -700,6 +702,131 @@ describe("visitor chat service", () => {
     });
   });
 
+  describe("live status", () => {
+    const report = (dispatch: { operationId: string; grant: string }, fields: object) =>
+      chat.reportStatus(dispatch.operationId, {
+        grant: dispatch.grant,
+        ...fields,
+      } as ChatStatusReport);
+    const claimedAnswer = async (caller: ChatCaller) => {
+      const dispatch = await admitted(caller);
+      await chat.claim({ operationId: dispatch.operationId, grant: dispatch.grant });
+      return dispatch;
+    };
+
+    it("stamps each stage and replays it between the start and the answer with stable ids", async () => {
+      const caller = await newCaller();
+      const dispatch = await claimedAnswer(caller);
+
+      await expect(report(dispatch, { code: "received" })).resolves.toEqual({
+        status: "reported",
+        reported: { recorded: true },
+      });
+      now = new Date(now.getTime() + 1500);
+      await report(dispatch, { code: "reading", tool: "list_services" });
+      const pending = await chat.observe(caller, dispatch.operationId);
+      await report(dispatch, { code: "done" });
+      await chat.reconcile(dispatch.operationId, answerFor(dispatch.grant));
+      const completed = await chat.observe(caller, dispatch.operationId);
+
+      const base = { requestId: pending?.operation.requestId, messageId: pending?.assistant.id };
+      expect(pending?.events).toEqual([
+        { ...base, eventId: 0, type: "start" },
+        { ...base, eventId: 1, type: "status", code: "received", at: "2031-03-10T12:00:00.000Z" },
+        {
+          ...base,
+          eventId: 2,
+          type: "status",
+          code: "reading",
+          tool: "list_services",
+          at: "2031-03-10T12:00:01.500Z",
+        },
+      ]);
+      expect(completed?.events.slice(0, 3)).toEqual(pending?.events);
+      expect(completed?.events.map((event) => event.type)).toEqual([
+        "start",
+        "status",
+        "status",
+        "status",
+        "text_delta",
+        "block",
+        "sources",
+        "complete",
+      ]);
+      expect(completed?.events.map((event) => event.eventId)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    });
+
+    it("does not record a stage after done, past the cap or once the answer is over", async () => {
+      const caller = await newCaller();
+      const capped = await claimedAnswer(caller);
+      for (let index = 0; index < chatStatusMaxPerAttempt; index += 1) {
+        await report(capped, { code: "thinking" });
+      }
+      await expect(report(capped, { code: "verifying" })).resolves.toEqual({
+        status: "reported",
+        reported: { recorded: false },
+      });
+      await report(capped, { code: "done" });
+      await chat.reconcile(capped.operationId, answerFor(capped.grant));
+      expect(
+        (await chat.observe(caller, capped.operationId))?.events.filter(
+          (event) => event.type === "status",
+        ),
+      ).toHaveLength(chatStatusMaxPerAttempt);
+
+      const closed = await claimedAnswer(caller);
+      await report(closed, { code: "done" });
+      await expect(report(closed, { code: "verifying" })).resolves.toEqual({
+        status: "reported",
+        reported: { recorded: false },
+      });
+      await chat.reconcile(closed.operationId, answerFor(closed.grant));
+      await expect(report(closed, { code: "verifying" })).resolves.toEqual({
+        status: "reported",
+        reported: { recorded: false },
+      });
+    });
+
+    it("refuses another grant, an unknown operation and an unclaimed answer", async () => {
+      const dispatch = await admitted(await newCaller());
+
+      await expect(report(dispatch, { code: "received" })).resolves.toEqual({
+        status: "not_claimed",
+      });
+      await expect(
+        report({ ...dispatch, grant: "B".repeat(43) }, { code: "received" }),
+      ).resolves.toEqual({ status: "wrong_grant" });
+      await expect(
+        report({ ...dispatch, operationId: randomUUID() }, { code: "received" }),
+      ).resolves.toEqual({ status: "wrong_grant" });
+      await expect(
+        report({ ...dispatch, operationId: "not-an-id" }, { code: "received" }),
+      ).resolves.toEqual({ status: "wrong_grant" });
+    });
+
+    it("streams and replays the answer's language with the stage that names it", async () => {
+      const caller = await newCaller();
+      const dispatch = await claimedAnswer(caller);
+
+      await report(dispatch, { code: "received", language: "cs" });
+      await report(dispatch, { code: "reading", tool: "get_contact" });
+      await report(dispatch, { code: "done", language: "cs" });
+      const pending = await chat.observe(caller, dispatch.operationId);
+      await chat.reconcile(dispatch.operationId, answerFor(dispatch.grant));
+      const completed = await chat.observe(caller, dispatch.operationId);
+
+      const base = { requestId: pending?.operation.requestId, messageId: pending?.assistant.id };
+      const stamped = "2031-03-10T12:00:00.000Z";
+      const statuses = [
+        { ...base, eventId: 1, type: "status", code: "received", language: "cs", at: stamped },
+        { ...base, eventId: 2, type: "status", code: "reading", tool: "get_contact", at: stamped },
+        { ...base, eventId: 3, type: "status", code: "done", language: "cs", at: stamped },
+      ];
+      expect(pending?.events.slice(1)).toEqual(statuses);
+      expect(completed?.events.slice(1, 4)).toEqual(statuses);
+    });
+  });
+
   describe("retention", () => {
     it("deletes a conversation once its retention has passed since the last activity", async () => {
       const opened = await chat.open(null);
@@ -1375,6 +1502,16 @@ describe("visitor chat service", () => {
       if (result.status !== "started") throw new Error(`Expected a start, got ${result.status}.`);
       return result;
     };
+
+    it("refuses a live status under a compaction's grant", async () => {
+      const caller = await withExchanges(3);
+      const { dispatch } = await started(caller);
+      await chat.claim({ operationId: dispatch.operationId, grant: dispatch.grant });
+
+      await expect(
+        chat.reportStatus(dispatch.operationId, { grant: dispatch.grant, code: "thinking" }),
+      ).resolves.toEqual({ status: "wrong_grant" });
+    });
 
     it("is a local no-op for a small working context: no challenge, quota or spend", async () => {
       const empty = await newCaller();

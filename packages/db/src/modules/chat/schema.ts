@@ -185,6 +185,35 @@ export const grants = chatSchema.table("grants", {
 });
 
 /**
+ * The live stages of a claimed answer, in the order the AI service reported them: an enumerated
+ * code, a read tool's name for `reading`, the answer's language when the stage names it, and the
+ * time the API stamped. Never text, arguments or results. At most the contract's per-attempt cap;
+ * deleted with the operation.
+ */
+export const operationStatuses = chatSchema.table(
+  "operation_statuses",
+  {
+    operationId: uuid("operation_id")
+      .notNull()
+      .references(() => operations.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    code: text("code").notNull(),
+    tool: text("tool"),
+    language: text("language"),
+    at: at("at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.operationId, table.seq] }),
+    check("operation_statuses_seq_nonnegative", sql`${table.seq} >= 0`),
+    check(
+      "operation_statuses_tool_reading",
+      sql`(${table.code} = 'reading') = (${table.tool} IS NOT NULL)`,
+    ),
+    check("operation_statuses_language_known", sql`${table.language} IN ('en', 'cs')`),
+  ],
+);
+
+/**
  * A redeemed bot-challenge token (its SHA-256 hash), bound to the operation it admitted. It
  * outlives a cleared conversation (the reference becomes `NULL`), so a token is never redeemed
  * twice, and retention purges it after `expires_at`.

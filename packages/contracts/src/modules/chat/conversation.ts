@@ -15,7 +15,7 @@
  *   unapproved is stored or streamed.
  * - `chatTerminalForGeneration` maps a generation outcome to the public terminal, and
  *   `chatReplayEvents` turns a stored assistant message into the same stream events every time,
- *   so a reconnect replays identical event identifiers.
+ *   so a reconnect replays identical event identifiers; the attempt's live statuses come first.
  */
 import { z } from "zod";
 
@@ -23,9 +23,11 @@ import {
   ChatBlockSchema,
   ChatRelatedLinkSchema,
   ChatSourceSchema,
+  chatAnswerLanguages,
   chatErrorCodes,
   chatOutcomes,
   chatQuestionMaxLength,
+  type ChatStatus,
   type ChatStreamEvent,
   type ChatTerminal,
 } from "./stream.js";
@@ -348,7 +350,7 @@ export const ChatGenerationResultSchema = z
     grant: GrantSchema,
     outcome: z.enum(chatGenerationOutcomes),
     reason: z.string().min(1).max(64).nullable(),
-    language: z.enum(["en", "cs"]),
+    language: z.enum(chatAnswerLanguages),
     text: z.string().max(chatAnswerMaxLength),
     blocks: z.array(ChatBlockSchema).max(blockLimit),
     sources: z.array(ChatSourceSchema).max(8),
@@ -433,7 +435,7 @@ export const ChatSummaryReferenceSchema = z
  */
 export const ChatContextSummarySchema = z
   .strictObject({
-    language: z.enum(["en", "cs"]),
+    language: z.enum(chatAnswerLanguages),
     goals: SummaryLines(5),
     openQuestions: SummaryLines(5),
     covered: SummaryLines(8),
@@ -509,17 +511,22 @@ export function chatTerminalForGeneration(
 }
 
 /**
- * The stream events of a stored assistant message, identical on every call: `start` (0), the text
- * in deltas, each block, the sources, the related links and the terminal. A pending answer only
- * starts; a failed or interrupted one ends with its error and shows nothing else. Pure.
+ * The stream events of a stored assistant message, identical on every call: `start` (0), the
+ * attempt's stored statuses in their order, the text in deltas, each block, the sources, the
+ * related links and the terminal. A pending answer only starts and shows its statuses; a failed or
+ * interrupted one ends with its error and shows nothing else. The statuses come before the
+ * content, so the answer's identifiers follow them and a resumed stream loses nothing. Pure.
  */
 export function chatReplayEvents(
   requestId: string,
   message: ChatAssistantMessage,
+  statuses: readonly ChatStatus[] = [],
 ): ChatStreamEvent[] {
   const ids = { requestId, messageId: message.id };
   const events: ChatStreamEvent[] = [{ ...ids, eventId: 0, type: "start" }];
   const next = () => events.length;
+  for (const status of statuses)
+    events.push({ ...ids, eventId: next(), type: "status", ...status });
   if (message.status === "pending") return events;
   if (message.status === "completed" && message.outcome !== null) {
     const text = message.text ?? "";
