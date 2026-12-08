@@ -1,6 +1,8 @@
 import type { ApiClient } from "@sebela/api-client";
 import { SlugParamsSchema } from "@sebela/contracts";
 
+import type { FooterPageLink } from "../../_shared";
+
 /** What a content page's address shows: its slug, title, Markdown body and last change. */
 export interface ContentPage {
   readonly slug: string;
@@ -28,12 +30,6 @@ export interface PageListEntry {
 export type PageListResult =
   | { readonly status: "ready"; readonly pages: readonly PageListEntry[] }
   | { readonly status: "unavailable" };
-
-/** A footer row: the page's title linking to its address. */
-export interface FooterPage {
-  readonly title: string;
-  readonly href: string;
-}
 
 export interface LoadPagesOptions {
   /** How long the request may take; 5 seconds by default. */
@@ -98,7 +94,7 @@ export async function loadPageList(
  * The footer's rows: each page marked for the footer, labelled with its title, in the list's order.
  * A list that cannot be read gives none, so the footer keeps its other links.
  */
-export function footerPages(list: PageListResult): readonly FooterPage[] {
+export function footerPages(list: PageListResult): readonly FooterPageLink[] {
   if (list.status !== "ready") return [];
   return list.pages
     .filter((page) => page.inFooter)

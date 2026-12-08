@@ -10,6 +10,7 @@ import { cache } from "react";
 import { createApiClient, type ApiClient } from "@sebela/api-client";
 
 import { readWebConfig } from "../../config";
+import type { FooterPageLink } from "../_shared";
 import { createContentCache, type ContentCache } from "./data/content-cache";
 import { loadAsk, type AskResult } from "./data/load-ask";
 import { loadCaseStudy, type CaseStudyAddress, type CaseStudyResult } from "./data/load-case-study";
@@ -21,7 +22,6 @@ import {
   loadContentPage,
   loadPageList,
   type ContentPageResult,
-  type FooterPage,
   type PageListResult,
 } from "./data/load-pages";
 import { loadPrivacy, type PrivacyResult } from "./data/load-privacy";
@@ -95,7 +95,6 @@ export type {
 export type {
   ContentPage,
   ContentPageResult,
-  FooterPage,
   PageListEntry,
   PageListResult,
 } from "./data/load-pages";
@@ -356,7 +355,7 @@ export const getPageList = cache((): Promise<PageListResult> => loadPageList(api
  * The footer's content page rows for the current request: each page marked for the footer, by
  * title, in the API's order. Never throws: a list that cannot be read gives no rows.
  */
-export async function getFooterPages(): Promise<readonly FooterPage[]> {
+export async function getFooterPages(): Promise<readonly FooterPageLink[]> {
   return footerPages(await getPageList());
 }
 
