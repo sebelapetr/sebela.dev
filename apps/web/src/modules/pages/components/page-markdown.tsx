@@ -5,8 +5,8 @@ import { proseComponents } from "../../_shared";
 // A content page's body is Markdown on a page whose h1 is the page's title. It builds on the site's
 // prose renderer (`proseComponents`) with a safe subset: headings, paragraphs, emphasis, lists,
 // links, blockquotes, inline code and rules. Anything else (images, tables, a code block's frame) is
-// unwrapped to its text, so an image is never shown; raw HTML is dropped, never rendered and never
-// shown as text.
+// unwrapped to its text, so an image is never shown; raw HTML is dropped to its text: the tags go,
+// the words between them stay, and a script's or style's content and a comment go entirely.
 const allowedElements = [
   "h2",
   "h3",
@@ -25,11 +25,12 @@ const allowedElements = [
   "hr",
 ];
 
-/** The smallest piece of the Markdown tree the heading mapping needs. */
+/** The smallest piece of the Markdown tree the heading and HTML mappings need. */
 interface MarkdownNode {
-  readonly type: string;
+  type: string;
   depth?: number;
-  readonly children?: readonly MarkdownNode[];
+  value?: string;
+  children?: MarkdownNode[];
 }
 
 function headings(node: MarkdownNode): MarkdownNode[] {
@@ -53,6 +54,39 @@ function remarkPageHeadings() {
       previous = heading.depth;
     }
   };
+}
+
+/** The text of raw HTML: without script and style content, comments and every tag. */
+function htmlText(html: string): string {
+  return html
+    .replace(/<(script|style)\b[\s\S]*?(<\/\1\s*>|$)/gi, "")
+    .replace(/<!--[\s\S]*?(-->|$)/g, "")
+    .replace(/<[^>]*>?/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Raw HTML dropped to text: an HTML block becomes a paragraph of its text (or nothing when it has
+ * none), and an inline tag becomes its text, which is none, so the words around it stay as they were.
+ * React escapes the text, so nothing of it is ever rendered as HTML.
+ */
+function remarkHtmlToText() {
+  const visit = (node: MarkdownNode) => {
+    if (!node.children) return;
+    node.children = node.children.flatMap((child): MarkdownNode[] => {
+      if (child.type !== "html") {
+        visit(child);
+        return [child];
+      }
+      const text = htmlText(child.value ?? "");
+      if (node.type !== "root" && node.type !== "blockquote" && node.type !== "listItem") {
+        return text ? [{ type: "text", value: text }] : [];
+      }
+      return text ? [{ type: "paragraph", children: [{ type: "text", value: text }] }] : [];
+    });
+  };
+  return visit;
 }
 
 /**
@@ -111,7 +145,7 @@ export function PageMarkdown({ children }: { readonly children: string }) {
       allowedElements={allowedElements}
       unwrapDisallowed
       skipHtml
-      remarkPlugins={[remarkPageHeadings]}
+      remarkPlugins={[remarkHtmlToText, remarkPageHeadings]}
       urlTransform={pageLinkTarget}
       components={components}
     >
