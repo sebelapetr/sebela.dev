@@ -173,8 +173,11 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
             "Read the approved facts about this chat assistant itself: what it is, the languages"
             " and main libraries it is built with, its model, its pipeline stages, how it keeps"
             " long conversations, that it has a budget and rate limits, its public repository and"
-            " its case study with the architecture diagram. Use it for any question about this"
-            " assistant; anything these facts do not state is unknown."
+            " its case study with the architecture diagram. Use it only for questions about this"
+            " chat itself (you, this chat, this assistant); anything these facts do not state is"
+            " unknown."
+            " It is not for the person's projects, their other assistants, their AI-security or"
+            " guardrail work or comparisons of their work: those are read with the career tools."
         ),
         "input_schema": _NO_ARGUMENTS,
     },

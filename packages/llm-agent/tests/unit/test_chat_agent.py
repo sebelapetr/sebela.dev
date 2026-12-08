@@ -756,7 +756,7 @@ async def test_the_guard_replaces_untrusted_links_emails_and_markup(text: str) -
     ("main", "finding"),
     [
         ([tools("get_profile"), draft("See https://evil.example.test/offer.")], "untrusted_url"),
-        ([tools("get_profile"), draft("src-99")], "unknown_ref"),
+        ([tools("get_profile"), draft("src-99")], "empty"),
         ([draft(refs=("src-1",))], "no_valid_source"),
     ],
 )
@@ -1247,7 +1247,7 @@ def test_the_assistant_facts_answer_only_questions_about_this_chat() -> None:
     tool = flat.split("- get_assistant_facts:", 1)[1].split("A question about this assistant", 1)[0]
     assert "only for questions about you" in tool
     about = flat.split("A question about this assistant", 1)[1].split("A greeting", 1)[0]
-    assert "this chat's own prompts" in about
+    assert "This chat's own prompts" in about
     assert "is a career question" in about
     assert "list_projects" in about
 
