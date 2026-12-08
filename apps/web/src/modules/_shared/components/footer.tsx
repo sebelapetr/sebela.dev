@@ -10,7 +10,7 @@ import { GitHubMark } from "./github-mark";
 const linkClass =
   "flex min-h-11 w-full items-center justify-between gap-3 py-2.5 underline-offset-4 hover:text-foreground hover:underline focus-visible:underline md:inline-flex md:w-auto md:justify-start md:gap-1.5 md:py-0";
 
-/** A footer row of a content page: its title linking to its address. */
+/** A footer row of a content page: its title linking to its address; a long title wraps. */
 export interface FooterPageLink {
   readonly title: string;
   readonly href: string;
@@ -57,7 +57,7 @@ export function Footer({
           {pages.map((page) => (
             <li key={page.href}>
               <Link href={page.href} prefetch={false} className={linkClass}>
-                {page.title}
+                <span className="min-w-0 wrap-anywhere">{page.title}</span>
                 <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
               </Link>
             </li>
