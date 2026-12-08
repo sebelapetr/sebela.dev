@@ -55,6 +55,44 @@ describe("contentPageMetadata", () => {
     expect(metadata.description).toBe("Some bold words and more.");
   });
 
+  it("never leaves a tag start that removing a tag or an image would form", () => {
+    for (const body of [
+      "Before <scr<script>ipt>alert(1)</script> after.",
+      "Before <<script>script>alert(1) after.",
+      "Before <scr![x](y)ipt and <![x]script and <*script* and <[script](z) after.",
+      "Before <script without an end.",
+    ]) {
+      const metadata = contentPageMetadata(ORIGIN, { ...COLOPHON, body });
+
+      expect(metadata.description).toMatch(/^Before /);
+      expect(metadata.description).not.toMatch(/<[a-z/!?]/i);
+    }
+  });
+
+  it("keeps a lone angle bracket that starts no tag", () => {
+    const metadata = contentPageMetadata(ORIGIN, { ...COLOPHON, body: "When a < b and c > d." });
+
+    expect(metadata.description).toBe("When a < b and c > d.");
+  });
+
+  it("drops an image with a reference and keeps the words around it", () => {
+    const metadata = contentPageMetadata(ORIGIN, {
+      ...COLOPHON,
+      body: "A ![logo][ref] and ![bare] picture.",
+    });
+
+    expect(metadata.description).toBe("A and picture.");
+  });
+
+  it("takes linear time on a body built to make a pattern backtrack", () => {
+    for (const unit of ["![", "[", "[a](", "![a](", "<", "<a", "](", "- "]) {
+      const started = performance.now();
+      contentPageMetadata(ORIGIN, { ...COLOPHON, body: unit.repeat(50_000 / unit.length) });
+
+      expect(performance.now() - started, unit).toBeLessThan(500);
+    }
+  });
+
   it("keeps the description within 160 characters", () => {
     const metadata = contentPageMetadata(ORIGIN, {
       ...COLOPHON,

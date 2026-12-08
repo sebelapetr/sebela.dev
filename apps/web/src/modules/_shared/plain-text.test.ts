@@ -25,6 +25,21 @@ describe("plainText", () => {
     expect(plainText("A <script>alert(1)</script> note")).toBe("A <script>alert(1)</script> note");
   });
 
+  it("keeps the label of a link or image and leaves brackets that make no link as they are", () => {
+    expect(plainText("A ![photo](x.png) and [a [nested] link](y) and [open ( and ] end.")).toBe(
+      "A photo and [a [nested] link](y) and [open ( and ] end.",
+    );
+  });
+
+  it("takes linear time on a text built to make a pattern backtrack", () => {
+    for (const unit of ["![", "[", "[a](", "![a](", "](", "- "]) {
+      const started = performance.now();
+      plainText(unit.repeat(50_000 / unit.length));
+
+      expect(performance.now() - started, unit).toBeLessThan(500);
+    }
+  });
+
   it("gives nothing for a text without words", () => {
     expect(plainText("  \n\n **  ** ")).toBe("");
   });
