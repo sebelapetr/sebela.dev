@@ -25,8 +25,14 @@ export type SitemapDiscovery =
 /** The longest description, so a search result shows it whole. */
 const DESCRIPTION_MAX = 160;
 
-/** A Markdown block that holds no running text: a heading, a rule or raw HTML. */
-const NOT_PROSE = /^\s*(?:#{1,6}(?:\s|$)|(?:[-*_]\s*){3,}$|<)/;
+/**
+ * A Markdown block that holds no running text: an ATX heading, a rule, raw HTML, or a setext
+ * heading (its last line only `=` or `-`).
+ */
+const NOT_PROSE = /^\s*(?:#{1,6}(?:\s|$)|(?:[-*_]\s*){3,}$|<)|\n\s*(?:=+|-+)\s*$/;
+
+/** Images (with their alt text) and inline HTML tags, which a plain-text description leaves out. */
+const NOT_TEXT = /!\[[^\]]*\]\([^)]*\)|!\[[^\]]*\](?:\[[^\]]*\])?|<[^>]*>/g;
 
 /** The body's first paragraph of running text as plain words, after any heading, rule or HTML. */
 function description(body: string): string {
@@ -34,7 +40,7 @@ function description(body: string): string {
     .trim()
     .split(/\n\s*\n/)
     .find((block) => block.trim() !== "" && !NOT_PROSE.test(block));
-  return first === undefined ? "" : plainText(first, DESCRIPTION_MAX);
+  return first === undefined ? "" : plainText(first.replace(NOT_TEXT, ""), DESCRIPTION_MAX);
 }
 
 /**
