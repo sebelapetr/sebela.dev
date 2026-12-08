@@ -3,7 +3,7 @@
 // own), and every page's address for the sitemap after the site's own pages. llms.txt lists none.
 import type { Metadata } from "next";
 
-import { plainText } from "../../_shared";
+import { plainText, withoutImagesAndTags } from "../../_shared";
 import type { PageListResult } from "../../profile";
 import { pageUrl } from "./page-metadata";
 import type { DiscoveryResult } from "./roadmap-discovery";
@@ -31,16 +31,33 @@ const DESCRIPTION_MAX = 160;
  */
 const NOT_PROSE = /^\s*(?:#{1,6}(?:\s|$)|(?:[-*_]\s*){3,}$|<)|\n\s*(?:=+|-+)\s*$/;
 
-/** Images (with their alt text) and inline HTML tags, which a plain-text description leaves out. */
-const NOT_TEXT = /!\[[^\]]*\]\([^)]*\)|!\[[^\]]*\](?:\[[^\]]*\])?|<[^>]*>/g;
+/** A character that makes a `<` before it the start of a tag. */
+const TAG_START = /^[A-Za-z/!?]$/;
 
-/** The body's first paragraph of running text as plain words, after any heading, rule or HTML. */
+/**
+ * The text with every `<` that starts a tag dropped. Taking out tags and Markdown marks can bring
+ * one together, so the description drops each that is left; dropping a single `<` never forms
+ * another.
+ */
+function withoutTagStarts(text: string): string {
+  let kept = "";
+  for (let at = 0; at < text.length; at += 1) {
+    if (text[at] !== "<" || !TAG_START.test(text[at + 1] ?? "")) kept += text.charAt(at);
+  }
+  return kept;
+}
+
+/**
+ * The body's first paragraph of running text as plain words, after any heading, rule or HTML, with
+ * its images, their alt text and its inline HTML tags left out.
+ */
 function description(body: string): string {
   const first = body
     .trim()
     .split(/\n\s*\n/)
     .find((block) => block.trim() !== "" && !NOT_PROSE.test(block));
-  return first === undefined ? "" : plainText(first.replace(NOT_TEXT, ""), DESCRIPTION_MAX);
+  if (first === undefined) return "";
+  return withoutTagStarts(plainText(withoutImagesAndTags(first), DESCRIPTION_MAX));
 }
 
 /**

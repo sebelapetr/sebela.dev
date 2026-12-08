@@ -85,7 +85,7 @@ describe("contentPageMetadata", () => {
   });
 
   it("takes linear time on a body built to make a pattern backtrack", () => {
-    for (const unit of ["![", "[", "[a](", "![a](", "<", "<a", "](", "- "]) {
+    for (const unit of ["![", "[", "[a](", "![a](", "<", "<a", "](", "- ", "\n=", "a\n"]) {
       const started = performance.now();
       contentPageMetadata(ORIGIN, { ...COLOPHON, body: unit.repeat(50_000 / unit.length) });
 
