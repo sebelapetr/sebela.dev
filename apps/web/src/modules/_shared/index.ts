@@ -41,7 +41,7 @@ export { experienceKindLabel } from "./experience-kind";
 export { explorationStatusText, type ExplorationStatusText } from "./exploration-status";
 export { formatDate, formatMonthPeriod, formatPeriod } from "./period";
 export { mailtoHref } from "./mailto";
-export { plainText } from "./plain-text";
+export { plainText, withoutImagesAndTags } from "./plain-text";
 export { mainContentId } from "./navigation";
 export { cvPdfRoutes, repositoryUrl, roadmapRoutes, routes } from "./site";
 export {
