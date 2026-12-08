@@ -3,11 +3,11 @@ import { Timeline } from "@sebela/ui/components/timeline";
 import {
   careerYears,
   CvActions,
-  Footer,
   toEducationSections,
   mainContentId,
   SiteHeader,
 } from "../../_shared";
+import { SiteFooter } from "../../pages";
 import type { ExperienceContent } from "../../profile";
 import { EducationSectionList } from "../components/education";
 import { DisciplineSection } from "../components/disciplines";
@@ -89,7 +89,7 @@ export function ExperienceTemplate({ content }: { readonly content: ExperienceCo
           <EducationSectionList key={section.kind} section={section} />
         ))}
       </main>
-      <Footer name={content.name} />
+      <SiteFooter name={content.name} />
     </>
   );
 }

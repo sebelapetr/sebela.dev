@@ -1,6 +1,6 @@
-// The profile module: the website's read of the API's public profile, experience, services, CV
-// and AI Roadmap routes, the learning diary, its statistics, the bookshelf and the events included (and the
-// records the Ask page's answers rest on), of the current CV PDF's file and of the stored images
+// The profile module: the website's read of the API's public profile, experience, services, CV,
+// content page and AI Roadmap routes, the learning diary, its statistics, the bookshelf and the
+// events included (and the records the Ask page's answers rest on), of the current CV PDF's file and of the stored images
 // the site serves on its own media path, with the process-local content cache those reads share
 // and its invalidation, and of the case studies with their figures. Server-only.
 import "server-only";
@@ -10,12 +10,20 @@ import { cache } from "react";
 import { createApiClient, type ApiClient } from "@sebela/api-client";
 
 import { readWebConfig } from "../../config";
+import type { FooterPageLink } from "../_shared";
 import { createContentCache, type ContentCache } from "./data/content-cache";
 import { loadAsk, type AskResult } from "./data/load-ask";
 import { loadCaseStudy, type CaseStudyAddress, type CaseStudyResult } from "./data/load-case-study";
 import { loadCv, type CvResult } from "./data/load-cv";
 import { loadExperience, type ExperienceResult } from "./data/load-experience";
 import { loadHomepage, type HomepageResult } from "./data/load-homepage";
+import {
+  footerPages,
+  loadContentPage,
+  loadPageList,
+  type ContentPageResult,
+  type PageListResult,
+} from "./data/load-pages";
 import { loadPrivacy, type PrivacyResult } from "./data/load-privacy";
 import { loadRoadmap, type RoadmapResult } from "./data/load-roadmap";
 import {
@@ -83,6 +91,13 @@ export type {
   HomepageResult,
   SelectedTestimonial,
 } from "./data/load-homepage";
+
+export type {
+  ContentPage,
+  ContentPageResult,
+  PageListEntry,
+  PageListResult,
+} from "./data/load-pages";
 
 export type { PrivacyContent, PrivacyResult } from "./data/load-privacy";
 
@@ -320,6 +335,29 @@ export const getCaseStudy = cache(
  * own, so only a failed person read makes the page unavailable.
  */
 export const getPrivacy = cache((): Promise<PrivacyResult> => loadPrivacy(apiClient()));
+
+/**
+ * The content page at `/<slug>` for the current request: its title, Markdown body and last change,
+ * read once per request and slug (React `cache`), from the content cache. It does not depend on a
+ * published profile. A page that does not exist or an address that is not a slug is missing.
+ */
+export const getContentPage = cache((slug: string): Promise<ContentPageResult> =>
+  loadContentPage(apiClient(), slug),
+);
+
+/**
+ * Every content page's slug, title and footer flag in the API's order (title, then slug), read
+ * once per request (React `cache`), from the content cache.
+ */
+export const getPageList = cache((): Promise<PageListResult> => loadPageList(apiClient()));
+
+/**
+ * The footer's content page rows for the current request: each page marked for the footer, by
+ * title, in the API's order. Never throws: a list that cannot be read gives no rows.
+ */
+export async function getFooterPages(): Promise<readonly FooterPageLink[]> {
+  return footerPages(await getPageList());
+}
 
 /**
  * The Ask page's content for the current request: the person's name the assistant speaks about,

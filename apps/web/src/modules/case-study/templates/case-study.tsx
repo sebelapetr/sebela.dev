@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 
-import { CoverImage, Footer, mainContentId, ProseMarkdown, SiteHeader } from "../../_shared";
+import { CoverImage, mainContentId, ProseMarkdown, SiteHeader } from "../../_shared";
+import { SiteFooter } from "../../pages";
 import type { CaseStudyContent } from "../../profile";
 import { BackLink } from "../components/back-link";
 import { ContentBlocks } from "../components/blocks/content-blocks";
@@ -107,7 +108,7 @@ export function CaseStudyTemplate({ content }: { readonly content: CaseStudyCont
           </div>
         </article>
       </main>
-      <Footer name={content.name} />
+      <SiteFooter name={content.name} />
     </>
   );
 }

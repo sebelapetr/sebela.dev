@@ -1,4 +1,5 @@
-import { CvActions, Footer, mainContentId, SiteHeader } from "../../_shared";
+import { CvActions, mainContentId, SiteHeader } from "../../_shared";
+import { SiteFooter } from "../../pages";
 import type { CvContent } from "../../profile";
 import { CvHeader } from "../components/cv-header";
 import {
@@ -59,7 +60,7 @@ export function CvTemplate({ content }: { readonly content: CvContent }) {
           ))}
         </div>
       </main>
-      <Footer name={cv.header.name} />
+      <SiteFooter name={cv.header.name} />
     </>
   );
 }

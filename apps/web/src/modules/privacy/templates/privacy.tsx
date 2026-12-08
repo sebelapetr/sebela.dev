@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Footer, formatDate, mainContentId, routes, SiteHeader } from "../../_shared";
+import { formatDate, mainContentId, routes, SiteHeader } from "../../_shared";
+import { SiteFooter } from "../../pages";
 import type { PrivacyContent } from "../../profile";
 
 // The policy's text is written here, in one place, so a change asked for by the owner or a legal
@@ -306,7 +307,7 @@ export function PrivacyTemplate({
           </div>
         </article>
       </main>
-      <Footer name={name} />
+      <SiteFooter name={name} />
     </>
   );
 }

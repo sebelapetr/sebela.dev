@@ -4,7 +4,7 @@ import { connection } from "next/server";
 
 import { AskTemplate } from "../../modules/chat";
 import { chatAvailable, chatChallengeSiteKey } from "../../modules/chat-relay";
-import { getAsk } from "../../modules/profile";
+import { getAsk, getFooterPages } from "../../modules/profile";
 
 /** Content cannot be read now; `error.tsx` shows it, never a chat without the person's name. */
 class ContentUnavailableError extends Error {
@@ -28,7 +28,7 @@ export const viewport: Viewport = {
 export default async function AskPage() {
   // Rendered on every request from the content cache (`modules/profile`), never at build time.
   await connection();
-  const result = await getAsk();
+  const [result, footerPages] = await Promise.all([getAsk(), getFooterPages()]);
   if (result.status === "missing") notFound();
   if (result.status === "unavailable") throw new ContentUnavailableError();
   // Whether the chat is on and the person check's public key, read per request so a deployment can
@@ -38,6 +38,7 @@ export default async function AskPage() {
       content={result.content}
       available={chatAvailable()}
       siteKey={chatChallengeSiteKey()}
+      footerPages={footerPages}
     />
   );
 }

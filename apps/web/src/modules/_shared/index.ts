@@ -11,7 +11,7 @@
 // client components; imports no other module.
 export { CoverImage } from "./components/cover-image";
 export { CvActions } from "./components/cv-actions";
-export { Footer } from "./components/footer";
+export { Footer, type FooterPageLink } from "./components/footer";
 export { GitHubMark } from "./components/github-mark";
 export { EntityLogo } from "./components/entity-logo";
 export { MediaImage, type MediaImageSource } from "./components/media-image";

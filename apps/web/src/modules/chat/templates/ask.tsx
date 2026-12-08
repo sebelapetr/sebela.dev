@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Footer, mainContentId, routes, SiteHeader } from "../../_shared";
+import { Footer, type FooterPageLink, mainContentId, routes, SiteHeader } from "../../_shared";
 import type { AskContent } from "../../profile";
 import { ChatView } from "../components/chat-view";
 
@@ -11,16 +11,18 @@ import { ChatView } from "../components/chat-view";
  * profile and stores the messages, then a 44 px link to the privacy page, and the footer. The chat
  * lives in the browser and the server renders it empty; `siteKey` is the public key of the person
  * check a new question needs, null when the website has none, and `available` says whether the
- * website has the chat at all.
+ * website has the chat at all; `footerPages` are the footer's content page rows.
  */
 export function AskTemplate({
   content,
   available,
   siteKey,
+  footerPages,
 }: {
   readonly content: AskContent;
   readonly available: boolean;
   readonly siteKey: string | null;
+  readonly footerPages: readonly FooterPageLink[];
 }) {
   const { name } = content;
   return (
@@ -46,7 +48,7 @@ export function AskTemplate({
           </Link>
         </div>
       </main>
-      <Footer name={name} />
+      <Footer name={name} pages={footerPages} />
     </>
   );
 }

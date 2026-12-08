@@ -3,8 +3,9 @@
 // of the homepage, the experience page, the services page and the CV, the llms.txt link in every
 // page's head, every AI Roadmap
 // page's metadata, breadcrumbs, structured data and preview image, every case study page's
-// metadata, breadcrumbs, structured data and preview image, the sitemap, robots.txt and
-// llms.txt with the roadmap's and the case studies' pages — on the
+// metadata, breadcrumbs, structured data and preview image, every content page's metadata, the
+// sitemap (with the content pages last), robots.txt and llms.txt with the roadmap's and the case
+// studies' pages — on the
 // canonical origin `WEB_SITE_ORIGIN`, from the public profile the API supplies. A profile that is
 // not published answers 404 and one that cannot be read answers 503, never an empty document.
 // Server-only.
@@ -13,7 +14,18 @@ import "server-only";
 import type { Metadata } from "next";
 
 import { NOT_STORED, PUBLIC_CACHE_CONTROL } from "./data/cache-control";
-import { getHomepage, getRoadmap, getRoadmapBookshelf, getRoadmapDiary } from "../profile";
+import {
+  getHomepage,
+  getPageList,
+  getRoadmap,
+  getRoadmapBookshelf,
+  getRoadmapDiary,
+} from "../profile";
+import {
+  contentPageMetadata as buildContentPageMetadata,
+  withContentPages,
+  type ContentPageFacts,
+} from "./data/content-pages";
 import { robotsTxt, sitemapXml } from "./data/indexing";
 import { openGraphImage } from "./components/open-graph-image";
 import { llmsTxt } from "./data/llms-txt";
@@ -56,6 +68,8 @@ export type { RoadmapPageCrumb, RoadmapPageFacts } from "./data/roadmap-page";
 
 export type { IndexedPage, PageFacts } from "./data/page-metadata";
 
+export type { ContentPageFacts } from "./data/content-pages";
+
 export { isPreviewPage } from "./data/open-graph-card";
 
 /** The answer for a preview image or document that does not exist: 404, kept out of search. */
@@ -86,6 +100,14 @@ export function caseStudyPageMetadata(facts: CaseStudyPageFacts): Metadata {
 }
 
 /**
+ * A content page's metadata on the canonical origin: its title, a plain-text description from the
+ * start of its body and its canonical address; no structured data and no preview image of its own.
+ */
+export function contentPageMetadata(page: ContentPageFacts): Metadata {
+  return buildContentPageMetadata(siteOrigin(), page);
+}
+
+/**
  * The profile and the AI Roadmap's pages, read in parallel (each read once per request and served
  * from the content cache, so an edit refreshes both documents).
  */
@@ -100,17 +122,23 @@ async function readDiscovery(): Promise<DiscoveryResult> {
 }
 
 /**
- * The sitemap of the indexed pages, every case study's page and every AI Roadmap page; 404 or 503 while the profile or the
- * roadmap is missing or unreadable, never a sitemap with pages left out.
+ * The sitemap of the indexed pages, every case study's page, every AI Roadmap page and then every
+ * content page; 404 or 503 while the profile or the roadmap is missing or unreadable, and 503 while
+ * the content pages cannot be listed, never a sitemap with pages left out.
  */
 export async function sitemapResponse(): Promise<Response> {
-  const result = await readDiscovery();
+  const [discovery, pages] = await Promise.all([readDiscovery(), getPageList()]);
+  const result = withContentPages(discovery, pages);
   const origin = siteOrigin();
-  return profileTextResponse(result, "application/xml; charset=utf-8", ({ profile, roadmap }) =>
-    sitemapXml(origin, [
-      ...caseStudyPaths(discoveredCaseStudies(profile)),
-      ...roadmapPaths(roadmap),
-    ]),
+  return profileTextResponse(
+    result,
+    "application/xml; charset=utf-8",
+    ({ profile, roadmap, pagePaths }) =>
+      sitemapXml(origin, [
+        ...caseStudyPaths(discoveredCaseStudies(profile)),
+        ...roadmapPaths(roadmap),
+        ...pagePaths,
+      ]),
   );
 }
 
