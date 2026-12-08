@@ -106,6 +106,27 @@ describe("PageMarkdown", () => {
     expect(html).toContain("words.");
   });
 
+  it.each([
+    ["a block element", "<div>block text</div>", "block text"],
+    ["a paragraph element", "Before.\n\n<p>para text</p>\n\nAfter.", "para text"],
+    ["nested block elements", "<section>\n<h1>Inner title</h1>\n</section>", "Inner title"],
+  ])("keeps the text of %s and drops its tags", (_label, markdown, text) => {
+    const html = render(markdown);
+
+    expect(html).toContain(text);
+    expect(html).not.toMatch(/<(div|section|h1)/i);
+    expect(html).not.toContain("&lt;");
+  });
+
+  it("drops a script's or a style's content and an HTML comment entirely", () => {
+    const html = render(
+      "<script>alert(1)</script>\n\n<style>body { display: none }</style>\n\n<!-- hidden -->\n\nShown.",
+    );
+
+    expect(html).not.toMatch(/alert|display|hidden/);
+    expect(html).toContain("Shown.");
+  });
+
   it("never shows an image, by Markdown or reference", () => {
     const html = render(
       "Before ![A photo](https://img.example.test/a.png) after.\n\n![ref][x]\n\n[x]: https://img.example.test/b.png",
