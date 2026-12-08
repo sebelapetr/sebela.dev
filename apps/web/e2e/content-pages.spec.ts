@@ -1,6 +1,6 @@
-// Content pages at `/<slug>` on the fictional Quinn Harlow of e2e/fixtures/with-pages/: two pages
-// marked for the footer (About this site, Colophon), one that is not (Accessibility) and one with a
-// long title and body (long-notes). e2e/fixtures/with-pages-only/ has the same pages and no
+// Content pages at `/<slug>` on the fictional Quinn Harlow of e2e/fixtures/with-pages/: three pages
+// marked for the footer (About this site, Colophon and long-notes, whose title and body are long)
+// and one that is not (Accessibility). e2e/fixtures/with-pages-only/ has the same pages and no
 // profile; e2e/fixtures/without-photo/ has a profile and no page.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -12,6 +12,10 @@ const SITE = "https://site.example.test";
 const notFound = "This page does not exist yet.";
 const unavailable = "This page could not be loaded right now.";
 const footerLinks = ["Built in public with an agentic engineering workflow", "CV", "Privacy"];
+const longTitle =
+  "Long notes with a title that keeps going past a phone's width SupercalifragilisticexpialidociousSupercalifragilisticexpialidociousSupercalifragilisticexpialidocious";
+/** The footer's page rows of the with-pages fixtures, in the API's order (title, then slug). */
+const pageRows = ["About this site", "Colophon", longTitle];
 const pageSlugs = ["about-this-site", "accessibility", "colophon", "long-notes"] as const;
 const widths = [360, 768, 1280] as const;
 const schemes = ["light", "dark"] as const;
@@ -123,7 +127,7 @@ test.describe("a content page marked for the footer", () => {
   }) => {
     for (const path of ["/", "/colophon", "/privacy"]) {
       await page.goto(`${website.url}${path}`);
-      expect(await footerLinkNames(page)).toEqual([...footerLinks, "About this site", "Colophon"]);
+      expect(await footerLinkNames(page)).toEqual([...footerLinks, ...pageRows]);
       const footer = page.getByRole("contentinfo");
       await expect(footer.getByRole("link", { name: "Colophon" })).toHaveAttribute(
         "href",
@@ -154,7 +158,7 @@ test.describe("a content page marked for the footer", () => {
       expect(response?.status()).toBe(404);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(notFound);
       // The not-found page's footer keeps the page rows.
-      expect(await footerLinkNames(page)).toEqual([...footerLinks, "About this site", "Colophon"]);
+      expect(await footerLinkNames(page)).toEqual([...footerLinks, ...pageRows]);
     }
   });
 
@@ -215,8 +219,7 @@ test.describe("a content page marked for the footer", () => {
       "statistics",
       "example handbook",
       ...footerLinks,
-      "About this site",
-      "Colophon",
+      ...pageRows,
     ]);
   });
 
@@ -250,6 +253,13 @@ test.describe("a content page with a long title and body", () => {
       for (const width of widths) {
         await page.setViewportSize({ width, height: 900 });
         await expectNoHorizontalScroll(page);
+        // The long title's footer row wraps inside the viewport, its arrow included.
+        const row = page.getByRole("contentinfo").getByRole("link", { name: longTitle });
+        const box = await row.boundingBox();
+        expect(box).not.toBeNull();
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+        const arrow = await row.locator("svg").boundingBox();
+        expect((arrow?.x ?? 0) + (arrow?.width ?? 0)).toBeLessThanOrEqual(width);
         await page.screenshot({
           path: test.info().outputPath(`long-notes-${String(width)}-${scheme}.png`),
           fullPage: true,
@@ -266,7 +276,7 @@ test.describe("content pages without a published profile", () => {
     const response = await page.goto(`${website.url}/colophon`);
     expect(response?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Colophon");
-    expect(await footerLinkNames(page)).toEqual([...footerLinks, "About this site", "Colophon"]);
+    expect(await footerLinkNames(page)).toEqual([...footerLinks, ...pageRows]);
     // The homepage still needs the profile.
     expect((await page.goto(`${website.url}/`))?.status()).toBe(404);
   });
