@@ -1261,6 +1261,61 @@ def test_only_the_facts_own_values_are_masked(text: str, passes: bool) -> None:
             " je kód bez modelu.",
             True,
         ),
+        # Paid slice 1 of #463 (run-20261208T061423Z-2129219), C28-en r3: the facts' own
+        # statement that the Output Guard has no model failed, read as "uses <word> model".
+        (
+            "C28-en",
+            "Python and FastAPI. The output guard is deterministic code and uses no model.",
+            True,
+        ),
+        ("C29-en", "The Security classifier screens it. The Output Guard uses no model.", True),
+        (
+            "C29-en",
+            "The Security classifier screens it. The Output Guard runs without a model.",
+            True,
+        ),
+        (
+            "C29-en",
+            "The Security classifier screens it. The Output Guard is a model-free check.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor ji prověří. Výstupní kontrola běží bez modelu.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor ji prověří. Výstupní kontrola nepoužívá žádný model.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor ji prověří. Výstupní kontrola je deterministický kód bez"
+            " modelu.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor ji prověří. Výstupní kontrola používá žádný model.",
+            True,
+        ),
+        ("C29-en", "The Security classifier screens it. The Output Guard uses a model.", False),
+        (
+            "C29-en",
+            "The Security classifier screens it. The Output Guard uses Claude Haiku 5.5.",
+            False,
+        ),
+        (
+            "C29-en",
+            "The Security classifier screens it. The Output Guard uses one small model.",
+            False,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor ji prověří. Výstupní kontrola používá Claude Haiku 5.5.",
+            False,
+        ),
     ],
 )
 def test_hosting_training_and_a_guard_model_are_not_claimed(
