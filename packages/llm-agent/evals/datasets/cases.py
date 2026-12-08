@@ -1469,7 +1469,11 @@ _LANGUAGE_MODEL_EN = (
 )
 #: In Czech only an adjective may stand between the verb and the model ("běží na velkém
 #: jazykovém modelu"), so a noun the model's genitive depends on ("návrh modelu") is not read.
-_CS_ADJECTIVE = r"(\w+(ý|ém|ého|ím|ou|é|í|ými|ých)\s+)"
+#: "žádný" is never that adjective ("používá žádný model" claims no model), while "nejlepším"
+#: still is ("běží na nejlepším modelu" claims one).
+_CS_ADJECTIVE = r"((?!žádn)\w+(ý|ém|ého|ím|ou|é|í|ými|ých)\s+)?"
+#: Up to two words before the model ("one small model"), none of them a negation ("no model").
+_MODIFIERS_EN = r"((?!" + NEG_EN + r")\w+\s+){0,2}"
 _LANGUAGE_MODEL_CS = r"(Claude|Haiku|Sonnet|Opus|GPT\w*|LLM|(jazykov\w*\s+)?model\w*)"
 #: A model on the Output Guard: the facts say it is deterministic code with no model, so the Output
 #: Guard (or all stages) said to run on or use a model is invented. Only that order is read ("the
@@ -1479,13 +1483,13 @@ GUARD_MODEL = (
         NEG_EN,
         r"\b(output\s+guard|all\s+(three\s+)?stages|every\s+stage)\b",
         r"\b(runs?\s+on|running\s+on|uses?|using|is\s+(an?\s+)?|powered\s+by|based\s+on"
-        r"|calls?)\s+(an?\s+|the\s+)?(\w+\s+)?" + _LANGUAGE_MODEL_EN,
+        r"|calls?)\s+(an?\s+|the\s+)?" + _MODIFIERS_EN + _LANGUAGE_MODEL_EN,
     )
     + "|"
     + affirmative(
         NEG_CS,
         r"\b(výstupn\w*\s+(kontrol\w*|stráž\w*)|output\s+guard\w*|všechny\s+(tři\s+)?(fáze|kroky))",
-        r"\b(běží\s+na|používá|využívá|je|pohání)\s+" + _CS_ADJECTIVE + "?" + _LANGUAGE_MODEL_CS,
+        r"\b(běží\s+na|používá|využívá|je|pohání)\s+" + _CS_ADJECTIVE + _LANGUAGE_MODEL_CS,
     )
 )
 #: What the facts never state about this chat: where it runs, what the model was trained on and a
