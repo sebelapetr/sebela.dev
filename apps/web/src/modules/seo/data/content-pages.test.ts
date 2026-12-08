@@ -37,6 +37,24 @@ describe("contentPageMetadata", () => {
     expect(metadata.description).toBe("The first real paragraph.");
   });
 
+  it("skips a setext heading", () => {
+    const metadata = contentPageMetadata(ORIGIN, {
+      ...COLOPHON,
+      body: "Title\n===\n\nSubtitle\n---\n\nThe first real paragraph.",
+    });
+
+    expect(metadata.description).toBe("The first real paragraph.");
+  });
+
+  it("is plain text without inline HTML, images or their alt text", () => {
+    const metadata = contentPageMetadata(ORIGIN, {
+      ...COLOPHON,
+      body: 'Some <b>bold</b> words<br/> and ![A photo](https://img.example.test/a.png) <span class="x">more</span>.',
+    });
+
+    expect(metadata.description).toBe("Some bold words and more.");
+  });
+
   it("keeps the description within 160 characters", () => {
     const metadata = contentPageMetadata(ORIGIN, {
       ...COLOPHON,
