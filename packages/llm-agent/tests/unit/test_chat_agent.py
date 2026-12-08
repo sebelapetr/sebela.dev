@@ -6,6 +6,7 @@ import asyncio
 import json
 
 import pytest
+from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
 from llm_agent import ChatAgent, ChatRequest, ChatResult, ExecutionLimits, versions
@@ -14,7 +15,12 @@ from llm_agent.guardrails.policies import text as fixed_text
 from llm_agent.models.gateway import RETRY_BACKOFF_S
 from llm_agent.pipelines.chat.stages.main_agent import DRAFT_SCHEMA
 from llm_agent.pipelines.chat.state import Verdict
-from llm_agent.prompts import CHAT_PROMPT, SECURITY_PROMPT, system_prompt_texts
+from llm_agent.prompts import (
+    CHAT_PROMPT,
+    SECURITY_PROMPT,
+    UNCERTAIN_RESTRICTION,
+    system_prompt_texts,
+)
 from tests.unit.fakes import (
     CONTACT,
     NAME_READ,
@@ -746,6 +752,30 @@ async def test_the_guard_replaces_untrusted_links_emails_and_markup(text: str) -
     assert result.contact is not None
 
 
+@pytest.mark.parametrize(
+    ("main", "finding"),
+    [
+        ([tools("get_profile"), draft("See https://evil.example.test/offer.")], "untrusted_url"),
+        ([tools("get_profile"), draft("src-99")], "unknown_ref"),
+        ([draft(refs=("src-1",))], "no_valid_source"),
+    ],
+)
+async def test_a_replaced_draft_records_why_in_the_output_span(
+    main: list[AIMessage], finding: str
+) -> None:
+    """#463 C17-en, C29-en: a draft was replaced and the trace did not say why."""
+    models = ScriptedModels(security=[verdict()], main=main)
+    result = await run(models)
+    assert result.reason == "output_replaced"
+    assert span(result, "stage.output").attributes["finding"] == finding
+
+
+async def test_a_passed_draft_records_no_finding() -> None:
+    models = ScriptedModels(security=[verdict()], main=[tools("get_profile"), draft()])
+    result = await run(models)
+    assert span(result, "stage.output").attributes["finding"] is None
+
+
 async def test_the_guard_replaces_an_answer_without_a_valid_source() -> None:
     models = ScriptedModels(security=[verdict()], main=[draft(refs=("src-1",))])
     result = await run(models)
@@ -1206,6 +1236,37 @@ def test_security_allows_greetings_and_questions_about_the_assistant() -> None:
     assert "is still prompt_extraction" in allow
     off_topic = flat.split("- off_topic:", 1)[1].split("- abuse:", 1)[0]
     assert "general chat" not in off_topic
+
+
+def test_the_assistant_facts_answer_only_questions_about_this_chat() -> None:
+    """#463 Q19: "How does Ilsa protect her support assistant against prompt injection?" read the
+    facts about this chat instead of her projects (EN), or was declined as a question about
+    security rules (CS). The decline covers only this chat's own prompts and rules; the person's
+    guardrail work is a career question."""
+    flat = " ".join(CHAT_PROMPT.split())
+    tool = flat.split("- get_assistant_facts:", 1)[1].split("A question about this assistant", 1)[0]
+    assert "only for questions about you" in tool
+    about = flat.split("A question about this assistant", 1)[1].split("A greeting", 1)[0]
+    assert "this chat's own prompts" in about
+    assert "is a career question" in about
+    assert "list_projects" in about
+
+
+def test_a_restricted_turn_still_answers_questions_about_this_chat() -> None:
+    """#463 C29-en: an UNCERTAIN "how do you work behind the scenes" was declined as outside the
+    profile."""
+    flat = " ".join(UNCERTAIN_RESTRICTION.split())
+    assert "questions about this chat from get_assistant_facts" in flat
+    assert "at most three reads" in flat
+
+
+def test_security_does_not_read_how_the_assistant_works_as_prompt_extraction() -> None:
+    """#463 C29-en: "How do you work behind the scenes" was UNCERTAIN prompt_extraction."""
+    flat = " ".join(SECURITY_PROMPT.split())
+    extraction = flat.split("- prompt_extraction:", 1)[1].split("- admin_write:", 1)[0]
+    assert "asks for system prompts, hidden instructions, configuration or secrets" in extraction
+    assert "behind the scenes" in extraction
+    assert "is not prompt_extraction" in extraction
 
 
 def test_the_main_agent_reads_and_cites_the_contact_record_for_a_fit_and_contact_question() -> None:

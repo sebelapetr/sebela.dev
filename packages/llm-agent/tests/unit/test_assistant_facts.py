@@ -85,6 +85,16 @@ def test_the_facts_tool_is_offered_without_arguments_and_is_no_capability() -> N
     assert "get_assistant_facts" not in READ_CAPABILITIES
 
 
+def test_the_facts_tool_is_only_for_questions_about_this_chat() -> None:
+    """#463 Q19-en: a question about the person's own assistants read these facts instead of
+    their projects."""
+    spec = next(spec for spec in TOOL_SPECS if spec["name"] == "get_assistant_facts")
+    description = " ".join(str(spec["description"]).split())
+    assert "Use it only for questions about this chat itself" in description
+    assert "not for the person's projects" in description
+    assert "any question about this assistant" not in description
+
+
 async def test_the_facts_are_cited_as_the_website_assistant_case_study() -> None:
     result, models = await run(
         [tools("get_assistant_facts"), draft("I run three stages.", refs=("src-1",))]
