@@ -61,11 +61,35 @@ describe("contentPageMetadata", () => {
       "Before <<script>script>alert(1) after.",
       "Before <scr![x](y)ipt and <![x]script and <*script* and <[script](z) after.",
       "Before <script without an end.",
+      "Before <<script after.",
+      "Before <<!-- x",
+      "Before <<<a after.",
+      "Before <*<a after.",
+      "Before W (<_<a\n/_(s",
     ]) {
       const metadata = contentPageMetadata(ORIGIN, { ...COLOPHON, body });
 
       expect(metadata.description).toMatch(/^Before /);
       expect(metadata.description).not.toMatch(/<[a-z/!?]/i);
+    }
+  });
+
+  it("never leaves a tag start in any short body of markup characters", () => {
+    const characters = "<>![]()as/?*_ \n";
+    let seed = 321;
+    const random = () => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return seed / 2_147_483_648;
+    };
+    for (let round = 0; round < 20_000; round += 1) {
+      const length = 1 + Math.floor(random() * 12);
+      let body = "W ";
+      for (let at = 0; at < length; at += 1) {
+        body += characters.charAt(Math.floor(random() * characters.length));
+      }
+      const { description = "" } = contentPageMetadata(ORIGIN, { ...COLOPHON, body });
+
+      expect(description, JSON.stringify(body)).not.toMatch(/<[a-z/!?]/i);
     }
   });
 
