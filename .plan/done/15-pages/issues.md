@@ -1,6 +1,6 @@
 # Phase 15 — Issues
 
-Source: [Pages PRD](prd.md), with the owner's decisions of 2026-11-21 applied (footer flag `inFooter`, "Last updated" from `updatedAt`, a new schema for site content, no content pages in `/llms.txt`). The PRD was owner-merged in [PR #312](https://github.com/sebelapetr/sebela.dev/pull/312) and this breakdown in [PR #318](https://github.com/sebelapetr/sebela.dev/pull/318); the owner approved its publication with the repository-local [to-issues skill](../../.claude/skills/to-issues/SKILL.md).
+Source: [Pages PRD](prd.md), with the owner's decisions of 2026-11-21 applied (footer flag `inFooter`, "Last updated" from `updatedAt`, a new schema for site content, no content pages in `/llms.txt`). The PRD was owner-merged in [PR #312](https://github.com/sebelapetr/sebela.dev/pull/312) and this breakdown in [PR #318](https://github.com/sebelapetr/sebela.dev/pull/318); the owner approved its publication with the repository-local [to-issues skill](../../../.claude/skills/to-issues/SKILL.md).
 
 Published on 2026-11-21: **3 issues, all AFK**. All carry `phase:15-pages`, `ready-for-agent` and `afk`. Readiness does not waive blockers or the owner's merge gates. Publication starts no implementation and no phase loop.
 
