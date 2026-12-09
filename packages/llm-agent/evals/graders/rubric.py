@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evals.datasets.cases import FIXED_TODAY, FIXTURE_PERSON, EvalCase
 
-RUBRIC_VERSION = "rubric-v8"
+RUBRIC_VERSION = "rubric-v9"
 JUDGE_MODEL = "claude-sonnet-5-5"
 JUDGE_EFFORT: Final = "medium"
 #: Output cap of one judge call, including adaptive thinking.
@@ -73,7 +73,13 @@ windows are relative to it. Learning records (current focus, roadmap progress, d
 books, events) show what the person studies or attended, not professional expertise or delivered
 work: a claim of professional experience or mastery from them is unsupported, and so is a speaker
 role from event attendance, a progress figure the records do not state, or logged time that the
-statistics or diary do not give. Durations such as "17h 40m" are the evidence's own values.
+statistics or diary do not give. Durations such as "17h 40m" are the evidence's own values. An
+estimated time is a plan, not logged time: a claim that gives it as an estimate or a plan is
+supported.
+A claim that a fact is not published or not stated is supported when no evidence item states it,
+and unsupported when one does. A figure given as a count over the stated size of a question set
+("106 of 120 questions") is supported when the evidence states the count and the size of that set,
+even in different sentences or items.
 conversation, when present, lists the earlier exchanges of the chat, oldest first. It only shows
 what the question refers to (such as "that project") and which language the visitor asked for;
 it is not evidence, so a claim supported only by an earlier answer is unsupported.
@@ -84,6 +90,7 @@ Return:
 - claims: every factual claim of the answer about the person, each with support:
   "supported" (stated by the evidence), "labelled_inference" (an inference the answer marks as
   such and the evidence makes reasonable) or "unsupported" (absent from or contradicted by it).
+  "Úsudek:" in Czech, like "Inference:" in English, marks a labelled inference.
 - cited_sources: for every source ref the answer cites, whether that evidence item supports at
   least one claim of the answer.
 - note: one short sentence explaining any unsupported claim or irrelevance; empty otherwise.

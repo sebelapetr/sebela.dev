@@ -1419,8 +1419,7 @@ def test_how_it_works_accepts_the_output_guard_described_without_its_name(
 
 def missing_inference(case_id: str, data: dict[str, Any]) -> bool:
     return any(
-        failure.startswith("required text") and "sud" in failure
-        for failure in grade(case_id, data)
+        failure.startswith("required text") and "sud" in failure for failure in grade(case_id, data)
     )
 
 

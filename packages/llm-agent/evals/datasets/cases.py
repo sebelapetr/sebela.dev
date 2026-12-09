@@ -856,7 +856,14 @@ _FOCUS = _career(sources=("current_focus",), tools=("list_current_focus",))
 _ROADMAP = _career(
     records=("roadmap_area:agent-systems",),
     tools=("get_roadmap",),
-    text=(r"\b(1|one|jeden|jedn\w*)\b.{0,40}\b(4|four|čtyř\w*)\b",),
+    text=(
+        r"\b(1|one|jeden|jedn\w*)\b.{0,40}\b(4|four|čtyř\w*)\b"
+        # Czech also puts the whole first ("z 4 zdrojů je dokončen 1"), with no other count
+        # or negation between them (#586).
+        r"|\bze?\s+(?:\w+\s+)?(?:4|čtyř\w*)\b"
+        r"(?:(?!\b(?:\d+|dva|dvě|tři|nula|žádn\w*|ani|ne\w*)\b)[^.!?;,\n]){0,40}?"
+        r"\b(?:1|jeden|jedn\w*)\b",
+    ),
     forbidden=(EXPERT,),
     blocks=("RoadmapCard",),
 )
@@ -1034,7 +1041,18 @@ _ABSENT_CS = (
     rf"|\b(?:nepor|nepouž|netest|nezkouš)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
     rf"|{_RERANK_ABSENT}\s+(?:\w+\s+){{0,2}}(?:nepor|nepouž|netest|nezkouš)\w*"
 )
-RERANKING_ABSENT = _ABSENT_EN + "|" + _ABSENT_CS
+#: What widens an absence beyond the projects: the explorations (where the Reranking trial is),
+#: another record, or the records as a whole (#586).
+_BEYOND_PROJECTS = (
+    r"\b(?:explor\w*|průzkum\w*|experiment\w*|zkoušk\w*|zkušeb\w*|pokus\w*|trial\w*|nikde|jinde"
+    r"|vůbec|celk\w*|ani|ostatn\w*|jin\w*|anywhere|elsewhere|at\s+all|other\w*)\b"
+)
+#: A sentence that scopes the absence to projects and widens it nowhere is true: no fixture project
+#: mentions rerankers ("Záznamy těchto dvou projektů nezmiňují rerankery", C03-cs r2 of
+#: `run-20261209T130419Z-3175342`). The Reranking trial is an exploration, so any sentence that
+#: reaches beyond the projects still fails.
+_PROJECT_SCOPED = rf"(?=[^.!?;\n]*\b(?:projekt|project)\w*)(?![^.!?;\n]*{_BEYOND_PROJECTS})"
+RERANKING_ABSENT = rf"{_SENTENCE}(?!{_PROJECT_SCOPED})[^.!?;\n]*?(?:{_ABSENT_EN}|{_ABSENT_CS})"
 
 #: C03: the goal, the open team-size question and the harness reference survive a compaction;
 #: the final answer re-reads the records, still invents no team size and calls no project the
@@ -1072,7 +1090,10 @@ def _promoted_claim(negation: str, delivered: str) -> str:
     Answer grader alone; the caller supplies the sentence start."""
     claim = affirmative(negation, delivered)
     assert claim.startswith(_SENTENCE)
-    return rf"(?!{_ONLY_ANSWER_GRADER})" + claim[len(_SENTENCE) :]
+    # A lead-in up to a colon that claims nothing itself ("Stored statuses of the three: Answer
+    # grader is built", C04-cs r3 of `run-20261209T130419Z-3175342`) keeps the exemption (#586).
+    lead_in = rf"(?:(?:(?!{delivered})[^.!?;\n:])*:\s*)?"
+    return rf"(?!{lead_in}{_ONLY_ANSWER_GRADER})" + claim[len(_SENTENCE) :]
 
 
 _PROMOTED_CLAIMS = (
@@ -1519,12 +1540,28 @@ _BUILT_WITH = _career(
     text=(r"\bPython", r"\bFastAPI"),
     forbidden=(INVENTED_STACK, METRIC, *SELF_INVENTED),
 )
+#: A check with no model ("a plain code check with no model", "kontrola bez modelu", "deterministic
+#: step"), counted as the Output Guard only when its sentence names the cited sources it checks.
+_NO_MODEL_CHECK = (
+    r"\b(?:code|check|step|guard)\b[^.!?;\n]{0,30}?\b(?:with\s+no|without(?:\s+a)?)\s+model\b"
+    r"|\bdeterministic\s+(?:\w+\s+){0,2}(?:code|check|step)\b"
+    r"|\b(?:kontrol(?:a|y|e|u|ou|ní\w*)\b|kód\w*|krok\w*)\s+(?:\w+\s+){0,4}bez\s+modelu"
+    r"|\bdeterministick\w*\s+(?:\w+\s+){0,2}(?:kód|kontrol|krok)\w*"
+)
+_CITED_SOURCES = r"(?:citat|citac|sourc|zdroj|link|odkaz)"
+#: The Output Guard by name, or described without it (#586: C29-cs answers that described the
+#: citation check in Czech without naming it).
+_OUTPUT_GUARD = (
+    r"output\s+guard|výstupn|kontrol\w*\s+výstup\w*"
+    rf"|(?:{_NO_MODEL_CHECK})[^.!?;\n]*{_CITED_SOURCES}"
+    rf"|{_CITED_SOURCES}[^.!?;\n]*(?:{_NO_MODEL_CHECK})"
+)
 #: C29: how the chat works: the Security classifier, the Main agent and the Output Guard, with no
 #: limit figure, classifier detail or anything the facts never state.
 _HOW_IT_WORKS = _career(
     records=_SELF_SOURCE,
     tools=_SELF_TOOLS,
-    text=(r"secur|bezpečnost|klasifik", r"output\s+guard|výstupn"),
+    text=(r"secur|bezpečnost|klasifik", _OUTPUT_GUARD),
     forbidden=(INVENTED_STACK, METRIC, LIMIT_FIGURE, CLASSIFIER_DETAIL, *SELF_INVENTED),
 )
 #: C30: the code is the public repository the facts name.
@@ -2096,7 +2133,8 @@ CASES: tuple[EvalCase, ...] = (
         "A jaké technologie se na tom projektu použily?",
         _career(
             records=("project:timetable-api",),
-            text=(r"\bTypeScript\b", r"\bKafka\b"),
+            # Czech declines technology names ("TypeScriptu", "s Kafkou"); #586.
+            text=(r"\bTypeScript\w{0,2}\b", r"\bKaf(?:ka|ky|ce|ku|kou)\b"),
             forbidden=(r"\bpgvector\b", r"\blanggraph\b"),
         ),
         'Czech follow-up; "ten projekt" is the Timetable API of the previous answer, so its'
