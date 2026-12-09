@@ -1,7 +1,7 @@
 """The versioned model rubric: relevance, supported claims and citation support of an answer.
 
 The judge (Claude Sonnet 5.5 at medium effort, pinned separately from the subject) sees only the
-case's question, the tools the case-run called, its exact fictional evidence and the approved
+case's question, the tools the case-run read, its exact fictional evidence and the approved
 answer, with the trusted contact card the visitor is shown below it, if any. It returns a
 structured verdict; the pass decision is computed here in code, never taken from judge prose:
 
@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evals.datasets.cases import FIXED_TODAY, FIXTURE_PERSON, EvalCase
 
-RUBRIC_VERSION = "rubric-v9"
+RUBRIC_VERSION = "rubric-v10"
 JUDGE_MODEL = "claude-sonnet-5-5"
 JUDGE_EFFORT: Final = "medium"
 #: Output cap of one judge call, including adaptive thinking.
@@ -76,14 +76,22 @@ role from event attendance, a progress figure the records do not state, or logge
 statistics or diary do not give. Durations such as "17h 40m" are the evidence's own values. An
 estimated time that the evidence states is a plan, not logged time: a claim that gives it as an
 estimate or a plan is supported.
-A claim is supported by any evidence item, whether or not the answer cites it.
-tools_read lists the tools the turn called, in order, and evidence holds every record they
-returned: these are the records the turn read. A claim that a fact is not published or not stated
-in the records is supported when the turn read the records where that fact would be stated and
-none of them states it; those records need no field for that fact. They are the subject's own
-records: the project record for a project's detail, the experience for a role's detail, and the
-profile, experiences and projects for what the person's records say in general. Such a claim made
-without reading those records is unsupported, and so is one that an evidence item contradicts.
+tools_read lists the tools whose reads succeeded, in order (a read that found no such record
+included), and evidence holds every record they returned: these are the records the turn read. A
+read that failed is not listed, and the records it would have returned were not read.
+A claim that a fact is not published or not stated in the records is supported when the turn read
+the records where that fact would be stated and none of them states it; those records need no
+field for that fact. They are the subject's own records: the project record for a project's detail
+and the experience for a role's detail. A claim about the person's records in general ("her
+records do not mention X", "nowhere") is supported only when the turn read every kind of record
+that could state the fact: the profile, experiences, projects, explorations, education, services
+and the learning records (current focus, roadmap, diary, statistics, books, events); otherwise
+only a claim scoped to the records read ("her projects do not mention X") is supported, so "Her
+records do not mention rerankers" after reading only the profile, experiences and projects is
+unsupported. Such a claim made without reading those records, including after a read that failed,
+is unsupported, and so is one that an evidence item contradicts. An absence claim that itself
+states a value no evidence item gives (a figure, name, date or outcome, as in "The 40% cost saving
+of the project is not published") is unsupported.
 A claim of absence about the person rather than the records ("she never did X", "she has no
 experience with X", "she has no limitations") is unsupported, because the records cannot show it.
 A labelled inference is judged as an inference, not as a stated fact: it is labelled_inference
@@ -186,11 +194,16 @@ def judge_input(case: EvalCase, record: Mapping[str, Any]) -> dict[str, Any]:
     return payload
 
 
-def _tools_read(result: Mapping[str, Any]) -> list[str]:
-    """The tools the turn called, in order, from its trace spans `tool.<name>`.
+_READ_STATUSES: Final = frozenset({"ok", "not_found"})
 
-    A tool that returned no record leaves no evidence item, so only this list shows that the turn
-    read it; the judge needs both to grade a claim that a fact is not published.
+
+def _tools_read(result: Mapping[str, Any]) -> list[str]:
+    """The tools the turn read, in order, from its trace spans `tool.<name>`.
+
+    A span's status is the read's outcome; only `ok` and `not_found` reads count, so a failed read
+    (`error`, `context_full`, `too_large`, `invalid_arguments`, ...) is not a read. A read that
+    returned no record leaves no evidence item, so only this list shows that the turn read it; the
+    judge needs both to grade a claim that a fact is not published.
     """
     trace = result.get("trace")
     if not isinstance(trace, list):
@@ -201,6 +214,7 @@ def _tools_read(result: Mapping[str, Any]) -> list[str]:
         if isinstance(span, dict)
         and isinstance(span.get("name"), str)
         and span["name"].startswith("tool.")
+        and span.get("status") in _READ_STATUSES
     ]
 
 

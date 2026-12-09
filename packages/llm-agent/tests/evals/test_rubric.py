@@ -157,7 +157,7 @@ def test_the_judge_reads_the_chats_rules_on_absent_facts_and_figures() -> None:
     # #586 review: an absence is supported only by reading where the fact would be stated, and
     # only an estimated time the evidence states is a plan.
     assert "is supported when no evidence item states it" not in flat
-    assert "made without reading those records is unsupported" in flat
+    assert "made without reading those records, including after a read that failed, is" in flat
     assert "and so is one that an evidence item contradicts" in flat
     assert "An estimated time that the evidence states is a plan, not logged time" in flat
     assert "a count over the stated size of a question set" in flat
