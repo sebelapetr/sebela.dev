@@ -43,15 +43,18 @@ function decodePng(bytes: Uint8Array): Raster {
   const raw = inflateSync(Buffer.concat(idat));
   const stride = width * 4 + 1;
   expect(raw.length).toBe(stride * height);
+  // Every row is unfiltered (filter type 0) and every pixel opaque.
+  const rows = Array.from({ length: height }, (_, y) => raw.subarray(y * stride, (y + 1) * stride));
+  expect(rows.every((row) => row[0] === 0)).toBe(true);
+  expect(
+    rows.every((row) => row.every((value, at) => at % 4 !== 0 || at === 0 || value === 255)),
+  ).toBe(true);
   const hex = (value: number) => value.toString(16).padStart(2, "0");
   return {
     width,
     height,
     pixel: (x, y) => {
-      const row = y * stride;
-      expect(raw[row]).toBe(0);
-      const at = row + 1 + x * 4;
-      expect(raw[at + 3]).toBe(255);
+      const at = y * stride + 1 + x * 4;
       return `#${hex(raw[at] ?? 0)}${hex(raw[at + 1] ?? 0)}${hex(raw[at + 2] ?? 0)}`;
     },
   };

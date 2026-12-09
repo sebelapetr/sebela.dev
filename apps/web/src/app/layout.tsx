@@ -7,12 +7,18 @@ import "@sebela/ui/globals.css";
 import { themeScript } from "../modules/_shared";
 import { Analytics } from "../modules/analytics";
 import { indexingPageMetadata } from "../modules/indexing";
-import { LlmsTxtLink } from "../modules/seo";
+import { LlmsTxtLink, siteIconLinks } from "../modules/seo";
 
 // Page titles and descriptions come from the API on each page; this is only the fallback. While
-// `WEB_INDEXING` is not on, every page also asks not to be indexed (read per request).
+// `WEB_INDEXING` is not on, every page also asks not to be indexed (read per request). Every page
+// names the site icon and the web app manifest.
 export function generateMetadata(): Metadata {
-  return { title: "sebela.dev", ...indexingPageMetadata() };
+  return {
+    title: "sebela.dev",
+    icons: siteIconLinks,
+    manifest: "/manifest.webmanifest",
+    ...indexingPageMetadata(),
+  };
 }
 
 export default function RootLayout({ children }: { readonly children: ReactNode }) {
