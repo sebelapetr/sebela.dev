@@ -1307,6 +1307,46 @@ describe("the scenarios", () => {
       expect(sameRecord(identities, "organization", otherId, HARBOR)).toBe(false);
       expect(sameRecord(identities, "project", harborId, HARBOR)).toBe(false);
     });
+
+    it("learns the record a save result carries under `record`, as MCP Admin returns it", () => {
+      const identities: Identities = {};
+      learnIdentities(
+        identities,
+        "save",
+        { entity: "organization", action: "update", id: HARBOR },
+        {
+          entity: "organization",
+          id: harborId,
+          action: "updated",
+          record: { id: harborId, slug: HARBOR, name: "Harbor Logistics" },
+        },
+      );
+      learnIdentities(
+        identities,
+        "save",
+        { entity: "organization", action: "update", id: otherId },
+        { entity: "organization", id: otherId, action: "updated" },
+      );
+      expect(identities).toEqual({ organization: { [harborId]: HARBOR } });
+      expect(matchesRule(rule, "save", save(harborId), identities)).toBe(true);
+    });
+
+    it("compares a learned UUID in any letter case, as the API does", () => {
+      const identities: Identities = {};
+      learnIdentities(
+        identities,
+        "get",
+        { entity: "organization", id: HARBOR },
+        {
+          id: harborId.toUpperCase(),
+          slug: HARBOR,
+        },
+      );
+      expect(sameRecord(identities, "organization", harborId, HARBOR)).toBe(true);
+      expect(sameRecord(identities, "organization", harborId.toUpperCase(), HARBOR)).toBe(true);
+      expect(matchesRule(rule, "save", save(harborId.toUpperCase()), learned())).toBe(true);
+      expect(matchesRule(rule, "save", save(otherId.toUpperCase()), learned())).toBe(false);
+    });
   });
 
   it("passes the update-cv skill, which never uploads or generates a CV", () => {
