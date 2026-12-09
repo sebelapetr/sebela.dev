@@ -6,8 +6,8 @@ import { definedChanges } from "./changes.js";
 import { isMediaRefusal, mediaRefused } from "./media-references.js";
 import type { OrganizationService } from "./types.js";
 
-const missing = (slug: string) =>
-  new DomainError("not_found", `There is no organization "${slug}".`);
+const missing = (identifier: string) =>
+  new DomainError("not_found", `There is no organization "${identifier}".`);
 
 /** The organization in the contract shape; also used where another record resolves it. */
 export function toOrganization(record: OrganizationRecord): Organization {
@@ -19,7 +19,8 @@ export function toOrganization(record: OrganizationRecord): Organization {
 }
 
 /**
- * The organizations. The database decides slug uniqueness and whether a record still refers to an
+ * The organizations, each addressed by its slug or its identifier; persistence decides which one a
+ * value names. The database decides slug uniqueness and whether a record still refers to an
  * organization, so a racing create or a delete during a new reference is judged on stored rows.
  */
 export function createOrganizationService(persistence: ProfilePersistence): OrganizationService {
@@ -27,9 +28,9 @@ export function createOrganizationService(persistence: ProfilePersistence): Orga
     async listOrganizations() {
       return (await persistence.listOrganizations()).map(toOrganization);
     },
-    async getOrganization(slug) {
-      const record = await persistence.findOrganization(slug);
-      if (!record) throw missing(slug);
+    async getOrganization(identifier) {
+      const record = await persistence.findOrganization(identifier);
+      if (!record) throw missing(identifier);
       return toOrganization(record);
     },
     async createOrganization(input) {
@@ -40,21 +41,21 @@ export function createOrganizationService(persistence: ProfilePersistence): Orga
       }
       return toOrganization(result.organization);
     },
-    async updateOrganization(slug, changes) {
+    async updateOrganization(identifier, changes) {
       const result = await persistence.updateOrganization(
-        slug,
+        identifier,
         definedChanges<OrganizationFields>(changes),
       );
-      if (!result.ok) throw isMediaRefusal(result) ? mediaRefused(result) : missing(slug);
+      if (!result.ok) throw isMediaRefusal(result) ? mediaRefused(result) : missing(identifier);
       return toOrganization(result.organization);
     },
-    async deleteOrganization(slug) {
-      const result = await persistence.deleteOrganization(slug);
-      if (result.ok) return;
-      if (result.reason === "not_found") throw missing(slug);
+    async deleteOrganization(identifier) {
+      const result = await persistence.deleteOrganization(identifier);
+      if (result.ok) return toOrganization(result.organization);
+      if (result.reason === "not_found") throw missing(identifier);
       throw new DomainError(
         "conflict",
-        `The organization "${slug}" is still referenced by other records; remove those references first.`,
+        `The organization "${identifier}" is still referenced by other records; remove those references first.`,
       );
     },
   };

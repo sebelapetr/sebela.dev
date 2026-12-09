@@ -101,9 +101,9 @@ def sync_detailed(
 ) -> Response[ErrorResponse | Experience]:
     """Create an experience
 
-     Stores the experience and its technology links together or not at all. The organization and the
-    technologies are slugs of existing records; the slug is unique and stable, a taken slug is a
-    conflict.
+     Stores the experience and its technology links together or not at all. The organization is named by
+    the slug or the identifier of an existing record, the technologies by the slugs of existing records;
+    the slug is unique and stable, a taken slug is a conflict.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -140,9 +140,9 @@ def sync(
 ) -> ErrorResponse | Experience | None:
     """Create an experience
 
-     Stores the experience and its technology links together or not at all. The organization and the
-    technologies are slugs of existing records; the slug is unique and stable, a taken slug is a
-    conflict.
+     Stores the experience and its technology links together or not at all. The organization is named by
+    the slug or the identifier of an existing record, the technologies by the slugs of existing records;
+    the slug is unique and stable, a taken slug is a conflict.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -174,9 +174,9 @@ async def asyncio_detailed(
 ) -> Response[ErrorResponse | Experience]:
     """Create an experience
 
-     Stores the experience and its technology links together or not at all. The organization and the
-    technologies are slugs of existing records; the slug is unique and stable, a taken slug is a
-    conflict.
+     Stores the experience and its technology links together or not at all. The organization is named by
+    the slug or the identifier of an existing record, the technologies by the slugs of existing records;
+    the slug is unique and stable, a taken slug is a conflict.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
@@ -211,9 +211,9 @@ async def asyncio(
 ) -> ErrorResponse | Experience | None:
     """Create an experience
 
-     Stores the experience and its technology links together or not at all. The organization and the
-    technologies are slugs of existing records; the slug is unique and stable, a taken slug is a
-    conflict.
+     Stores the experience and its technology links together or not at all. The organization is named by
+    the slug or the identifier of an existing record, the technologies by the slugs of existing records;
+    the slug is unique and stable, a taken slug is a conflict.
 
     Args:
         sebela_provenance (str | Unset): A short label of the tool or client making the write,

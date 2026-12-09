@@ -9,7 +9,7 @@ import {
   text,
   timestamps,
 } from "./fields.js";
-import { OrganizationSchema } from "./organizations.js";
+import { OrganizationReferenceSchema, OrganizationSchema } from "./organizations.js";
 import { ProjectSchema } from "./projects.js";
 import { TestimonialSchema } from "./testimonials.js";
 
@@ -35,9 +35,16 @@ const scalarFields = {
   inCv: z.boolean().meta({ description: "Whether the experience appears in the CV." }),
 };
 
-/** Relations of an experience as written: the slugs of existing records. */
+/**
+ * Relations of an experience as written: the slugs of existing records; the organization may also
+ * be named by its identifier.
+ */
 const relationFields = {
-  organization: SlugSchema.meta({ description: "The slug of an existing organization." }),
+  organization: OrganizationReferenceSchema.meta({
+    description:
+      "The slug or the identifier (`id`) of an existing organization; a value in the form of a " +
+      "UUID names the organization with that identifier.",
+  }),
   technologies: z
     .array(SlugSchema)
     .max(50)

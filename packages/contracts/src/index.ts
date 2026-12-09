@@ -51,6 +51,7 @@ export {
   ExplorationUpdateSchema,
   OrganizationCreateSchema,
   OrganizationListSchema,
+  OrganizationParamsSchema,
   OrganizationSchema,
   OrganizationUpdateSchema,
   AssistantEvidenceItemSchema,

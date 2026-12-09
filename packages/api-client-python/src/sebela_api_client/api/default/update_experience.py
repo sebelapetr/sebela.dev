@@ -106,9 +106,9 @@ def sync_detailed(
 ) -> Response[ErrorResponse | Experience]:
     """Update an experience
 
-     Changes only the fields sent, together or not at all; the slug cannot change. A sent `technologies`
-    list replaces every link in its order; an omitted one keeps them. The period is checked against the
-    stored start or end.
+     Changes only the fields sent, together or not at all; the slug cannot change. A sent `organization`
+    names an existing organization by slug or identifier. A sent `technologies` list replaces every link
+    in its order; an omitted one keeps them. The period is checked against the stored start or end.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -148,9 +148,9 @@ def sync(
 ) -> ErrorResponse | Experience | None:
     """Update an experience
 
-     Changes only the fields sent, together or not at all; the slug cannot change. A sent `technologies`
-    list replaces every link in its order; an omitted one keeps them. The period is checked against the
-    stored start or end.
+     Changes only the fields sent, together or not at all; the slug cannot change. A sent `organization`
+    names an existing organization by slug or identifier. A sent `technologies` list replaces every link
+    in its order; an omitted one keeps them. The period is checked against the stored start or end.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -185,9 +185,9 @@ async def asyncio_detailed(
 ) -> Response[ErrorResponse | Experience]:
     """Update an experience
 
-     Changes only the fields sent, together or not at all; the slug cannot change. A sent `technologies`
-    list replaces every link in its order; an omitted one keeps them. The period is checked against the
-    stored start or end.
+     Changes only the fields sent, together or not at all; the slug cannot change. A sent `organization`
+    names an existing organization by slug or identifier. A sent `technologies` list replaces every link
+    in its order; an omitted one keeps them. The period is checked against the stored start or end.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.
@@ -225,9 +225,9 @@ async def asyncio(
 ) -> ErrorResponse | Experience | None:
     """Update an experience
 
-     Changes only the fields sent, together or not at all; the slug cannot change. A sent `technologies`
-    list replaces every link in its order; an omitted one keeps them. The period is checked against the
-    stored start or end.
+     Changes only the fields sent, together or not at all; the slug cannot change. A sent `organization`
+    names an existing organization by slug or identifier. A sent `technologies` list replaces every link
+    in its order; an omitted one keeps them. The period is checked against the stored start or end.
 
     Args:
         slug (str): The stable, unique address of the record, for example `northwind-freight`.

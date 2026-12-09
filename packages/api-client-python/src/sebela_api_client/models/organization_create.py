@@ -15,7 +15,8 @@ T = TypeVar("T", bound="OrganizationCreate")
 class OrganizationCreate:
     """
     Attributes:
-        slug (str): The stable, unique address of the record, for example `northwind-freight`.
+        slug (str): The stable, unique address of the organization, for example `northwind-freight`; never in the form
+            of an identifier (UUID), which addresses an organization by its `id`.
         name (str):
         website (None | str | Unset): The organization's own website.
         description (None | str | Unset): Markdown.
