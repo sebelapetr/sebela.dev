@@ -199,7 +199,7 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
         "name": "list_current_focus",
         "description": (
             "Read what the person is focused on now: each focus entry's title, description,"
-            " topics and the project it builds on, if any. A focus is current, not delivered work."
+            " topics and the project it builds on, if any. A focus is current, not past work."
         ),
         "input_schema": _NO_ARGUMENTS,
     },
