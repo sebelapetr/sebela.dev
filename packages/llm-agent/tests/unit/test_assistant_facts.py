@@ -18,7 +18,8 @@ from typing import Any
 
 import pytest
 
-from llm_agent import ChatAgent, ChatRequest, ChatResult
+from llm_agent import ChatAgent, ChatRequest, ChatResult, ExecutionLimits
+from llm_agent.context.tokens import json_tokens
 from llm_agent.guardrails.output import GUARD_VERSION
 from llm_agent.models.config import STAGES
 from llm_agent.pipelines.chat.graph import chat_graph
@@ -34,9 +35,11 @@ from llm_agent.tools.content import PublicCaseStudy, PublicExploration
 from llm_agent.tools.registry import READ_CAPABILITIES, TOOL_SPECS
 from tests.unit.fakes import (
     EXPLORATIONS,
+    LARGE_STUDY_BLOCKS,
     FakeContent,
     ScriptedModels,
     draft,
+    large_study,
     spans,
     tools,
     verdict,
@@ -123,6 +126,34 @@ async def test_the_facts_are_cited_as_the_website_assistant_case_study() -> None
     )
     [facts] = [item for item in result.evidence if item.tool == "get_assistant_facts"]
     assert facts.data["assistant"] == FACTS
+
+
+async def test_the_facts_keep_whole_when_the_case_study_is_larger_than_the_budget() -> None:
+    """#579: "How was this assistant built and evaluated?" read a large case study as too_large.
+
+    The approved facts are never cut; the case study gives way, by whole leading blocks.
+    """
+    large = ASSISTANT.model_copy(update={"case_study": large_study("Sole engineer")})
+    result, models = await run(
+        [tools("get_assistant_facts"), draft("I run three stages.", refs=("src-1",))],
+        content=FakeContent(explorations=[*EXPLORATIONS, large]),
+    )
+    assert ("tool.get_assistant_facts", "ok") in spans(result)
+    [record] = tool_results(models)[0]["records"]
+    data = record["data"]
+    assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
+    assert data["assistant"] == FACTS
+    study = data["case_study"]
+    match = re.fullmatch(
+        r"(\d+) of (\d+) case-study blocks shown; more in the case study at (\S+)", study["more"]
+    )
+    assert match is not None
+    assert (int(match[2]), match[3]) == (
+        len(LARGE_STUDY_BLOCKS),
+        f"/case-studies/explorations/{CASE_STUDY}",
+    )
+    assert study["body"] == "\n\n".join(LARGE_STUDY_BLOCKS[: int(match[1])])
+    assert result.outcome == "answered"
 
 
 async def test_the_facts_tool_takes_no_arguments() -> None:

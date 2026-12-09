@@ -36,7 +36,7 @@ import pytest
 from llm_agent import READ_CAPABILITIES, ApiContentReader, read_tool, versions
 from llm_agent.observability.tracing import Tracer
 from llm_agent.reliability.timeouts import Deadline
-from llm_agent.tools.registry import TOOLS, Tools
+from llm_agent.tools.registry import PAGE_TOKENS, TOOLS, Tools
 
 ROOT = Path(__file__).resolve().parents[4]
 API_FOLDER = ROOT / "apps" / "api"
@@ -1248,6 +1248,10 @@ CAPABILITY_READS: dict[str, tuple[str, dict[str, str]]] = {
 }
 
 
+#: The reads of one record, whose case study is fitted into the result budget (#579).
+DETAIL_READS = frozenset({"get_project", "get_exploration"})
+
+
 def capability_records(stack: Stack, route: str, arguments: dict[str, str]) -> list[Any]:
     """Every record of one capability, page by page, as a read caller receives them."""
     records: list[Any] = []
@@ -1272,8 +1276,11 @@ async def in_process(stack: Stack, name: str, arguments: dict[str, str]) -> tupl
         pages = [await read_tool(content, name, arguments, page=1)]
         while pages[-1].page < pages[-1].page_count:
             pages.append(await read_tool(content, name, arguments, page=pages[-1].page + 1))
+        # A detail read fits its one record into the budget (#579): the model's tool gets the
+        # capability's page budget, so a case study larger than it is truncated the same way.
+        budget = PAGE_TOKENS if name in DETAIL_READS else 50000
         tools = Tools(
-            content, tracer=Tracer(), deadline=Deadline(60), call_s=5.0, result_tokens=50000
+            content, tracer=Tracer(), deadline=Deadline(60), call_s=5.0, result_tokens=budget
         )
         try:
             model = json.loads(await tools.call(name, arguments))

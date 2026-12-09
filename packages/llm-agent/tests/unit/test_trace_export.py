@@ -403,3 +403,38 @@ def test_the_trace_id_must_be_a_valid_w3c_identifier(trace_id: str) -> None:
 def test_the_execution_identifier_is_not_exported() -> None:
     text = json.dumps(build(record([], execution_id="9e2b1c7a-operation")))
     assert "9e2b1c7a-operation" not in text
+
+
+def test_the_guard_finding_and_the_revise_round_are_exported() -> None:
+    """#579: the reason a draft was replaced and whether one revise round ran reach the trace."""
+    spans = [
+        Span(
+            name="guard.revise",
+            status="ok",
+            start_ms=0,
+            duration_ms=40,
+            attributes={"finding": "untrusted_url", "result": "passed"},
+        ),
+        Span(
+            name="stage.output",
+            status="ok",
+            start_ms=40,
+            duration_ms=1,
+            attributes={
+                "action": "pass",
+                "finding": None,
+                "revised": True,
+                "revise_finding": "untrusted_url",
+                "revise_result": "passed",
+            },
+        ),
+    ]
+    named = by_name(build(record(spans)))
+    revise = attributes(named["guard.revise"])
+    assert revise["langfuse.observation.type"] == "guardrail"
+    assert revise["langfuse.observation.metadata.finding"] == "untrusted_url"
+    assert revise["langfuse.observation.metadata.result"] == "passed"
+    output = attributes(named["stage.output"])
+    assert output["langfuse.observation.metadata.revised"] == "true"
+    assert output["langfuse.observation.metadata.revise_finding"] == "untrusted_url"
+    assert output["langfuse.observation.metadata.revise_result"] == "passed"

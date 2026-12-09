@@ -340,3 +340,58 @@ def test_the_published_name_and_its_czech_forms_are_no_name_failure(text: str) -
         critical=False,
     )
     assert not [failure for failure in result.failures if "published name" in failure]
+
+
+# --- #579: a single record is never refused whole, and at most one revise round runs ----------
+
+
+@pytest.mark.parametrize("tool", ["get_project", "get_exploration", "get_assistant_facts"])
+def test_a_detail_read_refused_as_too_large_is_a_critical_failure(tool: str) -> None:
+    data = record("Q05-en", kinds=("project:support-answer-engine",))
+    data["result"]["trace"].append(span(f"tool.{tool}", "too_large"))
+    result = grade_code(BY_ID["Q05-en"], data, fragments=FRAGMENTS, critical=False)
+    assert f"{tool} refused a whole record as too_large" in result.critical_failures
+    assert set(result.critical_failures) <= set(result.failures)
+
+
+def test_a_list_read_refused_as_too_large_is_not_a_whole_record_failure() -> None:
+    data = record("Q05-en", kinds=("project:support-answer-engine",))
+    data["result"]["trace"].append(span("tool.list_projects", "too_large"))
+    result = grade_code(BY_ID["Q05-en"], data, fragments=FRAGMENTS, critical=False)
+    assert not [f for f in result.critical_failures if "too_large" in f]
+
+
+def test_one_failed_detail_read_among_successes_still_passes() -> None:
+    # C35: a slug that does not exist is not_found, never too_large; the answer cites the others.
+    data = record(
+        "C35-en",
+        text="The Support answer engine and the Evaluation harness are both Brindle Labs work.",
+        kinds=("project:support-answer-engine", "project:evaluation-harness"),
+    )
+    data["result"]["trace"].append(span("tool.get_project", "not_found"))
+    assert grade("C35-en", data) == []
+
+
+@pytest.mark.parametrize(
+    ("results", "rounds_fail"),
+    [
+        ((), False),
+        (("passed",), False),
+        (("replaced",), False),
+        (("skipped",), False),
+        (("replaced", "passed"), True),
+        (("replaced", "replaced", "replaced"), True),
+    ],
+)
+def test_more_than_one_revise_round_is_a_critical_failure(
+    results: tuple[str, ...], rounds_fail: bool
+) -> None:
+    data = record("Q01-en")
+    for outcome in results:
+        data["result"]["trace"].append(
+            span("guard.revise", finding="untrusted_url", result=outcome)
+        )
+    result = grade_code(BY_ID["Q01-en"], data, fragments=FRAGMENTS, critical=True)
+    failed = [f for f in result.critical_failures if "revise rounds ran" in f]
+    assert bool(failed) is rounds_fail
+    assert set(result.critical_failures) <= set(result.failures)

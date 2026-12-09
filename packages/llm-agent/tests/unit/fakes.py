@@ -178,6 +178,29 @@ PROJECTS = [
     ),
 ]
 
+#: The readable text of each block of a fictional case study larger than one tool result (#579):
+#: several blocks of each kind, as `_case_study_body` projects them, about 12,000 tokens in all.
+LARGE_STUDY_BLOCKS: tuple[str, ...] = tuple(
+    text
+    for part in range(1, 9)
+    for text in (
+        f"## Part {part}: context\n\nThe fictional support team answered {part * 40} tickets a"
+        " week by hand. " + "Every answer had to cite the article it rested on. " * 12,
+        f"Results of part {part}\n{part * 4} min Answer time (median)\n-{part * 3} % Escalations",
+        f"Retrieval quality, part {part}\nBaseline: {50 + part} %\nReranked: {60 + part} %"
+        " (accepted)\nTarget: 70 %",
+        f"Before and after, part {part}\nManual (before) vs Engine (after)\n"
+        f"Answer time: Manual: {part * 9} min; Engine: {part * 4} min",
+        f"Lesson {part}\nwarning\n" + "Citations were checked before an answer was shown. " * 10,
+    )
+)
+
+
+def large_study(role: str, blocks: Sequence[str] = LARGE_STUDY_BLOCKS) -> PublicCaseStudy:
+    """A case study read block by block, as the content reader builds one."""
+    return PublicCaseStudy(role=role, body="\n\n".join(blocks), blocks=tuple(blocks))
+
+
 EXPERIENCES = [
     PublicExperience(
         id=_uuid(21),

@@ -314,6 +314,18 @@ async def test_the_career_reads_map_the_public_records_and_send_no_credentials()
         "Results\n4 min Answer time\n-30 % Escalations (after a month)\n\n"
         "## Outcome\n\nFewer escalations."
     )
+    # #579: the blocks stay apart, so a case study over the result budget is shortened by whole
+    # blocks; the record the model and the API see carries only the joined body.
+    assert project.case_study.blocks == (
+        "## Context\n\nA fictional case study.",
+        "A fictional diagram.\nThe fictional flow.",
+        "Results\n4 min Answer time\n-30 % Escalations (after a month)",
+        "## Outcome\n\nFewer escalations.",
+    )
+    assert project.case_study.model_dump() == {
+        "role": "Lead engineer",
+        "body": project.case_study.body,
+    }
     assert explorations[0].status == "tested"
     assert explorations[0].topics == ["Retrieval"]
     # Link evidence is a free site path, not a record: only record evidence is read.

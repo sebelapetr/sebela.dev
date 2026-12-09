@@ -20,6 +20,775 @@
           "props": {
             "text": "Context: support agents at the fictional Brindle Labs searched three wikis by keyword. Approach: the team wrote evaluation questions first, then chose the chunking that answered them best, and the answer step may only reply with a cited article. Outcome: the engine went to the support team, and the evaluation questions now run before every release."
           }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "eyebrow": "Step one",
+            "heading": "The question set",
+            "text": "The team began with the questions support agents actually received. Agents at the fictional Brindle Labs collected routine questions from a month of tickets, removed customer details and wrote down the article that answers each one.\n\nEach question was stored with the expected article and a short note on what a good answer must contain, so later changes could be compared on the same ground."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "heading": "The question set in detail",
+            "text": "- Questions were grouped by topic: accounts, billing, integrations, exports and outages.\n- Each topic needed at least five questions before the set was frozen.\n- Questions that named a customer were rewritten without the name.\n- Two agents agreed on the expected article for every question.\n- Questions with no article in any wiki were kept, to check that the engine says so."
+          }
+        },
+        {
+          "type": "metrics",
+          "props": {
+            "heading": "The question set: figures",
+            "items": [
+              {
+                "value": "120",
+                "label": "Fixed questions",
+                "detail": "from a month of tickets"
+              },
+              {
+                "value": "3",
+                "label": "Wikis covered"
+              },
+              {
+                "value": "1",
+                "label": "Expected article per question"
+              }
+            ]
+          }
+        },
+        {
+          "type": "chart",
+          "props": {
+            "heading": "The question set: runs",
+            "kind": "bar",
+            "unit": "questions",
+            "max": 120,
+            "series": [
+              {
+                "label": "Run 1",
+                "value": 80
+              },
+              {
+                "label": "Run 2",
+                "value": 104
+              },
+              {
+                "label": "Run 3",
+                "value": 120,
+                "accepted": true
+              }
+            ],
+            "threshold": {
+              "value": 120,
+              "label": "Pass mark"
+            },
+            "note": "The set grew until every routine topic had at least one question."
+          }
+        },
+        {
+          "type": "comparison",
+          "props": {
+            "heading": "The question set: before and after",
+            "left": {
+              "label": "Ad hoc checks",
+              "tag": "before"
+            },
+            "right": {
+              "label": "Fixed question set",
+              "tag": "after"
+            },
+            "rows": [
+              {
+                "aspect": "Coverage",
+                "left": "A few questions agents remembered",
+                "right": "Every routine topic from a month of tickets"
+              },
+              {
+                "aspect": "Repeatability",
+                "left": "Different questions every time",
+                "right": "The same questions before every change"
+              }
+            ]
+          }
+        },
+        {
+          "type": "callout",
+          "props": {
+            "tone": "note",
+            "text": "The question set came first; no retrieval choice was made before it existed."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "eyebrow": "Step two",
+            "heading": "Chunking",
+            "text": "Articles in the three wikis ranged from one paragraph to long troubleshooting guides. Splitting them badly meant the answer step saw half a procedure.\n\nThe team compared splitting by heading with splitting by fixed length and kept the heading split, because it returned whole procedures for the fixed questions."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "heading": "Chunking in detail",
+            "text": "- Long guides were split at their second-level headings.\n- Short articles stayed whole.\n- Tables stayed with the heading above them.\n- Each passage kept its article title and its heading path.\n- The split was recomputed whenever an article changed."
+          }
+        },
+        {
+          "type": "metrics",
+          "props": {
+            "heading": "Chunking: figures",
+            "items": [
+              {
+                "value": "2",
+                "label": "Splitting methods compared"
+              },
+              {
+                "value": "98",
+                "label": "Questions with the right passage first",
+                "detail": "heading split"
+              },
+              {
+                "value": "81",
+                "label": "Questions with the right passage first",
+                "detail": "fixed length"
+              }
+            ]
+          }
+        },
+        {
+          "type": "chart",
+          "props": {
+            "heading": "Chunking: runs",
+            "kind": "bar",
+            "unit": "questions",
+            "max": 120,
+            "series": [
+              {
+                "label": "Run 1",
+                "value": 81
+              },
+              {
+                "label": "Run 2",
+                "value": 92
+              },
+              {
+                "label": "Run 3",
+                "value": 98,
+                "accepted": true
+              }
+            ],
+            "threshold": {
+              "value": 90,
+              "label": "Pass mark"
+            },
+            "note": "Each bar counts questions whose expected article came back first."
+          }
+        },
+        {
+          "type": "comparison",
+          "props": {
+            "heading": "Chunking: before and after",
+            "left": {
+              "label": "Fixed length",
+              "tag": "before"
+            },
+            "right": {
+              "label": "By heading",
+              "tag": "after"
+            },
+            "rows": [
+              {
+                "aspect": "Procedures",
+                "left": "Often cut in half",
+                "right": "Kept whole"
+              },
+              {
+                "aspect": "Right passage first",
+                "left": "81 of 120",
+                "right": "98 of 120"
+              }
+            ]
+          }
+        },
+        {
+          "type": "callout",
+          "props": {
+            "tone": "result",
+            "text": "Splitting by heading kept troubleshooting steps together."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "eyebrow": "Step three",
+            "heading": "Retrieval",
+            "text": "Search had to work across all three wikis at once and return the passages most likely to answer the question.\n\nRetrieval runs in PostgreSQL with pgvector next to the articles, so one query reads passages and their article titles together."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "heading": "Retrieval in detail",
+            "text": "- Every passage carries the wiki it came from.\n- Archived articles were left out of search.\n- Search returned more passages than the answer step reads, and the five best were kept.\n- Questions in the set were never used to tune the search itself.\n- A slow query log showed no query above the support team's patience."
+          }
+        },
+        {
+          "type": "metrics",
+          "props": {
+            "heading": "Retrieval: figures",
+            "items": [
+              {
+                "value": "1",
+                "label": "Database for articles and passages"
+              },
+              {
+                "value": "5",
+                "label": "Passages given to the answer step"
+              }
+            ]
+          }
+        },
+        {
+          "type": "chart",
+          "props": {
+            "heading": "Retrieval: runs",
+            "kind": "bar",
+            "unit": "questions",
+            "max": 120,
+            "series": [
+              {
+                "label": "Run 1",
+                "value": 96
+              },
+              {
+                "label": "Run 2",
+                "value": 101
+              },
+              {
+                "label": "Run 3",
+                "value": 106,
+                "accepted": true
+              }
+            ],
+            "threshold": {
+              "value": 100,
+              "label": "Pass mark"
+            },
+            "note": "Questions whose expected article was among the five passages."
+          }
+        },
+        {
+          "type": "comparison",
+          "props": {
+            "heading": "Retrieval: before and after",
+            "left": {
+              "label": "Keyword search",
+              "tag": "before"
+            },
+            "right": {
+              "label": "Passage search",
+              "tag": "after"
+            },
+            "rows": [
+              {
+                "aspect": "Wikis searched",
+                "left": "One at a time",
+                "right": "All three at once"
+              },
+              {
+                "aspect": "Typo tolerance",
+                "left": "None",
+                "right": "Finds the article despite small typos"
+              }
+            ]
+          }
+        },
+        {
+          "type": "callout",
+          "props": {
+            "tone": "note",
+            "text": "Keeping passages next to the articles meant no second store to keep in step."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "eyebrow": "Step four",
+            "heading": "The answer step",
+            "text": "Agents needed a draft they could check quickly, not a long essay.\n\nThe answer step writes a short draft from the passages only and must name the article it used. When no passage answers the question it says so and points to the wiki search."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "heading": "The answer step in detail",
+            "text": "- The draft opens with the answer, then the steps.\n- Steps are copied from the article, not rephrased.\n- The draft names the article title and links to it.\n- Questions about prices or contracts are handed back to the agent.\n- The draft never addresses the customer by name."
+          }
+        },
+        {
+          "type": "metrics",
+          "props": {
+            "heading": "The answer step: figures",
+            "items": [
+              {
+                "value": "1",
+                "label": "Cited article per answer",
+                "detail": "required"
+              },
+              {
+                "value": "3",
+                "label": "Sentences in a typical draft"
+              }
+            ]
+          }
+        },
+        {
+          "type": "chart",
+          "props": {
+            "heading": "The answer step: runs",
+            "kind": "bar",
+            "unit": "questions",
+            "max": 120,
+            "series": [
+              {
+                "label": "Run 1",
+                "value": 99
+              },
+              {
+                "label": "Run 2",
+                "value": 108
+              },
+              {
+                "label": "Run 3",
+                "value": 112,
+                "accepted": true
+              }
+            ],
+            "threshold": {
+              "value": 110,
+              "label": "Pass mark"
+            },
+            "note": "Answers that named the expected article."
+          }
+        },
+        {
+          "type": "comparison",
+          "props": {
+            "heading": "The answer step: before and after",
+            "left": {
+              "label": "Agent writes from scratch",
+              "tag": "before"
+            },
+            "right": {
+              "label": "Agent edits a cited draft",
+              "tag": "after"
+            },
+            "rows": [
+              {
+                "aspect": "Starting point",
+                "left": "An empty reply",
+                "right": "A short draft with its article"
+              },
+              {
+                "aspect": "Checking",
+                "left": "Search the wikis again",
+                "right": "Open the cited article"
+              }
+            ]
+          }
+        },
+        {
+          "type": "callout",
+          "props": {
+            "tone": "warning",
+            "text": "A draft without an article is never shown; the agent searches the wiki instead."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "eyebrow": "Step five",
+            "heading": "The citation check",
+            "text": "A cited article only helps if it really holds the answer.\n\nA check compares each draft with the passage it cites and drops drafts whose citation does not hold the stated fact."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "heading": "The citation check in detail",
+            "text": "- The check reads the cited passage and the draft side by side.\n- A draft whose key fact is missing from the passage is dropped.\n- A draft citing an archived article is dropped.\n- Dropped drafts are logged with the question for the Friday review.\n- The check runs before the agent sees anything."
+          }
+        },
+        {
+          "type": "metrics",
+          "props": {
+            "heading": "The citation check: figures",
+            "items": [
+              {
+                "value": "0",
+                "label": "Invented sources",
+                "detail": "in the final run"
+              },
+              {
+                "value": "112/120",
+                "label": "Answers with a source"
+              }
+            ]
+          }
+        },
+        {
+          "type": "chart",
+          "props": {
+            "heading": "The citation check: runs",
+            "kind": "bar",
+            "unit": "answers",
+            "max": 120,
+            "series": [
+              {
+                "label": "Run 1",
+                "value": 104
+              },
+              {
+                "label": "Run 2",
+                "value": 109
+              },
+              {
+                "label": "Run 3",
+                "value": 112,
+                "accepted": true
+              }
+            ],
+            "threshold": {
+              "value": 110,
+              "label": "Pass mark"
+            },
+            "note": "Answers whose citation held the stated fact."
+          }
+        },
+        {
+          "type": "comparison",
+          "props": {
+            "heading": "The citation check: before and after",
+            "left": {
+              "label": "No check",
+              "tag": "before"
+            },
+            "right": {
+              "label": "Citation check",
+              "tag": "after"
+            },
+            "rows": [
+              {
+                "aspect": "Unsupported drafts",
+                "left": "Reached the agent",
+                "right": "Dropped before the agent sees them"
+              },
+              {
+                "aspect": "Invented sources",
+                "left": "Possible",
+                "right": "None in the final run"
+              }
+            ]
+          }
+        },
+        {
+          "type": "callout",
+          "props": {
+            "tone": "result",
+            "text": "No invented source reached an agent in the final run."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "eyebrow": "Step six",
+            "heading": "Review with the support team",
+            "text": "The support team reviewed drafts for two weeks before the engine was used for every routine ticket.\n\nAgents marked each draft as used, edited or discarded, and the team read every discarded draft together each Friday."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "heading": "Review with the support team in detail",
+            "text": "- Agents could mark a draft in one click.\n- Discarded drafts were read in full at the Friday session.\n- Tone fixes went into the answer step's instructions.\n- Missing articles went to the wiki owners as tasks.\n- Nobody was measured on how many drafts they used."
+          }
+        },
+        {
+          "type": "metrics",
+          "props": {
+            "heading": "Review with the support team: figures",
+            "items": [
+              {
+                "value": "2",
+                "label": "Weeks of review"
+              },
+              {
+                "value": "6",
+                "label": "Agents in the review"
+              },
+              {
+                "value": "4",
+                "label": "Friday review sessions"
+              }
+            ]
+          }
+        },
+        {
+          "type": "chart",
+          "props": {
+            "heading": "Review with the support team: runs",
+            "kind": "bar",
+            "unit": "drafts",
+            "max": 60,
+            "series": [
+              {
+                "label": "Run 1",
+                "value": 31
+              },
+              {
+                "label": "Run 2",
+                "value": 42
+              },
+              {
+                "label": "Run 3",
+                "value": 47,
+                "accepted": true
+              }
+            ],
+            "threshold": {
+              "value": 40,
+              "label": "Pass mark"
+            },
+            "note": "Drafts used as they were, per week of review."
+          }
+        },
+        {
+          "type": "comparison",
+          "props": {
+            "heading": "Review with the support team: before and after",
+            "left": {
+              "label": "Before review",
+              "tag": "before"
+            },
+            "right": {
+              "label": "After review",
+              "tag": "after"
+            },
+            "rows": [
+              {
+                "aspect": "Tone",
+                "left": "Too formal",
+                "right": "Matches the support team's replies"
+              },
+              {
+                "aspect": "Length",
+                "left": "Long",
+                "right": "Short enough to check quickly"
+              }
+            ]
+          }
+        },
+        {
+          "type": "callout",
+          "props": {
+            "tone": "note",
+            "text": "The review changed the tone of the drafts more than their content."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "eyebrow": "Step seven",
+            "heading": "The release gate",
+            "text": "Changes to chunking or to the answer step could quietly make answers worse.\n\nThe fixed questions now run before every release, and a release waits when fewer answers cite the expected article than before."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "heading": "The release gate in detail",
+            "text": "- The release check runs on every change to search, splitting or the answer step.\n- A release that loses cited answers waits for a fix.\n- The check's results are kept with the release notes.\n- New routine topics add questions to the set.\n- Removed articles remove their questions."
+          }
+        },
+        {
+          "type": "metrics",
+          "props": {
+            "heading": "The release gate: figures",
+            "items": [
+              {
+                "value": "120",
+                "label": "Questions per release check"
+              },
+              {
+                "value": "1",
+                "label": "Gate before every release"
+              }
+            ]
+          }
+        },
+        {
+          "type": "chart",
+          "props": {
+            "heading": "The release gate: runs",
+            "kind": "bar",
+            "unit": "answers",
+            "max": 120,
+            "series": [
+              {
+                "label": "Run 1",
+                "value": 110
+              },
+              {
+                "label": "Run 2",
+                "value": 111
+              },
+              {
+                "label": "Run 3",
+                "value": 112,
+                "accepted": true
+              }
+            ],
+            "threshold": {
+              "value": 110,
+              "label": "Pass mark"
+            },
+            "note": "Answers with the expected article in the last three release checks."
+          }
+        },
+        {
+          "type": "comparison",
+          "props": {
+            "heading": "The release gate: before and after",
+            "left": {
+              "label": "Manual spot checks",
+              "tag": "before"
+            },
+            "right": {
+              "label": "Release gate",
+              "tag": "after"
+            },
+            "rows": [
+              {
+                "aspect": "When",
+                "left": "When someone remembered",
+                "right": "Before every release"
+              },
+              {
+                "aspect": "Decision",
+                "left": "A feeling",
+                "right": "Fewer cited answers than before holds the release"
+              }
+            ]
+          }
+        },
+        {
+          "type": "callout",
+          "props": {
+            "tone": "result",
+            "text": "The evaluation questions now run before every release."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "eyebrow": "Step eight",
+            "heading": "What was left out",
+            "text": "Some questions need account details the engine must not see, such as invoices or a customer's own settings.\n\nThose questions stay with the agents. The engine answers only from the public knowledge base and hands everything else back with a short note."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "heading": "What was left out in detail",
+            "text": "- Questions about invoices go to the billing team.\n- Questions about a customer's own settings stay with the agent.\n- The engine never sees ticket attachments.\n- Agents can turn the draft off for a ticket.\n- The hand-back note names why the engine did not answer."
+          }
+        },
+        {
+          "type": "metrics",
+          "props": {
+            "heading": "What was left out: figures",
+            "items": [
+              {
+                "value": "0",
+                "label": "Customer records read"
+              },
+              {
+                "value": "3",
+                "label": "Wikis read",
+                "detail": "public articles only"
+              }
+            ]
+          }
+        },
+        {
+          "type": "chart",
+          "props": {
+            "heading": "What was left out: runs",
+            "kind": "bar",
+            "unit": "questions",
+            "max": 40,
+            "series": [
+              {
+                "label": "Run 1",
+                "value": 12
+              },
+              {
+                "label": "Run 2",
+                "value": 14
+              },
+              {
+                "label": "Run 3",
+                "value": 15,
+                "accepted": true
+              }
+            ],
+            "threshold": {
+              "value": 15,
+              "label": "Pass mark"
+            },
+            "note": "Questions per week handed back because they needed account details."
+          }
+        },
+        {
+          "type": "comparison",
+          "props": {
+            "heading": "What was left out: before and after",
+            "left": {
+              "label": "Engine",
+              "tag": "before"
+            },
+            "right": {
+              "label": "Agent",
+              "tag": "after"
+            },
+            "rows": [
+              {
+                "aspect": "Routine questions",
+                "left": "Drafts a cited answer",
+                "right": "Checks and sends it"
+              },
+              {
+                "aspect": "Account questions",
+                "left": "Hands back with a note",
+                "right": "Answers from the customer's account"
+              }
+            ]
+          }
+        },
+        {
+          "type": "callout",
+          "props": {
+            "tone": "warning",
+            "text": "The engine never reads customer accounts; those answers stay with the agents."
+          }
+        },
+        {
+          "type": "markdown",
+          "props": {
+            "heading": "Lessons",
+            "text": "- Write the questions before choosing any technique. This held in every round of the work and is kept for the next project.\n- Keep the expected article with every question. This held in every round of the work and is kept for the next project.\n- Prefer whole procedures over evenly sized passages. This held in every round of the work and is kept for the next project.\n- Keep passages next to the articles they come from. This held in every round of the work and is kept for the next project.\n- Make the answer step cite or stay silent. This held in every round of the work and is kept for the next project.\n- Check citations in code before an agent sees a draft. This held in every round of the work and is kept for the next project.\n- Let agents mark drafts in one click and read the discarded ones together. This held in every round of the work and is kept for the next project.\n- Fix tone in the instructions, missing facts in the wiki. This held in every round of the work and is kept for the next project.\n- Run the same questions before every release. This held in every round of the work and is kept for the next project.\n- Hold a release that loses cited answers. This held in every round of the work and is kept for the next project.\n- Keep account questions with people. This held in every round of the work and is kept for the next project.\n- Say plainly why the engine handed a question back. This held in every round of the work and is kept for the next project.\n- Grow the question set with every new routine topic. This held in every round of the work and is kept for the next project.\n- Remove questions whose articles are gone. This held in every round of the work and is kept for the next project."
+          }
         }
       ]
     },
