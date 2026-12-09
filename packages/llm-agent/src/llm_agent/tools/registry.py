@@ -739,7 +739,7 @@ class Tools:
             if tool in _PERSON_KIND:
                 payload = self._person(tool, read)
             else:
-                payload = self._records(tool, _records(tool, read))
+                payload = self._records(tool, _records(tool, read, self._result_tokens))
             text = _compact(payload)
             if model and fits is not None and text_tokens(text) + MESSAGE_OVERHEAD > fits:
                 raise _Rejected(
@@ -849,13 +849,15 @@ def _tool(name: str) -> ToolName | None:
     return None
 
 
-def _records(tool: ToolName, read: Any) -> list[_Record]:
+def _records(tool: ToolName, read: Any, budget: int) -> list[_Record]:
+    """The records of one read; a detail read's one record is fitted to `budget` tokens."""
     if tool == "get_project":
-        return [_studied("project", read, _dump(read))]
+        return [_fit(_studied("project", read, _dump(read)), read, budget)]
     if tool == "get_exploration":
-        return [_studied("exploration", read, _dump(read))]
+        return [_fit(_studied("exploration", read, _dump(read)), read, budget)]
     if tool == "get_assistant_facts":
-        return [_studied("exploration", read, {**_dump(read), "assistant": FACTS})]
+        facts = {**_dump(read), "assistant": FACTS}
+        return [_fit(_studied("exploration", read, facts), read, budget)]
     projections: dict[str, Callable[[Any], list[_Record]]] = {
         "list_experiences": _experiences,
         "list_projects": _projects,
@@ -871,6 +873,74 @@ def _records(tool: ToolName, read: Any) -> list[_Record]:
         "list_events": _events,
     }
     return projections[tool](read)
+
+
+#: The own fields of a project or exploration a detail read may leave out when the record does not
+#: fit even without its case study, larger first, in this order on a tie (#579). The identity,
+#: dates, status, experience, homepage placement, the case study's role and note and the approved
+#: assistant facts are never left out.
+_DROPPABLE: Final = (
+    "homepage_card",
+    "topics",
+    "concepts",
+    "technologies",
+    "work_done",
+    "problem",
+    "result",
+    "summary",
+)
+
+
+def _fit(record: _Record, read: PublicProject | PublicExploration, budget: int) -> _Record:
+    """The record within `budget` tokens, shortened rather than refused (#579).
+
+    A record that fits is unchanged. Otherwise its case study shows as many whole leading blocks as
+    fit, with a `more` note naming how many of how many and the case-study link; never a cut inside
+    a block. When not even the case study's role fits, the largest droppable own fields go first,
+    named in `left_out`, and the freed room is filled with blocks again. A record whose kept fields
+    alone exceed the budget stays too large for the caller to refuse.
+    """
+    data = record.data
+    if json_tokens([data]) <= budget:
+        return record
+    study = read.case_study
+    blocks = study.blocks if study is not None else ()
+    candidates = sorted(
+        (key for key in _DROPPABLE if data.get(key)),
+        key=lambda key: (-json_tokens(data[key]), _DROPPABLE.index(key)),
+    )
+
+    def shortened(shown: int, dropped: list[str]) -> dict[str, Any]:
+        fitted = {key: value for key, value in data.items() if key not in dropped}
+        if study is not None and shown < len(blocks):
+            fitted["case_study"] = {
+                **data["case_study"],
+                "body": "\n\n".join(blocks[:shown]),
+                "more": (
+                    f"{shown} of {len(blocks)} case-study blocks shown;"
+                    f" more in the case study at {record.href}"
+                ),
+            }
+        if dropped:
+            fitted["left_out"] = list(dropped)
+        return fitted
+
+    def fits(fitted: dict[str, Any]) -> bool:
+        return json_tokens([fitted]) <= budget
+
+    dropped: list[str] = []
+    while not fits(shortened(0, dropped)):
+        if len(dropped) == len(candidates):
+            return record
+        dropped.append(candidates[len(dropped)])
+    low, high = 0, len(blocks)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if fits(shortened(middle, dropped)):
+            low = middle
+        else:
+            high = middle - 1
+    return _Record(record.kind, record.slug, record.title, record.href, shortened(low, dropped))
 
 
 def _block(item: Evidence) -> Block | None:
@@ -978,7 +1048,11 @@ class InvalidToolArgumentsError(ValueError):
 
 
 class ToolResultTooLargeError(Exception):
-    """The result exceeds the record or token bounds; it is refused, never truncated."""
+    """The result exceeds the record or token bounds; it is refused, never silently truncated.
+
+    A detail record is first shortened visibly to the page budget (a case study by whole blocks
+    with a note, then named own fields); only a record whose kept fields alone exceed it is refused.
+    """
 
 
 @dataclass(frozen=True)
@@ -1032,7 +1106,7 @@ async def read_tool(
             raise InvalidToolArgumentsError(rejected.message) from None
     if page < 1 or page_records < 1:
         raise InvalidToolArgumentsError("The page must be a positive number.")
-    records = await _capability_records(content, capability, slug)
+    records = await _capability_records(content, capability, slug, page_tokens)
     if len({(record.kind, record.record_id) for record in records}) != len(records):
         raise ContentUnavailableError("the published data has duplicate records")
     if len(records) > MAX_LISTED_RECORDS:
@@ -1047,7 +1121,7 @@ async def read_tool(
 
 
 async def _capability_records(
-    content: ContentReader, capability: CapabilityName, slug: str | None
+    content: ContentReader, capability: CapabilityName, slug: str | None, budget: int
 ) -> list[ToolRecord]:
     if capability == "list_technologies":
         technologies: list[PublicTechnology] = await content.read_technologies()
@@ -1066,5 +1140,5 @@ async def _capability_records(
         ]
     return [
         ToolRecord(record.kind, record.slug, record.title, record.href, record.data)
-        for record in _records(capability, value)
+        for record in _records(capability, value, budget)
     ]

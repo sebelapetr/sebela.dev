@@ -198,7 +198,7 @@ async def test_a_record_with_a_large_case_study_is_read_within_the_page_cap(
         page_tokens=page_tokens,
     )
     [record] = page.records
-    data = record["data"]
+    data = record.data
     assert json_tokens([data]) <= page_tokens
     study = data["case_study"]
     assert study["more"].endswith(

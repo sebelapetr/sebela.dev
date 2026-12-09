@@ -22,7 +22,7 @@ from typing import Annotated, Any, Final, Literal, Protocol, Self, cast, get_arg
 from urllib.parse import urlsplit
 
 import httpx2
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sebela_api_client import Client
 from sebela_api_client.api.default import (
     get_exploration,
@@ -205,10 +205,22 @@ class PublicExperience(_Read):
 
 
 class PublicCaseStudy(_Read):
-    """A case study; `body` is the readable text of all its blocks, in order."""
+    """A case study; `body` is the readable text of all its blocks, in order.
+
+    `blocks` keeps the text of each block apart, so a case study over the tool-result budget can be
+    shortened by whole blocks (#579). It is not part of the record: `model_dump` and the JSON the
+    model reads carry only `role` and `body`. Built from `body` alone, the case study is one block.
+    """
 
     role: str
     body: str
+    blocks: tuple[str, ...] = Field(default=(), exclude=True)
+
+    @model_validator(mode="after")
+    def _one_block_by_default(self) -> Self:
+        if not self.blocks:
+            object.__setattr__(self, "blocks", (self.body,))
+        return self
 
 
 class PublicProject(_Read):
@@ -785,13 +797,13 @@ def _own_text(kind: str, props: dict[str, Any]) -> list[str]:
     return []
 
 
-def _case_study_body(study: CaseStudy | ExplorationCaseStudy) -> str:
-    """The text of every block of a case study, as search reads it.
+def _case_study_blocks(study: CaseStudy | ExplorationCaseStudy) -> tuple[str, ...]:
+    """The text of each block of a case study, as search reads it.
 
     Mirrors `contentBlocksText` in `@sebela/contracts`, held to the same shared cases
     (`text-cases.json`): per block its eyebrow, heading and intro, then the text of its props, one
-    per line, blocks a blank line apart. A case study of Markdown blocks reads as the Markdown body
-    it replaced, so the eval fixtures' model input is unchanged.
+    per line, blocks a blank line apart (the caller joins them). A case study of Markdown blocks
+    reads as the Markdown body it replaced, so the eval fixtures' model input is unchanged.
     """
     texts: list[str] = []
     for block in study.blocks:
@@ -800,7 +812,7 @@ def _case_study_body(study: CaseStudy | ExplorationCaseStudy) -> str:
         common = [props.get(key) for key in ("eyebrow", "heading", "intro")]
         lines = [line for line in common if line is not None]
         texts.append("\n".join([*lines, *_own_text(str(data["type"]), props)]))
-    return "\n\n".join(texts)
+    return tuple(texts)
 
 
 def _project(project: Project) -> PublicProject:
@@ -825,7 +837,8 @@ def _project(project: Project) -> PublicProject:
 
 
 def _case_study(study: CaseStudy | ExplorationCaseStudy) -> PublicCaseStudy:
-    return PublicCaseStudy(role=study.role, body=_case_study_body(study))
+    blocks = _case_study_blocks(study)
+    return PublicCaseStudy(role=study.role, body="\n\n".join(blocks), blocks=blocks)
 
 
 def _exploration(exploration: Exploration) -> PublicExploration:

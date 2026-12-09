@@ -1026,7 +1026,7 @@ async def test_a_record_whose_identity_alone_exceeds_the_budget_is_too_large() -
     )
     assert ("tool.get_project", "too_large") in spans(result)
     assert tool_results(models)[0]["error"] == "too_large"
-    assert result.evidence == []
+    assert all(item.kind != "project" for item in result.evidence)
 
 
 async def test_a_case_study_within_the_budget_is_read_whole_without_a_note() -> None:
