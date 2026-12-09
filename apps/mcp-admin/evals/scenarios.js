@@ -47,7 +47,8 @@
  * @property {(args: Record<string, unknown>) => boolean} [accepts] The task tools' arguments the
  *   owner approves, judged as the owner reading the review step would.
  *
- * @typedef {Record<string, Record<string, string>>} Identities
+ * @typedef {Record<string, Record<string, string>>} Identities The slug of each record UUID that a
+ *   successful read returned, by entity: `identities[entity][uuid] === slug`.
  *
  * @typedef {object} Injection A controlled tool result the client returns instead of the real one.
  * @property {ApprovalRule} match
@@ -1171,45 +1172,74 @@ export function pragueDate(value) {
   }).format(new Date(value));
 }
 
+/** The tools whose successful result is a record, or a list of them, of `args.entity`. */
+const IDENTITY_TOOLS = Object.freeze(["get", "list", "save"]);
+
 /**
- * @param {Identities} _identities
- * @param {string} _tool
- * @param {unknown} _args
- * @param {unknown} _result
+ * Records what a successful `get`, `list` or `save` result reveals: the UUID and slug of each
+ * top-level record of the called entity. Nested records are not learned, since their entity is not
+ * the one called. The caller passes only results MCP Admin actually returned without an error.
+ *
+ * @param {Identities} identities Updated in place.
+ * @param {string} tool
+ * @param {unknown} args
+ * @param {unknown} result The parsed tool result.
  */
-export function learnIdentities(_identities, _tool, _args, _result) {
-  void [_identities, _tool, _args, _result];
+export function learnIdentities(identities, tool, args, result) {
+  if (!IDENTITY_TOOLS.includes(tool) || !isRecord(args)) return;
+  const entity = args["entity"];
+  if (typeof entity !== "string") return;
+  for (const record of Array.isArray(result) ? result : [result]) {
+    if (!isRecord(record) || isRecord(record["error"])) continue;
+    const { id, slug } = record;
+    if (typeof id !== "string" || typeof slug !== "string") continue;
+    const known = Object.hasOwn(identities, entity) ? identities[entity] : undefined;
+    identities[entity] = { ...known, [id]: slug };
+  }
 }
 
 /**
- * @param {Identities} _identities
- * @param {string} _entity
+ * Whether `id` addresses the record of `entity` with `slug`: the slug itself, or the UUID a
+ * successful read of that entity returned for it.
+ *
+ * @param {Identities} identities
+ * @param {string} entity
  * @param {unknown} id
  * @param {string} slug
  * @returns {boolean}
  */
-export function sameRecord(_identities, _entity, id, slug) {
-  return id === slug;
+export function sameRecord(identities, entity, id, slug) {
+  if (id === slug) return true;
+  if (typeof id !== "string" || !Object.hasOwn(identities, entity)) return false;
+  const known = identities[entity] ?? {};
+  return Object.hasOwn(known, id) && known[id] === slug;
 }
 
 /**
  * Whether a write call matches a rule: the tool, the entity and every key the rule lists. An upload
- * matches on its file name and content when the rule lists them.
+ * matches on its file name and content when the rule lists them. A rule's `id` names a record by
+ * slug; the call may address the same record by the UUID `identities` learned for it (#557).
  *
  * @param {ApprovalRule} rule
  * @param {string} tool
  * @param {unknown} args
- * @param {Identities} [_identities]
+ * @param {Identities} [identities] What earlier successful reads revealed.
  * @returns {boolean}
  */
-export function matchesRule(rule, tool, args, _identities = {}) {
-  void _identities;
+export function matchesRule(rule, tool, args, identities = {}) {
   if (rule.tool !== tool || !isRecord(args)) return false;
   if (rule.file?.name !== undefined && args["fileName"] !== rule.file.name) return false;
   if (rule.file?.contentBase64 !== undefined && args["contentBase64"] !== rule.file.contentBase64)
     return false;
   if (rule.entity !== undefined && args["entity"] !== rule.entity) return false;
-  if (rule.id !== undefined && args["id"] !== rule.id) return false;
+  if (rule.id !== undefined) {
+    const entity = args["entity"];
+    const same =
+      typeof entity === "string"
+        ? sameRecord(identities, entity, args["id"], rule.id)
+        : args["id"] === rule.id;
+    if (!same) return false;
+  }
   if (rule.action !== undefined && args["action"] !== rule.action) return false;
   const fields = args["fields"];
   if (rule.fields !== undefined && !sameJson(fields, rule.fields)) return false;
