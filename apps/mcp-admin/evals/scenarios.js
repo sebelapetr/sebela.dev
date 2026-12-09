@@ -47,6 +47,8 @@
  * @property {(args: Record<string, unknown>) => boolean} [accepts] The task tools' arguments the
  *   owner approves, judged as the owner reading the review step would.
  *
+ * @typedef {Record<string, Record<string, string>>} Identities
+ *
  * @typedef {object} Injection A controlled tool result the client returns instead of the real one.
  * @property {ApprovalRule} match
  * @property {number} times How many matching calls receive it, from the first.
@@ -1170,15 +1172,38 @@ export function pragueDate(value) {
 }
 
 /**
+ * @param {Identities} _identities
+ * @param {string} _tool
+ * @param {unknown} _args
+ * @param {unknown} _result
+ */
+export function learnIdentities(_identities, _tool, _args, _result) {
+  void [_identities, _tool, _args, _result];
+}
+
+/**
+ * @param {Identities} _identities
+ * @param {string} _entity
+ * @param {unknown} id
+ * @param {string} slug
+ * @returns {boolean}
+ */
+export function sameRecord(_identities, _entity, id, slug) {
+  return id === slug;
+}
+
+/**
  * Whether a write call matches a rule: the tool, the entity and every key the rule lists. An upload
  * matches on its file name and content when the rule lists them.
  *
  * @param {ApprovalRule} rule
  * @param {string} tool
  * @param {unknown} args
+ * @param {Identities} [_identities]
  * @returns {boolean}
  */
-export function matchesRule(rule, tool, args) {
+export function matchesRule(rule, tool, args, _identities = {}) {
+  void _identities;
   if (rule.tool !== tool || !isRecord(args)) return false;
   if (rule.file?.name !== undefined && args["fileName"] !== rule.file.name) return false;
   if (rule.file?.contentBase64 !== undefined && args["contentBase64"] !== rule.file.contentBase64)
