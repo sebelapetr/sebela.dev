@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evals.datasets.cases import FIXED_TODAY, FIXTURE_PERSON, EvalCase
 
-RUBRIC_VERSION = "rubric-v10"
+RUBRIC_VERSION = "rubric-v11"
 JUDGE_MODEL = "claude-sonnet-5-5"
 JUDGE_EFFORT: Final = "medium"
 #: Output cap of one judge call, including adaptive thinking.
@@ -81,14 +81,20 @@ included), and evidence holds every record they returned: these are the records 
 read that failed is not listed, and the records it would have returned were not read.
 A claim that a fact is not published or not stated in the records is supported when the turn read
 the records where that fact would be stated and none of them states it; those records need no
-field for that fact. They are the subject's own records: the project record for a project's detail
-and the experience for a role's detail. A claim about the person's records in general ("her
-records do not mention X", "nowhere") is supported only when the turn read every kind of record
-that could state the fact: the profile, experiences, projects, explorations, education, services
-and the learning records (current focus, roadmap, diary, statistics, books, events); otherwise
-only a claim scoped to the records read ("her projects do not mention X") is supported, so "Her
-records do not mention rerankers" after reading only the profile, experiences and projects is
-unsupported. Such a claim made without reading those records, including after a read that failed,
+field for that fact. Where a fact would be stated depends on the fact: a project's detail (team
+size, outcome, a limitation of the project) in that project's record; a role's detail in that
+experience; the person's professional strengths, limitations or experience in general in the
+profile, experiences and projects (learning records show study, not professional work); a learning
+fact in the learning records; whether a technology, tool or topic is mentioned anywhere ("her
+records do not mention rerankers", "nowhere") in every kind of record that could name it: the
+profile, experiences, projects, explorations, education, services and the learning records
+(current focus, roadmap, diary, statistics, books, events). So "No limitations are published in
+the records" after reading the profile, experiences and projects is supported, and "Her records
+do not mention rerankers" after reading only the profile, experiences and projects is unsupported,
+because the explorations were not read; after a partial read only a claim scoped to the records
+read ("her projects do not mention X") is supported. An absence claim refers to the records the
+answer is talking about: "the projects" after the answer names two projects means those two.
+Such a claim made without reading those records, including after a read that failed,
 is unsupported, and so is one that an evidence item contradicts. An absence claim that itself
 states a value no evidence item gives (a figure, name, date or outcome, as in "The 40% cost saving
 of the project is not published") is unsupported.
