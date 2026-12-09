@@ -24,6 +24,7 @@ from llm_agent.prompts import (
     system_prompt_texts,
 )
 from llm_agent.reliability.budgets import Admission, Budget
+from llm_agent.tools.registry import TOOL_SPECS
 from tests.unit.fakes import (
     CONTACT,
     NAME_READ,
@@ -1377,6 +1378,45 @@ def test_the_main_agent_calls_no_project_running_unless_its_record_says_so() -> 
         "never call a project delivered, completed, shipped, running or in production unless its"
         " record text says so" in status
     )
+
+
+def test_the_main_agent_states_an_absence_only_when_asked_and_scoped_to_its_reads() -> None:
+    """#586, `run-20261209T202851Z-247376`: eleven runs (Q13-en, Q15-cs, Q19-en, Q20-en, C03-cs,
+    C16, C22-en) appended unasked absence lists ("the published data does not show team size,
+    conditions...") or unscoped ones ("the records do not list any speaking role") after reading
+    only some kinds of records."""
+    answer = " ".join(CHAT_PROMPT.split("\n7. ", 1)[1].split("\n8. ", 1)[0].split())
+    assert "only for a fact the visitor asked about" in answer
+    assert "never add a list of what the records do not show" in answer
+    assert "scope it to the kinds of records you read" in answer
+    assert (
+        'write "the records" or "the published data" only after reading every kind of record'
+        " that could state it" in answer
+    )
+    fit = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert "name what the published data does not show" not in fit
+    assert "only for what the visitor asked about" in fit
+
+
+def test_the_main_agent_calls_no_project_delivered_work() -> None:
+    """#586, Q08-en, Q09-en and C19-en of `run-20261209T202851Z-247376`: a current focus was
+    contrasted with "her delivered work", which then listed projects; projects carry no status."""
+    status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
+    assert "Only a built exploration is delivered work" in status
+    assert "never call a project or an experience delivered work" in status
+    assert "also not when you contrast it with learning, a focus or tested work" in status
+    learning = " ".join(CHAT_PROMPT.split("\n11. ", 1)[1].split("\n12. ", 1)[0].split())
+    assert "between learning and delivered work" not in learning
+    focus = next(spec for spec in TOOL_SPECS if spec["name"] == "list_current_focus")
+    assert "delivered work" not in focus["description"]
+
+
+def test_the_main_agent_presents_no_earlier_turn_as_evidence() -> None:
+    """#586, C03-en r2 and r3 of `run-20261209T202851Z-247376`: "the team size ... was the open
+    question from earlier" stated what the conversation left open as a fact."""
+    history = " ".join(CHAT_PROMPT.split("\n2. ", 1)[1].split("\n3. ", 1)[0].split())
+    assert "never state what an earlier turn asked, said or left open as a fact" in history
+    assert "answer that topic directly from the reads of this turn" in history
 
 
 def test_the_main_agent_cites_the_profile_only_for_what_it_states() -> None:
