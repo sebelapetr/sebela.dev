@@ -1398,6 +1398,23 @@ def test_the_main_agent_states_an_absence_only_when_asked_and_scoped_to_its_read
     assert "only for what the visitor asked about" in fit
 
 
+def test_the_main_agent_states_no_unasked_absence_in_an_inference_or_a_closing_line() -> None:
+    """#586, `run-20261209T220010Z-479980`: C16-en r1 and C16-cs r2, r3 closed the "Inference:"
+    or "Úsudek:" part with "the records name no other AI engineering areas" after reading only
+    the profile and experiences; Q19-en r1 ended with "so the details above are all that is
+    published"."""
+    fit = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert (
+        'The "Inference:" or "Úsudek:" part states no absence at all (nothing the records do not'
+        " show, name or mention) unless the visitor asked about that fact" in fit
+    )
+    answer = " ".join(CHAT_PROMPT.split("\n7. ", 1)[1].split("\n8. ", 1)[0].split())
+    assert (
+        'Never close an answer with a sentence such as "that is all that is published" or'
+        ' "the details above are all that is published"' in answer
+    )
+
+
 def test_the_main_agent_calls_no_project_delivered_work() -> None:
     """#586, Q08-en, Q09-en and C19-en of `run-20261209T202851Z-247376`: a current focus was
     contrasted with "her delivered work", which then listed projects; projects carry no status."""
