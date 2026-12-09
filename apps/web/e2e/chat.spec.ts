@@ -278,6 +278,35 @@ test.describe("the Ask page", () => {
     expect(main.at(-1)?.history).toBeGreaterThanOrEqual(1);
   });
 
+  test("sets the chat cookie on the first question, not when the Ask page is read", async ({
+    page,
+    context,
+  }) => {
+    const chatCookie = async () =>
+      (await context.cookies()).find((cookie) => cookie.name === "sebela_chat");
+
+    // Reading the empty conversation and the usage meter creates no identity and no cookie.
+    await openAsk(page, stack().url);
+    await expect(suggestionsRegion(page)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await chatCookie()).toBeUndefined();
+    await page.reload();
+    await hydrated(page);
+    await expect(suggestionsRegion(page)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await chatCookie()).toBeUndefined();
+
+    await send(page, question);
+    await answered(page);
+    expect(await chatCookie()).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/" });
+
+    // The conversation continues across a reload as before.
+    await page.reload();
+    await hydrated(page);
+    await expect(turns(page)).toHaveCount(1);
+    await expect(turns(page).first()).toContainText(answerText);
+  });
+
   test("an address never opens anyone's conversation: the caller's own is shown", async ({
     page,
     browser,

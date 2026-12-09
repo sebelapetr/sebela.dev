@@ -235,6 +235,17 @@ describe("ChatConversationSchema", () => {
     };
     expect(ChatConversationSchema.safeParse(conversation).success).toBe(false);
   });
+
+  it("has no conversation ID before the visitor's first question, compaction or clear", () => {
+    const empty = {
+      conversationId: null,
+      messages: [],
+      nextCursor: null,
+      activeOperation: null,
+      retentionDays: 730,
+    };
+    expect(ChatConversationSchema.parse(empty)).toEqual(empty);
+  });
 });
 
 describe("ChatProgressSchema", () => {

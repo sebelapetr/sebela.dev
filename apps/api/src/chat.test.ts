@@ -235,6 +235,25 @@ const cookieOf = (response: Response) => {
   return value;
 };
 
+/**
+ * Opens a visitor identity through an explicit chat action, as the first question does: clearing a
+ * conversation the new visitor does not have yet. Reading the conversation creates no identity.
+ */
+async function openVisitor(app: Api["app"], address?: string) {
+  const opened = await app.request(
+    CONVERSATION,
+    {
+      method: "DELETE",
+      ...json({ conversationId: randomUUID() }, { origin: ORIGIN, ...relayed }),
+    },
+    connection(address),
+  );
+  expect(opened.status).toBe(200);
+  const cookie = `${chatCookieName}=${cookieOf(opened)}`;
+  const { conversation } = (await opened.json()) as { conversation: { conversationId: string } };
+  return { cookie, conversationId: conversation.conversationId };
+}
+
 const terminal = (frame: Frame) =>
   frame.event === "chat" && (frame.data["type"] === "complete" || frame.data["type"] === "error");
 
@@ -294,13 +313,7 @@ describe("the visitor chat over HTTP", () => {
   };
 
   /** A visitor with a cookie, as the website's server forwards it. */
-  async function visitor(on: Api = api) {
-    const opened = await request(CONVERSATION, {}, on);
-    expect(opened.status).toBe(200);
-    const cookie = `${chatCookieName}=${cookieOf(opened)}`;
-    const { conversationId } = (await opened.json()) as { conversationId: string };
-    return { cookie, conversationId };
-  }
+  const visitor = (on: Api = api) => openVisitor(on.app, CLIENT);
 
   const ask = (
     cookie: string,
@@ -338,11 +351,38 @@ describe("the visitor chat over HTTP", () => {
   }
 
   describe("identity", () => {
-    it("sets a first-party HttpOnly cookie for the retention period, then reuses it", async () => {
-      const first = await request(CONVERSATION);
+    it("reads an empty conversation without creating an identity or setting a cookie", async () => {
+      const read = await request(CONVERSATION);
 
-      expect(first.status).toBe(200);
-      expect(first.headers.get("cache-control")).toBe("no-store");
+      expect(read.status).toBe(200);
+      expect(read.headers.get("cache-control")).toBe("no-store");
+      expect(read.headers.get("set-cookie")).toBeNull();
+      expect(await read.json()).toEqual({
+        conversationId: null,
+        messages: [],
+        nextCursor: null,
+        activeOperation: null,
+        retentionDays: 730,
+      });
+      const usage = await request(USAGE);
+      expect(usage.status).toBe(200);
+      expect(usage.headers.get("set-cookie")).toBeNull();
+    });
+
+    it("sets a first-party HttpOnly cookie for the retention period on the first question, then reuses it", async () => {
+      const first = await request(MESSAGES, {
+        method: "POST",
+        ...json(
+          {
+            requestId: randomUUID(),
+            question: "What do you build?",
+            challengeToken: `fictional-token-${randomUUID()}`,
+          },
+          { origin: ORIGIN },
+        ),
+      });
+
+      expect(first.status).toBe(202);
       const header = first.headers.get("set-cookie") ?? "";
       expect(header).toMatch(new RegExp(`^${chatCookieName}=[A-Za-z0-9_-]{43};`));
       expect(header).toContain(`Max-Age=${String(730 * 86_400)}`);
@@ -350,22 +390,20 @@ describe("the visitor chat over HTTP", () => {
       expect(header).toContain("HttpOnly");
       expect(header).toContain("Secure");
       expect(header).toContain("SameSite=Lax");
-      const conversation = (await first.json()) as Record<string, unknown>;
-      expect(conversation).toMatchObject({
-        messages: [],
-        nextCursor: null,
-        activeOperation: null,
-        retentionDays: 730,
-      });
 
       const again = await request(CONVERSATION, {
         headers: { cookie: `${chatCookieName}=${cookieOf(first)}` },
       });
       expect(again.headers.get("set-cookie")).toBeNull();
-      expect(await again.json()).toMatchObject({ conversationId: conversation["conversationId"] });
+      const conversation = (await again.json()) as {
+        conversationId: string | null;
+        messages: { role: string; text: string }[];
+      };
+      expect(conversation.conversationId).toEqual(expect.any(String));
+      expect(conversation.messages[0]).toMatchObject({ role: "user", text: "What do you build?" });
     });
 
-    it("gives a forged or unknown cookie a fresh identity, never another visitor's", async () => {
+    it("shows a forged or unknown cookie nothing and creates no identity on a read", async () => {
       const known = await visitor();
       await ask(known.cookie);
 
@@ -373,14 +411,55 @@ describe("the visitor chat over HTTP", () => {
         headers: { cookie: `${chatCookieName}=${"A".repeat(43)}` },
       });
       expect(forged.status).toBe(200);
+      expect(forged.headers.get("set-cookie")).toBeNull();
+      expect(await forged.json()).toMatchObject({ conversationId: null, messages: [] });
+    });
+
+    it("gives a forged or unknown cookie a fresh identity on an explicit action, never another visitor's", async () => {
+      const known = await visitor();
+      await ask(known.cookie);
+
+      const forged = await request(CONVERSATION, {
+        method: "DELETE",
+        ...json(
+          { conversationId: known.conversationId },
+          { cookie: `${chatCookieName}=${"A".repeat(43)}`, origin: ORIGIN },
+        ),
+      });
+      expect(forged.status).toBe(200);
       cookieOf(forged);
-      const body = (await forged.json()) as { conversationId: string; messages: unknown[] };
-      expect(body.conversationId).not.toBe(known.conversationId);
-      expect(body.messages).toEqual([]);
+      const body = (await forged.json()) as {
+        cleared: boolean;
+        conversation: { conversationId: string; messages: unknown[] };
+      };
+      expect(body.cleared).toBe(false);
+      expect(body.conversation.conversationId).not.toBe(known.conversationId);
+      expect(body.conversation.messages).toEqual([]);
+    });
+
+    it("answers the operation routes 404 without creating an identity when no cookie is presented", async () => {
+      const known = await visitor();
+      const { operationId } = (await (await ask(known.cookie)).json()) as { operationId: string };
+
+      for (const response of [
+        await request(operationPath(operationId)),
+        await request(eventsPath(operationId)),
+        await request(stopPath(operationId), {
+          method: "POST",
+          headers: { origin: ORIGIN },
+        }),
+      ]) {
+        expect(response.status).toBe(404);
+        expect(response.headers.get("set-cookie")).toBeNull();
+      }
     });
 
     it("omits Secure when the configuration says so", async () => {
-      const response = await request(CONVERSATION, {}, chatApi({ cookieSecure: false }));
+      const response = await request(
+        CONVERSATION,
+        { method: "DELETE", ...json({ conversationId: randomUUID() }, { origin: ORIGIN }) },
+        chatApi({ cookieSecure: false }),
+      );
 
       expect(response.headers.get("set-cookie")).not.toContain("Secure");
     });
@@ -2052,7 +2131,7 @@ describe("the visitor chat over HTTP", () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toBe("no-store");
-      cookieOf(response);
+      expect(response.headers.get("set-cookie")).toBeNull();
       expect(await response.json()).toEqual({
         serverTime: clock.toISOString(),
         model: { name: "fictional-model", effort: "medium" },
@@ -2181,8 +2260,7 @@ describe("the chat budget over HTTP", () => {
       config: testConfig({ chat: chatHttp }),
       chatDispatcher: dispatcher,
     });
-    const opened = await app.request(CONVERSATION, { headers: relayed }, connection());
-    const cookie = `${chatCookieName}=${cookieOf(opened)}`;
+    const { cookie } = await openVisitor(app);
     const ask = () =>
       app.request(
         MESSAGES,
@@ -2452,8 +2530,7 @@ describe("the chat supervisor", () => {
         config: testConfig({ chat: chatHttp }),
         chatDispatcher: supervisor,
       });
-      const opened = await app.request(CONVERSATION, { headers: relayed }, connection());
-      const cookie = `${chatCookieName}=${cookieOf(opened)}`;
+      const { cookie } = await openVisitor(app);
       const asked = await app.request(
         MESSAGES,
         {
