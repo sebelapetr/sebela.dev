@@ -77,8 +77,12 @@ def sync_detailed(
 ) -> Response[ErrorResponse | Organization]:
     """Read an organization
 
+     The path names the organization by its slug or by its identifier (`id`) as reads return it; a value
+    in the form of a UUID names the organization with that identifier.
+
     Args:
-        slug (str): The stable, unique address of the record, for example `northwind-freight`.
+        slug (str): The organization's slug, or its identifier (`id`) as reads return it. A value
+            in the form of a UUID names the organization with that identifier.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -106,8 +110,12 @@ def sync(
 ) -> ErrorResponse | Organization | None:
     """Read an organization
 
+     The path names the organization by its slug or by its identifier (`id`) as reads return it; a value
+    in the form of a UUID names the organization with that identifier.
+
     Args:
-        slug (str): The stable, unique address of the record, for example `northwind-freight`.
+        slug (str): The organization's slug, or its identifier (`id`) as reads return it. A value
+            in the form of a UUID names the organization with that identifier.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -130,8 +138,12 @@ async def asyncio_detailed(
 ) -> Response[ErrorResponse | Organization]:
     """Read an organization
 
+     The path names the organization by its slug or by its identifier (`id`) as reads return it; a value
+    in the form of a UUID names the organization with that identifier.
+
     Args:
-        slug (str): The stable, unique address of the record, for example `northwind-freight`.
+        slug (str): The organization's slug, or its identifier (`id`) as reads return it. A value
+            in the form of a UUID names the organization with that identifier.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -157,8 +169,12 @@ async def asyncio(
 ) -> ErrorResponse | Organization | None:
     """Read an organization
 
+     The path names the organization by its slug or by its identifier (`id`) as reads return it; a value
+    in the form of a UUID names the organization with that identifier.
+
     Args:
-        slug (str): The stable, unique address of the record, for example `northwind-freight`.
+        slug (str): The organization's slug, or its identifier (`id`) as reads return it. A value
+            in the form of a UUID names the organization with that identifier.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

@@ -203,7 +203,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organization
-         * @description The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.
+         * @description The slug is unique and stable; a taken slug is a conflict, and a slug in the form of a UUID is refused. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.
          */
         post: operations["createOrganization"];
         delete?: never;
@@ -219,20 +219,23 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read an organization */
+        /**
+         * Read an organization
+         * @description The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier.
+         */
         get: operations["getOrganization"];
         put?: never;
         post?: never;
         /**
          * Delete an organization
-         * @description An organization that other records, such as experiences, still refer to is not deleted; remove those references first.
+         * @description The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier. An organization that other records, such as experiences, still refer to is not deleted; remove those references first.
          */
         delete: operations["deleteOrganization"];
         options?: never;
         head?: never;
         /**
          * Update an organization
-         * @description Changes only the fields sent; `null` clears an optional field; the slug cannot change.
+         * @description The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier. Changes only the fields sent; `null` clears an optional field, such as a logo; the slug cannot change.
          */
         patch: operations["updateOrganization"];
         trace?: never;
@@ -1902,7 +1905,7 @@ export interface components {
             group?: ("engineering_focus" | "ai_engineering_focus") | null;
         };
         OrganizationCreate: {
-            /** @description The stable, unique address of the record, for example `northwind-freight`. */
+            /** @description The stable, unique address of the organization, for example `northwind-freight`; never in the form of an identifier (UUID), which addresses an organization by its `id`. */
             slug: string;
             name: string;
             /**
@@ -1965,7 +1968,7 @@ export interface components {
             responsibilities?: string[];
             /** @description Whether the experience appears in the CV. */
             inCv: boolean;
-            /** @description The slug of an existing organization. */
+            /** @description The slug or the identifier (`id`) of an existing organization; a value in the form of a UUID names the organization with that identifier. */
             organization: string;
             /**
              * @description Slugs of existing technologies, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged.
@@ -1993,7 +1996,7 @@ export interface components {
             responsibilities?: string[];
             /** @description Whether the experience appears in the CV. */
             inCv?: boolean;
-            /** @description The slug of an existing organization. */
+            /** @description The slug or the identifier (`id`) of an existing organization; a value in the form of a UUID names the organization with that identifier. */
             organization?: string;
             /** @description Slugs of existing technologies, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged. */
             technologies?: string[];
@@ -6578,7 +6581,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                /** @description The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier. */
                 slug: string;
             };
             cookie?: never;
@@ -6642,7 +6645,7 @@ export interface operations {
                 "sebela-provenance"?: string;
             };
             path: {
-                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                /** @description The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier. */
                 slug: string;
             };
             cookie?: never;
@@ -6724,7 +6727,7 @@ export interface operations {
                 "sebela-provenance"?: string;
             };
             path: {
-                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                /** @description The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier. */
                 slug: string;
             };
             cookie?: never;

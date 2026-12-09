@@ -1,9 +1,9 @@
 import {
   OrganizationCreateSchema,
   OrganizationListSchema,
+  OrganizationParamsSchema,
   OrganizationSchema,
   OrganizationUpdateSchema,
-  SlugParamsSchema,
 } from "@sebela/contracts";
 import type { ProfileService } from "@sebela/services";
 
@@ -12,10 +12,15 @@ import { defineRoute, type RouteDefinition } from "../../routing.js";
 const LIST = "/v1/organizations";
 const ITEM = "/v1/organizations/:slug";
 
+const ADDRESS =
+  "The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier.";
+
 /**
- * The HTTP routes of the organizations, addressed by stable slug: public list and read,
- * authenticated create, update and delete. Domain errors become `not_found` and `conflict`; a
- * delete of an organization that other records still refer to is a `conflict`.
+ * The HTTP routes of the organizations, addressed by stable slug or by the identifier reads return:
+ * public list and read, authenticated create, update and delete. A write addressed by identifier
+ * reports and audits the organization under its slug, as every other write does. Domain errors
+ * become `not_found` and `conflict`; a delete of an organization that other records still refer
+ * to is a `conflict`.
  */
 export function organizationRoutes(profile: ProfileService): RouteDefinition[] {
   return [
@@ -40,7 +45,8 @@ export function organizationRoutes(profile: ProfileService): RouteDefinition[] {
       path: ITEM,
       access: "public",
       summary: "Read an organization",
-      params: SlugParamsSchema,
+      description: ADDRESS,
+      params: OrganizationParamsSchema,
       response: { status: 200, description: "The organization.", schema: OrganizationSchema },
       errors: ["not_found"],
       handle: ({ params }) => profile.getOrganization(params.slug),
@@ -53,7 +59,7 @@ export function organizationRoutes(profile: ProfileService): RouteDefinition[] {
       access: "private",
       summary: "Create an organization",
       description:
-        "The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.",
+        "The slug is unique and stable; a taken slug is a conflict, and a slug in the form of a UUID is refused. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.",
       body: OrganizationCreateSchema,
       response: {
         status: 201,
@@ -71,9 +77,8 @@ export function organizationRoutes(profile: ProfileService): RouteDefinition[] {
       path: ITEM,
       access: "private",
       summary: "Update an organization",
-      description:
-        "Changes only the fields sent; `null` clears an optional field; the slug cannot change.",
-      params: SlugParamsSchema,
+      description: `${ADDRESS} Changes only the fields sent; \`null\` clears an optional field, such as a logo; the slug cannot change.`,
+      params: OrganizationParamsSchema,
       body: OrganizationUpdateSchema,
       response: {
         status: 200,
@@ -82,6 +87,7 @@ export function organizationRoutes(profile: ProfileService): RouteDefinition[] {
       },
       errors: ["not_found"],
       handle: ({ params, body }) => profile.updateOrganization(params.slug, body),
+      records: ({ result }) => [result.slug],
     }),
     defineRoute({
       operationId: "deleteOrganization",
@@ -90,15 +96,13 @@ export function organizationRoutes(profile: ProfileService): RouteDefinition[] {
       path: ITEM,
       access: "private",
       summary: "Delete an organization",
-      description:
-        "An organization that other records, such as experiences, still refer to is not deleted; remove those references first.",
-      params: SlugParamsSchema,
+      description: `${ADDRESS} An organization that other records, such as experiences, still refer to is not deleted; remove those references first.`,
+      params: OrganizationParamsSchema,
       response: { status: 204, description: "The organization was deleted." },
       errors: ["not_found", "conflict"],
-      handle: async ({ params }) => {
-        await profile.deleteOrganization(params.slug);
-        return undefined;
-      },
+      // The deleted organization names its slug for the change report; the response has no body.
+      handle: ({ params }) => profile.deleteOrganization(params.slug),
+      records: ({ result }) => [result.slug],
     }),
   ];
 }

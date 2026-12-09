@@ -3,7 +3,7 @@ import { asc, eq, inArray } from "drizzle-orm";
 import type { Database } from "../../database.js";
 import { technologyColumns } from "./catalogs.js";
 import { breaksCheck, isStillReferenced } from "./database-errors.js";
-import { organizationColumns } from "./organizations.js";
+import { organizationColumns, organizationNamed } from "./organizations.js";
 import { loadProjects } from "./projects.js";
 import { experienceOrder, type Executor, now, technologyIds, WriteRefused } from "./relations.js";
 import {
@@ -102,14 +102,14 @@ async function loadExperience(db: Executor, id: string): Promise<ExperienceRecor
 }
 
 /**
- * The id of the organization, locked against a concurrent delete until the transaction ends.
- * Refuses an unknown slug.
+ * The id of the organization a slug or identifier names, locked against a concurrent delete until
+ * the transaction ends. Refuses an unknown organization.
  */
-async function organizationId(tx: Executor, slug: string): Promise<string> {
+async function organizationId(tx: Executor, organization: string): Promise<string> {
   const [row] = await tx
     .select({ id: organizations.id })
     .from(organizations)
-    .where(eq(organizations.slug, slug))
+    .where(organizationNamed(organization))
     .for("key share");
   if (!row) {
     throw new WriteRefused<ExperienceWriteFailure>({ ok: false, reason: "unknown_organization" });

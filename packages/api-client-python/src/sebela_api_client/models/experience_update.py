@@ -23,7 +23,8 @@ class ExperienceUpdate:
         summary (str | Unset): Markdown.
         responsibilities (list[str] | Unset): Plain-text responsibilities, in their intended order.
         in_cv (bool | Unset): Whether the experience appears in the CV.
-        organization (str | Unset): The slug of an existing organization.
+        organization (str | Unset): The slug or the identifier (`id`) of an existing organization; a value in the form
+            of a UUID names the organization with that identifier.
         technologies (list[str] | Unset): Slugs of existing technologies, each once, in their intended order. On an
             update the list replaces every link; an omitted list leaves the links unchanged.
     """

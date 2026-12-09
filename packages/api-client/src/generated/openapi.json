@@ -1782,7 +1782,7 @@
       "post": {
         "operationId": "createOrganization",
         "summary": "Create an organization",
-        "description": "The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.",
+        "description": "The slug is unique and stable; a taken slug is a conflict, and a slug in the form of a UUID is refused. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.",
         "security": [
           {
             "bearerAuth": []
@@ -1923,6 +1923,7 @@
       "get": {
         "operationId": "getOrganization",
         "summary": "Read an organization",
+        "description": "The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier.",
         "security": [],
         "parameters": [
           {
@@ -1932,11 +1933,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 100,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "description": "The stable, unique address of the record, for example `northwind-freight`."
+              "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
             },
             "required": true,
-            "description": "The stable, unique address of the record, for example `northwind-freight`."
+            "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
           }
         ],
         "responses": {
@@ -2003,7 +2004,7 @@
       "patch": {
         "operationId": "updateOrganization",
         "summary": "Update an organization",
-        "description": "Changes only the fields sent; `null` clears an optional field; the slug cannot change.",
+        "description": "The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier. Changes only the fields sent; `null` clears an optional field, such as a logo; the slug cannot change.",
         "security": [
           {
             "bearerAuth": []
@@ -2017,11 +2018,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 100,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "description": "The stable, unique address of the record, for example `northwind-freight`."
+              "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
             },
             "required": true,
-            "description": "The stable, unique address of the record, for example `northwind-freight`."
+            "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
           },
           {
             "in": "header",
@@ -2147,7 +2148,7 @@
       "delete": {
         "operationId": "deleteOrganization",
         "summary": "Delete an organization",
-        "description": "An organization that other records, such as experiences, still refer to is not deleted; remove those references first.",
+        "description": "The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier. An organization that other records, such as experiences, still refer to is not deleted; remove those references first.",
         "security": [
           {
             "bearerAuth": []
@@ -2161,11 +2162,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 100,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "description": "The stable, unique address of the record, for example `northwind-freight`."
+              "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
             },
             "required": true,
-            "description": "The stable, unique address of the record, for example `northwind-freight`."
+            "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
           },
           {
             "in": "header",
@@ -16502,7 +16503,7 @@
             "minLength": 1,
             "maxLength": 100,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The stable, unique address of the record, for example `northwind-freight`."
+            "description": "The stable, unique address of the organization, for example `northwind-freight`; never in the form of an identifier (UUID), which addresses an organization by its `id`."
           },
           "name": {
             "type": "string",
@@ -16704,8 +16705,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The slug of an existing organization."
+            "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The slug or the identifier (`id`) of an existing organization; a value in the form of a UUID names the organization with that identifier."
           },
           "technologies": {
             "default": [],
@@ -16792,8 +16793,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The slug of an existing organization."
+            "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The slug or the identifier (`id`) of an existing organization; a value in the form of a UUID names the organization with that identifier."
           },
           "technologies": {
             "maxItems": 50,
