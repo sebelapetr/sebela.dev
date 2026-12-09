@@ -4,17 +4,19 @@ The tools are the public profile and contact reads, the career reads (experience
 project's detail, services, explorations, one exploration's detail and education) and the learning
 reads (current focus, the roadmap tree, one area's detail, the learning diary, learning statistics,
 books and events), and the chat's approved description of itself (`get_assistant_facts`, #463),
-cited as the Website assistant exploration whose case study is its diagram. A requested tool
-outside the allowlist is rejected and never executed; arguments are validated before any read
-(only `get_project`, `get_exploration` and `get_roadmap_area` take one, a bounded slug). Every
-result is projected (no ids, no outside URLs but the facts' repository link; logged seconds and
-estimated minutes become the website's formatted times; a list shows only whether a record has a
-case study, and a project list leaves out problem, work done and result, which the detail read
-gives with the case study), checked against the record and token caps (rejected, never truncated),
-admitted only while the next Main input stays within its cap (`context_full` otherwise) and
-recorded as evidence with a turn-local ref before it reaches the model. In a Czech turn the model
-reads an exploration's status as its Czech word (`CZECH_STATUS`); the evidence, the cards and every
-check keep the stored value (#474).
+cited as the Website assistant exploration whose case study is its diagram. A requested tool outside
+the allowlist is rejected and never executed; arguments are validated before any read (only
+`get_project`, `get_exploration` and `get_roadmap_area` take one, a bounded slug). Every result is
+projected (no ids, no outside URLs but the facts' repository link; logged seconds and estimated
+minutes become the website's formatted times; a list shows only whether a record has a case study,
+and a project list leaves out problem, work done and result, which the detail read gives with the
+case study), checked against the record and token caps (rejected, never truncated; only a project or
+exploration detail with a large case study is fitted instead, by whole case-study blocks with a
+`more` note and, if still over, its largest optional fields named in `left_out`, #579), admitted
+only while the next Main input stays within its cap (`context_full` otherwise) and recorded as
+evidence with a turn-local ref before it reaches the model. In a Czech turn the model reads an
+exploration's status as its Czech word (`CZECH_STATUS`); the evidence, the cards and every check
+keep the stored value (#474).
 
 Each read runs at most once per execution; at most `MAX_CONCURRENT_READS` independent reads run at
 once. Results, evidence refs and trace spans follow the order of the model's requests, not the order
