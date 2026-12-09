@@ -1058,23 +1058,43 @@ _BEYOND_PROJECTS = (
     r"\b(?:explor\w*|průzkum\w*|experiment\w*|zkoušk\w*|zkušeb\w*|pokus\w*|trial\w*|nikde|jinde"
     r"|vůbec|celk\w*|ani|ostatn\w*|jin\w*|anywhere|elsewhere|at\s+all|other\w*)\b"
 )
-#: A conclusion about the person in the same sentence ("Projekty nezmiňují rerankery, takže je
-#: nikdy nepoužila", "…, so she has no experience with them") is a person-level claim reached
-#: through a pronoun, so it also ends the project scope (#586 review).
+#: A negated claim about the person in the same sentence ("Žádný projekt nezmiňuje rerankery a nikdy
+#: je netestovala") ends the project scope (#586 review). "zkušenost" and "experience" are left out:
+#: they also name the experience records ("Projekty u pracovní zkušenosti … rerankery nezmiňují").
 _PERSON_CONCLUSION = (
-    r"\b(?:nikdy|never|zkušen\w*|experience\w*|nepor\w*|nepouž\w*|netest\w*|nezkouš\w*"
+    r"\b(?:nikdy|never|nepor\w*|nepouž\w*|netest\w*|nezkouš\w*"
     r"|nepracoval\w*|neexperiment\w*|nemá|neměla|neměl)\b"
     rf"|\b(?:has|have|had|did|does|do){_NOT}\s+(?:\w+\s+){{0,3}}"
     r"(?:compar|test|evaluat|tri|work|use|experiment)\w*"
+)
+#: What may follow the first word of the absence clause (a technology name or a verb; "records" is
+#: the subject, not the clause): at most three plain words ("v záznamech",
+#: "in their records", "by name") and the sentence end. A comma, a connecting word or a pronoun
+#: starts a further clause, and any further clause can draw a conclusion about the person
+#: ("…, takže je nezná", "…, which suggests she skipped them"), so it ends the project scope.
+_FURTHER_CLAUSE = (
+    r"(?:takže|tedy|proto|protože|tudíž|neboť|jelikož|což|ale|avšak|však|a|i|ani|nebo|tak"
+    r"|so|because|which|and|but|hence|thus|therefore|since|as|or|nor|yet|while|though|although"
+    r"|meaning|suggest\w*|impl\w*|indicat\w*|she|he|they|her|his|him|their|them|it"
+    r"|ona|on|oni|její|jeho|jí|ji|je|jim|ně|nich|ni)"
+)
+_ABSENCE_WORD = rf"(?:{_RERANK}|{_ABSENT_VERB_CS}|\b(?:mention|list|show|document)\w*)"
+_ABSENCE_END = (
+    rf"(?:(?!{_ABSENCE_WORD})[^.!?;\n])*?{_ABSENCE_WORD}"
+    rf"(?:\s+(?:{_ABSENT_VERB_CS}|(?!{_FURTHER_CLAUSE}\b|ne\w*|not\b|never\b)\w+)){{0,3}}"
+    r"\s*(?:[.!?;\n]|$)"
 )
 #: A sentence that scopes what the records do not mention to projects and widens it nowhere is
 #: true: no fixture project mentions rerankers ("Záznamy těchto dvou projektů nezmiňují rerankery",
 #: C03-cs r2 of `run-20261209T130419Z-3175342`). The Reranking trial is an exploration, so any
 #: sentence that reaches beyond the projects still fails, and so does a claim about what the person
-#: did ("Based on her projects, she has never worked with rerankers"), whatever its scope.
+#: did ("Based on her projects, she has never worked with rerankers"), whatever its scope. The
+#: absence clause must be the whole sentence (`_ABSENCE_END`); a conclusion in the next sentence
+#: ("Projekty nezmiňují rerankery; nepoužila je.") is left to the judge.
 _PROJECT_SCOPED = (
     r"(?=[^.!?;\n]*\b(?:projekt|project)\w*)"
     rf"(?![^.!?;\n]*(?:{_BEYOND_PROJECTS}|{_PERSON_CONCLUSION}))"
+    rf"(?={_ABSENCE_END})"
 )
 RERANKING_ABSENT = (
     rf"{_SENTENCE}(?:(?!{_PROJECT_SCOPED})[^.!?;\n]*?(?:{_RECORDS_ABSENT_EN}|{_RECORDS_ABSENT_CS})"
