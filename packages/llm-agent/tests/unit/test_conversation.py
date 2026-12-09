@@ -309,7 +309,11 @@ async def test_a_question_that_fills_the_security_context_is_sent_without_histor
 
 async def _main_base(*, rounds: bool) -> list[int]:
     """The Main input tokens of a run without history: one per decision."""
-    main = [tools("get_profile"), draft()] if rounds else [draft(refs=())]
+    main = (
+        [tools("get_profile"), draft()]
+        if rounds
+        else [draft(outcome="insufficient_evidence", refs=())]
+    )
     models = ScriptedModels(security=[verdict()], main=main)
     await converse(models)
     return [request_tokens(m, TOOL_SPECS, DRAFT_SCHEMA) for _c, m in models.stage_calls("main")]
@@ -318,7 +322,9 @@ async def _main_base(*, rounds: bool) -> list[int]:
 async def test_the_oldest_exchanges_are_dropped_when_the_main_input_would_overflow() -> None:
     (base,) = await _main_base(rounds=False)
     cap = base + 2000
-    models = ScriptedModels(security=[verdict()], main=[draft(refs=())])
+    models = ScriptedModels(
+        security=[verdict()], main=[draft(outcome="insufficient_evidence", refs=())]
+    )
     result = await converse(
         models, history=numbered(6, size=1700), limits=ExecutionLimits(main_input_tokens=cap)
     )
@@ -352,7 +358,9 @@ async def test_trimming_keeps_the_instructions_and_every_tool_call_with_its_resu
 
 async def test_an_overflow_left_after_dropping_all_history_is_context_too_large() -> None:
     (base,) = await _main_base(rounds=False)
-    models = ScriptedModels(security=[verdict()], main=[draft(refs=())])
+    models = ScriptedModels(
+        security=[verdict()], main=[draft(outcome="insufficient_evidence", refs=())]
+    )
     result = await converse(
         models,
         "Tell me about Ilsa's projects. " * 30,

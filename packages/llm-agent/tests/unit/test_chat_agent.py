@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from typing import Any
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
@@ -21,6 +22,7 @@ from llm_agent.prompts import (
     UNCERTAIN_RESTRICTION,
     system_prompt_texts,
 )
+from llm_agent.reliability.budgets import Admission, Budget
 from tests.unit.fakes import (
     CONTACT,
     NAME_READ,
@@ -936,11 +938,28 @@ async def test_no_revise_round_runs_without_a_model_attempt_left() -> None:
     assert revise_spans(result) == [{"finding": "untrusted_url", "result": "skipped"}]
 
 
-async def test_no_revise_round_runs_over_the_cost_allowance() -> None:
+async def test_no_revise_round_runs_over_the_cost_allowance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The allowance admits both Main decisions but not the revision, which reserves more input
+    and comes after one more measured call."""
+    reserved: list[float] = []
+    admit = Budget.admit
+
+    def recording(self: Budget, **kwargs: Any) -> Admission:
+        admission = admit(self, **kwargs)
+        reserved.append(admission.reserved_usd)
+        return admission
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Budget, "admit", recording)
+        scripted = [tools("get_profile"), draft(BAD_LINK), draft(BAD_LINK)]
+        await run(ScriptedModels(security=[verdict()], main=scripted))
+    allowance = 2 * CALL_USD + reserved[2] + CALL_USD / 2
     models = ScriptedModels(
         security=[verdict()], main=[tools("get_profile"), draft(BAD_LINK), draft()]
     )
-    result = await run(models, limits=ExecutionLimits(max_cost_usd=3.5 * CALL_USD))
+    result = await run(models, limits=ExecutionLimits(max_cost_usd=allowance))
     assert result.reason == "output_replaced"
     assert len(models.stage_calls("main")) == 2
     assert span(result, "stage.output").attributes["revise_result"] == "skipped"
@@ -1160,7 +1179,9 @@ async def test_the_whole_execution_deadline_stops_with_a_limit() -> None:
 
 @pytest.mark.parametrize("error", [status_error(429), status_error(529), connection_error()])
 async def test_one_transient_failure_is_retried(error: Exception) -> None:
-    models = ScriptedModels(security=[verdict()], main=[error, draft(refs=())])
+    models = ScriptedModels(
+        security=[verdict()], main=[error, draft(outcome="insufficient_evidence", refs=())]
+    )
     result = await run(models)
     assert result.outcome == "answered" or result.outcome == "insufficient_evidence"
     assert result.usage.retries == 1
@@ -1168,7 +1189,10 @@ async def test_one_transient_failure_is_retried(error: Exception) -> None:
 
 
 async def test_every_model_attempt_is_a_span_with_its_model_effort_and_tokens() -> None:
-    models = ScriptedModels(security=[status_error(429), verdict()], main=[draft()])
+    models = ScriptedModels(
+        security=[status_error(429), verdict()],
+        main=[draft(outcome="insufficient_evidence", refs=())],
+    )
     result = await run(models)
     attempts = [item for item in result.trace if item.name.startswith("model.")]
     assert [(item.name, item.status) for item in attempts] == [
@@ -1337,7 +1361,9 @@ async def test_the_main_opening_gives_the_published_name_without_citing_the_prof
 
 async def test_the_main_opening_names_no_person_when_the_profile_cannot_be_read() -> None:
     """A failed name read does not stop the answer: Main runs without the name."""
-    models = ScriptedModels(security=[verdict()], main=[draft(refs=())])
+    models = ScriptedModels(
+        security=[verdict()], main=[draft(outcome="insufficient_evidence", refs=())]
+    )
     await run(models, content=FakeContent(person=None))
     [(_, messages)] = models.stage_calls("main")
     assert "<person_name>" not in str(messages[1].content)

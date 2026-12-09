@@ -56,6 +56,12 @@ ATTRIBUTES: Final = frozenset(
         "folded_exchanges",
         "kept_exchanges",
         "invalid_check",
+        # The Output Guard's closed finding codes and its one revise round (#579).
+        "finding",
+        "revised",
+        "revise_finding",
+        "revise_result",
+        "result",
     }
 )
 
