@@ -1347,6 +1347,27 @@ def test_the_main_agent_names_statuses_in_czech_and_invents_no_names() -> None:
     assert "<person_name>" in rule
 
 
+def test_the_main_agent_writes_czech_by_the_czech_rules() -> None:
+    """#586: Czech answers of `run-20261209T130419Z-3175342` labelled the inference "Inference:"
+    (C22-cs, C32-cs), used a Slovak word (Q09-cs), declined technology names (Q17-cs), wrote
+    "vedla" for a project the record does not say was led (Q06-cs, Q18-cs), ranked records
+    (C19-cs, C21-cs), attributed intent (C25-cs), read hotovo as deployed (C17-cs) and gave the
+    person a grammatical gender no record states (Q03-cs)."""
+    rule = " ".join(CHAT_PROMPT.split("\n13. ", 1)[1].split("\n\nReturn", 1)[0].split())
+    assert '"Úsudek:", never "Inference:"' in rule
+    assert "only Czech words" in rule
+    assert "no English or Slovak words" in rule
+    assert "phrase the sentence around a technology name" in rule
+    assert 'never "vést" (led) unless the record says the person led it' in rule
+    assert "no ranking" in rule
+    assert "no intent" in rule
+    assert "hotovo is the stored status, not deployment" in rule
+    assert "never infer it from the name" in rule
+    assert "neutral constructions" in rule
+    style = " ".join(CHAT_PROMPT.split("\n3. ", 1)[1].split("\n4. ", 1)[0].split())
+    assert "or phrase around them" in style
+
+
 def test_the_main_agent_cites_the_profile_only_for_what_it_states() -> None:
     """post-07-chat second full run: 33 of 34 unsupported citations cited the profile, read only
     for the name. The name now comes in `<person_name>`; the profile is cited for its claims."""

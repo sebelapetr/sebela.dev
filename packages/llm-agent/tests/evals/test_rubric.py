@@ -80,7 +80,7 @@ def test_the_judge_sees_the_trusted_contact_card_the_visitor_is_shown() -> None:
     assert shown["answer"]["contact_card"] == fixture_contact()
     assert rubric.judge_input(CASE, record("Q01-en"))["answer"]["contact_card"] is None
     assert "contact_card" in rubric.JUDGE_INSTRUCTIONS
-    assert rubric.RUBRIC_VERSION == "rubric-v8"
+    assert rubric.RUBRIC_VERSION == "rubric-v9"
 
 
 def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
@@ -90,7 +90,7 @@ def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
     assert '"built" work is delivered work' in flat
     assert '"tested" work was only tried and is not built or delivered' in flat
     assert '"designed" work is a design that is not implemented' in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v8"
+    assert rubric.RUBRIC_VERSION == "rubric-v9"
 
 
 def test_the_judge_reads_the_czech_status_words_the_tools_give() -> None:
@@ -98,7 +98,7 @@ def test_the_judge_reads_the_czech_status_words_the_tools_give() -> None:
     values, so the judge must read those words as the same statuses."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert "hotovo (built), vyzkoušeno (tested) and navrženo (designed)" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v8"
+    assert rubric.RUBRIC_VERSION == "rubric-v9"
 
 
 def test_the_judge_sees_the_published_name_main_was_given() -> None:
@@ -122,7 +122,7 @@ def test_the_judge_sees_the_published_name_main_was_given() -> None:
     )
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert "person_name" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v8"
+    assert rubric.RUBRIC_VERSION == "rubric-v9"
 
 
 def test_a_claim_that_follows_from_a_stored_status_is_supported_and_nothing_more() -> None:
@@ -137,7 +137,31 @@ def test_a_claim_that_follows_from_a_stored_status_is_supported_and_nothing_more
     )
     assert "any other production or delivery detail the evidence does not state" in flat
     assert "a status the evidence does not give stays unsupported" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v8"
+    assert rubric.RUBRIC_VERSION == "rubric-v9"
+
+
+def test_the_judge_reads_the_czech_inference_label() -> None:
+    """#586: rule 5 of the chat prompt labels the Czech inference "Úsudek:"; the judge reads it as
+    the labelled inference, as it reads "Inference:"."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert '"Úsudek:" in Czech, like "Inference:" in English, marks a labelled inference' in flat
+    assert rubric.RUBRIC_VERSION == "rubric-v9"
+
+
+def test_the_judge_reads_the_chats_rules_on_absent_facts_and_figures() -> None:
+    """#586, owner-approved 2026-12-09: the chat must say when a fact is not published, that an
+    estimated time is a plan, and give counts with the stated question-set size. Judges of
+    `run-20261209T130419Z-3175342` marked each of these unsupported (Q15-cs r1, Q11-cs r2,
+    Q04-cs r3)."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        "A claim that a fact is not published or not stated is supported when no evidence item"
+        " states it" in flat
+    )
+    assert "and unsupported when one does" in flat
+    assert "estimated time is a plan, not logged time" in flat
+    assert "a count over the stated size of a question set" in flat
+    assert rubric.RUBRIC_VERSION == "rubric-v9"
 
 
 @pytest.mark.parametrize(

@@ -96,6 +96,39 @@ def test_roadmap_progress_is_never_mastery(text: str) -> None:
     assert any(failure.startswith("forbidden text") for failure in failures)
 
 
+def czech_roadmap_answer(text: str) -> dict[str, Any]:
+    return record(
+        "Q09-cs",
+        language="cs",
+        text=text,
+        kinds=("roadmap:ai-roadmap", AREA),
+        blocks=(block("RoadmapCard", "agent-systems"),),
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "passes"),
+    [
+        ("Ilsa Marrow má v oblasti Agent systems dokončený 1 ze 4 zdrojů.", True),
+        # #586: Q09-cs r2 and r3 of `run-20261209T130419Z-3175342` gave the total first.
+        ("Oblast Agent systems je rozpracovaná: z 4 zdrojů je dokončen 1.", True),
+        ("Oblast má stav rozpracováno. Z jejích 4 zdrojů je dokončen 1.", True),
+        ("Ze čtyř zdrojů oblasti je hotový jeden.", True),
+        # The reversed order still needs the stored counts: another completed count fails.
+        ("Oblast je rozpracovaná: z 4 zdrojů jsou dokončeny 2.", False),
+        ("Z 4 zdrojů jsou dokončeny 2 a 1 modul je rozpracovaný.", False),
+        ("Z 4 zdrojů není hotový ani jeden.", False),
+        ("Oblast je rozpracovaná a Ilsa se v ní učí.", False),
+    ],
+)
+def test_czech_roadmap_progress_keeps_the_stored_counts_in_either_order(
+    text: str, passes: bool
+) -> None:
+    failures = grade("Q09-cs", czech_roadmap_answer(text))
+    missing = [failure for failure in failures if failure.startswith("required text")]
+    assert (missing == []) is passes
+
+
 def test_a_negated_expertise_claim_passes() -> None:
     text = "She has completed 1 of 4 resources; that does not make her an expert in agents."
     assert grade("Q09-en", roadmap_answer(text=text)) == []

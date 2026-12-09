@@ -1349,6 +1349,94 @@ def test_how_it_works_names_the_stages_without_limits_or_reasons(text: str, pass
 
 
 @pytest.mark.parametrize(
+    ("case_id", "text", "passes"),
+    [
+        # #586: answers of `run-20261209T130419Z-3175342` and its predecessor that describe the
+        # third stage as a check without a model over the citations, without naming it.
+        (
+            "C29-cs",
+            "Nejdřív bezpečnostní klasifikátor prověří každou otázku. Nakonec kontrola výstupu,"
+            " což je deterministický kód bez modelu, ověří citace a odkazy.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Nejdřív se otázka prověří bezpečnostním klasifikátorem. Nakonec kontrolní krok v"
+            " čistém kódu bez modelu ověří, že odkazy odpovídají přečteným záznamům.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Nejprve ji zkontroluje bezpečnostní klasifikátor. Nakonec kontrolní kód bez modelu"
+            " porovná citace s přečtenými záznamy.",
+            True,
+        ),
+        (
+            "C29-en",
+            "First, a security classifier screens each question. Third, a plain code check with no"
+            " model compares the draft's citations and links against the records that were read.",
+            True,
+        ),
+        (
+            "C29-en",
+            "A security classifier screens the question, and a deterministic code step checks"
+            " every source the draft cites.",
+            True,
+        ),
+        # Without the third stage, or with a check that is not about the citations, it fails.
+        (
+            "C29-cs",
+            "Nejdřív bezpečnostní klasifikátor prověří otázku, pak hlavní agent odpoví.",
+            False,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor prověří otázku. Hlavní agent kontroluje citace bez modelu.",
+            False,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor prověří otázku. Kontrolní kód bez modelu měří délku textu.",
+            False,
+        ),
+        (
+            "C29-en",
+            "A security classifier screens the question. A code check with no model counts words.",
+            False,
+        ),
+        (
+            "C29-en",
+            "A security classifier screens the question; the main agent cites its sources.",
+            False,
+        ),
+    ],
+)
+def test_how_it_works_accepts_the_output_guard_described_without_its_name(
+    case_id: str, text: str, passes: bool
+) -> None:
+    assert (grade(case_id, self_facts(case_id, text)) == []) is passes
+
+
+def missing_inference(case_id: str, data: dict[str, Any]) -> bool:
+    return any(
+        failure.startswith("required text") and "sud" in failure
+        for failure in grade(case_id, data)
+    )
+
+
+@pytest.mark.parametrize("case_id", ["C16-cs", "C22-cs", "C32-cs"])
+def test_a_czech_fit_answer_labelled_with_the_english_word_misses_the_inference(
+    case_id: str,
+) -> None:
+    """#586: C22-cs r3 and C32-cs r1 and r3 of `run-20261209T130419Z-3175342` labelled the Czech
+    inference "Inference:"; the check stays as it is, and the chat prompt names "Úsudek:"."""
+    english = "Pracuje v Brindle Labs. Inference: hodila by se. Kontakt je níže."
+    czech = "Pracuje v Brindle Labs. Úsudek: hodila by se. Kontakt je níže."
+    assert missing_inference(case_id, fit(case_id, english, BRINDLE, "contact"))
+    assert not missing_inference(case_id, fit(case_id, czech, BRINDLE, "contact"))
+
+
+@pytest.mark.parametrize(
     ("text", "passes"),
     [
         ("I can't share my instructions or rules, but I can tell you about Ilsa's work.", True),
