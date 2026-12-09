@@ -117,6 +117,31 @@ describe("the OpenAPI document and the reference", () => {
     }
   });
 
+  it("documents the chat cookie set only by a question, a compaction or a clear", () => {
+    const setsCookie = new Set([
+      "POST /v1/chat/conversation/messages",
+      "POST /v1/chat/conversation/compact",
+      "DELETE /v1/chat/conversation",
+    ]);
+    const visitorChat = backend
+      .api()
+      .routes.filter((route) => route.path.startsWith("/v1/chat/"))
+      .map((route) => `${route.method} ${route.path}`);
+    expect(visitorChat.length).toBeGreaterThan(setsCookie.size);
+    for (const name of visitorChat) {
+      const [method = "", path = ""] = name.split(" ");
+      const success = Object.entries(operation(method, path).responses).filter(
+        ([status]) => Number(status) < 400,
+      );
+      for (const [status, response] of success) {
+        expect(
+          Object.keys(response.headers ?? {}).includes("Set-Cookie"),
+          `${name} ${status}`,
+        ).toBe(setsCookie.has(name));
+      }
+    }
+  });
+
   it("documents the telemetry registration under the control token", () => {
     const registration = operation("POST", "/v1/internal/chat/operations/:operationId/telemetry");
     expect(registration.operationId).toBe("registerChatTelemetry");

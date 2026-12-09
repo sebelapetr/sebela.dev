@@ -55,7 +55,7 @@ function responses(route: RouteDocumentation): ZodOpenApiOperationObject["respon
           },
         }
       : {}),
-    ...(route.cookie
+    ...(route.cookie?.issues === true
       ? {
           "Set-Cookie": {
             description:

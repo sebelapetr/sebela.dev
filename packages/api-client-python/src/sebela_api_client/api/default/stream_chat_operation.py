@@ -110,8 +110,9 @@ def sync_detailed(
         operation_id (UUID):
         last_event_id (str | Unset): The last chat event ID the client received; later events
             follow.
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -153,8 +154,9 @@ def sync(
         operation_id (UUID):
         last_event_id (str | Unset): The last chat event ID the client received; later events
             follow.
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -191,8 +193,9 @@ async def asyncio_detailed(
         operation_id (UUID):
         last_event_id (str | Unset): The last chat event ID the client received; later events
             follow.
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -232,8 +235,9 @@ async def asyncio(
         operation_id (UUID):
         last_event_id (str | Unset): The last chat event ID the client received; later events
             follow.
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
