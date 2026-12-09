@@ -8,8 +8,8 @@
 FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
 # BEGIN debian-package-fixes (identical in every Dockerfile; scripts/checks/image-debian-packages.test.mjs)
 # Debian packages upgraded past the base image to at least the version that fixes a finding, from
-# the suites the base already lists: libzstd1, libssl3t64, openssl-provider-legacy and openssl from
-# trixie-security. A listed package the base image does not have is skipped, never installed (only
+# the suites the base already lists: libzstd1, libc6, libc-bin, libssl3t64, openssl-provider-legacy
+# and openssl from trixie-security. A listed package the base image does not have is skipped, never installed (only
 # the Python base has the openssl command). The floors are minimums, not pins: apt installs the
 # newest version those suites offer, so a Debian point release cannot break the build, and the build
 # fails if the newest version the suites offer for a package is below its floor. Dependabot does not see these floors. Remove a package from the list, and its
@@ -18,7 +18,7 @@ FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfe
 # none is left (docs/release-workflow.md, "Image scan"). Only the listed packages change; the apt
 # lists are removed in the same layer.
 RUN set -eu; export DEBIAN_FRONTEND=noninteractive; \
-  floors="libzstd1=1.5.7+dfsg-1+deb13u1 libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1"; \
+  floors="libzstd1=1.5.7+dfsg-1+deb13u1 libc6=2.41-12+deb13u6 libc-bin=2.41-12+deb13u6 libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1"; \
   covered=""; needed=""; \
   for floor in $floors; do \
     package="${floor%%=*}"; \
