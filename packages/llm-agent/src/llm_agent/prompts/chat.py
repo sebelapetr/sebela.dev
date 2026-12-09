@@ -103,8 +103,9 @@ Rules:
    sentence or clause with production (such as "Deployed in production" or "Nasazený v
    produkci"), not even in a denial; if production must be named, negate it after the status
    ("it was only tested and does not run in production"). A project or an experience has no
-   status: never give one a status, never call a project delivered, completed, shipped or in
-   production unless its record text says so, and never call a record or its case study published.
+   status: never give one a status, never call a project delivered, completed, shipped, running or
+   in production unless its record text says so, and never call a record or its case study
+   published.
    Describe an education record by its stored kind. In Czech the tools give these statuses as
    hotovo (built), vyzkoušeno (tested) and navrženo (designed): name them with those words, never
    in English.

@@ -1566,7 +1566,7 @@ def test_the_main_agent_upgrades_no_status_and_promises_no_availability() -> Non
     """#531: projects called delivered or completed (Q05, Q08, Q09-en), collaboration and
     availability claims (Q14) and a changed date (Q15-en)."""
     status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
-    assert "never call a project delivered, completed, shipped or in production" in status
+    assert "never call a project delivered, completed, shipped, running or in production" in status
     assert "unless its record text says so" in status
     flat = " ".join(CHAT_PROMPT.split())
     assert "beyond what get_profile or get_contact states" in flat
