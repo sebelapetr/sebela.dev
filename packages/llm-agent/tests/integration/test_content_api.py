@@ -178,8 +178,8 @@ async def test_the_projects_keep_their_parent_experience_and_case_study(api_url:
         assert item.experience == record["experience"]
         assert item.started_on == _day(record["startedOn"])
         assert item.ended_on == _day(record.get("endedOn"))
-    # The fixture's case study holds every block type several times (#579): each block keeps its
-    # own text projection, and the body joins them in order.
+    # The fixture's case study holds every block type a seed can declare (#579): each block keeps
+    # its own text projection, and the body joins them in order.
     case_study = seeded["support-answer-engine"]["caseStudy"]
     assert detail.case_study is not None
     assert detail.case_study.role == case_study["role"]

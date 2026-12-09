@@ -11,7 +11,7 @@ import pytest
 
 from llm_agent import ApiContentReader, ContentNotFoundError, ContentUnavailableError
 from llm_agent.tools.content import PublicExploration, PublicProject
-from tests.unit.fakes import PERSON_ID
+from tests.unit.fakes import LARGE_STUDY_BLOCKS, LARGE_STUDY_RAW, PERSON_ID
 
 BASE_URL = "https://content.example.test"
 
@@ -883,6 +883,35 @@ async def test_a_case_study_reads_as_the_text_search_reads(case: dict[str, Any])
         read = await reader.read_project("support-answer-engine")
     assert read.case_study is not None
     assert read.case_study.body == case["text"]
+
+
+async def test_a_large_case_study_of_every_block_type_reads_as_text_only() -> None:
+    # #579: the large study of the detail-read tests holds every block type several times; the
+    # reader projects each to its text, without ids, coordinates, image ids or layout.
+    assert {block["type"] for block in LARGE_STUDY_RAW} == {
+        "markdown",
+        "callout",
+        "metrics",
+        "chart",
+        "comparison",
+        "architecture",
+        "pipeline",
+        "diagram",
+        "code",
+        "figure",
+        "gallery",
+    }
+    project = {
+        **PROJECT_JSON,
+        "caseStudy": {**PROJECT_JSON["caseStudy"], "blocks": list(LARGE_STUDY_RAW)},
+    }
+    path = "/v1/projects/support-answer-engine"
+    async with ApiContentReader(BASE_URL, transport=routes([], **{path: (200, project)})) as reader:
+        read = await reader.read_project("support-answer-engine")
+    assert read.case_study is not None
+    assert read.case_study.blocks == LARGE_STUDY_BLOCKS
+    for hidden in ("00000000-0000-4000", "desk-1", "engine-1", "none-1", '"x"', "row", "warning"):
+        assert hidden not in read.case_study.body
 
 
 # --- Engineering focus, exploration case studies, selection and diary names --------------------

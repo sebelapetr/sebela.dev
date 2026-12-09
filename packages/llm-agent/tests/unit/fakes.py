@@ -178,22 +178,214 @@ PROJECTS = [
     ),
 ]
 
-#: The readable text of each block of a fictional case study larger than one tool result (#579):
-#: several blocks of each kind, as `_case_study_body` projects them, about 12,000 tokens in all.
-LARGE_STUDY_BLOCKS: tuple[str, ...] = tuple(
-    text
-    for part in range(1, 9)
-    for text in (
+
+def _image(part: int, n: int) -> str:
+    return f"00000000-0000-4000-8000-{part:06d}{n:06d}"
+
+
+def _large_part(part: int) -> tuple[tuple[dict[str, Any], str], ...]:
+    """One part of the large case study: every block type once, as the API returns it, with the
+    text the content reader projects from it (no ids, coordinates, image ids or layout)."""
+    context = (
         f"## Part {part}: context\n\nThe fictional support team answered {part * 40} tickets a"
-        " week by hand. " + "Every answer had to cite the article it rested on. " * 12,
-        f"Results of part {part}\n{part * 4} min Answer time (median)\n-{part * 3} % Escalations",
-        f"Retrieval quality, part {part}\nBaseline: {50 + part} %\nReranked: {60 + part} %"
-        " (accepted)\nTarget: 70 %",
-        f"Before and after, part {part}\nManual (before) vs Engine (after)\n"
-        f"Answer time: Manual: {part * 9} min; Engine: {part * 4} min",
-        f"Lesson {part}\nwarning\n" + "Citations were checked before an answer was shown. " * 10,
+        " week by hand. " + "Every answer had to cite the article it rested on. " * 12
     )
-)
+    lesson = "Citations were checked before an answer was shown. " * 10
+    mermaid = f"flowchart LR\n  q[Question] --> s{part}[Search]\n  s{part} --> a[Answer]"
+    code = f"if not passages:\n    return refuse({part})"
+    return (
+        ({"type": "markdown", "props": {"text": context}}, context),
+        (
+            {
+                "type": "metrics",
+                "props": {
+                    "heading": f"Results of part {part}",
+                    "items": [
+                        {"value": f"{part * 4} min", "label": "Answer time", "detail": "median"},
+                        {"value": f"-{part * 3} %", "label": "Escalations"},
+                    ],
+                },
+            },
+            f"Results of part {part}\n{part * 4} min Answer time (median)\n"
+            f"-{part * 3} % Escalations",
+        ),
+        (
+            {
+                "type": "chart",
+                "props": {
+                    "heading": f"Retrieval quality, part {part}",
+                    "kind": "bar",
+                    "unit": "%",
+                    "max": 100,
+                    "series": [
+                        {"label": "Baseline", "value": 50 + part},
+                        {"label": "Reranked", "value": 60 + part, "accepted": True},
+                    ],
+                    "threshold": {"value": 70, "label": "Target"},
+                },
+            },
+            f"Retrieval quality, part {part}\nBaseline: {50 + part} %\nReranked: {60 + part} %"
+            " (accepted)\nTarget: 70 %",
+        ),
+        (
+            {
+                "type": "comparison",
+                "props": {
+                    "heading": f"Before and after, part {part}",
+                    "left": {"label": "Manual", "tag": "before"},
+                    "right": {"label": "Engine", "tag": "after"},
+                    "rows": [
+                        {
+                            "aspect": "Answer time",
+                            "left": f"{part * 9} min",
+                            "right": f"{part * 4} min",
+                        }
+                    ],
+                },
+            },
+            f"Before and after, part {part}\nManual (before) vs Engine (after)\n"
+            f"Answer time: Manual: {part * 9} min; Engine: {part * 4} min",
+        ),
+        (
+            {
+                "type": "callout",
+                "props": {"heading": f"Lesson {part}", "tone": "warning", "text": lesson},
+            },
+            f"Lesson {part}\n{lesson}",
+        ),
+        (
+            {
+                "type": "architecture",
+                "props": {
+                    "heading": f"Components, part {part}",
+                    "nodes": [
+                        {
+                            "id": f"desk-{part}",
+                            "label": "Help desk",
+                            "x": 0,
+                            "y": 0,
+                            "details": "Asks.",
+                        },
+                        {
+                            "id": f"engine-{part}",
+                            "label": "Engine",
+                            "sub": "Python",
+                            "x": 360,
+                            "y": 0,
+                        },
+                    ],
+                    "edges": [
+                        {
+                            "from": f"desk-{part}",
+                            "to": f"engine-{part}",
+                            "label": "HTTP",
+                            "both": True,
+                        }
+                    ],
+                    "paths": [
+                        {
+                            "id": f"ask-{part}",
+                            "label": "A question",
+                            "nodes": [f"desk-{part}", f"engine-{part}"],
+                            "edges": [[f"desk-{part}", f"engine-{part}"]],
+                            "caption": "The desk asks the engine.",
+                        }
+                    ],
+                },
+            },
+            f"Components, part {part}\nHelp desk: Asks.\nEngine (Python)\n"
+            "Help desk ↔ Engine: HTTP\n"
+            "A question: The desk asks the engine.",
+        ),
+        (
+            {
+                "type": "pipeline",
+                "props": {
+                    "heading": f"Flow, part {part}",
+                    "steps": [
+                        {
+                            "id": "find",
+                            "label": "Find",
+                            "does": "Searches the wikis.",
+                            "output": "passages",
+                        },
+                        {"id": "cite", "label": "Cite", "does": "Answers with a source."},
+                    ],
+                    "example": {"label": "Example", "input": "How do I export invoices?"},
+                    "scenarios": [
+                        {
+                            "id": f"none-{part}",
+                            "label": "No source",
+                            "input": "What will change next year?",
+                            "steps": [
+                                {"stage": "find", "verdict": "block", "text": "Nothing found."}
+                            ],
+                            "outcome": {"verdict": "block", "text": "Handed to a person."},
+                        }
+                    ],
+                    "note": "Illustrative.",
+                },
+            },
+            f"Flow, part {part}\nFind: Searches the wikis. → passages\n"
+            "Cite: Answers with a source.\n"
+            "Example: How do I export invoices?\nNo source: What will change next year?\n"
+            "Find: block. Nothing found.\nOutcome: block. Handed to a person.\nIllustrative.",
+        ),
+        (
+            {"type": "diagram", "props": {"mermaid": mermaid, "caption": f"Search, part {part}."}},
+            f"Search, part {part}.\n{mermaid}",
+        ),
+        (
+            {
+                "type": "code",
+                "props": {"language": "python", "code": code, "caption": f"Refusal {part}."},
+            },
+            f"Refusal {part}.\n{code}",
+        ),
+        (
+            {
+                "type": "figure",
+                "props": {
+                    "imageId": _image(part, 1),
+                    "imageDarkId": None,
+                    "alt": f"The answer panel, part {part}.",
+                    "caption": "An answer with its source.",
+                },
+            },
+            f"The answer panel, part {part}.\nAn answer with its source.",
+        ),
+        (
+            {
+                "type": "gallery",
+                "props": {
+                    "heading": f"Screens, part {part}",
+                    "layout": "row",
+                    "items": [
+                        {
+                            "imageId": _image(part, 2),
+                            "imageDarkId": None,
+                            "alt": "The search page.",
+                        },
+                        {
+                            "imageId": _image(part, 3),
+                            "imageDarkId": _image(part, 4),
+                            "alt": "The review list.",
+                            "caption": "Drafts agents marked.",
+                        },
+                    ],
+                },
+            },
+            f"Screens, part {part}\nThe search page.\nThe review list.\nDrafts agents marked.",
+        ),
+    )
+
+
+_LARGE_PARTS = tuple(pair for part in range(1, 9) for pair in _large_part(part))
+#: A fictional case study larger than one tool result (#579), as the API returns its blocks: eight
+#: parts, each with every block type once, about 14,000 tokens of text in all.
+LARGE_STUDY_RAW: tuple[dict[str, Any], ...] = tuple(block for block, _ in _LARGE_PARTS)
+#: The readable text of each block of `LARGE_STUDY_RAW`, as the content reader projects it.
+LARGE_STUDY_BLOCKS: tuple[str, ...] = tuple(text for _, text in _LARGE_PARTS)
 
 
 def large_study(role: str, blocks: Sequence[str] = LARGE_STUDY_BLOCKS) -> PublicCaseStudy:

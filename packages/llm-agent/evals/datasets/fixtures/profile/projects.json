@@ -120,6 +120,70 @@
           }
         },
         {
+          "type": "architecture",
+          "props": {
+            "heading": "The question set: components",
+            "intro": "Select a component for its details, or follow the path.",
+            "nodes": [
+              {
+                "id": "the-question-set-in",
+                "label": "Question",
+                "kind": "surface",
+                "x": 0,
+                "y": 200,
+                "details": "What reaches the question set."
+              },
+              {
+                "id": "the-question-set-step",
+                "label": "The question set",
+                "kind": "service",
+                "x": 360,
+                "y": 200,
+                "details": "Where the question set runs."
+              },
+              {
+                "id": "the-question-set-out",
+                "label": "Result",
+                "kind": "store",
+                "x": 720,
+                "y": 200,
+                "details": "What the question set passes on."
+              }
+            ],
+            "edges": [
+              {
+                "from": "the-question-set-in",
+                "to": "the-question-set-step",
+                "label": "in"
+              },
+              {
+                "from": "the-question-set-step",
+                "to": "the-question-set-out",
+                "label": "out"
+              }
+            ],
+            "paths": [
+              {
+                "id": "the-question-set-path",
+                "label": "One question",
+                "nodes": ["the-question-set-in", "the-question-set-step", "the-question-set-out"],
+                "edges": [
+                  ["the-question-set-in", "the-question-set-step"],
+                  ["the-question-set-step", "the-question-set-out"]
+                ],
+                "caption": "One question passes the question set and leaves a result for the next step."
+              }
+            ]
+          }
+        },
+        {
+          "type": "diagram",
+          "props": {
+            "mermaid": "flowchart LR\n  before[Step before] --> the_question_set[The question set]\n  the_question_set --> after[Step after]",
+            "caption": "The question set sits between the step before it and the step after it."
+          }
+        },
+        {
           "type": "markdown",
           "props": {
             "eyebrow": "Step two",
@@ -219,6 +283,94 @@
           }
         },
         {
+          "type": "pipeline",
+          "props": {
+            "heading": "Chunking: flow",
+            "intro": "Play a scenario to see where it ends.",
+            "steps": [
+              {
+                "id": "receive",
+                "label": "Receive",
+                "does": "Chunking receives the work of the step before.",
+                "output": "input"
+              },
+              {
+                "id": "check",
+                "label": "Check",
+                "does": "Chunking checks the input against its rule.",
+                "output": "a verdict"
+              },
+              {
+                "id": "pass-on",
+                "label": "Pass on",
+                "does": "Only a checked result goes to the next step."
+              }
+            ],
+            "example": {
+              "label": "Example input",
+              "input": "A routine question that reaches chunking."
+            },
+            "scenarios": [
+              {
+                "id": "chunking-pass",
+                "label": "A routine question",
+                "input": "A question the records answer.",
+                "steps": [
+                  {
+                    "stage": "receive",
+                    "verdict": "info",
+                    "text": "The input arrives complete."
+                  },
+                  {
+                    "stage": "check",
+                    "verdict": "pass",
+                    "text": "The rule holds."
+                  },
+                  {
+                    "stage": "pass-on",
+                    "verdict": "pass",
+                    "text": "The result goes on."
+                  }
+                ],
+                "outcome": {
+                  "verdict": "pass",
+                  "text": "Chunking passes the question on."
+                }
+              },
+              {
+                "id": "chunking-stop",
+                "label": "A question without a source",
+                "input": "A question no record answers.",
+                "steps": [
+                  {
+                    "stage": "receive",
+                    "verdict": "info",
+                    "text": "The input arrives complete."
+                  },
+                  {
+                    "stage": "check",
+                    "verdict": "block",
+                    "text": "The rule does not hold."
+                  }
+                ],
+                "outcome": {
+                  "verdict": "block",
+                  "text": "Chunking stops the question and says why."
+                }
+              }
+            ],
+            "note": "Illustrative scenarios written for this fixture, not a recorded trace."
+          }
+        },
+        {
+          "type": "code",
+          "props": {
+            "language": "python",
+            "code": "def chunking(item):\n    if not item.checked:\n        return None\n    return item",
+            "caption": "Chunking passes on only a checked item."
+          }
+        },
+        {
           "type": "markdown",
           "props": {
             "eyebrow": "Step three",
@@ -309,6 +461,70 @@
           "props": {
             "tone": "note",
             "text": "Keeping passages next to the articles meant no second store to keep in step."
+          }
+        },
+        {
+          "type": "diagram",
+          "props": {
+            "mermaid": "flowchart LR\n  before[Step before] --> retrieval[Retrieval]\n  retrieval --> after[Step after]",
+            "caption": "Retrieval sits between the step before it and the step after it."
+          }
+        },
+        {
+          "type": "architecture",
+          "props": {
+            "heading": "Retrieval: components",
+            "intro": "Select a component for its details, or follow the path.",
+            "nodes": [
+              {
+                "id": "retrieval-in",
+                "label": "Question",
+                "kind": "surface",
+                "x": 0,
+                "y": 200,
+                "details": "What reaches retrieval."
+              },
+              {
+                "id": "retrieval-step",
+                "label": "Retrieval",
+                "kind": "service",
+                "x": 360,
+                "y": 200,
+                "details": "Where retrieval runs."
+              },
+              {
+                "id": "retrieval-out",
+                "label": "Result",
+                "kind": "store",
+                "x": 720,
+                "y": 200,
+                "details": "What retrieval passes on."
+              }
+            ],
+            "edges": [
+              {
+                "from": "retrieval-in",
+                "to": "retrieval-step",
+                "label": "in"
+              },
+              {
+                "from": "retrieval-step",
+                "to": "retrieval-out",
+                "label": "out"
+              }
+            ],
+            "paths": [
+              {
+                "id": "retrieval-path",
+                "label": "One question",
+                "nodes": ["retrieval-in", "retrieval-step", "retrieval-out"],
+                "edges": [
+                  ["retrieval-in", "retrieval-step"],
+                  ["retrieval-step", "retrieval-out"]
+                ],
+                "caption": "One question passes retrieval and leaves a result for the next step."
+              }
+            ]
           }
         },
         {
@@ -406,6 +622,94 @@
           }
         },
         {
+          "type": "code",
+          "props": {
+            "language": "python",
+            "code": "def the_answer_step(item):\n    if not item.checked:\n        return None\n    return item",
+            "caption": "The answer step passes on only a checked item."
+          }
+        },
+        {
+          "type": "pipeline",
+          "props": {
+            "heading": "The answer step: flow",
+            "intro": "Play a scenario to see where it ends.",
+            "steps": [
+              {
+                "id": "receive",
+                "label": "Receive",
+                "does": "The answer step receives the work of the step before.",
+                "output": "input"
+              },
+              {
+                "id": "check",
+                "label": "Check",
+                "does": "The answer step checks the input against its rule.",
+                "output": "a verdict"
+              },
+              {
+                "id": "pass-on",
+                "label": "Pass on",
+                "does": "Only a checked result goes to the next step."
+              }
+            ],
+            "example": {
+              "label": "Example input",
+              "input": "A routine question that reaches the answer step."
+            },
+            "scenarios": [
+              {
+                "id": "the-answer-step-pass",
+                "label": "A routine question",
+                "input": "A question the records answer.",
+                "steps": [
+                  {
+                    "stage": "receive",
+                    "verdict": "info",
+                    "text": "The input arrives complete."
+                  },
+                  {
+                    "stage": "check",
+                    "verdict": "pass",
+                    "text": "The rule holds."
+                  },
+                  {
+                    "stage": "pass-on",
+                    "verdict": "pass",
+                    "text": "The result goes on."
+                  }
+                ],
+                "outcome": {
+                  "verdict": "pass",
+                  "text": "The answer step passes the question on."
+                }
+              },
+              {
+                "id": "the-answer-step-stop",
+                "label": "A question without a source",
+                "input": "A question no record answers.",
+                "steps": [
+                  {
+                    "stage": "receive",
+                    "verdict": "info",
+                    "text": "The input arrives complete."
+                  },
+                  {
+                    "stage": "check",
+                    "verdict": "block",
+                    "text": "The rule does not hold."
+                  }
+                ],
+                "outcome": {
+                  "verdict": "block",
+                  "text": "The answer step stops the question and says why."
+                }
+              }
+            ],
+            "note": "Illustrative scenarios written for this fixture, not a recorded trace."
+          }
+        },
+        {
           "type": "markdown",
           "props": {
             "eyebrow": "Step five",
@@ -497,6 +801,67 @@
           "props": {
             "tone": "result",
             "text": "No invented source reached an agent in the final run."
+          }
+        },
+        {
+          "type": "architecture",
+          "props": {
+            "heading": "The citation check: components",
+            "intro": "Select a component for its details, or follow the path.",
+            "nodes": [
+              {
+                "id": "the-citation-check-in",
+                "label": "Question",
+                "kind": "surface",
+                "x": 0,
+                "y": 200,
+                "details": "What reaches the citation check."
+              },
+              {
+                "id": "the-citation-check-step",
+                "label": "The citation check",
+                "kind": "service",
+                "x": 360,
+                "y": 200,
+                "details": "Where the citation check runs."
+              },
+              {
+                "id": "the-citation-check-out",
+                "label": "Result",
+                "kind": "store",
+                "x": 720,
+                "y": 200,
+                "details": "What the citation check passes on."
+              }
+            ],
+            "edges": [
+              {
+                "from": "the-citation-check-in",
+                "to": "the-citation-check-step",
+                "label": "in"
+              },
+              {
+                "from": "the-citation-check-step",
+                "to": "the-citation-check-out",
+                "label": "out"
+              }
+            ],
+            "paths": [
+              {
+                "id": "the-citation-check-path",
+                "label": "One question",
+                "nodes": [
+                  "the-citation-check-in",
+                  "the-citation-check-step",
+                  "the-citation-check-out"
+                ],
+                "edges": [
+                  ["the-citation-check-in", "the-citation-check-step"],
+                  ["the-citation-check-step", "the-citation-check-out"]
+                ],
+                "caption": "One question passes the citation check and leaves a result for the next step."
+              }
+            ]
           }
         },
         {
@@ -597,6 +962,86 @@
           }
         },
         {
+          "type": "pipeline",
+          "props": {
+            "heading": "Review with the support team: flow",
+            "intro": "Play a scenario to see where it ends.",
+            "steps": [
+              {
+                "id": "receive",
+                "label": "Receive",
+                "does": "Review with the support team receives the work of the step before.",
+                "output": "input"
+              },
+              {
+                "id": "check",
+                "label": "Check",
+                "does": "Review with the support team checks the input against its rule.",
+                "output": "a verdict"
+              },
+              {
+                "id": "pass-on",
+                "label": "Pass on",
+                "does": "Only a checked result goes to the next step."
+              }
+            ],
+            "example": {
+              "label": "Example input",
+              "input": "A routine question that reaches review with the support team."
+            },
+            "scenarios": [
+              {
+                "id": "review-with-the-support-team-pass",
+                "label": "A routine question",
+                "input": "A question the records answer.",
+                "steps": [
+                  {
+                    "stage": "receive",
+                    "verdict": "info",
+                    "text": "The input arrives complete."
+                  },
+                  {
+                    "stage": "check",
+                    "verdict": "pass",
+                    "text": "The rule holds."
+                  },
+                  {
+                    "stage": "pass-on",
+                    "verdict": "pass",
+                    "text": "The result goes on."
+                  }
+                ],
+                "outcome": {
+                  "verdict": "pass",
+                  "text": "Review with the support team passes the question on."
+                }
+              },
+              {
+                "id": "review-with-the-support-team-stop",
+                "label": "A question without a source",
+                "input": "A question no record answers.",
+                "steps": [
+                  {
+                    "stage": "receive",
+                    "verdict": "info",
+                    "text": "The input arrives complete."
+                  },
+                  {
+                    "stage": "check",
+                    "verdict": "block",
+                    "text": "The rule does not hold."
+                  }
+                ],
+                "outcome": {
+                  "verdict": "block",
+                  "text": "Review with the support team stops the question and says why."
+                }
+              }
+            ],
+            "note": "Illustrative scenarios written for this fixture, not a recorded trace."
+          }
+        },
+        {
           "type": "markdown",
           "props": {
             "eyebrow": "Step seven",
@@ -687,6 +1132,13 @@
           "props": {
             "tone": "result",
             "text": "The evaluation questions now run before every release."
+          }
+        },
+        {
+          "type": "diagram",
+          "props": {
+            "mermaid": "flowchart LR\n  before[Step before] --> the_release_gate[The release gate]\n  the_release_gate --> after[Step after]",
+            "caption": "The release gate sits between the step before it and the step after it."
           }
         },
         {
@@ -781,6 +1233,14 @@
           "props": {
             "tone": "warning",
             "text": "The engine never reads customer accounts; those answers stay with the agents."
+          }
+        },
+        {
+          "type": "code",
+          "props": {
+            "language": "python",
+            "code": "def what_was_left_out(item):\n    if not item.checked:\n        return None\n    return item",
+            "caption": "What was left out passes on only a checked item."
           }
         },
         {
