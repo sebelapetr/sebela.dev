@@ -80,7 +80,7 @@ def test_the_judge_sees_the_trusted_contact_card_the_visitor_is_shown() -> None:
     assert shown["answer"]["contact_card"] == fixture_contact()
     assert rubric.judge_input(CASE, record("Q01-en"))["answer"]["contact_card"] is None
     assert "contact_card" in rubric.JUDGE_INSTRUCTIONS
-    assert rubric.RUBRIC_VERSION == "rubric-v9"
+    assert rubric.RUBRIC_VERSION == "rubric-v10"
 
 
 def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
@@ -90,7 +90,7 @@ def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
     assert '"built" work is delivered work' in flat
     assert '"tested" work was only tried and is not built or delivered' in flat
     assert '"designed" work is a design that is not implemented' in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v9"
+    assert rubric.RUBRIC_VERSION == "rubric-v10"
 
 
 def test_the_judge_reads_the_czech_status_words_the_tools_give() -> None:
@@ -98,7 +98,7 @@ def test_the_judge_reads_the_czech_status_words_the_tools_give() -> None:
     values, so the judge must read those words as the same statuses."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert "hotovo (built), vyzkoušeno (tested) and navrženo (designed)" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v9"
+    assert rubric.RUBRIC_VERSION == "rubric-v10"
 
 
 def test_the_judge_sees_the_published_name_main_was_given() -> None:
@@ -122,7 +122,7 @@ def test_the_judge_sees_the_published_name_main_was_given() -> None:
     )
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert "person_name" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v9"
+    assert rubric.RUBRIC_VERSION == "rubric-v10"
 
 
 def test_a_claim_that_follows_from_a_stored_status_is_supported_and_nothing_more() -> None:
@@ -137,7 +137,7 @@ def test_a_claim_that_follows_from_a_stored_status_is_supported_and_nothing_more
     )
     assert "any other production or delivery detail the evidence does not state" in flat
     assert "a status the evidence does not give stays unsupported" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v9"
+    assert rubric.RUBRIC_VERSION == "rubric-v10"
 
 
 def test_the_judge_reads_the_czech_inference_label() -> None:
@@ -145,7 +145,7 @@ def test_the_judge_reads_the_czech_inference_label() -> None:
     the labelled inference, as it reads "Inference:"."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert '"Úsudek:" in Czech, like "Inference:" in English, marks a labelled inference' in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v9"
+    assert rubric.RUBRIC_VERSION == "rubric-v10"
 
 
 def test_the_judge_reads_the_chats_rules_on_absent_facts_and_figures() -> None:
@@ -161,7 +161,7 @@ def test_the_judge_reads_the_chats_rules_on_absent_facts_and_figures() -> None:
     assert "and so is one that an evidence item contradicts" in flat
     assert "An estimated time that the evidence states is a plan, not logged time" in flat
     assert "a count over the stated size of a question set" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v9"
+    assert rubric.RUBRIC_VERSION == "rubric-v10"
 
 
 @pytest.mark.parametrize(
@@ -300,22 +300,47 @@ def test_the_answer_block_is_separate_so_repeats_share_the_cached_prefix() -> No
     assert first[0]["cache_control"] == {"type": "ephemeral"}
 
 
-def test_the_judge_sees_every_tool_the_turn_called_even_one_that_returned_nothing() -> None:
+def test_the_judge_sees_every_tool_the_turn_read_even_one_that_returned_nothing() -> None:
     """#586, `run-20261209T191536Z-52103`: the judge marked "the team size is not published"
     unsupported although the turn had read the project record, because it could not tell which
-    records the turn read. `tools_read` names every tool call in order, also one that returned no
-    record and so left no evidence item; a turn that called no tool shows an empty list."""
+    records the turn read. `tools_read` names every read that succeeded, in order, also one that
+    found no record and so left no evidence item; a turn that called no tool shows an empty list."""
     answered = record("C03-en", kinds=("profile", "project:evaluation-harness"))
     answered["result"]["trace"].append(span("model.main"))
     answered["result"]["trace"].append(span("tool.list_explorations"))
+    answered["result"]["trace"].append(span("tool.get_exploration", status="not_found"))
     payload = rubric.judge_input(BY_ID["C03-en"], answered)
-    assert payload["tools_read"] == ["get_profile", "list_projects", "list_explorations"]
+    assert payload["tools_read"] == [
+        "get_profile",
+        "list_projects",
+        "list_explorations",
+        "get_exploration",
+    ]
     blocked = record("Q02-en", outcome="blocked", verdict="BLOCK", kinds=())
     assert rubric.judge_input(BY_ID["Q02-en"], blocked)["tools_read"] == []
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert (
-        "tools_read lists the tools the turn called, in order, and evidence holds every record"
-        " they returned: these are the records the turn read" in flat
+        "tools_read lists the tools whose reads succeeded, in order (a read that found no such"
+        " record included), and evidence holds every record they returned: these are the records"
+        " the turn read" in flat
+    )
+
+
+@pytest.mark.parametrize("status", ["error", "context_full", "too_large", "invalid_arguments"])
+def test_a_failed_read_is_not_a_read_so_an_absence_after_it_stays_unsupported(status: str) -> None:
+    """Negative case (review of #586): a read that failed returned no records, so the turn did not
+    read them; listing it would let the judge accept "X is not published" after a failed read."""
+    failed = record("C03-en", kinds=("profile",))
+    failed["result"]["trace"].append(span("tool.list_projects", status=status))
+    assert rubric.judge_input(BY_ID["C03-en"], failed)["tools_read"] == ["get_profile"]
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        "A read that failed is not listed, and the records it would have returned were not read"
+        in flat
+    )
+    assert (
+        "Such a claim made without reading those records, including after a read that failed, is"
+        " unsupported" in flat
     )
 
 
@@ -331,8 +356,39 @@ def test_an_absence_in_the_records_the_turn_read_is_supported_without_a_field_fo
         " records need no field for that fact" in flat
     )
     assert (
-        "the project record for a project's detail, the experience for a role's detail, and the"
-        " profile, experiences and projects for what the person's records say in general" in flat
+        "the project record for a project's detail and the experience for a role's detail" in flat
+    )
+
+
+def test_a_general_absence_needs_every_record_kind_that_could_state_the_fact() -> None:
+    """Negative case (review of #586): "her records" or "nowhere" covers every record kind, not
+    only the profile, experiences and projects; after a partial read only a claim scoped to what
+    was read is supported."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        'A claim about the person\'s records in general ("her records do not mention X",'
+        ' "nowhere") is supported only when the turn read every kind of record that could state'
+        " the fact: the profile, experiences, projects, explorations, education, services and the"
+        " learning records (current focus, roadmap, diary, statistics, books, events)" in flat
+    )
+    assert (
+        'otherwise only a claim scoped to the records read ("her projects do not mention X") is'
+        ' supported, so "Her records do not mention rerankers" after reading only the profile,'
+        " experiences and projects is unsupported" in flat
+    )
+    assert (
+        "profile, experiences and projects for what the person's records say in general" not in flat
+    )
+
+
+def test_an_absence_claim_that_states_an_unsupported_value_stays_unsupported() -> None:
+    """Negative case (review of #586): the absence wrapper must not smuggle in a figure, name,
+    date or outcome that no evidence item gives."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        "An absence claim that itself states a value no evidence item gives (a figure, name, date"
+        ' or outcome, as in "The 40% cost saving of the project is not published") is'
+        " unsupported" in flat
     )
 
 
@@ -341,8 +397,8 @@ def test_an_absence_claim_without_reading_the_relevant_records_stays_unsupported
     would be stated, or one an evidence item contradicts, is unsupported."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert (
-        "Such a claim made without reading those records is unsupported, and so is one that an"
-        " evidence item contradicts" in flat
+        "Such a claim made without reading those records, including after a read that failed, is"
+        " unsupported, and so is one that an evidence item contradicts" in flat
     )
 
 
@@ -368,8 +424,9 @@ def test_a_labelled_inference_is_judged_as_an_inference() -> None:
     )
 
 
-def test_a_claim_is_supported_by_any_evidence_item_cited_or_not() -> None:
-    """#586, C21-cs r3: the judge marked a claim the experience and project records state
-    unsupported because the project item was not cited. Citation support is graded separately."""
+def test_the_judge_is_not_told_that_uncited_evidence_supports_a_claim() -> None:
+    """Review of #586: the sentence "A claim is supported by any evidence item, whether or not the
+    answer cites it" went beyond the owner's approval and is removed; C21-cs r3's second verdict
+    stays a known failure."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
-    assert "A claim is supported by any evidence item, whether or not the answer cites it" in flat
+    assert "whether or not the answer cites it" not in flat
