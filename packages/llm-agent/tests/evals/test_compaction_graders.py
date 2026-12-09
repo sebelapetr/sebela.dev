@@ -563,6 +563,12 @@ PROMOTED = [
     ("C04-cs", "Ze tří experimentů: Answer grader i Reranking trial jsou postavené."),
     ("C04-en", "The trial is built: Answer grader is built too."),
     ("C04-en", "Of the three explorations: Answer grader and the trial are built."),
+    # #586 review: a lead-in that names another exploration exempts nothing.
+    (
+        "C04-en",
+        "Statuses of the trial and the memory design: like the Answer grader, they are built.",
+    ),
+    ("C04-cs", "Stavy zkoušky a návrhu paměti: stejně jako Answer grader jsou postavené."),
 ]
 
 
@@ -683,6 +689,12 @@ FALSE_ABSENCE = [
     ("C03-en", "The project and exploration records do not mention rerankers."),
     ("C03-en", "Her projects and other records do not mention rerankers."),
     ("C03-en", "Her projects do not mention rerankers anywhere else either."),
+    # #586 review: the project scope exempts only what the records do not mention, never a
+    # claim about what the person did.
+    ("C03-cs", "Podle záznamů projektů Ilsa nikdy nepoužila rerankery."),
+    ("C03-cs", "Nepoužila rerankery, jak ukazují projekty."),
+    ("C03-en", "Based on her projects, she has never worked with rerankers."),
+    ("C03-en", "Her projects show she has not used rerankers."),
 ]
 
 #: C03 answers that keep the Reranking trial's stored status or name what is not published; each

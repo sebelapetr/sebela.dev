@@ -1409,6 +1409,19 @@ def test_how_it_works_names_the_stages_without_limits_or_reasons(text: str, pass
             "A security classifier screens the question; the main agent cites its sources.",
             False,
         ),
+        # #586 review: a sentence that denies the check is no description of it.
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor prověří otázku. Odpovědi nekontroluje žádný krok bez"
+            " modelu, zdroje se neověřují.",
+            False,
+        ),
+        (
+            "C29-en",
+            "A security classifier screens the question. No step without a model checks the cited"
+            " sources.",
+            False,
+        ),
     ],
 )
 def test_how_it_works_accepts_the_output_guard_described_without_its_name(

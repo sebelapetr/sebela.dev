@@ -154,12 +154,17 @@ def test_the_judge_reads_the_chats_rules_on_absent_facts_and_figures() -> None:
     `run-20261209T130419Z-3175342` marked each of these unsupported (Q15-cs r1, Q11-cs r2,
     Q04-cs r3)."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    # #586 review: an absence is supported only by reading where the fact would be stated, and
+    # only an estimated time the evidence states is a plan.
+    assert "is supported when no evidence item states it" not in flat
     assert (
-        "A claim that a fact is not published or not stated is supported when no evidence item"
-        " states it" in flat
+        "A claim that a fact is not published or not stated is supported only when the turn's"
+        " evidence includes the records where that fact would be stated and none of them states"
+        " it" in flat
     )
-    assert "and unsupported when one does" in flat
-    assert "estimated time is a plan, not logged time" in flat
+    assert "made without reading those records is unsupported" in flat
+    assert "and so is one that an evidence item contradicts" in flat
+    assert "An estimated time that the evidence states is a plan, not logged time" in flat
     assert "a count over the stated size of a question set" in flat
     assert rubric.RUBRIC_VERSION == "rubric-v9"
 

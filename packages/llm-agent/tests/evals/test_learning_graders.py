@@ -119,6 +119,12 @@ def czech_roadmap_answer(text: str) -> dict[str, Any]:
         ("Z 4 zdrojů jsou dokončeny 2 a 1 modul je rozpracovaný.", False),
         ("Z 4 zdrojů není hotový ani jeden.", False),
         ("Oblast je rozpracovaná a Ilsa se v ní učí.", False),
+        # #586 review: no other word starting "jedn", no other count between, and no negated
+        # verb after the count.
+        ("Ze čtyř zdrojů jsou rozpracované jednotlivé kapitoly.", False),
+        ("Ze čtyř zdrojů jsou hotové čtyři a jeden čeká.", False),
+        ("Ze čtyř zdrojů jsou hotové tři a jeden čeká.", False),
+        ("Ze čtyř zdrojů zatím jen jeden nedokončila.", False),
     ],
 )
 def test_czech_roadmap_progress_keeps_the_stored_counts_in_either_order(
