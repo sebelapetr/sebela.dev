@@ -15025,8 +15025,6 @@ export interface operations {
             /** @description The conversation. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15394,8 +15392,6 @@ export interface operations {
             /** @description The operation. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15480,8 +15476,6 @@ export interface operations {
             /** @description The event stream. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15561,8 +15555,6 @@ export interface operations {
             /** @description The usage snapshot. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15635,8 +15627,6 @@ export interface operations {
             /** @description The operation, cancelled or as it ended. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15722,8 +15712,6 @@ export interface operations {
             /** @description The retry or the attempt recovered: its operation. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15733,8 +15721,6 @@ export interface operations {
             /** @description The retry is admitted. */
             202: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {

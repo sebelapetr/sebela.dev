@@ -13848,14 +13848,6 @@
         "responses": {
           "200": {
             "description": "The conversation.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -14360,14 +14352,6 @@
         "responses": {
           "200": {
             "description": "The operation.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -14486,14 +14470,6 @@
         "responses": {
           "200": {
             "description": "The event stream.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "text/event-stream": {}
             }
@@ -14589,14 +14565,6 @@
         "responses": {
           "200": {
             "description": "The usage snapshot.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -14696,14 +14664,6 @@
         "responses": {
           "200": {
             "description": "The operation, cancelled or as it ended.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -14823,14 +14783,6 @@
         "responses": {
           "200": {
             "description": "The retry or the attempt recovered: its operation.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -14841,14 +14793,6 @@
           },
           "202": {
             "description": "The retry is admitted.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {

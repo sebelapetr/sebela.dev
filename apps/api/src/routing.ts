@@ -46,10 +46,14 @@ export interface RouteDocumentation {
   /** The request headers the route reads, such as `Last-Event-ID`. */
   readonly headers?: z.ZodObject;
   /**
-   * The visitor chat cookie: read as the caller's identity, and set on the success when a new
-   * identity was issued.
+   * The visitor chat cookie: read as the caller's identity. `issues`: the route creates a new
+   * identity when none is known and sets the cookie on the success; every other route only reads it.
    */
-  readonly cookie?: { readonly name: string; readonly description: string };
+  readonly cookie?: {
+    readonly name: string;
+    readonly description: string;
+    readonly issues?: boolean;
+  };
   /**
    * A visitor write a browser sends: it must come from an allowed origin, with a JSON content type
    * when it has a body, else it is a 403 `forbidden` before the body is read, so it never answers

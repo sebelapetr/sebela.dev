@@ -95,6 +95,9 @@ const cookie = {
     "only and never sets it.",
 };
 
+/** The cookie of a route that issues a new identity: a question, a compaction or a clear. */
+const issuingCookie = { ...cookie, issues: true };
+
 const visitorRoutes = {
   conversation: {
     operationId: "getChatConversation",
@@ -125,7 +128,7 @@ const visitorRoutes = {
       "challenge is the one the website's relay names, if any. Admission returns at once; the answer is " +
       "generated detached from the request and read from the operation's events.",
     sameOrigin: true,
-    cookie,
+    cookie: issuingCookie,
     body: ChatMessageSubmissionSchema,
     response: {
       status: 202,
@@ -160,7 +163,7 @@ const visitorRoutes = {
       "conversation as a question does; its progress is read from the operation, from any tab. " +
       "The same request ID again is recovered before any challenge. Never retried automatically.",
     sameOrigin: true,
-    cookie,
+    cookie: issuingCookie,
     body: ChatCompactionSubmissionSchema,
     response: {
       status: 202,
@@ -311,7 +314,7 @@ const visitorRoutes = {
       "clears nothing and returns the caller's conversation unchanged; a URL is never a delete " +
       "credential. `telemetryDeletion` is `pending` while exported telemetry still awaits deletion.",
     sameOrigin: true,
-    cookie,
+    cookie: issuingCookie,
     body: ChatConversationClearSchema,
     response: {
       status: 200,
