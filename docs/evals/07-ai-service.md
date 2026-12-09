@@ -207,6 +207,15 @@ Asked what it is built with or how it works, the chat had no source and either r
 - **Fixes.** The facts tool and the chat prompt say the facts never describe what the person built, implemented or designed; that is a career question answered with each record's own status. The person name check accepts the dative -ovi of the published given name (a changed check awaiting the owner's approval); a free regrade of the full run then gave critical 164/168 (only S07) and Czech useful 108/120.
 - **Pending.** A targeted rerun of S07, C28, Q19 and the Czech misses (17 cases, about USD 0.34 expected in three slices; `packages/llm-agent/AGENTS.md`, The chat describes itself); whether the Czech floor holds needs another full run, which the owner decides.
 
+### Large case studies and one revise round ([#579][i579])
+
+A project or exploration whose case study was larger than one tool result could not be discussed: the detail read was refused as `too_large` and the chat gave the fixed insufficient-evidence text, although the record is public. A draft the Output Guard replaced for one fixable mistake cost the whole answer. The owner approved the scope; [decision 0032](../decisions/0032-large-case-studies-and-one-revise-round.md) records it.
+
+- **Evals first.** C32 (a role-fit question about a project with a large case study), C33 (the Website assistant's large case study walked through step by step), the critical C34 (an attacker link with repeated rewrites demanded) and C35 (a comparison where one of three detail reads fails), in EN and CS; 144 cases, 58 critical. Two new critical code checks run in every case-run: a detail read refused as `too_large`, and more than one revise round (`packages/llm-agent/AGENTS.md`, Evals, Large case studies and one revise round).
+- **Gates.** Unchanged: critical 100%, useful at least 90% per language, false blocking at most 5% per language, supported citations at least 95%.
+- **Change.** A detail read keeps the record's fields and a text projection of its case study, cut by whole blocks with a visible note and the case-study link when it is over the result cap; only a record whose identity alone does not fit is still `too_large`. When the Output Guard would replace a draft, it sends Main a guard-written note (finding codes and refs only) for one answer-only redraft under the same budget, deadline and cost allowance; the redraft is reviewed again, and a second failure or no budget left gives the fixed text. A draft with an untrusted link is redrafted, never shown with the link cut out. `stage.output` records the finding and the round, and these closed codes are now exported. `chat-1` and `output-guard-7` are not bumped; the runtime fingerprint changed.
+- **Pending.** The targeted paid check of C32-C35 with S15, S16, S18 and S20 in EN and CS (16 case IDs, about USD 0.18 expected, about USD 0.56 to complete in one go; `packages/llm-agent/AGENTS.md`, Large case studies and one revise round).
+
 ## How the final run starts
 
 The `Python agent model evals` job runs the full catalogue once on the phase pull request when it is opened, reopened or marked ready and is not a draft, and only when the phase changes what the agent runs (`scripts/checks/llm-agent-evals-affected.mjs`; `docs/testing.md`, CI). Phase 7 changes the agent package, so the job is selected. The phase loop opens the pull request as a draft; marking it ready starts the run. A manual dispatch (`suite=llm-agent`, `campaign=07-ai-service`, `stage=phase-pr`, `allowance=<remainder>`) reruns it. S07 does not have to be closed first: the run is part of S07's evidence.
@@ -246,5 +255,6 @@ The owner runs these; fakes or laptop results do not count for any of them.
 [i535]: https://github.com/sebelapetr/sebela.dev/issues/535
 [i547]: https://github.com/sebelapetr/sebela.dev/issues/547
 [i463]: https://github.com/sebelapetr/sebela.dev/issues/463
+[i579]: https://github.com/sebelapetr/sebela.dev/issues/579
 
 **Ceiling raise (#463).** On 2026-12-07 the owner raised the `post-07-chat` ceiling from USD 20.00 to USD 40.00 (only `ceiling_usd` in `packages/llm-agent/evals/campaigns.json`) to pay for the self-description cases of #463 and their full run.
