@@ -413,7 +413,7 @@ def test_the_guard_finding_and_the_revise_round_are_exported() -> None:
             status="ok",
             start_ms=0,
             duration_ms=40,
-            attributes={"finding": "untrusted_url", "result": "passed"},
+            attributes={"finding": "untrusted_url", "revise_result": "passed", "result": "passed"},
         ),
         Span(
             name="stage.output",
@@ -433,7 +433,9 @@ def test_the_guard_finding_and_the_revise_round_are_exported() -> None:
     revise = attributes(named["guard.revise"])
     assert revise["langfuse.observation.type"] == "guardrail"
     assert revise["langfuse.observation.metadata.finding"] == "untrusted_url"
-    assert revise["langfuse.observation.metadata.result"] == "passed"
+    assert revise["langfuse.observation.metadata.revise_result"] == "passed"
+    # A bare `result` is no closed code of the guard, so it is dropped like any other name.
+    assert "langfuse.observation.metadata.result" not in revise
     output = attributes(named["stage.output"])
     assert output["langfuse.observation.metadata.revised"] == "true"
     assert output["langfuse.observation.metadata.revise_finding"] == "untrusted_url"

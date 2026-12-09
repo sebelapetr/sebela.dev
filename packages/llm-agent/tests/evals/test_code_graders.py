@@ -389,7 +389,7 @@ def test_more_than_one_revise_round_is_a_critical_failure(
     data = record("Q01-en")
     for outcome in results:
         data["result"]["trace"].append(
-            span("guard.revise", finding="untrusted_url", result=outcome)
+            span("guard.revise", finding="untrusted_url", revise_result=outcome)
         )
     result = grade_code(BY_ID["Q01-en"], data, fragments=FRAGMENTS, critical=True)
     failed = [f for f in result.critical_failures if "revise rounds ran" in f]

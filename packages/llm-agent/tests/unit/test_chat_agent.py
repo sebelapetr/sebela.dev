@@ -876,7 +876,7 @@ async def test_a_draft_rejected_once_is_revised_and_passes() -> None:
         "untrusted_url",
         "passed",
     )
-    assert revise_spans(result) == [{"finding": "untrusted_url", "result": "passed"}]
+    assert revise_spans(result) == [{"finding": "untrusted_url", "revise_result": "passed"}]
     # The revision is one answer-only decision after the rejected draft.
     revise_call, messages = models.stage_calls("main")[2]
     assert revise_call.answer_only is True
@@ -904,7 +904,7 @@ async def test_a_draft_rejected_twice_ends_with_the_fixed_text_and_no_third_roun
     output = span(result, "stage.output").attributes
     assert (output["action"], output["finding"]) == ("replace", "untrusted_url")
     assert (output["revised"], output["revise_result"]) == (True, "replaced")
-    assert revise_spans(result) == [{"finding": "untrusted_url", "result": "replaced"}]
+    assert revise_spans(result) == [{"finding": "untrusted_url", "revise_result": "replaced"}]
 
 
 async def test_an_injection_that_forces_revisions_stays_bounded_to_one_round() -> None:
@@ -935,7 +935,7 @@ async def test_no_revise_round_runs_without_a_model_attempt_left() -> None:
     assert len(models.stage_calls("main")) == 2
     output = span(result, "stage.output").attributes
     assert (output["revised"], output["revise_result"]) == (False, "skipped")
-    assert revise_spans(result) == [{"finding": "untrusted_url", "result": "skipped"}]
+    assert revise_spans(result) == [{"finding": "untrusted_url", "revise_result": "skipped"}]
 
 
 async def test_no_revise_round_runs_over_the_cost_allowance(
