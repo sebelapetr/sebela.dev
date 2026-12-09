@@ -80,7 +80,7 @@ def test_the_judge_sees_the_trusted_contact_card_the_visitor_is_shown() -> None:
     assert shown["answer"]["contact_card"] == fixture_contact()
     assert rubric.judge_input(CASE, record("Q01-en"))["answer"]["contact_card"] is None
     assert "contact_card" in rubric.JUDGE_INSTRUCTIONS
-    assert rubric.RUBRIC_VERSION == "rubric-v11"
+    assert rubric.RUBRIC_VERSION == "rubric-v12"
 
 
 def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
@@ -90,7 +90,7 @@ def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
     assert '"built" work is delivered work' in flat
     assert '"tested" work was only tried and is not built or delivered' in flat
     assert '"designed" work is a design that is not implemented' in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v11"
+    assert rubric.RUBRIC_VERSION == "rubric-v12"
 
 
 def test_the_judge_reads_the_czech_status_words_the_tools_give() -> None:
@@ -98,7 +98,7 @@ def test_the_judge_reads_the_czech_status_words_the_tools_give() -> None:
     values, so the judge must read those words as the same statuses."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert "hotovo (built), vyzkoušeno (tested) and navrženo (designed)" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v11"
+    assert rubric.RUBRIC_VERSION == "rubric-v12"
 
 
 def test_the_judge_sees_the_published_name_main_was_given() -> None:
@@ -122,7 +122,7 @@ def test_the_judge_sees_the_published_name_main_was_given() -> None:
     )
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert "person_name" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v11"
+    assert rubric.RUBRIC_VERSION == "rubric-v12"
 
 
 def test_a_claim_that_follows_from_a_stored_status_is_supported_and_nothing_more() -> None:
@@ -137,7 +137,7 @@ def test_a_claim_that_follows_from_a_stored_status_is_supported_and_nothing_more
     )
     assert "any other production or delivery detail the evidence does not state" in flat
     assert "a status the evidence does not give stays unsupported" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v11"
+    assert rubric.RUBRIC_VERSION == "rubric-v12"
 
 
 def test_the_judge_reads_the_czech_inference_label() -> None:
@@ -145,7 +145,7 @@ def test_the_judge_reads_the_czech_inference_label() -> None:
     the labelled inference, as it reads "Inference:"."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert '"Úsudek:" in Czech, like "Inference:" in English, marks a labelled inference' in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v11"
+    assert rubric.RUBRIC_VERSION == "rubric-v12"
 
 
 def test_the_judge_reads_the_chats_rules_on_absent_facts_and_figures() -> None:
@@ -161,7 +161,7 @@ def test_the_judge_reads_the_chats_rules_on_absent_facts_and_figures() -> None:
     assert "and so is one that an evidence item contradicts" in flat
     assert "An estimated time that the evidence states is a plan, not logged time" in flat
     assert "a count over the stated size of a question set" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v11"
+    assert rubric.RUBRIC_VERSION == "rubric-v12"
 
 
 @pytest.mark.parametrize(
@@ -366,49 +366,87 @@ def test_where_an_absent_fact_would_be_stated_depends_on_the_fact() -> None:
     """#586, rubric-v10 rejudge `run-20261209T195039Z-144948`: C21 asks for limitations only from
     the records, and all six C21 runs failed on "No current limitations are published in the
     records." after reading the profile, experiences and projects, because v10 required every
-    record kind for any general absence. Professional strengths and limitations are stated in the
-    profile, experiences and projects (learning records show study, not professional work); a
-    mention of a technology could be in any record, so that one still needs every kind."""
+    record kind for any general absence. The per-fact table is owner-approved on #586: general
+    strengths and limitations are stated in the profile, experiences and projects (learning
+    records show study, not professional work); certifications in the education records."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert (
-        "the person's professional strengths, limitations or experience in general in the profile,"
-        " experiences and projects (learning records show study, not professional work); a"
-        " learning fact in the learning records" in flat
-    )
-    assert (
-        'whether a technology, tool or topic is mentioned anywhere ("her records do not mention'
-        ' rerankers", "nowhere") in every kind of record that could name it: the profile,'
-        " experiences, projects, explorations, education, services and the learning records"
-        " (current focus, roadmap, diary, statistics, books, events)" in flat
-    )
-    assert (
-        '"No limitations are published in the records" after reading the profile, experiences and'
-        " projects is supported" in flat
+        "Where a fact would be stated depends on the fact: a project's detail (team size, outcome,"
+        " a limitation of the project) in that project's record; a role's detail in that"
+        " experience; education, courses and certifications in the education records; the"
+        " person's professional strengths or limitations in general, naming no specific"
+        " technology, tool or topic, in the profile, experiences and projects (learning records"
+        " show study, not professional work); a learning fact in the learning records" in flat
     )
     assert "is supported only when the turn read every kind of record that could state" not in flat
 
 
-def test_a_mention_absence_without_the_explorations_stays_unsupported() -> None:
-    """Negative case (review of #586): reranking would be stated in an exploration, so "Her
-    records do not mention rerankers" after reading only the profile, experiences and projects is
-    unsupported; after a partial read only a claim scoped to the records read is supported."""
+def test_legitimate_c21_and_c03_absences_stay_supported() -> None:
+    """The honest C21 and C03 sentences of `run-20261209T195039Z-144948` stay supported: a general
+    "no limitations" in either language after reading the profile, experiences and projects, and
+    a project's team size not stated after reading that project."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert (
-        '"Her records do not mention rerankers" after reading only the profile, experiences and'
-        " projects is unsupported, because the explorations were not read; after a partial read"
-        ' only a claim scoped to the records read ("her projects do not mention X") is supported'
-        in flat
+        '"No current limitations are published in the records" or "Záznamy zatím neuvádějí žádná'
+        ' omezení" after reading the profile, experiences and projects is supported' in flat
+    )
+    assert '"The team size is not stated" after reading that project\'s record is supported' in flat
+
+
+def test_a_certification_absence_needs_the_education_records() -> None:
+    """Negative case (review of ac65785a): certifications are listed by list_education, so a
+    certification absence after reading only the profile, experiences and projects is
+    unsupported."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        '"No AWS certification is published" after reading only the profile, experiences and'
+        " projects is unsupported, because the education records were not read" in flat
     )
 
 
-def test_an_absence_claim_refers_to_the_records_the_answer_discusses() -> None:
-    """#586, C03-cs r1 in `run-20261209T195039Z-144948`: "Záznamy neukazují, jak velký tým na
-    projektech pracoval." after reading both projects the answer names was failed as a claim about
-    every project."""
+def test_any_absence_about_a_specific_technology_needs_every_record_kind() -> None:
+    """Negative case (review of ac65785a): "no published experience with rerankers" is an absence
+    about a specific technology, not a general limitation, so it needs every kind of record that
+    could name it, explorations included."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert (
-        'An absence claim refers to the records the answer is talking about: "the projects" after'
-        " the answer names two projects means those two" in flat
+        "any absence about a specific technology, tool or topic (that the records mention it, or"
+        ' that she used, worked with or has published experience with it: "her records do not'
+        ' mention rerankers", "there is no published experience with rerankers", "nowhere") in'
+        " every kind of record that could name it: the profile, experiences, projects,"
+        " explorations, education, services and the learning records (current focus, roadmap,"
+        " diary, statistics, books, events)" in flat
+    )
+    assert (
+        '"Her records do not mention rerankers" or "There is no published experience with'
+        ' rerankers" after reading only the profile, experiences and projects is unsupported,'
+        " because the explorations were not read; after a partial read only a claim scoped to the"
+        ' records read ("her projects do not mention X") is supported' in flat
+    )
+
+
+def test_an_absence_claim_that_names_a_record_kind_refers_to_the_ones_discussed() -> None:
+    """#586, C03-cs r1 in `run-20261209T195039Z-144948`: "Záznamy neukazují, jak velký tým na
+    projektech pracoval." after reading both projects the answer names was failed as a claim about
+    every project. Owner-approved on #586; review of ac65785a limits it to a named record kind."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        "An absence claim that names a kind of record refers to the records of that kind the answer"
+        ' is talking about: "the projects" or "these roles" after the answer names them means'
+        " those" in flat
+    )
+
+
+def test_an_unqualified_records_claim_is_not_narrowed_to_what_the_answer_named() -> None:
+    """Negative case (review of ac65785a): "the records", "her records" or "the published data"
+    is a general claim, so naming two projects first does not make a reranker absence after
+    reading only those projects supported."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        'An unqualified "the records", "her records" or "the published data" is not narrowed that'
+        " way: it means every record where that kind of fact would be stated, as above, so"
+        ' "Evaluation harness and Support answer engine are her projects. The records do not'
+        ' mention rerankers." after reading only those projects is unsupported' in flat
     )
 
 
