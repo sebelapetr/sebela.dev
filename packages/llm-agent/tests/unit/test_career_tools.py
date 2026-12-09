@@ -701,6 +701,27 @@ async def test_get_exploration_adds_the_case_study_to_the_same_source() -> None:
     assert sources(result)[0][3] == "/case-studies/explorations/reranking-trial"
 
 
+async def test_a_list_read_after_the_detail_shows_the_list_summary_under_the_same_ref() -> None:
+    # A list read must not repeat a case study the detail already returned: the list shows its
+    # own short summary under the existing ref, and the evidence keeps the detail.
+    content = FakeContent(explorations=STUDIED)
+    result, models = await run(
+        [
+            tools("get_exploration", args={"slug": "reranking-trial"}),
+            tools("list_explorations"),
+            draft("The trial stopped at this test.", refs=("src-1",)),
+        ],
+        content=content,
+    )
+    [listed] = tool_results(models, 2)[1:]
+    first = listed["records"][0]
+    assert first["ref"] == "src-1"
+    assert first["data"]["has_case_study"] is True
+    assert "case_study" not in first["data"]
+    assert result.evidence[0].ref == "src-1"
+    assert result.evidence[0].data["case_study"]["role"] == "Sole engineer"
+
+
 async def test_a_missing_exploration_is_not_found_and_records_no_evidence() -> None:
     result, models = await run(
         [
