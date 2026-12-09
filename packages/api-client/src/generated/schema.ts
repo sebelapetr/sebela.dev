@@ -1420,7 +1420,7 @@ export interface paths {
         };
         /**
          * Read the visitor's chat conversation
-         * @description The caller's one conversation, newest messages first in pages, with its active operation. The caller is the chat cookie; a request without one gets a new identity. Never cached.
+         * @description The caller's one conversation, newest messages first in pages, with its active operation. The caller is the chat cookie; without a known one the conversation is empty, has no ID and no identity or cookie is created. Never cached.
          */
         get: operations["getChatConversation"];
         put?: never;
@@ -4782,8 +4782,8 @@ export interface components {
             };
         };
         ChatConversation: {
-            /** Format: uuid */
-            conversationId: string;
+            /** @description `null` until the visitor's first question, compaction or clear creates the conversation. */
+            conversationId: string | null;
             messages: components["schemas"]["ChatMessage"][];
             /** @description Pass as `before` to read older messages; `null` when there are none. */
             nextCursor: string | null;
@@ -15016,7 +15016,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15025,8 +15025,6 @@ export interface operations {
             /** @description The conversation. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15088,7 +15086,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15173,7 +15171,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15278,7 +15276,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15385,7 +15383,7 @@ export interface operations {
                 operationId: string;
             };
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15394,8 +15392,6 @@ export interface operations {
             /** @description The operation. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15471,7 +15467,7 @@ export interface operations {
                 operationId: string;
             };
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15480,8 +15476,6 @@ export interface operations {
             /** @description The event stream. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15552,7 +15546,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15561,8 +15555,6 @@ export interface operations {
             /** @description The usage snapshot. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15626,7 +15618,7 @@ export interface operations {
                 operationId: string;
             };
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15635,8 +15627,6 @@ export interface operations {
             /** @description The operation, cancelled or as it ended. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15709,7 +15699,7 @@ export interface operations {
                 operationId: string;
             };
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15722,8 +15712,6 @@ export interface operations {
             /** @description The retry or the attempt recovered: its operation. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15733,8 +15721,6 @@ export interface operations {
             /** @description The retry is admitted. */
             202: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {

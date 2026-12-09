@@ -461,6 +461,8 @@ export function createConversationStore(options: ConversationStoreOptions): Conv
       if (attempt === current) {
         abandon(current);
         if (refreshWanted) void refresh();
+        // A new visitor's first question creates the conversation: read it to learn its ID.
+        else if (conversationId === null) void learnConversation();
       }
     }
   }
@@ -511,10 +513,12 @@ export function createConversationStore(options: ConversationStoreOptions): Conv
    * begins with a question shown, and the questions the API never admitted stay at the end.
    */
   function mergeNewest(page: ChatConversation): void {
-    if (page.conversationId !== conversationId) {
+    // A conversation this tab knew is gone (cleared elsewhere); none known is the one just created.
+    if (conversationId !== null && page.conversationId !== conversationId) {
       readHistory(page);
       return;
     }
+    conversationId = page.conversationId;
     const read = historyTurns(page.messages, {
       carried: null,
       activeRequestId: activeAnswer(page),
@@ -558,6 +562,7 @@ export function createConversationStore(options: ConversationStoreOptions): Conv
   const following = () => attempt !== null;
   const clearingNow = () => clearing;
   const wantsRefresh = () => refreshWanted;
+  const unknownConversation = () => conversationId === null;
 
   function refresh(): Promise<void> {
     if (history !== "ready" || clearing) return Promise.resolve();
@@ -585,6 +590,26 @@ export function createConversationStore(options: ConversationStoreOptions): Conv
     })();
     refreshing = read;
     return read;
+  }
+
+  /**
+   * Learns the ID of the conversation a new visitor's first question created. The turns shown stay
+   * as they are, the live progress of the first answer included: only the ID is new.
+   */
+  async function learnConversation(): Promise<void> {
+    if (history !== "ready" || clearing) return;
+    try {
+      const page = parseChatConversation(
+        await adapter.restore({ signal: new AbortController().signal }),
+      );
+      const learned = page?.conversationId ?? null;
+      if (page === null || learned === null || !unknownConversation() || clearingNow()) return;
+      conversationId = learned;
+      retentionDays = page.retentionDays;
+      changed();
+    } catch {
+      // The ID stays unknown; the next answer reads it again.
+    }
   }
 
   function takeHandOff(id: string): string | null {

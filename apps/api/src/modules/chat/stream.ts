@@ -19,7 +19,6 @@ export interface ChatStreamOptions {
   readonly lastEventId: number;
   readonly now: () => number;
   readonly timing: ChatTiming;
-  readonly headers: Record<string, string>;
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -105,7 +104,6 @@ export function chatEventStream(options: ChatStreamOptions): Response {
   return new Response(body, {
     status: 200,
     headers: {
-      ...options.headers,
       "content-type": "text/event-stream; charset=utf-8",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
