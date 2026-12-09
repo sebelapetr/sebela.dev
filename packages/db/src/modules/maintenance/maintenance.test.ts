@@ -6,6 +6,7 @@ import { openConnection, type Connection } from "../../connection.js";
 import { createTemporaryDatabase, type TemporaryDatabase } from "../../testing.js";
 import { createApiKeyPersistence } from "../api-keys/index.js";
 import { createAuditPersistence } from "../audit/index.js";
+import { createPagePersistence, type PagePersistence } from "../pages/index.js";
 import { createProfilePersistence, type ProfilePersistence } from "../profile/index.js";
 import { createRoadmapPersistence, type RoadmapPersistence } from "../roadmap/index.js";
 import { createMaintenancePersistence, type MaintenancePersistence } from "./index.js";
@@ -15,6 +16,7 @@ describe("maintenance persistence: clearing the content", () => {
   let connection: Connection;
   let profile: ProfilePersistence;
   let roadmap: RoadmapPersistence;
+  let pages: PagePersistence;
   let maintenance: MaintenancePersistence;
 
   /** Rows of every table of a schema, as `table count`. */
@@ -30,7 +32,10 @@ describe("maintenance persistence: clearing the content", () => {
   const total = async (schema: string) =>
     (await rows(schema)).reduce((sum, { count }) => sum + count, 0);
 
-  /** Fictional content in both schemas: media, an organization with its logo, a roadmap area. */
+  /**
+   * Fictional content in every content schema: media, an organization with its logo, a roadmap
+   * area and a content page.
+   */
   const fill = async () => {
     const logo = await profile.createMedia({
       key: "media/fictional-logo.png",
@@ -64,6 +69,9 @@ describe("maintenance persistence: clearing the content", () => {
       position: 1,
     });
     expect(area.ok).toBe(true);
+    await connection.db.execute(
+      sql`insert into site.pages (slug, title, body) values ('colophon', 'Colophon', 'Fictional.')`,
+    );
   };
 
   beforeAll(async () => {
@@ -71,6 +79,7 @@ describe("maintenance persistence: clearing the content", () => {
     connection = openConnection(database.config);
     profile = createProfilePersistence(connection.db);
     roadmap = createRoadmapPersistence(connection.db);
+    pages = createPagePersistence(connection.db);
     maintenance = createMaintenancePersistence(connection.db);
   });
 
@@ -79,17 +88,20 @@ describe("maintenance persistence: clearing the content", () => {
     await database.drop();
   });
 
-  it("empties every table of the profile and the roadmap and returns the media's storage keys", async () => {
+  it("empties every table of the profile, the roadmap and the site content and returns the media's storage keys", async () => {
     await fill();
     expect(await total("profile")).toBeGreaterThan(0);
     expect(await total("ai_roadmap")).toBeGreaterThan(0);
+    expect(await total("site")).toBeGreaterThan(0);
 
     const keys = await maintenance.clearContent();
 
     expect([...keys].sort()).toEqual(["media/fictional-cv.pdf", "media/fictional-logo.png"]);
     expect(await total("profile")).toBe(0);
     expect(await total("ai_roadmap")).toBe(0);
+    expect(await total("site")).toBe(0);
     expect(await profile.listOrganizations()).toEqual([]);
+    expect(await pages.listPages()).toEqual([]);
     expect(await profile.findPerson()).toBeNull();
   });
 

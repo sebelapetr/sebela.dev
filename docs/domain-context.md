@@ -181,9 +181,23 @@ Issue #115 adds the roadmap's supporting content: project ideas, followed source
 - **Phase 5 (admin MCP and the diary-entry replacement).** Every roadmap write the admin MCP server needs already exists as a private, API-key-protected route with an OpenAPI operation and a generated client method: areas, modules, resources, books, events, diary notes, time entries and the supporting content. Recording a diary entry is one `POST /v1/roadmap/sessions` per session: it logs the time and appends the session's notes after a blank line to its first diary day in one transaction, so earlier notes stay and a refused session changes neither (issue #155; replacing a day's notes stays `PATCH /v1/roadmap/diary/{date}`). The API splits a session at Prague midnight itself.
 - **Phases 6 and 7 (knowledge and chat).** The public reads are the source targets: the roadmap tree, each area, module and resource, the diary and each day, the statistics, the bookshelf and each book, the events and each event, and the three supporting lists, every record addressed by its slug (a diary day by its date). The website's sitemap, `llms.txt`, structured data and Open Graph output are built from these same reads; the API has no separate discovery route.
 
+## Site content
+
+Phase 15 (issue #319) adds the **content page**: a small page of site content that is not about the person's work, such as a colophon. The privacy information stays the website's own `/privacy` route, not a content page. Schema `site` in `packages/db`, contracts in `packages/contracts`, the routes in `apps/api/AGENTS.md`. It is deliberately a very simple CMS for a few pages: no navigation order, hierarchy or menu.
+
+| Entity       | Meaning                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Content page | Slug, plain-text title (its only heading, at most 200 characters), Markdown body (at most 50,000 characters) and `inFooter`, whether the footer links to it. |
+
+- **Address.** The slug is the page's website address, `/<slug>`, and cannot change. A slug equal to a top-level website segment in use or planned (`reservedPageSlugs` in `@sebela/contracts`, `privacy` among them; a website test keeps the list equal to its route folders) is refused, so a website route never hides a page.
+- **One list.** `GET /v1/pages` returns every page in one fixed order, by title ignoring case, then slug. A page is left out of the footer unless `inFooter` is set.
+- **Nothing references it.** A page refers to nothing and nothing refers to it; a delete is refused only when the page is missing.
+- **Not knowledge.** Content pages are not facts about the person's work; the chat agent's tools, public MCP and the knowledge base do not read them.
+- The demo seed holds one fictional colophon, `colophon`, marked for the footer; clearing the demo content removes the demo page.
+
 ## Access
 
-Profile and AI Roadmap records are public content shown on the site, without per-record visibility flags. This does not make authentication, audit, visitor conversations or ingest staging public. Extra documents may enrich public answers after approval without becoming website pages or public downloads.
+Profile and AI Roadmap records and content pages are public content shown on the site, without per-record visibility flags. This does not make authentication, audit, visitor conversations or ingest staging public. Extra documents may enrich public answers after approval without becoming website pages or public downloads.
 
 - The API has **public** routes (read, no authentication) and **private** routes (protected by an API key). Every write is a private route.
 - A per-record private flag is added only when a real use case appears and only where it is needed; the learning diary's notes are public, like every roadmap record.

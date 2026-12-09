@@ -1,4 +1,5 @@
-import { Footer, mainContentId, SiteHeader } from "../../_shared";
+import { mainContentId, SiteHeader } from "../../_shared";
+import { SiteFooter } from "../../pages";
 import type { HomepageProfile } from "../../profile";
 import { ProfileStructuredData } from "../../seo";
 import { Contact } from "../components/contact";
@@ -45,7 +46,7 @@ export function HomepageTemplate({ profile }: { readonly profile: HomepageProfil
         {services.length === 0 ? null : <ServicesSummary services={services} />}
         <Contact contact={profile.contact} />
       </main>
-      <Footer name={profile.name} />
+      <SiteFooter name={profile.name} />
     </>
   );
 }

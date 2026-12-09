@@ -11,7 +11,7 @@
 // visitor asked for less motion. Importable from client components; imports no other module.
 export { CoverImage } from "./components/cover-image";
 export { CvActions } from "./components/cv-actions";
-export { Footer } from "./components/footer";
+export { Footer, type FooterPageLink } from "./components/footer";
 export { GitHubMark } from "./components/github-mark";
 export { EntityLogo } from "./components/entity-logo";
 export { MediaImage, type MediaImageSource } from "./components/media-image";
@@ -41,7 +41,7 @@ export { experienceKindLabel } from "./experience-kind";
 export { explorationStatusText, type ExplorationStatusText } from "./exploration-status";
 export { formatDate, formatMonthPeriod, formatPeriod } from "./period";
 export { mailtoHref } from "./mailto";
-export { plainText } from "./plain-text";
+export { plainText, withoutImagesAndTags } from "./plain-text";
 export { mainContentId } from "./navigation";
 export { cvPdfRoutes, repositoryUrl, roadmapRoutes, routes } from "./site";
 export {

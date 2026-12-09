@@ -31,9 +31,10 @@ const sluggedDomains = [
   "roadmap-project-idea",
   "roadmap-followed-source",
   "roadmap-glossary-term",
+  "page",
 ] as const;
 
-/** The content domains a write can change, one per kind of profile or roadmap record. */
+/** The content domains a write can change, one per kind of profile, roadmap or site content record. */
 export const contentDomains = ["person", ...sluggedDomains, "roadmap-diary", "media"] as const;
 
 /** What the write did to the record. */

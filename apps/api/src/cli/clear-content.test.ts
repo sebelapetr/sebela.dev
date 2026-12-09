@@ -35,8 +35,9 @@ describe("clear-content command", () => {
     return { code, out: io.out(), err: io.err() };
   };
 
-  it("clears the profile, the roadmap and their media files after the confirmation", async () => {
+  it("clears the profile, the roadmap, the pages and their media files after the confirmation", async () => {
     expect(await backend.storedFiles()).not.toEqual([]);
+    expect(await backend.services.pages.listPages()).not.toEqual([]);
 
     const result = await run(["--confirm", databaseName]);
 
@@ -44,6 +45,7 @@ describe("clear-content command", () => {
     expect(result.out).toMatch(/media: \d+ removed, 0 failed/);
     expect(await backend.services.profile.listOrganizations()).toEqual([]);
     expect((await backend.services.roadmap.getRoadmap()).areas).toEqual([]);
+    expect(await backend.services.pages.listPages()).toEqual([]);
     expect(await backend.services.media.listMedia()).toEqual([]);
     expect(await backend.storedFiles()).toEqual([]);
     expect(await backend.services.seed.loadSeedIntoEmpty(demoSeedFolder)).not.toBeNull();

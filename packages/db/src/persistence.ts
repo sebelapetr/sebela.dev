@@ -9,6 +9,7 @@ import {
   createMaintenancePersistence,
   type MaintenancePersistence,
 } from "./modules/maintenance/index.js";
+import { createPagePersistence, type PagePersistence } from "./modules/pages/index.js";
 import { createProfilePersistence, type ProfilePersistence } from "./modules/profile/index.js";
 import {
   createRetrievalPersistence,
@@ -20,6 +21,8 @@ import { createRoadmapPersistence, type RoadmapPersistence } from "./modules/roa
 export interface Persistence {
   readonly profile: ProfilePersistence;
   readonly roadmap: RoadmapPersistence;
+  /** Site content: the content pages. */
+  readonly pages: PagePersistence;
   readonly apiKeys: ApiKeyPersistence;
   /** The private audit of content changes; written only inside `transaction`, with the change. */
   readonly audit: AuditPersistence;
@@ -30,7 +33,7 @@ export interface Persistence {
   /** Whole-database operations of the owner's maintenance commands, such as the demo clear. */
   readonly maintenance: MaintenancePersistence;
   /**
-   * Runs `work` with profile, roadmap and audit persistence inside one database transaction. It commits
+   * Runs `work` with profile, roadmap, audit and page persistence inside one database transaction. It commits
    * when the work resolves and rolls every write back when it throws; the work's result or error
    * passes through. Writes that open their own transaction run as savepoints inside it.
    */
@@ -39,6 +42,7 @@ export interface Persistence {
       profile: ProfilePersistence,
       roadmap: RoadmapPersistence,
       audit: AuditPersistence,
+      pages: PagePersistence,
     ) => Promise<T>,
   ): Promise<T>;
   /**
@@ -56,6 +60,7 @@ export function createPersistence(config: DatabaseConfig): Persistence {
   return {
     profile: createProfilePersistence(connection.db),
     roadmap: createRoadmapPersistence(connection.db),
+    pages: createPagePersistence(connection.db),
     apiKeys: createApiKeyPersistence(connection.db),
     audit: createAuditPersistence(connection.db),
     retrieval: createRetrievalPersistence(connection.db),
@@ -67,6 +72,7 @@ export function createPersistence(config: DatabaseConfig): Persistence {
           createProfilePersistence(tx),
           createRoadmapPersistence(tx),
           createAuditPersistence(tx),
+          createPagePersistence(tx),
         ),
       ),
     ping: async () => {

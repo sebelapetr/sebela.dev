@@ -76,6 +76,14 @@ export type {
 } from "./modules/chat/index.js";
 export type { MaintenancePersistence } from "./modules/maintenance/index.js";
 export type {
+  CreatePageResult,
+  DeletePageResult,
+  PageFields,
+  PagePersistence,
+  PageRecord,
+  UpdatePageResult,
+} from "./modules/pages/index.js";
+export type {
   CaseStudyBlockRecord,
   CaseStudyFields,
   CaseStudyPersistence,

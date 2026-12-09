@@ -16,6 +16,7 @@ import {
   ExperienceCreateSchema,
   ExplorationCreateSchema,
   OrganizationCreateSchema,
+  PageCreateSchema,
   PersonCreateSchema,
   ProjectCreateSchema,
   RoadmapAreaCreateSchema,
@@ -37,6 +38,7 @@ import {
   type ExperienceCreate,
   type ExplorationCreate,
   type OrganizationCreate,
+  type PageCreate,
   type PersonCreate,
   type ProjectCreate,
   type RoadmapAreaCreate,
@@ -80,6 +82,7 @@ export const dataFiles = {
   roadmapProjectIdeas: "roadmap-project-ideas.json",
   roadmapFollowedSources: "roadmap-followed-sources.json",
   roadmapGlossaryTerms: "roadmap-glossary-terms.json",
+  pages: "pages.json",
 } as const;
 
 /** A diary day of the seed: its date and the notes written for it. */
@@ -177,6 +180,7 @@ export interface SeedData {
   readonly roadmapProjectIdeas: readonly Located<RoadmapProjectIdeaCreate>[];
   readonly roadmapFollowedSources: readonly Located<RoadmapFollowedSourceCreate>[];
   readonly roadmapGlossaryTerms: readonly Located<RoadmapGlossaryTermCreate>[];
+  readonly pages: readonly Located<PageCreate>[];
   /** The attached files by the SHA-256 digest of their content, each once. */
   readonly files: ReadonlyMap<string, SeedFile>;
 }
@@ -501,6 +505,7 @@ export async function readSeedFolder(folder: string | URL, limits: MediaLimits):
   const roadmapGlossaryTerms = located(
     await parseList(dataFiles.roadmapGlossaryTerms, RoadmapGlossaryTermCreateSchema),
   );
+  const pages = located(await parseList(dataFiles.pages, PageCreateSchema));
 
   const files = await readDeclaredFiles(root, declarations, limits, issues);
 
@@ -527,6 +532,7 @@ export async function readSeedFolder(folder: string | URL, limits: MediaLimits):
     roadmapProjectIdeas,
     roadmapFollowedSources,
     roadmapGlossaryTerms,
+    pages,
     files,
   };
 }

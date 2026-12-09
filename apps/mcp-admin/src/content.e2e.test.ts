@@ -1,8 +1,9 @@
 // The content-management path over real sockets: the official SDK client -> MCP Admin -> the real
 // API on a temporary database seeded from the fictional S02 fixture. Covers D18 (the API's audit
 // names the verified key and the tool's provenance, with before and after) and the API's own
-// dependency protection on a delete (D21), and media upload and attachment through the API's own
-// inspection, storage driver and audit (D17, D18).
+// dependency protection on a delete (D21), a content page's audited create, update and delete,
+// and media upload and attachment through the API's own inspection, storage driver and audit
+// (D17, D18).
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -114,6 +115,56 @@ describe("content management against the real API", () => {
       after: { headline: "Software engineer" },
     });
     expect(changes[0]?.provenance).toMatch(/^mcp-admin\/save\/[0-9a-f]{12}$/);
+  });
+
+  it("creates, updates (including the footer flag) and deletes a content page, each audited", async () => {
+    const client = await connect();
+    const body = "A fictional accessibility page.\n\n## Tell us\n\nWrite to the fictional owner.";
+
+    const created = await call(client, "save", {
+      entity: "page",
+      action: "create",
+      fields: { slug: "accessibility", title: "Accessibility", body },
+    });
+    const updated = await call(client, "save", {
+      entity: "page",
+      action: "update",
+      id: "accessibility",
+      fields: { title: "Accessibility statement", inFooter: true },
+    });
+    const read = await call(client, "get", { entity: "page", id: "accessibility" });
+    const deleted = await call(client, "delete", { entity: "page", id: "accessibility" });
+    const gone = await call(client, "get", { entity: "page", id: "accessibility" });
+    const recent = await call(client, "recent_changes", {});
+    await client.close();
+
+    expect(created.isError).toBe(false);
+    expect(created.json).toMatchObject({
+      entity: "page",
+      action: "created",
+      record: { slug: "accessibility", body, inFooter: false },
+    });
+    expect(updated.isError).toBe(false);
+    expect(read.json).toMatchObject({
+      slug: "accessibility",
+      title: "Accessibility statement",
+      body,
+      inFooter: true,
+    });
+    expect(deleted).toMatchObject({ isError: false, json: { entity: "page", action: "deleted" } });
+    expect(gone.isError).toBe(true);
+    const pages = (recent.json as { changes: AuditChange[] }).changes.filter(
+      (change) => change.entity === "page",
+    );
+    expect(pages.map((change) => change.action)).toEqual(["deleted", "updated", "created"]);
+    for (const change of pages) {
+      expect(change.actor.keyName).toBe("owner");
+      expect(change.provenance).toMatch(/^mcp-admin\/(save|delete)\/[0-9a-f]{12}$/);
+    }
+    expect(pages[1]).toMatchObject({
+      before: { inFooter: false, title: "Accessibility" },
+      after: { inFooter: true, title: "Accessibility statement", body },
+    });
   });
 
   it("leaves a project others depend on in place and reports why", async () => {

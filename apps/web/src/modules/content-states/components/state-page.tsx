@@ -1,21 +1,24 @@
 import type { ReactNode } from "react";
 
-import { Footer, mainContentId, SiteHeader } from "../../_shared";
+import { Footer, type FooterPageLink, mainContentId, SiteHeader } from "../../_shared";
 
 /**
  * The frame of a page that has no content to show: a short label, a heading, optional text, one
- * action, and the footer without a name (the profile could not be read).
+ * action, and the footer without a name (the profile could not be read) with the content pages
+ * marked for it, when the caller could read them.
  */
 export function StatePage({
   label,
   heading,
   children,
   action,
+  footerPages = [],
 }: {
   readonly label: string;
   readonly heading: string;
   readonly children?: ReactNode;
   readonly action: ReactNode;
+  readonly footerPages?: readonly FooterPageLink[];
 }) {
   return (
     <>
@@ -29,7 +32,7 @@ export function StatePage({
         {children}
         {action}
       </main>
-      <Footer name={null} />
+      <Footer name={null} pages={footerPages} />
     </>
   );
 }

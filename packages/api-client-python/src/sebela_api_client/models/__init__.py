@@ -200,6 +200,9 @@ from .metrics_block_props import MetricsBlockProps
 from .organization import Organization
 from .organization_create import OrganizationCreate
 from .organization_update import OrganizationUpdate
+from .page import Page
+from .page_create import PageCreate
+from .page_update import PageUpdate
 from .person import Person
 from .person_create import PersonCreate
 from .person_link import PersonLink
@@ -517,6 +520,9 @@ __all__ = (
     "Organization",
     "OrganizationCreate",
     "OrganizationUpdate",
+    "Page",
+    "PageCreate",
+    "PageUpdate",
     "Person",
     "PersonCreate",
     "PersonLink",

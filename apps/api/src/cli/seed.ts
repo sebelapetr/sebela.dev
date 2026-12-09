@@ -49,6 +49,7 @@ const kindLabels: Record<SeedKind, string> = {
   roadmapProjectIdeas: "project ideas",
   roadmapFollowedSources: "followed sources",
   roadmapGlossaryTerms: "glossary terms",
+  pages: "content pages",
 };
 
 /**

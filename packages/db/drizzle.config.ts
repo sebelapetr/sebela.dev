@@ -11,6 +11,7 @@ export default defineConfig({
     "./src/modules/audit/schema.ts",
     "./src/modules/retrieval/schema.ts",
     "./src/modules/chat/schema.ts",
+    "./src/modules/pages/schema.ts",
   ],
   out: "./migrations",
 });

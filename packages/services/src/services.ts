@@ -25,6 +25,7 @@ import {
   type KnowledgeService,
   type KnowledgeServiceOptions,
 } from "./modules/retrieval/index.js";
+import { createPageService, type PageService } from "./modules/pages/index.js";
 import { createProfileService, type ProfileService } from "./modules/profile/index.js";
 import { createRoadmapService, type RoadmapService } from "./modules/roadmap/index.js";
 import { createSeedService, type SeedService } from "./modules/seed/index.js";
@@ -35,6 +36,8 @@ export interface Services {
   readonly profile: ProfileService;
   /** The AI roadmap: areas, modules and resources, and the whole tree with derived progress. */
   readonly roadmap: RoadmapService;
+  /** Site content: the content pages. */
+  readonly pages: PageService;
   readonly apiKeys: ApiKeyService;
   readonly media: MediaService;
   /** Content writes with their audit in one transaction, and the newest changes. */
@@ -110,6 +113,7 @@ export function openServices(config: DatabaseConfig, options: ServicesOptions = 
   return {
     profile,
     roadmap,
+    pages: createPageService(persistence.pages),
     knowledge: createKnowledgeService(
       { store: persistence.retrieval, profile, roadmap },
       options.retrieval ?? { config: null },

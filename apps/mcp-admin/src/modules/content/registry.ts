@@ -30,6 +30,8 @@ import {
   MediaUpdateSchema,
   OrganizationCreateSchema,
   OrganizationUpdateSchema,
+  PageCreateSchema,
+  PageUpdateSchema,
   PersonCreateSchema,
   PersonUpdateSchema,
   ProjectCreateSchema,
@@ -91,6 +93,7 @@ export const ENTITIES = [
   "roadmap-diary",
   "roadmap-time-entry",
   "media",
+  "page",
 ] as const;
 
 export type Entity = (typeof ENTITIES)[number];
@@ -625,6 +628,25 @@ const DEFINITIONS: readonly EntityDefinition[] = [
         "of existing media.",
     ],
   },
+  collection(
+    "page",
+    "A small page of site content, such as the colophon: a title and a Markdown body.",
+    {
+      list: "/v1/pages",
+      get: "/v1/pages/{slug}",
+      create: "/v1/pages",
+      update: "/v1/pages/{slug}",
+      delete: "/v1/pages/{slug}",
+    },
+    { create: PageCreateSchema, update: PageUpdateSchema },
+    [],
+    [
+      "`inFooter` (default `false`) decides whether the website's footer links to the page; a " +
+        "page that is not in the footer is still served at its address.",
+      "The slug is the page's address on the website, `/<slug>`; it cannot change, and a slug " +
+        "the website's own routes use is refused. Nothing refers to a page.",
+    ],
+  ),
 ];
 
 const BY_ENTITY = new Map(DEFINITIONS.map((definition) => [definition.entity, definition]));
