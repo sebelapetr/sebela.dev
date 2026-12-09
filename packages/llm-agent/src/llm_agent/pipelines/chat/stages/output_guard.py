@@ -22,7 +22,7 @@ repaired or replaced like the first; there is never a second round. When no mode
 is left, the deadline has passed, or the revision is unusable or fails, the fixed text replaces
 the draft as before. `stage.output` records the final action and finding, whether a revision ran
 (`revised`), the first finding (`revise_finding`) and the round's result (`revise_result`); a
-`guard.revise` span records the round itself."""
+`guard.revise` span records the round itself with the same `finding` and `revise_result`."""
 
 from __future__ import annotations
 
@@ -140,7 +140,9 @@ async def _reviewed_once_more(
         draft, verdict = revised, _review(execution, revised)
         round_.result = _RESULTS[verdict.action]
     round_.revised = execution.budget.attempts > attempts
-    tracer.finish("guard.revise", "ok", started, finding=round_.finding, result=round_.result)
+    tracer.finish(
+        "guard.revise", "ok", started, finding=round_.finding, revise_result=round_.result
+    )
     return draft, verdict
 
 

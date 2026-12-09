@@ -61,7 +61,6 @@ ATTRIBUTES: Final = frozenset(
         "revised",
         "revise_finding",
         "revise_result",
-        "result",
     }
 )
 
