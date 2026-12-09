@@ -238,6 +238,15 @@ def test_the_versions_are_the_running_versions() -> None:
     assert FACTS["versions"] == {"pipeline": PIPELINE_VERSION, "output_guard": GUARD_VERSION}
 
 
+def test_the_output_guard_stage_describes_its_one_revise_round() -> None:
+    # #579 (owner decision, 2026-12-09): the Output Guard sends a draft it cannot show back to
+    # Main once before it falls back to the honest answer, and the facts say so.
+    does = next(stage["does"] for stage in FACTS["stages"] if stage["id"] == "output")
+    assert "goes back to the Main agent once" in does
+    assert "if the redraft fails too" in does
+    assert "honest answer and the contact" in does
+
+
 def _python_dependencies(path: str) -> set[str]:
     project = tomllib.loads((ROOT / path).read_text())["project"]
     return {re.split(r"[<>=!~\[ ;]", dep, maxsplit=1)[0] for dep in project["dependencies"]}
@@ -296,6 +305,7 @@ def test_each_display_name_spells_its_model_id() -> None:
 _REVISIONS = {
     "assistant-facts-1": "85d236bbf60c977e83a693c51ef6a9b0e87e85bca87fe7f2dd2bea735e5f3aef",
     "assistant-facts-2": "dedc556fd25c9213ccb2ca712f71a2f33ac0609d514bf542016c1c884306117c",
+    "assistant-facts-3": "0283366431a42e3cefc0143c755135a8f475c2c3a7d1f9824783cc4804f77935",
 }
 
 
