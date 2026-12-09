@@ -19,14 +19,15 @@ T = TypeVar("T", bound="ChatConversation")
 class ChatConversation:
     """
     Attributes:
-        conversation_id (UUID):
+        conversation_id (None | UUID): `null` until the visitor's first question, compaction or clear creates the
+            conversation.
         messages (list[ChatAssistantMessage | ChatUserMessage]):
         next_cursor (None | UUID): Pass as `before` to read older messages; `null` when there are none.
         active_operation (ChatOperation | None):
         retention_days (int): The conversation is deleted this many days after its last activity.
     """
 
-    conversation_id: UUID
+    conversation_id: None | UUID
     messages: list[ChatAssistantMessage | ChatUserMessage]
     next_cursor: None | UUID
     active_operation: ChatOperation | None
@@ -36,7 +37,11 @@ class ChatConversation:
         from ..models.chat_operation import ChatOperation
         from ..models.chat_user_message import ChatUserMessage
 
-        conversation_id = str(self.conversation_id)
+        conversation_id: None | str
+        if isinstance(self.conversation_id, UUID):
+            conversation_id = str(self.conversation_id)
+        else:
+            conversation_id = self.conversation_id
 
         messages = []
         for messages_item_data in self.messages:
@@ -83,7 +88,21 @@ class ChatConversation:
         from ..models.chat_user_message import ChatUserMessage
 
         d = dict(src_dict)
-        conversation_id = UUID(d.pop("conversationId"))
+
+        def _parse_conversation_id(data: object) -> None | UUID:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                conversation_id_type_0 = UUID(data)
+
+                return conversation_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
+
+        conversation_id = _parse_conversation_id(d.pop("conversationId"))
 
         messages = []
         _messages = d.pop("messages")

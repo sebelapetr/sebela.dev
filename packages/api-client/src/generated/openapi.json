@@ -13811,7 +13811,7 @@
       "get": {
         "operationId": "getChatConversation",
         "summary": "Read the visitor's chat conversation",
-        "description": "The caller's one conversation, newest messages first in pages, with its active operation. The caller is the chat cookie; a request without one gets a new identity. Never cached.",
+        "description": "The caller's one conversation, newest messages first in pages, with its active operation. The caller is the chat cookie; without a known one the conversation is empty, has no ID and no identity or cookie is created. Never cached.",
         "security": [],
         "parameters": [
           {
@@ -13839,10 +13839,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "responses": {
@@ -13934,10 +13934,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "requestBody": {
@@ -14051,10 +14051,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "requestBody": {
@@ -14196,10 +14196,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "requestBody": {
@@ -14351,10 +14351,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "responses": {
@@ -14477,10 +14477,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "responses": {
@@ -14580,10 +14580,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "responses": {
@@ -14687,10 +14687,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "responses": {
@@ -14804,10 +14804,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "requestBody": {
@@ -27208,9 +27208,17 @@
         "type": "object",
         "properties": {
           "conversationId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` until the visitor's first question, compaction or clear creates the conversation."
           },
           "messages": {
             "maxItems": 20,

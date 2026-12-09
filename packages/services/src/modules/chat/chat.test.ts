@@ -1165,10 +1165,9 @@ describe("visitor chat service", () => {
         later(1000);
       }
       const cleared = await chat.clear(caller, { conversationId: caller.conversationId });
-      const after = {
-        identityId: caller.identityId,
-        conversationId: cleared.cleared.conversation.conversationId,
-      };
+      const conversationId = cleared.cleared.conversation.conversationId;
+      if (conversationId === null) throw new Error("A clear names the new conversation.");
+      const after = { identityId: caller.identityId, conversationId };
       chat = createChatService(persistence.chat, { config, verifier, now: () => now });
 
       const usage = await chat.usage(after, context);

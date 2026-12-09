@@ -166,7 +166,8 @@ export function PrivacyTemplate({
                   <li>
                     It has no account. Your browser is recognised by a random identifier in the
                     first-party cookie <code className="font-mono text-sm">sebela_chat</code>, not
-                    by your name.
+                    by your name. The cookie is set only when you first ask a question (or compact
+                    or clear the conversation), not when you open the chat.
                   </li>
                   <li>
                     Your questions and the answers are stored with your conversation, so you can
@@ -265,9 +266,10 @@ export function PrivacyTemplate({
             <Section id="privacy-cookies" title="Cookies">
               <p>
                 The only cookie this website sets is{" "}
-                <code className="font-mono text-sm">sebela_chat</code>, set by the chat and needed
-                for it to work. Cloudflare Turnstile, loaded only on the chat page, may read browser
-                signals and set its own security cookies to tell people from bots.
+                <code className="font-mono text-sm">sebela_chat</code>, set by the chat when you
+                first ask it a question and needed for it to work. Cloudflare Turnstile, loaded only
+                on the chat page, may read browser signals and set its own security cookies to tell
+                people from bots.
                 {analytics ? " The statistics set no cookies." : ""} No advertising or tracking
                 cookies are used.
               </p>

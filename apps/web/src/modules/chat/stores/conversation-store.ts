@@ -460,7 +460,8 @@ export function createConversationStore(options: ConversationStoreOptions): Conv
       clearTimeout(timer);
       if (attempt === current) {
         abandon(current);
-        if (refreshWanted) void refresh();
+        // A new visitor's first question creates the conversation: read it to learn its ID.
+        if (refreshWanted || conversationId === null) void refresh();
       }
     }
   }
@@ -511,10 +512,12 @@ export function createConversationStore(options: ConversationStoreOptions): Conv
    * begins with a question shown, and the questions the API never admitted stay at the end.
    */
   function mergeNewest(page: ChatConversation): void {
-    if (page.conversationId !== conversationId) {
+    // A conversation this tab knew is gone (cleared elsewhere); none known is the one just created.
+    if (conversationId !== null && page.conversationId !== conversationId) {
       readHistory(page);
       return;
     }
+    conversationId = page.conversationId;
     const read = historyTurns(page.messages, {
       carried: null,
       activeRequestId: activeAnswer(page),

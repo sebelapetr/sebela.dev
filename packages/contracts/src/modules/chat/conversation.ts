@@ -285,10 +285,16 @@ export const ChatMessageSchema = z
 
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 
-/** The caller's single conversation: one page of messages, oldest first, and its state. */
+/**
+ * The caller's single conversation: one page of messages, oldest first, and its state. A visitor
+ * who has not yet asked, compacted or cleared has no conversation: it reads as empty, without an ID.
+ */
 export const ChatConversationSchema = z
   .object({
-    conversationId: z.uuid(),
+    conversationId: z.uuid().nullable().meta({
+      description:
+        "`null` until the visitor's first question, compaction or clear creates the conversation.",
+    }),
     messages: z.array(ChatMessageSchema).max(chatConversationPageLimit),
     nextCursor: z.uuid().nullable().meta({
       description: "Pass as `before` to read older messages; `null` when there are none.",
