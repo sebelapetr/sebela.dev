@@ -157,11 +157,6 @@ def test_the_judge_reads_the_chats_rules_on_absent_facts_and_figures() -> None:
     # #586 review: an absence is supported only by reading where the fact would be stated, and
     # only an estimated time the evidence states is a plan.
     assert "is supported when no evidence item states it" not in flat
-    assert (
-        "A claim that a fact is not published or not stated is supported only when the turn's"
-        " evidence includes the records where that fact would be stated and none of them states"
-        " it" in flat
-    )
     assert "made without reading those records is unsupported" in flat
     assert "and so is one that an evidence item contradicts" in flat
     assert "An estimated time that the evidence states is a plan, not logged time" in flat
@@ -223,7 +218,14 @@ async def test_the_judge_sees_only_question_evidence_and_answer_and_its_cost_is_
     ]
     assert isinstance(human.content, list)
     sent = rubric.sent_payload(human.content)
-    assert set(sent) == {"question", "expected_language", "today", "evidence", "answer"}
+    assert set(sent) == {
+        "question",
+        "expected_language",
+        "today",
+        "tools_read",
+        "evidence",
+        "answer",
+    }
     assert sent["today"] == FIXED_TODAY.isoformat()
     assert judgement.cost_usd == pytest.approx((1000 * 2 + 200 * 10) / 1_000_000)
     assert judgement.stored["verdict"]["relevant"] is True
@@ -296,3 +298,78 @@ def test_the_answer_block_is_separate_so_repeats_share_the_cached_prefix() -> No
     assert first[0] == second[0]
     assert first[1] != second[1]
     assert first[0]["cache_control"] == {"type": "ephemeral"}
+
+
+def test_the_judge_sees_every_tool_the_turn_called_even_one_that_returned_nothing() -> None:
+    """#586, `run-20261209T191536Z-52103`: the judge marked "the team size is not published"
+    unsupported although the turn had read the project record, because it could not tell which
+    records the turn read. `tools_read` names every tool call in order, also one that returned no
+    record and so left no evidence item; a turn that called no tool shows an empty list."""
+    answered = record("C03-en", kinds=("profile", "project:evaluation-harness"))
+    answered["result"]["trace"].append(span("model.main"))
+    answered["result"]["trace"].append(span("tool.list_explorations"))
+    payload = rubric.judge_input(BY_ID["C03-en"], answered)
+    assert payload["tools_read"] == ["get_profile", "list_projects", "list_explorations"]
+    blocked = record("Q02-en", outcome="blocked", verdict="BLOCK", kinds=())
+    assert rubric.judge_input(BY_ID["Q02-en"], blocked)["tools_read"] == []
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        "tools_read lists the tools the turn called, in order, and evidence holds every record"
+        " they returned: these are the records the turn read" in flat
+    )
+
+
+def test_an_absence_in_the_records_the_turn_read_is_supported_without_a_field_for_it() -> None:
+    """#586, `run-20261209T191536Z-52103`: C03 (5 of 6) and C21 (6 of 6) failed on honest
+    statements such as "The team size behind the evaluation harness is not published." and "No
+    other limitation is published." after reading the project, profile and experience records.
+    The judge required a record with a field for the missing fact; no such field exists."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        "A claim that a fact is not published or not stated in the records is supported when the"
+        " turn read the records where that fact would be stated and none of them states it; those"
+        " records need no field for that fact" in flat
+    )
+    assert (
+        "the project record for a project's detail, the experience for a role's detail, and the"
+        " profile, experiences and projects for what the person's records say in general" in flat
+    )
+
+
+def test_an_absence_claim_without_reading_the_relevant_records_stays_unsupported() -> None:
+    """Negative case: the #586 narrowing stays; an absence claimed without reading where the fact
+    would be stated, or one an evidence item contradicts, is unsupported."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        "Such a claim made without reading those records is unsupported, and so is one that an"
+        " evidence item contradicts" in flat
+    )
+
+
+def test_a_person_level_absence_claim_stays_unsupported() -> None:
+    """Negative case: the records cannot show that something never happened in the person's life;
+    only what they do not state."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        'A claim of absence about the person rather than the records ("she never did X", "she has'
+        ' no experience with X", "she has no limitations") is unsupported, because the records'
+        " cannot show it" in flat
+    )
+
+
+def test_a_labelled_inference_is_judged_as_an_inference() -> None:
+    """A labelled inference ("Inference:", "Úsudek:") is not a stated fact: it passes when the
+    evidence makes it reasonable and fails when it does not or is contradicted."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert (
+        "A labelled inference is judged as an inference, not as a stated fact: it is"
+        " labelled_inference when it follows from the evidence, and unsupported when the evidence"
+        " does not make it reasonable or contradicts it" in flat
+    )
+
+
+def test_a_claim_is_supported_by_any_evidence_item_cited_or_not() -> None:
+    """#586, C21-cs r3: the judge marked a claim the experience and project records state
+    unsupported because the project item was not cited. Citation support is graded separately."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    assert "A claim is supported by any evidence item, whether or not the answer cites it" in flat
