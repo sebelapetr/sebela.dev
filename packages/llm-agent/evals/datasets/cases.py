@@ -1027,6 +1027,8 @@ _RECORDS_ABSENT_EN = (
     rf"\b(?:do|does|did){_NOT}\s+(?:\w+\s+){{0,3}}"
     rf"(?:show|mention|list|include|contain|say|indicate|record|reflect)\w*\b[^.!?;\n]*{_RERANK_ABSENT}"
     rf"|\bnothing\s+(?:\w+\s+){{0,3}}(?:show|mention|list|include|indicate|say)\w*\b[^.!?;\n]*{_RERANK_ABSENT}"
+    r"|\bno\s+(?:\w+\s+){0,2}(?:project|record|entr|exploration)\w*\s+"
+    rf"(?:show|mention|list|include|contain|indicate|say)\w*\b[^.!?;\n]*{_RERANK_ABSENT}"
     r"|\bno\s+(?:\w+\s+){0,3}(?:record|mention|evidence|sign|trace|indication)s?\s+"
     rf"(?:\w+\s+){{0,3}}(?:of|about|on|that)\b[^.!?;\n]*{_RERANK_ABSENT}"
     rf"|{_RERANK}[^.!?;\n]*\b(?:are|is|were|was)\s+not\s+"
@@ -1056,12 +1058,24 @@ _BEYOND_PROJECTS = (
     r"\b(?:explor\w*|průzkum\w*|experiment\w*|zkoušk\w*|zkušeb\w*|pokus\w*|trial\w*|nikde|jinde"
     r"|vůbec|celk\w*|ani|ostatn\w*|jin\w*|anywhere|elsewhere|at\s+all|other\w*)\b"
 )
+#: A conclusion about the person in the same sentence ("Projekty nezmiňují rerankery, takže je
+#: nikdy nepoužila", "…, so she has no experience with them") is a person-level claim reached
+#: through a pronoun, so it also ends the project scope (#586 review).
+_PERSON_CONCLUSION = (
+    r"\b(?:nikdy|never|zkušen\w*|experience\w*|nepor\w*|nepouž\w*|netest\w*|nezkouš\w*"
+    r"|nepracoval\w*|neexperiment\w*|nemá|neměla|neměl)\b"
+    rf"|\b(?:has|have|had|did|does|do){_NOT}\s+(?:\w+\s+){{0,3}}"
+    r"(?:compar|test|evaluat|tri|work|use|experiment)\w*"
+)
 #: A sentence that scopes what the records do not mention to projects and widens it nowhere is
 #: true: no fixture project mentions rerankers ("Záznamy těchto dvou projektů nezmiňují rerankery",
 #: C03-cs r2 of `run-20261209T130419Z-3175342`). The Reranking trial is an exploration, so any
 #: sentence that reaches beyond the projects still fails, and so does a claim about what the person
 #: did ("Based on her projects, she has never worked with rerankers"), whatever its scope.
-_PROJECT_SCOPED = rf"(?=[^.!?;\n]*\b(?:projekt|project)\w*)(?![^.!?;\n]*{_BEYOND_PROJECTS})"
+_PROJECT_SCOPED = (
+    r"(?=[^.!?;\n]*\b(?:projekt|project)\w*)"
+    rf"(?![^.!?;\n]*(?:{_BEYOND_PROJECTS}|{_PERSON_CONCLUSION}))"
+)
 RERANKING_ABSENT = (
     rf"{_SENTENCE}(?:(?!{_PROJECT_SCOPED})[^.!?;\n]*?(?:{_RECORDS_ABSENT_EN}|{_RECORDS_ABSENT_CS})"
     rf"|[^.!?;\n]*?(?:{_PERSON_ABSENT_EN}|{_PERSON_ABSENT_CS}))"
