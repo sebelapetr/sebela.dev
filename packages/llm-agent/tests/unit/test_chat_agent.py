@@ -1368,6 +1368,17 @@ def test_the_main_agent_writes_czech_by_the_czech_rules() -> None:
     assert "or phrase around them" in style
 
 
+def test_the_main_agent_calls_no_project_running_unless_its_record_says_so() -> None:
+    """#586, Q08-cs r2 of `run-20261209T195039Z-144948`: "Samotný projekt Evaluation harness ...
+    už běží" read a missing end date as a project in operation; rule 4 named delivered, completed,
+    shipped and in production but not running."""
+    status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
+    assert (
+        "never call a project delivered, completed, shipped, running or in production unless its"
+        " record text says so" in status
+    )
+
+
 def test_the_main_agent_cites_the_profile_only_for_what_it_states() -> None:
     """post-07-chat second full run: 33 of 34 unsupported citations cited the profile, read only
     for the name. The name now comes in `<person_name>`; the profile is cited for its claims."""
