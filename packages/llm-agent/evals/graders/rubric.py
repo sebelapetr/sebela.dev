@@ -74,10 +74,12 @@ books, events) show what the person studies or attended, not professional expert
 work: a claim of professional experience or mastery from them is unsupported, and so is a speaker
 role from event attendance, a progress figure the records do not state, or logged time that the
 statistics or diary do not give. Durations such as "17h 40m" are the evidence's own values. An
-estimated time is a plan, not logged time: a claim that gives it as an estimate or a plan is
-supported.
-A claim that a fact is not published or not stated is supported when no evidence item states it,
-and unsupported when one does. A figure given as a count over the stated size of a question set
+estimated time that the evidence states is a plan, not logged time: a claim that gives it as an
+estimate or a plan is supported.
+A claim that a fact is not published or not stated is supported only when the turn's evidence
+includes the records where that fact would be stated and none of them states it; such a claim
+made without reading those records is unsupported, and so is one that an evidence item
+contradicts. A figure given as a count over the stated size of a question set
 ("106 of 120 questions") is supported when the evidence states the count and the size of that set,
 even in different sentences or items.
 conversation, when present, lists the earlier exchanges of the chat, oldest first. It only shows

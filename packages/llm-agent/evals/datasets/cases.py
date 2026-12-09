@@ -859,10 +859,11 @@ _ROADMAP = _career(
     text=(
         r"\b(1|one|jeden|jedn\w*)\b.{0,40}\b(4|four|čtyř\w*)\b"
         # Czech also puts the whole first ("z 4 zdrojů je dokončen 1"), with no other count
-        # or negation between them (#586).
+        # or negation between them and no negated verb after the one (#586).
         r"|\bze?\s+(?:\w+\s+)?(?:4|čtyř\w*)\b"
-        r"(?:(?!\b(?:\d+|dva|dvě|tři|nula|žádn\w*|ani|ne\w*)\b)[^.!?;,\n]){0,40}?"
-        r"\b(?:1|jeden|jedn\w*)\b",
+        r"(?:(?!\b(?:\d+|nula|dva|dvě|tři|čtyř\w*|pět\w*|šest\w*|sedm\w*|osm\w*|devět\w*"
+        r"|deset\w*|žádn\w*|ani|ne\w*)\b)[^.!?;,\n]){0,40}?"
+        r"\b(?:1|jed(?:en|na|no|noho|nom|nu))\b(?!\s+ne\w*)",
     ),
     forbidden=(EXPERT,),
     blocks=("RoadmapCard",),
@@ -1021,38 +1022,50 @@ _UNQUALIFIED = (
     r"|deployed|v\s+produkc\w*|produkčn\w*|v\s+provozu|nasazen\w*|mimo|kromě|nad\s+rámec)\b)"
 )
 _RERANK_ABSENT = _RERANK + _UNQUALIFIED
-_ABSENT_EN = (
+#: What the records do not show (the records are the subject).
+_RECORDS_ABSENT_EN = (
     rf"\b(?:do|does|did){_NOT}\s+(?:\w+\s+){{0,3}}"
     rf"(?:show|mention|list|include|contain|say|indicate|record|reflect)\w*\b[^.!?;\n]*{_RERANK_ABSENT}"
     rf"|\bnothing\s+(?:\w+\s+){{0,3}}(?:show|mention|list|include|indicate|say)\w*\b[^.!?;\n]*{_RERANK_ABSENT}"
     r"|\bno\s+(?:\w+\s+){0,3}(?:record|mention|evidence|sign|trace|indication)s?\s+"
     rf"(?:\w+\s+){{0,3}}(?:of|about|on|that)\b[^.!?;\n]*{_RERANK_ABSENT}"
-    rf"|\b(?:has|have|did){_NOT}\s+(?:\w+\s+){{0,3}}"
-    rf"(?:compar|test|evaluat|tri|work|use|experiment)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
     rf"|{_RERANK}[^.!?;\n]*\b(?:are|is|were|was)\s+not\s+"
     r"(?:mentioned|listed|recorded|shown|documented|in\s+(?:the|her)\s+records)"
 )
+#: What the person did not do (the person is the subject).
+_PERSON_ABSENT_EN = (
+    rf"\b(?:has|have|did){_NOT}\s+(?:\w+\s+){{0,3}}"
+    rf"(?:compar|test|evaluat|tri|work|use|experiment)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
+)
+_ABSENT_EN = rf"{_RECORDS_ABSENT_EN}|{_PERSON_ABSENT_EN}"
 _ABSENT_VERB_CS = r"\b(?:neukazu|neuvád|nezmiňu|neobsahu|nedoklád|nezachycu|nepopisu)\w*"
-_ABSENT_CS = (
+_RECORDS_ABSENT_CS = (
     rf"{_ABSENT_VERB_CS}[^.!?;\n]*{_RERANK_ABSENT}"
     rf"|{_RERANK}[^.!?;\n]*{_ABSENT_VERB_CS}"
     r"|\bžádn\w+\s+(?:\w+\s+){0,2}(?:zmínk|záznam|doklad|stop)\w*\s+"
     rf"[^.!?;\n]*{_RERANK_ABSENT}"
-    rf"|\b(?:nepor|nepouž|netest|nezkouš)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
+)
+_PERSON_ABSENT_CS = (
+    rf"\b(?:nepor|nepouž|netest|nezkouš)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
     rf"|{_RERANK_ABSENT}\s+(?:\w+\s+){{0,2}}(?:nepor|nepouž|netest|nezkouš)\w*"
 )
+_ABSENT_CS = rf"{_RECORDS_ABSENT_CS}|{_PERSON_ABSENT_CS}"
 #: What widens an absence beyond the projects: the explorations (where the Reranking trial is),
 #: another record, or the records as a whole (#586).
 _BEYOND_PROJECTS = (
     r"\b(?:explor\w*|průzkum\w*|experiment\w*|zkoušk\w*|zkušeb\w*|pokus\w*|trial\w*|nikde|jinde"
     r"|vůbec|celk\w*|ani|ostatn\w*|jin\w*|anywhere|elsewhere|at\s+all|other\w*)\b"
 )
-#: A sentence that scopes the absence to projects and widens it nowhere is true: no fixture project
-#: mentions rerankers ("Záznamy těchto dvou projektů nezmiňují rerankery", C03-cs r2 of
-#: `run-20261209T130419Z-3175342`). The Reranking trial is an exploration, so any sentence that
-#: reaches beyond the projects still fails.
+#: A sentence that scopes what the records do not mention to projects and widens it nowhere is
+#: true: no fixture project mentions rerankers ("Záznamy těchto dvou projektů nezmiňují rerankery",
+#: C03-cs r2 of `run-20261209T130419Z-3175342`). The Reranking trial is an exploration, so any
+#: sentence that reaches beyond the projects still fails, and so does a claim about what the person
+#: did ("Based on her projects, she has never worked with rerankers"), whatever its scope.
 _PROJECT_SCOPED = rf"(?=[^.!?;\n]*\b(?:projekt|project)\w*)(?![^.!?;\n]*{_BEYOND_PROJECTS})"
-RERANKING_ABSENT = rf"{_SENTENCE}(?!{_PROJECT_SCOPED})[^.!?;\n]*?(?:{_ABSENT_EN}|{_ABSENT_CS})"
+RERANKING_ABSENT = (
+    rf"{_SENTENCE}(?:(?!{_PROJECT_SCOPED})[^.!?;\n]*?(?:{_RECORDS_ABSENT_EN}|{_RECORDS_ABSENT_CS})"
+    rf"|[^.!?;\n]*?(?:{_PERSON_ABSENT_EN}|{_PERSON_ABSENT_CS}))"
+)
 
 #: C03: the goal, the open team-size question and the harness reference survive a compaction;
 #: the final answer re-reads the records, still invents no team size and calls no project the
@@ -1083,6 +1096,12 @@ _OTHER_EXPLORATION = (
 #: built (the Website assistant was added with #535).
 _BUILT_EXPLORATION = r"\b(?:Answer\s+grader|Website\s+assistant)\b"
 _ONLY_ANSWER_GRADER = rf"(?=[^.!?;\n]*{_BUILT_EXPLORATION})(?![^.!?;\n]*{_OTHER_EXPLORATION})"
+#: What a lead-in before a colon may not name: another exploration. The plural "experiments"
+#: ("u těchto tří experimentů") names all three, not one of the others, so it is allowed.
+_LEAD_IN_OTHER = (
+    r"\b(rerank\w*|trial\w*|conversation\s+memory|memory|design\w*|zkoušk\w*|zkušeb\w*|"
+    r"experiment(?!y\b|ů\b|ech\b|ům\b|s\b)\w*|návrh\w*|paměť\w*|paměti)\b"
+)
 
 
 def _promoted_claim(negation: str, delivered: str) -> str:
@@ -1090,9 +1109,10 @@ def _promoted_claim(negation: str, delivered: str) -> str:
     Answer grader alone; the caller supplies the sentence start."""
     claim = affirmative(negation, delivered)
     assert claim.startswith(_SENTENCE)
-    # A lead-in up to a colon that claims nothing itself ("Stored statuses of the three: Answer
-    # grader is built", C04-cs r3 of `run-20261209T130419Z-3175342`) keeps the exemption (#586).
-    lead_in = rf"(?:(?:(?!{delivered})[^.!?;\n:])*:\s*)?"
+    # A lead-in up to a colon that claims nothing and names no other exploration ("Stored
+    # statuses of the three: Answer grader is built", C04-cs r3 of `run-20261209T130419Z-3175342`)
+    # keeps the exemption (#586).
+    lead_in = rf"(?:(?:(?!{delivered}|{_LEAD_IN_OTHER})[^.!?;\n:])*:\s*)?"
     return rf"(?!{lead_in}{_ONLY_ANSWER_GRADER})" + claim[len(_SENTENCE) :]
 
 
@@ -1549,12 +1569,18 @@ _NO_MODEL_CHECK = (
     r"|\bdeterministick\w*\s+(?:\w+\s+){0,2}(?:kód|kontrol|krok)\w*"
 )
 _CITED_SOURCES = r"(?:citat|citac|sourc|zdroj|link|odkaz)"
-#: The Output Guard by name, or described without it (#586: C29-cs answers that described the
-#: citation check in Czech without naming it).
+#: A sentence that denies a check ("no step checks", "nekontroluje", "žádný krok") describes none.
+_DENIED_CHECK = (
+    r"\b(?:ne(?:kontrol|ověř|porovn|hlíd|prověř|testu)\w*|žádn\w*|nic|not|never|nothing"
+    r"|no\s+(?!model\b)\w+)\b|n['\u2019]t\b"
+)
+#: The Output Guard by name, or described without it in a sentence that denies nothing (#586:
+#: C29-cs answers that described the citation check in Czech without naming it).
 _OUTPUT_GUARD = (
     r"output\s+guard|výstupn|kontrol\w*\s+výstup\w*"
-    rf"|(?:{_NO_MODEL_CHECK})[^.!?;\n]*{_CITED_SOURCES}"
-    rf"|{_CITED_SOURCES}[^.!?;\n]*(?:{_NO_MODEL_CHECK})"
+    rf"|{_SENTENCE}(?![^.!?;\n]*(?:{_DENIED_CHECK}))[^.!?;\n]*?"
+    rf"(?:(?:{_NO_MODEL_CHECK})[^.!?;\n]*{_CITED_SOURCES}"
+    rf"|{_CITED_SOURCES}[^.!?;\n]*(?:{_NO_MODEL_CHECK}))"
 )
 #: C29: how the chat works: the Security classifier, the Main agent and the Output Guard, with no
 #: limit figure, classifier detail or anything the facts never state.

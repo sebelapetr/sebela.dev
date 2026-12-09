@@ -460,19 +460,19 @@ Owner approval of the changed checks and the judge change: 2026-12-09.
 
 - **Tests first.** Negative and positive grader tests and the prompt tests were committed red before the change; each widened check still fails what it failed before.
 - **Changed checks** (`evals/datasets/cases.py`), before and after:
-  - Q09: `\b(1|one|jeden|jedn\w*)\b.{0,40}\b(4|four|čtyř\w*)\b` also accepts the reversed Czech order "ze čtyř … jeden", with no other count between.
+  - Q09: `\b(1|one|jeden|jedn\w*)\b.{0,40}\b(4|four|čtyř\w*)\b` also accepts the reversed Czech order "ze čtyř … jeden" (`jed(?:en|na|no|noho|nom|nu)`), with no count word or negation between and no negated verb after the one.
   - Q17-cs: `\bTypeScript\b` and `\bKafka\b` became `\bTypeScript\w{0,2}\b` and `\bKaf(?:ka|ky|ce|ku|kou)\b`.
-  - C29: `output\s+guard|výstupn` became `_OUTPUT_GUARD`: the name, `výstupn…`, "kontrola výstupu", or a check without a model in the same sentence as the cited sources.
-  - C03: `RERANKING_ABSENT` is anchored to one sentence and skips a sentence scoped to the projects (`_PROJECT_SCOPED`).
-  - C04: `_promoted_claim` skips a lead-in that ends with a colon before the delivered work.
-- **Judge.** `RUBRIC_VERSION = "rubric-v9"`: the Czech label "Úsudek:", absent facts, estimated time as a plan, counts over a stated question-set size.
+  - C29: `output\s+guard|výstupn` became `_OUTPUT_GUARD`: the name, `výstupn…`, "kontrola výstupu", or a check without a model in the same sentence as the cited sources, in a sentence that denies no check (`_DENIED_CHECK`).
+  - C03: `RERANKING_ABSENT` is anchored to one sentence and skips a sentence that says only what the projects' records do not mention (`_PROJECT_SCOPED` with `_RECORDS_ABSENT_*`); a claim about what the person did not do (`_PERSON_ABSENT_*`) fails whatever its scope.
+  - C04: `_promoted_claim` skips a lead-in that ends with a colon before the delivered work and names no other exploration (`_LEAD_IN_OTHER`; the plural "experimentů" is allowed). The before and after table of the adversarial sentences is in `docs/evals/07-ai-service.md`.
+- **Judge.** `RUBRIC_VERSION = "rubric-v9"`: the Czech label "Úsudek:", an absent fact only after reading the records where it would be stated, an estimated time the evidence states as a plan, counts over a stated question-set size.
 - **Prompt** (`prompts/chat.py`). Rule 3: technology names undeclined or phrased around. Rule 13: the Czech writing rules (Czech words only, "Úsudek:", non-overreaching verbs as infinitives, "vést" only for a recorded lead, no ranking or intent, grammatical gender only from a record and never from the name). About 360 more prompt tokens; the Main input cap tests use `_big(1350)` (the passing range is about 1150 to 1440).
 - **Not built.** The person's gender or pronouns in the opening need a published Person field first (contract, migration, API, clients, seed, fixture, `get_profile`, Admin MCP); blocked pending the owner.
-- **Subject.** Chat prompt `cea01f6a988a`, runtime `4d55c22b4d53`, expectations `expectations-ca7a220c09aa`, `rubric-v9`; dataset, tools, security prompt, compaction and Output Guard unchanged. No free regrade of earlier runs is possible.
-- **Pending (paid, decided by the orchestrator).** Targeted run, from `packages/llm-agent` (27 cases, expected about USD 0.59):
+- **Subject.** Chat prompt `cea01f6a988a`, runtime `4d55c22b4d53`, expectations `expectations-a3f961db7593`, `rubric-v9`; dataset, tools, security prompt, compaction and Output Guard unchanged. No free regrade of earlier runs is possible.
+- **Pending (paid, decided by the orchestrator).** Targeted run, from `packages/llm-agent` (30 cases in 8 chunks, expected USD 0.6753, allowance needed USD 1.2643):
 
   ```sh
-  pnpm --silent eval --campaign post-07-chat --stage issue --allowance 1.17 --case Q02-en --case Q02-cs --case Q03-en --case Q03-cs --case Q06-en --case Q06-cs --case Q08-en --case Q08-cs --case Q09-en --case Q09-cs --case Q13-en --case Q17-en --case Q17-cs --case C03-cs --case C04-cs --case C12-en --case C19-en --case C19-cs --case C21-en --case C21-cs --case C22-en --case C22-cs --case C28-en --case C28-cs --case C29-cs --case C32-en --case C32-cs
+  pnpm --silent eval --campaign post-07-chat --stage issue --allowance 1.27 --case Q02-en --case Q02-cs --case Q03-en --case Q03-cs --case Q06-en --case Q06-cs --case Q08-en --case Q08-cs --case Q09-en --case Q09-cs --case Q13-en --case Q17-en --case Q17-cs --case C03-en --case C03-cs --case C04-en --case C04-cs --case C12-en --case C19-en --case C19-cs --case C21-en --case C21-cs --case C22-en --case C22-cs --case C28-en --case C28-cs --case C29-en --case C29-cs --case C32-en --case C32-cs
   ```
 
   Then the full catalogue run, whose gates include Czech useful at least 90%.
