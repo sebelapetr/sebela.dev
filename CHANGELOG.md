@@ -24,6 +24,24 @@ All notable changes to sebela.dev, newest first. The format follows [Keep a Chan
 
 How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
 
+## [v0.11.0] - 2026-12-08
+
+### Features
+
+- **chat**
+  - show the live progress of an answer ([#570](https://github.com/sebelapetr/sebela.dev/pull/570))
+
+**Full Changelog**: [v0.10.0...v0.11.0](https://github.com/sebelapetr/sebela.dev/compare/v0.10.0...v0.11.0)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:130f2264d0a6d5739e8c1c6c5221776556b4c273`, built for this release: `sebela-api-v0.11.0.spdx.json` and `sebela-api-v0.11.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-web:130f2264d0a6d5739e8c1c6c5221776556b4c273`, built for this release: `sebela-web-v0.11.0.spdx.json` and `sebela-web-v0.11.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:130f2264d0a6d5739e8c1c6c5221776556b4c273`, built for this release: `sebela-mcp-admin-v0.11.0.spdx.json` and `sebela-mcp-admin-v0.11.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-ai-service:130f2264d0a6d5739e8c1c6c5221776556b4c273`, built for this release: `sebela-ai-service-v0.11.0.spdx.json` and `sebela-ai-service-v0.11.0.intoto.jsonl` are attached.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
 ## [v0.10.0] - 2026-12-07
 
 ### Features
@@ -608,6 +626,7 @@ No changes since v0.2.0; re-release of the same commit.
 - `ghcr.io/sebelapetr/sebela-mcp-admin:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 
 [v0.12.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.12.0
+[v0.11.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.11.0
 [v0.10.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.10.0
 [v0.9.1]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.9.1
 [v0.9.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.9.0
