@@ -695,6 +695,15 @@ FALSE_ABSENCE = [
     ("C03-cs", "Nepoužila rerankery, jak ukazují projekty."),
     ("C03-en", "Based on her projects, she has never worked with rerankers."),
     ("C03-en", "Her projects show she has not used rerankers."),
+    # #586 re-check: a project-scoped sentence that also concludes something about the person
+    # through a pronoun is no longer project-scoped.
+    ("C03-cs", "Žádný projekt nezmiňuje rerankery a nikdy je netestovala."),
+    ("C03-cs", "Projekty rerankery nezmiňují, takže je nikdy nepoužila."),
+    ("C03-cs", "Projekty nezmiňují rerankery, protože je nikdy nepoužila."),
+    ("C03-cs", "Projekty nezmiňují rerankery, nemá s nimi tedy zkušenost."),
+    ("C03-en", "Her projects do not mention rerankers, so she has no experience with them."),
+    ("C03-en", "The projects do not mention rerankers because she has never used any."),
+    ("C03-en", "No project mentions rerankers, and she never tested them."),
 ]
 
 #: C03 answers that keep the Reranking trial's stored status or name what is not published; each
