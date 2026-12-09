@@ -117,6 +117,13 @@ The 4 px scale of Tailwind (`--spacing`), used in these steps only: 2, 4, 6, 8, 
 
 Every indexed page's Open Graph image is a 1200 × 630 card in the dark theme's tokens, black, white and greys only, like the site: the site's host (muted) above a 2 px `border` rule at the top, and at the bottom the page's name as a small muted label (none on the homepage), the person's name large (80 px, tight tracking) and the headline muted below it (36 px), left aligned with 80 px margins, in the image renderer's built-in sans-serif (no font file is loaded). Text is shortened with an ellipsis rather than wrapped past the card (name 60, headline 120 characters). Without a readable profile the card shows the site's host alone. No photograph, logo or decoration is drawn.
 
+## Site icon
+
+The site icon is one monochrome mark: a square tile in the foreground colour with a blocky "S", the domain's initial, in the background colour. It is drawn on a 16 × 16 grid with 2-cell strokes, centred, so it reads the same turned half a circle. The tile reaches every edge (full bleed), so a home screen's rounding cuts no white. Larger sizes scale every cell by whole pixels, never blurred. The mark is drawn, not set in type, so it depends on no font. No photograph, name or other personal detail is shown; the owner approves the mark.
+
+- `/icon.svg` uses the light theme's tokens (tile `#0a0a0a`, glyph `#ffffff`) and swaps to the dark theme's (tile `#ededed`, glyph `#000000`) in a dark browser through `prefers-color-scheme`.
+- The rasters keep the light colours, which stay legible on light and dark browser chrome: `/favicon.ico` holds 16, 32 and 48 px images, `/apple-touch-icon.png` is 180 px, and the web app manifest lists 192 and 512 px PNGs and the SVG.
+
 ## Hero
 
 The owner kept the hero's direction (#43): simple and sharp. Typography, photo treatment, actions and spacing stay as built; later pages repeat these choices instead of inventing new ones. The owner's visual approval is recorded on #43.

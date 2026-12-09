@@ -5,7 +5,7 @@
 // page's metadata, breadcrumbs, structured data and preview image, every case study page's
 // metadata, breadcrumbs, structured data and preview image, every content page's metadata, the
 // sitemap (with the content pages last), robots.txt and llms.txt with the roadmap's and the case
-// studies' pages — on the
+// studies' pages, and the site icon with the web app manifest — on the
 // canonical origin `WEB_SITE_ORIGIN`, from the public profile the API supplies. A profile that is
 // not published answers 404 and one that cannot be read answers 503, never an empty document.
 // Server-only.
@@ -44,6 +44,7 @@ import {
 import { caseStudyPaths, discoveredCaseStudies } from "./data/case-study-discovery";
 import { discoveryResult, roadmapPaths, type DiscoveryResult } from "./data/roadmap-discovery";
 import { siteOrigin } from "./data/site-origin";
+import { webManifest } from "./data/site-icon";
 import {
   caseStudyOpenGraphCard,
   caseStudyPageMetadata as buildCaseStudyPageMetadata,
@@ -71,6 +72,13 @@ export type { IndexedPage, PageFacts } from "./data/page-metadata";
 export type { ContentPageFacts } from "./data/content-pages";
 
 export { isPreviewPage } from "./data/open-graph-card";
+
+/**
+ * The site icon: /favicon.ico (16, 32 and 48 px), an SVG that follows the browser's colour scheme,
+ * the 180 px Apple touch icon and the manifest's 192 and 512 px icons, each under the public cache
+ * rule; `siteIconLinks` are the matching links of every page's head.
+ */
+export { siteIconLinks, siteIconResponse, type SiteIconFile } from "./data/site-icon";
 
 /** The answer for a preview image or document that does not exist: 404, kept out of search. */
 export { notFoundResponse };
@@ -139,6 +147,14 @@ export async function sitemapResponse(): Promise<Response> {
         ...roadmapPaths(roadmap),
         ...pagePaths,
       ]),
+  );
+}
+
+/** The web app manifest on the canonical origin; it reads no content, so it never fails. */
+export function webManifestResponse(): Response {
+  return textResponse(
+    `${JSON.stringify(webManifest(siteOrigin()), null, 2)}\n`,
+    "application/manifest+json",
   );
 }
 
