@@ -16,7 +16,9 @@ exploration detail with a large case study is fitted instead, by whole case-stud
 only while the next Main input stays within its cap (`context_full` otherwise) and recorded as
 evidence with a turn-local ref before it reaches the model. In a Czech turn the model reads an
 exploration's status as its Czech word (`CZECH_STATUS`); the evidence, the cards and every check
-keep the stored value (#474).
+keep the stored value (#474). A detail read supersedes the list summary of the same record in the
+evidence; a list read after the detail or the approved facts shows its own summary under that ref
+and never repeats the case study (#579).
 
 Each read runs at most once per execution; at most `MAX_CONCURRENT_READS` independent reads run at
 once. Results, evidence refs and trace spans follow the order of the model's requests, not the order
@@ -774,7 +776,9 @@ class Tools:
         items: list[dict[str, Any]] = []
         for record in records:
             evidence = self._evidence(tool, record)
-            data = evidence.data
+            # A list read shows its own summary under the existing ref rather than repeating a
+            # detail or the approved facts recorded before it; the evidence keeps the fuller data.
+            data = evidence.data if tool in _DETAIL_READS else record.data
             if self._language == "cs":
                 data = _czech_statuses(record.kind, data)
             items.append({"ref": evidence.ref, "kind": record.kind, "data": data})
