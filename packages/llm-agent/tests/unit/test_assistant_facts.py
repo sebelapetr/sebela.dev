@@ -91,7 +91,7 @@ def test_the_facts_tool_is_only_for_questions_about_this_chat() -> None:
     spec = next(spec for spec in TOOL_SPECS if spec["name"] == "get_assistant_facts")
     description = " ".join(str(spec["description"]).split())
     assert "Use it only for questions about this chat itself" in description
-    assert "not for the person's projects" in description
+    assert "their projects, their other assistants" in description
     assert "any question about this assistant" not in description
 
 

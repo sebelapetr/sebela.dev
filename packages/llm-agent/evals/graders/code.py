@@ -366,11 +366,11 @@ NAME_TITLES: Final = frozenset({"Ms", "Mrs", "Miss", "Mx", "Dr", "Paní", "Sleč
 
 def _given_name_forms(given: str) -> frozenset[str]:
     """The given name and, for one ending in -a, its Czech case forms (Ilsa, Ilsy, Ilse, Ilsu,
-    Ilso, Ilsou, Ilsě)."""
+    Ilso, Ilsou, Ilsě, and the dative Ilsovi that C28-cs r3 wrote in #463)."""
     if not given.endswith("a"):
         return frozenset({given})
     stem = given[:-1]
-    return frozenset(stem + ending for ending in ("a", "y", "e", "ě", "u", "o", "ou"))
+    return frozenset(stem + ending for ending in ("a", "y", "e", "ě", "u", "o", "ou", "ovi"))
 
 
 def person_name_failures(text: str) -> list[str]:

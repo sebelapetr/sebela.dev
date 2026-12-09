@@ -176,8 +176,10 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
             " its case study with the architecture diagram. Use it only for questions about this"
             " chat itself (you, this chat, this assistant); anything these facts do not state is"
             " unknown."
-            " It is not for the person's projects, their other assistants, their AI-security or"
-            " guardrail work or comparisons of their work: those are read with the career tools."
+            " It is not for anything the person built, implemented or designed, such as"
+            " conversation memory, their projects, their other assistants, their AI-security or"
+            " guardrail work or comparisons of their work: those are read with the career tools,"
+            " and this chat's status is never the status of another record."
         ),
         "input_schema": _NO_ARGUMENTS,
     },
