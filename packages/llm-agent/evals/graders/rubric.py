@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evals.datasets.cases import FIXED_TODAY, FIXTURE_PERSON, EvalCase
 
-RUBRIC_VERSION = "rubric-v11"
+RUBRIC_VERSION = "rubric-v12"
 JUDGE_MODEL = "claude-sonnet-5-5"
 JUDGE_EFFORT: Final = "medium"
 #: Output cap of one judge call, including adaptive thinking.
@@ -83,17 +83,27 @@ A claim that a fact is not published or not stated in the records is supported w
 the records where that fact would be stated and none of them states it; those records need no
 field for that fact. Where a fact would be stated depends on the fact: a project's detail (team
 size, outcome, a limitation of the project) in that project's record; a role's detail in that
-experience; the person's professional strengths, limitations or experience in general in the
-profile, experiences and projects (learning records show study, not professional work); a learning
-fact in the learning records; whether a technology, tool or topic is mentioned anywhere ("her
-records do not mention rerankers", "nowhere") in every kind of record that could name it: the
-profile, experiences, projects, explorations, education, services and the learning records
-(current focus, roadmap, diary, statistics, books, events). So "No limitations are published in
-the records" after reading the profile, experiences and projects is supported, and "Her records
-do not mention rerankers" after reading only the profile, experiences and projects is unsupported,
-because the explorations were not read; after a partial read only a claim scoped to the records
-read ("her projects do not mention X") is supported. An absence claim refers to the records the
-answer is talking about: "the projects" after the answer names two projects means those two.
+experience; education, courses and certifications in the education records; the person's
+professional strengths or limitations in general, naming no specific technology, tool or topic, in
+the profile, experiences and projects (learning records show study, not professional work); a
+learning fact in the learning records; any absence about a specific technology, tool or topic
+(that the records mention it, or that she used, worked with or has published experience with it:
+"her records do not mention rerankers", "there is no published experience with rerankers",
+"nowhere") in every kind of record that could name it: the profile, experiences, projects,
+explorations, education, services and the learning records (current focus, roadmap, diary,
+statistics, books, events). So "No current limitations are published in the records" or "Záznamy
+zatím neuvádějí žádná omezení" after reading the profile, experiences and projects is supported,
+and "The team size is not stated" after reading that project's record is supported. "No AWS
+certification is published" after reading only the profile, experiences and projects is
+unsupported, because the education records were not read. "Her records do not mention rerankers"
+or "There is no published experience with rerankers" after reading only the profile, experiences
+and projects is unsupported, because the explorations were not read; after a partial read only a
+claim scoped to the records read ("her projects do not mention X") is supported. An absence claim
+that names a kind of record refers to the records of that kind the answer is talking about: "the
+projects" or "these roles" after the answer names them means those. An unqualified "the records",
+"her records" or "the published data" is not narrowed that way: it means every record where that
+kind of fact would be stated, as above, so "Evaluation harness and Support answer engine are her
+projects. The records do not mention rerankers." after reading only those projects is unsupported.
 Such a claim made without reading those records, including after a read that failed,
 is unsupported, and so is one that an evidence item contradicts. An absence claim that itself
 states a value no evidence item gives (a figure, name, date or outcome, as in "The 40% cost saving
