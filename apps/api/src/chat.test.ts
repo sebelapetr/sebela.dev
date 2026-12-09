@@ -448,6 +448,10 @@ describe("the visitor chat over HTTP", () => {
           method: "POST",
           headers: { origin: ORIGIN },
         }),
+        await request(retryPath(operationId), {
+          method: "POST",
+          ...json({ retryId: randomUUID(), challengeToken: "fictional-token" }, { origin: ORIGIN }),
+        }),
       ]) {
         expect(response.status).toBe(404);
         expect(response.headers.get("set-cookie")).toBeNull();
