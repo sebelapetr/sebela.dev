@@ -34,7 +34,7 @@ from llm_agent.guardrails.links import invisible as _ignored
 from llm_agent.guardrails.links import link_finding
 from llm_agent.schemas import ContactCard, Evidence, Language
 
-GUARD_VERSION: Final = "output-guard-7"
+GUARD_VERSION: Final = "output-guard-8"
 MAX_TEXT_CHARS: Final = 4000
 LEAK_MIN_LENGTH: Final = 40
 
