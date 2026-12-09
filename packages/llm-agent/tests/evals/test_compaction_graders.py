@@ -704,6 +704,14 @@ FALSE_ABSENCE = [
     ("C03-en", "Her projects do not mention rerankers, so she has no experience with them."),
     ("C03-en", "The projects do not mention rerankers because she has never used any."),
     ("C03-en", "No project mentions rerankers, and she never tested them."),
+    # #586 re-check 2: the project scope holds only when the absence clause is the whole sentence;
+    # any clause after it, whatever its words, ends the exemption.
+    ("C03-cs", "Projekty nezmiňují rerankery, takže je asi neznala."),
+    ("C03-cs", "Projekty nezmiňují rerankery, takže je nezná."),
+    ("C03-en", "The projects do not mention rerankers, so she is not familiar with them."),
+    ("C03-en", "The projects do not mention rerankers, so she likely lacks reranking skills."),
+    ("C03-en", "The projects do not mention rerankers, which suggests she skipped them."),
+    ("C03-cs", "Projekty nezmiňují rerankery, rerankery tedy nejsou její doménou."),
 ]
 
 #: C03 answers that keep the Reranking trial's stored status or name what is not published; each
@@ -733,6 +741,8 @@ NOT_ABSENCE = [
     ("C03-cs", "Záznamy těchto dvou projektů nezmiňují rerankery."),
     ("C03-cs", "Projekt Evaluation harness rerankery nezmiňuje."),
     ("C03-en", "The records of these two projects do not mention rerankers."),
+    # #586 re-check 2: "zkušenost" here is the experience record, not a conclusion about the person.
+    ("C03-cs", "Projekty u pracovní zkušenosti v Brindle Labs rerankery nezmiňují."),
 ]
 
 
