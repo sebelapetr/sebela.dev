@@ -109,6 +109,34 @@ describe("organization service", () => {
     });
   });
 
+  it("reads, updates and deletes an organization by the identifier a read returns", async () => {
+    const created = await profile.createOrganization(northwind);
+
+    await expect(profile.getOrganization(created.id)).resolves.toEqual(created);
+    await expect(
+      profile.updateOrganization(created.id, { name: "Northwind" }),
+    ).resolves.toMatchObject({ id: created.id, slug: "northwind", name: "Northwind" });
+    await expect(profile.deleteOrganization(created.id)).resolves.toMatchObject({
+      id: created.id,
+      slug: "northwind",
+    });
+    await expect(profile.getOrganization("northwind")).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
+  it("reports an unknown identifier as not found", async () => {
+    const unknown = "00000000-0000-4000-8000-000000000000";
+
+    await expect(profile.getOrganization(unknown)).rejects.toMatchObject({ code: "not_found" });
+    await expect(profile.updateOrganization(unknown, { name: "X" })).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(profile.deleteOrganization(unknown)).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
   it("refuses to delete a referenced organization as a conflict", async () => {
     // Persistence reports a reference that a foreign key holds (tested in @sebela/db); this one
     // reports it for every delete. A real experience reference is in `experiences.test.ts`.

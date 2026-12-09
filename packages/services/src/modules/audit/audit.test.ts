@@ -181,6 +181,55 @@ describe("the audit service", () => {
     });
   });
 
+  it("records a write addressed by an organization's identifier under its slug", async () => {
+    const created = await services.profile.createOrganization({
+      slug: "northwind",
+      name: "Northwind Example",
+      website: null,
+      description: null,
+      logoId: null,
+      logoDarkId: null,
+    });
+    const operation = (method: "PATCH" | "DELETE") => ({
+      operationId: method === "PATCH" ? "updateOrganization" : "deleteOrganization",
+      method,
+      route: "/v1/organizations/:slug",
+    });
+
+    const updated = await services.audit.write(
+      write({
+        operation: operation("PATCH"),
+        entity: "organization",
+        records: [created.id],
+        run: ({ profile }) => profile.updateOrganization(created.id, { name: "Northwind" }),
+        recordsOf: (organization) => [organization.slug],
+      }),
+    );
+    await services.audit.write(
+      write({
+        operation: operation("DELETE"),
+        entity: "organization",
+        records: [created.id],
+        run: ({ profile }) => profile.deleteOrganization(created.id),
+      }),
+    );
+
+    const [deleted, update, ...older] = await services.audit.recentChanges();
+    expect(deleted).toMatchObject({
+      record: "northwind",
+      action: "deleted",
+      before: updated,
+      after: null,
+    });
+    expect(update).toMatchObject({
+      record: "northwind",
+      action: "updated",
+      before: created,
+      after: updated,
+    });
+    expect(older.filter(({ entity }) => entity === "organization")).toEqual([]);
+  });
+
   it("records an exploration's case study under the exploration's slug", async () => {
     await services.profile.createExploration({
       slug: "agent-lab",

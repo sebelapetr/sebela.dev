@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { SlugParamsSchema } from "./catalogs.js";
 import { HttpUrlSchema, mediaReference, SlugSchema, text, timestamps } from "./fields.js";
 
 /** Writable fields of an organization, the same when written and when read. */
@@ -46,3 +47,6 @@ export const OrganizationUpdateSchema = z
 export type Organization = z.infer<typeof OrganizationSchema>;
 export type OrganizationCreate = z.output<typeof OrganizationCreateSchema>;
 export type OrganizationUpdate = z.output<typeof OrganizationUpdateSchema>;
+
+/** Stub until the identifier is accepted. */
+export const OrganizationParamsSchema = SlugParamsSchema;
