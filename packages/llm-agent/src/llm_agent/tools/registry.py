@@ -896,11 +896,13 @@ _DROPPABLE: Final = (
 def _fit(record: _Record, read: PublicProject | PublicExploration, budget: int) -> _Record:
     """The record within `budget` tokens, shortened rather than refused (#579).
 
-    A record that fits is unchanged. Otherwise its case study shows as many whole leading blocks as
-    fit, with a `more` note naming how many of how many and the case-study link; never a cut inside
-    a block. When not even the case study's role fits, the largest droppable own fields go first,
-    named in `left_out`, and the freed room is filled with blocks again. A record whose kept fields
-    alone exceed the budget stays too large for the caller to refuse.
+    A record that fits is unchanged. Otherwise its case study shows whole blocks in order until the
+    first that does not fit beside those already shown, with a `more` note naming how many of how
+    many and the case-study link; never a cut inside a block. A block too large to show even on its
+    own is skipped rather than ending the case study there, so one oversized block does not hide
+    every block after it. When not even the case study's role fits, the largest droppable own
+    fields go first, named in `left_out`, and the freed room is filled with blocks again. A record
+    whose kept fields alone exceed the budget stays too large for the caller to refuse.
     """
     data = record.data
     if json_tokens([data]) <= budget:
@@ -912,14 +914,14 @@ def _fit(record: _Record, read: PublicProject | PublicExploration, budget: int) 
         key=lambda key: (-json_tokens(data[key]), _DROPPABLE.index(key)),
     )
 
-    def shortened(shown: int, dropped: list[str]) -> dict[str, Any]:
+    def shortened(shown: list[int], dropped: list[str]) -> dict[str, Any]:
         fitted = {key: value for key, value in data.items() if key not in dropped}
-        if study is not None and shown < len(blocks):
+        if study is not None and len(shown) < len(blocks):
             fitted["case_study"] = {
                 **data["case_study"],
-                "body": "\n\n".join(blocks[:shown]),
+                "body": "\n\n".join(blocks[index] for index in shown),
                 "more": (
-                    f"{shown} of {len(blocks)} case-study blocks shown;"
+                    f"{len(shown)} of {len(blocks)} case-study blocks shown;"
                     f" more in the case study at {record.href}"
                 ),
             }
@@ -931,18 +933,17 @@ def _fit(record: _Record, read: PublicProject | PublicExploration, budget: int) 
         return json_tokens([fitted]) <= budget
 
     dropped: list[str] = []
-    while not fits(shortened(0, dropped)):
+    while not fits(shortened([], dropped)):
         if len(dropped) == len(candidates):
             return record
         dropped.append(candidates[len(dropped)])
-    low, high = 0, len(blocks)
-    while low < high:
-        middle = (low + high + 1) // 2
-        if fits(shortened(middle, dropped)):
-            low = middle
-        else:
-            high = middle - 1
-    return _Record(record.kind, record.slug, record.title, record.href, shortened(low, dropped))
+    shown: list[int] = []
+    for index in range(len(blocks)):
+        if fits(shortened([*shown, index], dropped)):
+            shown.append(index)
+        elif fits(shortened([index], dropped)):
+            break
+    return _Record(record.kind, record.slug, record.title, record.href, shortened(shown, dropped))
 
 
 def _block(item: Evidence) -> Block | None:
