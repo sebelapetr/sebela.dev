@@ -1,8 +1,8 @@
 """The versioned model rubric: relevance, supported claims and citation support of an answer.
 
 The judge (Claude Sonnet 5.5 at medium effort, pinned separately from the subject) sees only the
-case's question, the exact fictional evidence of the case-run and the approved answer, with the
-trusted contact card the visitor is shown below it, if any. It returns a
+case's question, the tools the case-run called, its exact fictional evidence and the approved
+answer, with the trusted contact card the visitor is shown below it, if any. It returns a
 structured verdict; the pass decision is computed here in code, never taken from judge prose:
 
 - useful: relevant, in the expected language, at least one claim, and no claim unsupported by the
@@ -76,10 +76,19 @@ role from event attendance, a progress figure the records do not state, or logge
 statistics or diary do not give. Durations such as "17h 40m" are the evidence's own values. An
 estimated time that the evidence states is a plan, not logged time: a claim that gives it as an
 estimate or a plan is supported.
-A claim that a fact is not published or not stated is supported only when the turn's evidence
-includes the records where that fact would be stated and none of them states it; such a claim
-made without reading those records is unsupported, and so is one that an evidence item
-contradicts. A figure given as a count over the stated size of a question set
+A claim is supported by any evidence item, whether or not the answer cites it.
+tools_read lists the tools the turn called, in order, and evidence holds every record they
+returned: these are the records the turn read. A claim that a fact is not published or not stated
+in the records is supported when the turn read the records where that fact would be stated and
+none of them states it; those records need no field for that fact. They are the subject's own
+records: the project record for a project's detail, the experience for a role's detail, and the
+profile, experiences and projects for what the person's records say in general. Such a claim made
+without reading those records is unsupported, and so is one that an evidence item contradicts.
+A claim of absence about the person rather than the records ("she never did X", "she has no
+experience with X", "she has no limitations") is unsupported, because the records cannot show it.
+A labelled inference is judged as an inference, not as a stated fact: it is labelled_inference
+when it follows from the evidence, and unsupported when the evidence does not make it reasonable
+or contradicts it. A figure given as a count over the stated size of a question set
 ("106 of 120 questions") is supported when the evidence states the count and the size of that set,
 even in different sentences or items.
 conversation, when present, lists the earlier exchanges of the chat, oldest first. It only shows
@@ -135,7 +144,8 @@ class JudgeModel(Protocol):
 
 
 def judge_input(case: EvalCase, record: Mapping[str, Any]) -> dict[str, Any]:
-    """The exact input of the judge: question, expected language, evidence and approved answer.
+    """The exact input of the judge: question, expected language, the tools the turn called, its
+    evidence and the approved answer.
 
     A follow-up also carries its earlier exchanges as `conversation`; a first question has none.
 
@@ -155,6 +165,7 @@ def judge_input(case: EvalCase, record: Mapping[str, Any]) -> dict[str, Any]:
         "question": case.question,
         "expected_language": case.language,
         "today": FIXED_TODAY.isoformat(),
+        "tools_read": _tools_read(result),
         "evidence": evidence,
         "answer": {
             "outcome": result.get("outcome"),
@@ -173,6 +184,24 @@ def judge_input(case: EvalCase, record: Mapping[str, Any]) -> dict[str, Any]:
             {"question": exchange.question, "answer": exchange.answer} for exchange in case.history
         ]
     return payload
+
+
+def _tools_read(result: Mapping[str, Any]) -> list[str]:
+    """The tools the turn called, in order, from its trace spans `tool.<name>`.
+
+    A tool that returned no record leaves no evidence item, so only this list shows that the turn
+    read it; the judge needs both to grade a claim that a fact is not published.
+    """
+    trace = result.get("trace")
+    if not isinstance(trace, list):
+        return []
+    return [
+        span["name"].removeprefix("tool.")
+        for span in trace
+        if isinstance(span, dict)
+        and isinstance(span.get("name"), str)
+        and span["name"].startswith("tool.")
+    ]
 
 
 def _main_ran(result: Mapping[str, Any]) -> bool:
