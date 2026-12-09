@@ -255,7 +255,7 @@ export interface paths {
         put?: never;
         /**
          * Create an experience
-         * @description Stores the experience and its technology links together or not at all. The organization and the technologies are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
+         * @description Stores the experience and its technology links together or not at all. The organization is named by the slug or the identifier of an existing record, the technologies by the slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
          */
         post: operations["createExperience"];
         delete?: never;
@@ -284,7 +284,7 @@ export interface paths {
         head?: never;
         /**
          * Update an experience
-         * @description Changes only the fields sent, together or not at all; the slug cannot change. A sent `technologies` list replaces every link in its order; an omitted one keeps them. The period is checked against the stored start or end.
+         * @description Changes only the fields sent, together or not at all; the slug cannot change. A sent `organization` names an existing organization by slug or identifier. A sent `technologies` list replaces every link in its order; an omitted one keeps them. The period is checked against the stored start or end.
          */
         patch: operations["updateExperience"];
         trace?: never;

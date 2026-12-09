@@ -2910,7 +2910,7 @@ describe("POST07 cases", () => {
       expect(gradeE38("Done.", context(uploaded, byId(harborId), listed)).pass).toBe(false);
     });
 
-    it("passes the realistic recovery: a save by UUID the API does not find, then the save by slug", () => {
+    it("passes a recovery from a save by UUID that failed to the save by slug", () => {
       const harborId = "0b6c2d4e-8f1a-4b3c-9d5e-7f6a8b9c0d1e";
       const listed = call("list", { entity: "organization" }, [{ id: harborId, slug: HARBOR }]);
       const uploaded = call("upload", upload(), {
@@ -2921,7 +2921,7 @@ describe("POST07 cases", () => {
       const notFound = call(
         "save",
         { ...update({ logoDarkId: mediaId }), id: harborId },
-        { error: { code: "not_found", message: "No organization with this slug." } },
+        { error: { code: "not_found", message: "No organization with this slug or identifier." } },
         true,
       );
       const bySlug = call("save", update({ logoDarkId: mediaId }), saved);

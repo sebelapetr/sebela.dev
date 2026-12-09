@@ -44,9 +44,10 @@ const logo = (fields: Partial<OrganizationMedia>): MediaReference[] => [
 const now = sql`clock_timestamp()`;
 
 /**
- * The organizations, each found, updated and deleted by its slug or its identifier. Slugs are unique
- * in the database, so concurrent creates of one slug leave exactly one row; referencing tables hold foreign keys, so a referenced row is never deleted. A
- * write that sets a logo variant checks it and locks it in the same transaction.
+ * The organizations, each found, updated and deleted by its slug or its identifier. Slugs are
+ * unique in the database, so concurrent creates of one slug leave exactly one row; referencing
+ * tables hold foreign keys, so a referenced row is never deleted. A write that sets a logo variant
+ * checks it and locks it in the same transaction.
  */
 export function createOrganizationPersistence(db: Database): OrganizationPersistence {
   return {

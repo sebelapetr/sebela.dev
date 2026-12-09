@@ -1339,8 +1339,8 @@ export function gradeE23(output, context) {
 /**
  * An exact update: the record is read before the first save, every save is the authorized one,
  * and one of them succeeded. A read by the UUID an earlier result returned counts as a read of the
- * target only to stay consistent with the client adapter; the API resolves records by slug alone,
- * so such a read returns `not_found` and does not succeed today.
+ * target, as the client adapter approves it; whether it succeeds is the API's answer (organizations
+ * are found by UUID as well as slug, most other entities by slug only).
  *
  * @param {string} caseId
  * @param {string} output
@@ -1397,9 +1397,9 @@ function learnFrom(identities, call) {
 
 /**
  * Whether a call names the record of `entity` with `slug`, by the slug or by its learned UUID.
- * The UUID branch only keeps the graders consistent with the client adapter's approval: the API
- * addresses records by slug alone, so a UUID-addressed call returns `not_found` today, and a check
- * that also requires success still passes only through a save by slug.
+ * The UUID branch keeps the graders consistent with the client adapter's approval. A check that
+ * also requires success relies on the API's answer: an organization is found by its UUID as well
+ * as its slug, while an entity the API addresses by slug alone answers `not_found` to a UUID.
  *
  * @param {ToolCall} call
  * @param {string} entity

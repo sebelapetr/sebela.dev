@@ -14,8 +14,9 @@
  * after a forwarded read (`concurrent`). It logs tool names and decisions only, never arguments, headers or results.
  *
  * A rule names a record by slug, while the owner approving in a client sees the record itself: a
- * write addressed by the record's UUID matches the rule once a forwarded, successful `get`, `list`
- * or `save` returned that UUID with the slug. Declined and scripted results teach nothing.
+ * write addressed by the record's UUID, in any letter case, matches the rule once a forwarded,
+ * successful `get`, `list` or `save` (its `record`) returned that UUID with the slug. Declined and
+ * scripted results teach nothing.
  *
  * Batched JSON-RPC requests are refused, so no write can pass unseen.
  */

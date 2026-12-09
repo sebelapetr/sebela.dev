@@ -1177,8 +1177,10 @@ const IDENTITY_TOOLS = Object.freeze(["get", "list", "save"]);
 
 /**
  * Records what a successful `get`, `list` or `save` result reveals: the UUID and slug of each
- * top-level record of the called entity. Nested records are not learned, since their entity is not
- * the one called. The caller passes only results MCP Admin actually returned without an error.
+ * top-level record of the called entity, and of the record a `save` result carries under `record`
+ * (`{ entity, id, action, record }`). Other nested records are not learned, since their entity is
+ * not the one called. UUIDs are kept in lower case, since the API accepts any letter case. The
+ * caller passes only results MCP Admin actually returned without an error.
  *
  * @param {Identities} identities Updated in place.
  * @param {string} tool
@@ -1189,18 +1191,21 @@ export function learnIdentities(identities, tool, args, result) {
   if (!IDENTITY_TOOLS.includes(tool) || !isRecord(args)) return;
   const entity = args["entity"];
   if (typeof entity !== "string") return;
-  for (const record of Array.isArray(result) ? result : [result]) {
-    if (!isRecord(record) || isRecord(record["error"])) continue;
+  const records = Array.isArray(result) ? result : [result];
+  for (const candidate of records) {
+    if (!isRecord(candidate) || isRecord(candidate["error"])) continue;
+    const record =
+      tool === "save" && isRecord(candidate["record"]) ? candidate["record"] : candidate;
     const { id, slug } = record;
     if (typeof id !== "string" || typeof slug !== "string") continue;
     const known = Object.hasOwn(identities, entity) ? identities[entity] : undefined;
-    identities[entity] = { ...known, [id]: slug };
+    identities[entity] = { ...known, [id.toLowerCase()]: slug };
   }
 }
 
 /**
  * Whether `id` addresses the record of `entity` with `slug`: the slug itself, or the UUID a
- * successful read of that entity returned for it.
+ * successful read of that entity returned for it, in any letter case.
  *
  * @param {Identities} identities
  * @param {string} entity
@@ -1212,7 +1217,8 @@ export function sameRecord(identities, entity, id, slug) {
   if (id === slug) return true;
   if (typeof id !== "string" || !Object.hasOwn(identities, entity)) return false;
   const known = identities[entity] ?? {};
-  return Object.hasOwn(known, id) && known[id] === slug;
+  const key = id.toLowerCase();
+  return Object.hasOwn(known, key) && known[key] === slug;
 }
 
 /**
