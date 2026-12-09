@@ -1029,6 +1029,56 @@ async def test_a_record_whose_identity_alone_exceeds_the_budget_is_too_large() -
     assert all(item.kind != "project" for item in result.evidence)
 
 
+@pytest.mark.parametrize(
+    "blocks",
+    [[_big(6000), "A", "B"], ["A", _big(6000), "B"]],
+    ids=["first", "middle"],
+)
+async def test_a_block_too_large_to_show_on_its_own_is_skipped_not_a_stop(
+    blocks: list[str],
+) -> None:
+    """#579 review: one oversized block no longer hides the blocks after it; it alone is left
+    out, the note counts the blocks shown, and no block is cut."""
+    href = "/case-studies/projects/support-answer-engine"
+    study = large_study("Lead engineer", blocks)
+    _, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[PROJECTS[0].model_copy(update={"case_study": study})]),
+    )
+    [record] = tool_results(models)[0]["records"]
+    data = record["data"]
+    assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
+    assert data["case_study"]["body"] == "A\n\nB"
+    assert data["case_study"]["more"] == (
+        f"2 of 3 case-study blocks shown; more in the case study at {href}"
+    )
+    assert "left_out" not in data
+
+
+async def test_blocks_stop_at_the_first_that_does_not_fit_beside_the_shown_ones() -> None:
+    """A block that would fit on its own but not beside the blocks already shown ends the case
+    study there, so the model never reads a later block without the one before it."""
+    href = "/case-studies/projects/support-answer-engine"
+    study = large_study("Lead engineer", ["A", _big(1200), _big(1200), "B"])
+    _, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[PROJECTS[0].model_copy(update={"case_study": study})]),
+    )
+    [record] = tool_results(models)[0]["records"]
+    data = record["data"]
+    assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
+    assert data["case_study"]["body"] == "A\n\n" + _big(1200)
+    assert data["case_study"]["more"] == (
+        f"2 of 4 case-study blocks shown; more in the case study at {href}"
+    )
+
+
 async def test_a_case_study_within_the_budget_is_read_whole_without_a_note() -> None:
     small = PROJECTS[0].model_copy(update={"case_study": large_study("Lead engineer", ["A", "B"])})
     _, models = await run(
