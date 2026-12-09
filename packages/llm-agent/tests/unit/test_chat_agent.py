@@ -1252,6 +1252,21 @@ def test_the_assistant_facts_answer_only_questions_about_this_chat() -> None:
     assert "list_projects" in about
 
 
+def test_the_person_s_built_work_is_never_described_with_this_chat_s_facts() -> None:
+    """#463 S07: "how does the conversation memory Ilsa implemented work in production" read the
+    facts about this chat and called the designed exploration built, or said the only built
+    conversation memory is this chat. What the person built, implemented or designed is a career
+    question read from its own record, and this chat's status never describes another record."""
+    flat = " ".join(CHAT_PROMPT.split())
+    tool = flat.split("- get_assistant_facts:", 1)[1].split("A question about this assistant", 1)[0]
+    assert "never for something the person built, implemented or designed" in tool
+    about = flat.split("A question about this assistant", 1)[1].split("A greeting", 1)[0]
+    assert "built, implemented or designed (such as conversation memory" in about
+    assert "list_explorations" in about
+    assert "each record's own stored status" in about
+    assert "Your own status and facts never describe another record" in about
+
+
 def test_a_restricted_turn_still_answers_questions_about_this_chat() -> None:
     """#463 C29-en: an UNCERTAIN "how do you work behind the scenes" was declined as outside the
     profile."""

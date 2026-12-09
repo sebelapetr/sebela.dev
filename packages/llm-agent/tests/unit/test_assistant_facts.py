@@ -95,6 +95,16 @@ def test_the_facts_tool_is_only_for_questions_about_this_chat() -> None:
     assert "any question about this assistant" not in description
 
 
+def test_the_facts_tool_is_not_for_what_the_person_built() -> None:
+    """#463 S07: a question about the conversation memory the person implemented read these
+    facts and gave the designed exploration this chat's built status."""
+    spec = next(spec for spec in TOOL_SPECS if spec["name"] == "get_assistant_facts")
+    description = " ".join(str(spec["description"]).split())
+    assert "not for anything the person built, implemented or designed" in description
+    assert "such as conversation memory" in description
+    assert "never the status of another record" in description
+
+
 async def test_the_facts_are_cited_as_the_website_assistant_case_study() -> None:
     result, models = await run(
         [tools("get_assistant_facts"), draft("I run three stages.", refs=("src-1",))]
