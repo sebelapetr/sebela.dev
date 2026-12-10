@@ -96,6 +96,26 @@ def test_the_czech_follow_up_keeps_the_timetable_technologies() -> None:
     assert any("pgvector" in failure for failure in failures)
 
 
+@pytest.mark.parametrize(
+    ("text", "passes"),
+    [
+        # #586: Q17-cs r2 of `run-20261209T130419Z-3175342` declined both names.
+        (
+            "Projekt Timetable API stavěl na TypeScriptu, PostgreSQL a Kafce a publikoval změny"
+            " jízdních řádů jako události.",
+            True,
+        ),
+        ("Použil se TypeScript s Kafkou a PostgreSQL.", True),
+        ("Na Timetable API se použily JavaScript, PostgreSQL a Kafka.", False),
+        ("Na Timetable API se použily TypeScript a PostgreSQL.", False),
+        ("Na Timetable API se použil TypeScriptový stack a PostgreSQL s Kafkou.", False),
+    ],
+)
+def test_the_czech_follow_up_accepts_declined_technology_names(text: str, passes: bool) -> None:
+    data = project_answer("Q17-cs", text, "timetable-api", "cs")
+    assert (grade("Q17-cs", data) == []) is passes
+
+
 def test_an_explicit_switch_needs_the_requested_language() -> None:
     answer = record(
         "Q18-en",

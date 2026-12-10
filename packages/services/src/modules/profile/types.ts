@@ -69,25 +69,28 @@ export interface CatalogService {
 }
 
 /**
- * Operations on the organizations, addressed by slug. Results are in the contract shape; expected
+ * Operations on the organizations, addressed by slug or by the identifier (`id`) reads return: a
+ * value in the form of a UUID, in either case, names the organization with that identifier only,
+ * any other value the organization with that slug. Results are in the contract shape; expected
  * failures are `DomainError`s:
  *
  * - `listOrganizations`: every organization, ordered by name ignoring case, then by slug.
  * - `getOrganization`: the organization, or `not_found`.
  * - `createOrganization`: `conflict` when the slug is taken, also when creates race.
  * - `updateOrganization`: changes only the given fields, keeps `id`, `slug` and `createdAt` and
- *   advances `updatedAt`; `not_found` for an unknown slug.
+ *   advances `updatedAt`; `not_found` for an unknown slug or identifier.
  * - Create and update refuse, as `validation_failed` on `logoId` or `logoDarkId` and writing
  *   nothing, a logo or dark logo variant that names no media or a PDF; `null` clears it.
- * - `deleteOrganization`: removes the organization; `not_found` for an unknown slug; `conflict`
- *   (and nothing deleted) while another record, such as an experience, still refers to it.
+ * - `deleteOrganization`: removes the organization and returns it as it was; `not_found` for an
+ *   unknown slug or identifier; `conflict` (and nothing deleted) while another record, such as an
+ *   experience, still refers to it.
  */
 export interface OrganizationService {
   listOrganizations(): Promise<Organization[]>;
-  getOrganization(slug: string): Promise<Organization>;
+  getOrganization(identifier: string): Promise<Organization>;
   createOrganization(input: OrganizationCreate): Promise<Organization>;
-  updateOrganization(slug: string, changes: OrganizationUpdate): Promise<Organization>;
-  deleteOrganization(slug: string): Promise<void>;
+  updateOrganization(identifier: string, changes: OrganizationUpdate): Promise<Organization>;
+  deleteOrganization(identifier: string): Promise<Organization>;
 }
 
 /**

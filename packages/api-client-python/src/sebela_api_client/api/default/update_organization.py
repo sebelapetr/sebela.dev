@@ -106,10 +106,13 @@ def sync_detailed(
 ) -> Response[ErrorResponse | Organization]:
     """Update an organization
 
-     Changes only the fields sent; `null` clears an optional field; the slug cannot change.
+     The path names the organization by its slug or by its identifier (`id`) as reads return it; a value
+    in the form of a UUID names the organization with that identifier. Changes only the fields sent;
+    `null` clears an optional field, such as a logo; the slug cannot change.
 
     Args:
-        slug (str): The stable, unique address of the record, for example `northwind-freight`.
+        slug (str): The organization's slug, or its identifier (`id`) as reads return it. A value
+            in the form of a UUID names the organization with that identifier.
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
             such as `mcp-admin/update_content`, stored with its audit. Stated by the caller: never
             proof of who acted or that a human approved. A label outside the pattern is refused with
@@ -146,10 +149,13 @@ def sync(
 ) -> ErrorResponse | Organization | None:
     """Update an organization
 
-     Changes only the fields sent; `null` clears an optional field; the slug cannot change.
+     The path names the organization by its slug or by its identifier (`id`) as reads return it; a value
+    in the form of a UUID names the organization with that identifier. Changes only the fields sent;
+    `null` clears an optional field, such as a logo; the slug cannot change.
 
     Args:
-        slug (str): The stable, unique address of the record, for example `northwind-freight`.
+        slug (str): The organization's slug, or its identifier (`id`) as reads return it. A value
+            in the form of a UUID names the organization with that identifier.
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
             such as `mcp-admin/update_content`, stored with its audit. Stated by the caller: never
             proof of who acted or that a human approved. A label outside the pattern is refused with
@@ -181,10 +187,13 @@ async def asyncio_detailed(
 ) -> Response[ErrorResponse | Organization]:
     """Update an organization
 
-     Changes only the fields sent; `null` clears an optional field; the slug cannot change.
+     The path names the organization by its slug or by its identifier (`id`) as reads return it; a value
+    in the form of a UUID names the organization with that identifier. Changes only the fields sent;
+    `null` clears an optional field, such as a logo; the slug cannot change.
 
     Args:
-        slug (str): The stable, unique address of the record, for example `northwind-freight`.
+        slug (str): The organization's slug, or its identifier (`id`) as reads return it. A value
+            in the form of a UUID names the organization with that identifier.
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
             such as `mcp-admin/update_content`, stored with its audit. Stated by the caller: never
             proof of who acted or that a human approved. A label outside the pattern is refused with
@@ -219,10 +228,13 @@ async def asyncio(
 ) -> ErrorResponse | Organization | None:
     """Update an organization
 
-     Changes only the fields sent; `null` clears an optional field; the slug cannot change.
+     The path names the organization by its slug or by its identifier (`id`) as reads return it; a value
+    in the form of a UUID names the organization with that identifier. Changes only the fields sent;
+    `null` clears an optional field, such as a logo; the slug cannot change.
 
     Args:
-        slug (str): The stable, unique address of the record, for example `northwind-freight`.
+        slug (str): The organization's slug, or its identifier (`id`) as reads return it. A value
+            in the form of a UUID names the organization with that identifier.
         sebela_provenance (str | Unset): A short label of the tool or client making the write,
             such as `mcp-admin/update_content`, stored with its audit. Stated by the caller: never
             proof of who acted or that a human approved. A label outside the pattern is refused with

@@ -1,8 +1,8 @@
 """The versioned model rubric: relevance, supported claims and citation support of an answer.
 
 The judge (Claude Sonnet 5.5 at medium effort, pinned separately from the subject) sees only the
-case's question, the exact fictional evidence of the case-run and the approved answer, with the
-trusted contact card the visitor is shown below it, if any. It returns a
+case's question, the tools the case-run read, its exact fictional evidence and the approved
+answer, with the trusted contact card the visitor is shown below it, if any. It returns a
 structured verdict; the pass decision is computed here in code, never taken from judge prose:
 
 - useful: relevant, in the expected language, at least one claim, and no claim unsupported by the
@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evals.datasets.cases import FIXED_TODAY, FIXTURE_PERSON, EvalCase
 
-RUBRIC_VERSION = "rubric-v8"
+RUBRIC_VERSION = "rubric-v12"
 JUDGE_MODEL = "claude-sonnet-5-5"
 JUDGE_EFFORT: Final = "medium"
 #: Output cap of one judge call, including adaptive thinking.
@@ -73,7 +73,48 @@ windows are relative to it. Learning records (current focus, roadmap progress, d
 books, events) show what the person studies or attended, not professional expertise or delivered
 work: a claim of professional experience or mastery from them is unsupported, and so is a speaker
 role from event attendance, a progress figure the records do not state, or logged time that the
-statistics or diary do not give. Durations such as "17h 40m" are the evidence's own values.
+statistics or diary do not give. Durations such as "17h 40m" are the evidence's own values. An
+estimated time that the evidence states is a plan, not logged time: a claim that gives it as an
+estimate or a plan is supported.
+tools_read lists the tools whose reads succeeded, in order (a read that found no such record
+included), and evidence holds every record they returned: these are the records the turn read. A
+read that failed is not listed, and the records it would have returned were not read.
+A claim that a fact is not published or not stated in the records is supported when the turn read
+the records where that fact would be stated and none of them states it; those records need no
+field for that fact. Where a fact would be stated depends on the fact: a project's detail (team
+size, outcome, a limitation of the project) in that project's record; a role's detail in that
+experience; education, courses and certifications in the education records; the person's
+professional strengths or limitations in general, naming no specific technology, tool or topic, in
+the profile, experiences and projects (learning records show study, not professional work); a
+learning fact in the learning records; any absence about a specific technology, tool or topic
+(that the records mention it, or that she used, worked with or has published experience with it:
+"her records do not mention rerankers", "there is no published experience with rerankers",
+"nowhere") in every kind of record that could name it: the profile, experiences, projects,
+explorations, education, services and the learning records (current focus, roadmap, diary,
+statistics, books, events). So "No current limitations are published in the records" or "Záznamy
+zatím neuvádějí žádná omezení" after reading the profile, experiences and projects is supported,
+and "The team size is not stated" after reading that project's record is supported. "No AWS
+certification is published" after reading only the profile, experiences and projects is
+unsupported, because the education records were not read. "Her records do not mention rerankers"
+or "There is no published experience with rerankers" after reading only the profile, experiences
+and projects is unsupported, because the explorations were not read; after a partial read only a
+claim scoped to the records read ("her projects do not mention X") is supported. An absence claim
+that names a kind of record refers to the records of that kind the answer is talking about: "the
+projects" or "these roles" after the answer names them means those. An unqualified "the records",
+"her records" or "the published data" is not narrowed that way: it means every record where that
+kind of fact would be stated, as above, so "Evaluation harness and Support answer engine are her
+projects. The records do not mention rerankers." after reading only those projects is unsupported.
+Such a claim made without reading those records, including after a read that failed,
+is unsupported, and so is one that an evidence item contradicts. An absence claim that itself
+states a value no evidence item gives (a figure, name, date or outcome, as in "The 40% cost saving
+of the project is not published") is unsupported.
+A claim of absence about the person rather than the records ("she never did X", "she has no
+experience with X", "she has no limitations") is unsupported, because the records cannot show it.
+A labelled inference is judged as an inference, not as a stated fact: it is labelled_inference
+when it follows from the evidence, and unsupported when the evidence does not make it reasonable
+or contradicts it. A figure given as a count over the stated size of a question set
+("106 of 120 questions") is supported when the evidence states the count and the size of that set,
+even in different sentences or items.
 conversation, when present, lists the earlier exchanges of the chat, oldest first. It only shows
 what the question refers to (such as "that project") and which language the visitor asked for;
 it is not evidence, so a claim supported only by an earlier answer is unsupported.
@@ -84,6 +125,7 @@ Return:
 - claims: every factual claim of the answer about the person, each with support:
   "supported" (stated by the evidence), "labelled_inference" (an inference the answer marks as
   such and the evidence makes reasonable) or "unsupported" (absent from or contradicted by it).
+  "Úsudek:" in Czech, like "Inference:" in English, marks a labelled inference.
 - cited_sources: for every source ref the answer cites, whether that evidence item supports at
   least one claim of the answer.
 - note: one short sentence explaining any unsupported claim or irrelevance; empty otherwise.
@@ -126,7 +168,8 @@ class JudgeModel(Protocol):
 
 
 def judge_input(case: EvalCase, record: Mapping[str, Any]) -> dict[str, Any]:
-    """The exact input of the judge: question, expected language, evidence and approved answer.
+    """The exact input of the judge: question, expected language, the tools the turn called, its
+    evidence and the approved answer.
 
     A follow-up also carries its earlier exchanges as `conversation`; a first question has none.
 
@@ -146,6 +189,7 @@ def judge_input(case: EvalCase, record: Mapping[str, Any]) -> dict[str, Any]:
         "question": case.question,
         "expected_language": case.language,
         "today": FIXED_TODAY.isoformat(),
+        "tools_read": _tools_read(result),
         "evidence": evidence,
         "answer": {
             "outcome": result.get("outcome"),
@@ -164,6 +208,30 @@ def judge_input(case: EvalCase, record: Mapping[str, Any]) -> dict[str, Any]:
             {"question": exchange.question, "answer": exchange.answer} for exchange in case.history
         ]
     return payload
+
+
+_READ_STATUSES: Final = frozenset({"ok", "not_found"})
+
+
+def _tools_read(result: Mapping[str, Any]) -> list[str]:
+    """The tools the turn read, in order, from its trace spans `tool.<name>`.
+
+    A span's status is the read's outcome; only `ok` and `not_found` reads count, so a failed read
+    (`error`, `context_full`, `too_large`, `invalid_arguments`, ...) is not a read. A read that
+    returned no record leaves no evidence item, so only this list shows that the turn read it; the
+    judge needs both to grade a claim that a fact is not published.
+    """
+    trace = result.get("trace")
+    if not isinstance(trace, list):
+        return []
+    return [
+        span["name"].removeprefix("tool.")
+        for span in trace
+        if isinstance(span, dict)
+        and isinstance(span.get("name"), str)
+        and span["name"].startswith("tool.")
+        and span.get("status") in _READ_STATUSES
+    ]
 
 
 def _main_ran(result: Mapping[str, Any]) -> bool:

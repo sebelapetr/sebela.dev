@@ -3,16 +3,22 @@
 The tools are the public profile and contact reads, the career reads (experiences, projects, one
 project's detail, services, explorations, one exploration's detail and education) and the learning
 reads (current focus, the roadmap tree, one area's detail, the learning diary, learning statistics,
-books and events). A requested tool outside the allowlist is rejected and never executed; arguments
-are validated before any read (only `get_project`, `get_exploration` and `get_roadmap_area` take
-one, a bounded slug). Every result is projected (no ids, no outside URLs; logged seconds and
-estimated minutes become the website's formatted times; a list shows only whether a record has a
-case study, and a project list leaves out problem, work done and result, which the detail read
-gives with the case study), checked against the record and token caps (rejected, never truncated),
-admitted only while the next Main input stays within its cap (`context_full` otherwise) and
-recorded as evidence with a turn-local ref before it reaches the model. In a Czech turn the model
-reads an exploration's status as its Czech word (`CZECH_STATUS`); the evidence, the cards and every
-check keep the stored value (#474).
+books and events), and the chat's approved description of itself (`get_assistant_facts`, #463),
+cited as the Website assistant exploration whose case study is its diagram. A requested tool outside
+the allowlist is rejected and never executed; arguments are validated before any read (only
+`get_project`, `get_exploration` and `get_roadmap_area` take one, a bounded slug). Every result is
+projected (no ids, no outside URLs but the facts' repository link; logged seconds and estimated
+minutes become the website's formatted times; a list shows only whether a record has a case study,
+and a project list leaves out problem, work done and result, which the detail read gives with the
+case study), checked against the record and token caps (rejected, never truncated; only a project or
+exploration detail with a large case study is fitted instead, by whole case-study blocks with a
+`more` note and, if still over, its largest optional fields named in `left_out`, #579), admitted
+only while the next Main input stays within its cap (`context_full` otherwise) and recorded as
+evidence with a turn-local ref before it reaches the model. In a Czech turn the model reads an
+exploration's status as its Czech word (`CZECH_STATUS`); the evidence, the cards and every check
+keep the stored value (#474). A detail read supersedes the list summary of the same record in the
+evidence; a list read after the detail or the approved facts shows its own summary under that ref
+and never repeats the case study (#579).
 
 Each read runs at most once per execution; at most `MAX_CONCURRENT_READS` independent reads run at
 once. Results, evidence refs and trace spans follow the order of the model's requests, not the order
@@ -48,6 +54,7 @@ from llm_agent.schemas import (
     SourceKind,
     ToolName,
 )
+from llm_agent.tools.assistant_facts import CASE_STUDY, FACTS
 from llm_agent.tools.content import (
     SLUG_MAX_LENGTH,
     SLUG_PATTERN,
@@ -165,6 +172,22 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
         "input_schema": _SLUG_SCHEMA,
     },
     {
+        "name": "get_assistant_facts",
+        "description": (
+            "Read the approved facts about this chat assistant itself: what it is, the languages"
+            " and main libraries it is built with, its model, its pipeline stages, how it keeps"
+            " long conversations, that it has a budget and rate limits, its public repository and"
+            " its case study with the architecture diagram. Use it only for questions about this"
+            " chat itself (you, this chat, this assistant); anything these facts do not state is"
+            " unknown."
+            " It is not for anything the person built, implemented or designed, such as"
+            " conversation memory, their projects, their other assistants, their AI-security or"
+            " guardrail work or comparisons of their work: those are read with the career tools,"
+            " and this chat's status is never the status of another record."
+        ),
+        "input_schema": _NO_ARGUMENTS,
+    },
+    {
         "name": "list_education",
         "description": (
             "Read every published education record: school, course, certification or milestone,"
@@ -176,7 +199,7 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
         "name": "list_current_focus",
         "description": (
             "Read what the person is focused on now: each focus entry's title, description,"
-            " topics and the project it builds on, if any. A focus is current, not delivered work."
+            " topics and the project it builds on, if any. A focus is current, not past work."
         ),
         "input_schema": _NO_ARGUMENTS,
     },
@@ -259,7 +282,7 @@ _PERSON_KIND: Final[dict[ToolName, SourceKind]] = {
     "get_contact": "contact",
 }
 #: The detail reads whose record supersedes the list summary of the same record.
-_DETAIL_READS: Final = ("get_project", "get_exploration")
+_DETAIL_READS: Final = ("get_project", "get_exploration", "get_assistant_facts")
 #: The canonical site page of the profile and contact sources.
 CANONICAL_HREF: Final[dict[SourceKind, str]] = {"profile": "/", "contact": "/#contact"}
 #: The canonical site page of a record of each kind (`apps/web` routes and anchors); `{area}` is a
@@ -720,7 +743,7 @@ class Tools:
             if tool in _PERSON_KIND:
                 payload = self._person(tool, read)
             else:
-                payload = self._records(tool, _records(tool, read))
+                payload = self._records(tool, _records(tool, read, self._result_tokens))
             text = _compact(payload)
             if model and fits is not None and text_tokens(text) + MESSAGE_OVERHEAD > fits:
                 raise _Rejected(
@@ -753,7 +776,9 @@ class Tools:
         items: list[dict[str, Any]] = []
         for record in records:
             evidence = self._evidence(tool, record)
-            data = evidence.data
+            # A list read shows its own summary under the existing ref rather than repeating a
+            # detail or the approved facts recorded before it; the evidence keeps the fuller data.
+            data = evidence.data if tool in _DETAIL_READS else record.data
             if self._language == "cs":
                 data = _czech_statuses(record.kind, data)
             items.append({"ref": evidence.ref, "kind": record.kind, "data": data})
@@ -762,8 +787,10 @@ class Tools:
     def _evidence(self, tool: ToolName, record: _Record) -> Evidence:
         for index, item in enumerate(self.evidence):
             if item.kind == record.kind and item.record_id == record.slug:
-                # A detail read supersedes its list summary under the same ref.
-                if tool in _DETAIL_READS and item.data != record.data:
+                # A detail read supersedes its list summary under the same ref; the approved facts
+                # are never superseded by a plain read of the same exploration.
+                facts_kept = item.tool == "get_assistant_facts"
+                if tool in _DETAIL_READS and item.data != record.data and not facts_kept:
                     item = item.model_copy(update={"tool": tool, "data": record.data})
                     self.evidence[index] = item
                 return item
@@ -800,6 +827,9 @@ def _reader(
         return ("project", slug), lambda: content.read_project(slug)
     if tool == "get_exploration" and slug is not None:
         return ("exploration", slug), lambda: content.read_exploration(slug)
+    if tool == "get_assistant_facts":
+        # The same read as `get_exploration` of the case study, so the two share it.
+        return ("exploration", CASE_STUDY), lambda: content.read_exploration(CASE_STUDY)
     if tool == "get_roadmap_area" and slug is not None:
         return ("roadmap_area", slug), lambda: content.read_roadmap_area(slug)
     reads: dict[str, Callable[[], Awaitable[Any]]] = {
@@ -825,11 +855,15 @@ def _tool(name: str) -> ToolName | None:
     return None
 
 
-def _records(tool: ToolName, read: Any) -> list[_Record]:
+def _records(tool: ToolName, read: Any, budget: int) -> list[_Record]:
+    """The records of one read; a detail read's one record is fitted to `budget` tokens."""
     if tool == "get_project":
-        return [_studied("project", read, _dump(read))]
+        return [_fit(_studied("project", read, _dump(read)), read, budget)]
     if tool == "get_exploration":
-        return [_studied("exploration", read, _dump(read))]
+        return [_fit(_studied("exploration", read, _dump(read)), read, budget)]
+    if tool == "get_assistant_facts":
+        facts = {**_dump(read), "assistant": FACTS}
+        return [_fit(_studied("exploration", read, facts), read, budget)]
     projections: dict[str, Callable[[Any], list[_Record]]] = {
         "list_experiences": _experiences,
         "list_projects": _projects,
@@ -845,6 +879,75 @@ def _records(tool: ToolName, read: Any) -> list[_Record]:
         "list_events": _events,
     }
     return projections[tool](read)
+
+
+#: The own fields of a project or exploration a detail read may leave out when the record does not
+#: fit even without its case study, larger first, in this order on a tie (#579). The identity,
+#: dates, status, experience, homepage placement, the case study's role and note and the approved
+#: assistant facts are never left out.
+_DROPPABLE: Final = (
+    "homepage_card",
+    "topics",
+    "concepts",
+    "technologies",
+    "work_done",
+    "problem",
+    "result",
+    "summary",
+)
+
+
+def _fit(record: _Record, read: PublicProject | PublicExploration, budget: int) -> _Record:
+    """The record within `budget` tokens, shortened rather than refused (#579).
+
+    A record that fits is unchanged. Otherwise its case study shows whole blocks in order until the
+    first that does not fit beside those already shown, with a `more` note naming how many of how
+    many and the case-study link; never a cut inside a block. A block too large to show even on its
+    own is skipped rather than ending the case study there, so one oversized block does not hide
+    every block after it. When not even the case study's role fits, the largest droppable own
+    fields go first, named in `left_out`, and the freed room is filled with blocks again. A record
+    whose kept fields alone exceed the budget stays too large for the caller to refuse.
+    """
+    data = record.data
+    if json_tokens([data]) <= budget:
+        return record
+    study = read.case_study
+    blocks = study.blocks if study is not None else ()
+    candidates = sorted(
+        (key for key in _DROPPABLE if data.get(key)),
+        key=lambda key: (-json_tokens(data[key]), _DROPPABLE.index(key)),
+    )
+
+    def shortened(shown: list[int], dropped: list[str]) -> dict[str, Any]:
+        fitted = {key: value for key, value in data.items() if key not in dropped}
+        if study is not None and len(shown) < len(blocks):
+            fitted["case_study"] = {
+                **data["case_study"],
+                "body": "\n\n".join(blocks[index] for index in shown),
+                "more": (
+                    f"{len(shown)} of {len(blocks)} case-study blocks shown;"
+                    f" more in the case study at {record.href}"
+                ),
+            }
+        if dropped:
+            fitted["left_out"] = list(dropped)
+        return fitted
+
+    def fits(fitted: dict[str, Any]) -> bool:
+        return json_tokens([fitted]) <= budget
+
+    dropped: list[str] = []
+    while not fits(shortened([], dropped)):
+        if len(dropped) == len(candidates):
+            return record
+        dropped.append(candidates[len(dropped)])
+    shown: list[int] = []
+    for index in range(len(blocks)):
+        if fits(shortened([*shown, index], dropped)):
+            shown.append(index)
+        elif fits(shortened([index], dropped)):
+            break
+    return _Record(record.kind, record.slug, record.title, record.href, shortened(shown, dropped))
 
 
 def _block(item: Evidence) -> Block | None:
@@ -952,7 +1055,11 @@ class InvalidToolArgumentsError(ValueError):
 
 
 class ToolResultTooLargeError(Exception):
-    """The result exceeds the record or token bounds; it is refused, never truncated."""
+    """The result exceeds the record or token bounds; it is refused, never silently truncated.
+
+    A detail record is first shortened visibly to the page budget (a case study by whole blocks
+    with a note, then named own fields); only a record whose kept fields alone exceed it is refused.
+    """
 
 
 @dataclass(frozen=True)
@@ -1006,7 +1113,7 @@ async def read_tool(
             raise InvalidToolArgumentsError(rejected.message) from None
     if page < 1 or page_records < 1:
         raise InvalidToolArgumentsError("The page must be a positive number.")
-    records = await _capability_records(content, capability, slug)
+    records = await _capability_records(content, capability, slug, page_tokens)
     if len({(record.kind, record.record_id) for record in records}) != len(records):
         raise ContentUnavailableError("the published data has duplicate records")
     if len(records) > MAX_LISTED_RECORDS:
@@ -1021,7 +1128,7 @@ async def read_tool(
 
 
 async def _capability_records(
-    content: ContentReader, capability: CapabilityName, slug: str | None
+    content: ContentReader, capability: CapabilityName, slug: str | None, budget: int
 ) -> list[ToolRecord]:
     if capability == "list_technologies":
         technologies: list[PublicTechnology] = await content.read_technologies()
@@ -1040,5 +1147,5 @@ async def _capability_records(
         ]
     return [
         ToolRecord(record.kind, record.slug, record.title, record.href, record.data)
-        for record in _records(capability, value)
+        for record in _records(capability, value, budget)
     ]

@@ -428,7 +428,10 @@ describe("experience persistence", () => {
       await profile.deleteExperience("northwind-lead");
 
       await expect(profile.deleteTechnology("spare")).resolves.toEqual({ ok: true });
-      await expect(profile.deleteOrganization("spare")).resolves.toEqual({ ok: true });
+      await expect(profile.deleteOrganization("spare")).resolves.toMatchObject({
+        ok: true,
+        organization: { slug: "spare" },
+      });
     });
   });
 });

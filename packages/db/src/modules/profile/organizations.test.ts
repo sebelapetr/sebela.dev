@@ -130,12 +130,59 @@ describe("organization persistence", () => {
   it("deletes an organization once", async () => {
     await profile.createOrganization(northwind);
 
-    await expect(profile.deleteOrganization("northwind")).resolves.toEqual({ ok: true });
+    await expect(profile.deleteOrganization("northwind")).resolves.toMatchObject({
+      ok: true,
+      organization: northwind,
+    });
     await expect(profile.deleteOrganization("northwind")).resolves.toEqual({
       ok: false,
       reason: "not_found",
     });
     await expect(profile.findOrganization("northwind")).resolves.toBeNull();
+  });
+
+  describe("addressed by identifier", () => {
+    const unknownId = "00000000-0000-4000-8000-000000000000";
+
+    it("finds, updates and deletes an organization by its id, in either case", async () => {
+      const created = await profile.createOrganization(northwind);
+      if (!created.ok) throw new Error("expected an organization");
+      const { id } = created.organization;
+
+      await expect(profile.findOrganization(id)).resolves.toMatchObject({ id, ...northwind });
+      await expect(profile.findOrganization(id.toUpperCase())).resolves.toMatchObject({ id });
+      await expect(profile.updateOrganization(id, { name: "Northwind" })).resolves.toMatchObject({
+        ok: true,
+        organization: { id, slug: "northwind", name: "Northwind" },
+      });
+      await expect(profile.deleteOrganization(id)).resolves.toMatchObject({
+        ok: true,
+        organization: { id, slug: "northwind" },
+      });
+      await expect(profile.findOrganization("northwind")).resolves.toBeNull();
+    });
+
+    it("finds, updates and deletes nothing for an unknown id", async () => {
+      await profile.createOrganization(northwind);
+
+      await expect(profile.findOrganization(unknownId)).resolves.toBeNull();
+      await expect(profile.updateOrganization(unknownId, { name: "X" })).resolves.toEqual({
+        ok: false,
+        reason: "not_found",
+      });
+      await expect(profile.deleteOrganization(unknownId)).resolves.toEqual({
+        ok: false,
+        reason: "not_found",
+      });
+      await expect(profile.findOrganization("northwind")).resolves.toMatchObject(northwind);
+    });
+
+    it("looks an id-shaped value up by id only, never by a slug of the same text", async () => {
+      // The contract refuses such a slug; this stores one directly to prove it cannot shadow.
+      await profile.createOrganization(organization(unknownId, "Shadow"));
+
+      await expect(profile.findOrganization(unknownId)).resolves.toBeNull();
+    });
   });
 
   it("refuses to delete an organization that another record references", async () => {

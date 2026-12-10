@@ -335,7 +335,9 @@ async def test_no_model_text_tool_argument_or_result_reaches_a_status() -> None:
         await api.wait_reported()
         operation = str(body["operationId"])
         await wait_for(lambda: "done" in api.codes(operation))
-    assert models.main_calls == 2
+    # The decision, the draft, and the one revise round of the replaced draft (#579): the
+    # leaky draft cites a source no valid read produced, so it is redrafted once.
+    assert models.main_calls == 3
     codes = {code.value for code in ChatStatusReportCode}
     tools = {tool.value for tool in ChatStatusReportTool}
     for _, status in api.statuses:

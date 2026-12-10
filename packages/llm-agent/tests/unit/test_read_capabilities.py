@@ -25,10 +25,20 @@ from llm_agent import (
     ToolResultTooLargeError,
     read_tool,
 )
+from llm_agent.context.tokens import json_tokens
 from llm_agent.observability.tracing import Tracer
 from llm_agent.reliability.timeouts import Deadline
 from llm_agent.tools.registry import TOOLS, Tools
-from tests.unit.fakes import AGENT_AREA, BOOKS, EXPLORATIONS, PROJECTS, TECHNOLOGIES, FakeContent
+from tests.unit.fakes import (
+    AGENT_AREA,
+    BOOKS,
+    EXPLORATIONS,
+    LARGE_STUDY_BLOCKS,
+    PROJECTS,
+    TECHNOLOGIES,
+    FakeContent,
+    large_study,
+)
 
 #: The arguments each capability is read with in the parity test.
 ARGUMENTS: dict[str, dict[str, str]] = {
@@ -46,8 +56,10 @@ def tools(content: FakeContent) -> Tools:
 TOOL_CAPABILITIES = [name for name in READ_CAPABILITIES if name in TOOLS]
 
 
-def test_every_read_tool_but_the_contact_and_the_technologies_are_the_capabilities() -> None:
-    assert set(READ_CAPABILITIES) == (set(TOOLS) - {"get_contact"}) | {"list_technologies"}
+def test_every_read_tool_but_contact_facts_and_technologies_is_a_capability() -> None:
+    assert set(READ_CAPABILITIES) == (set(TOOLS) - {"get_contact", "get_assistant_facts"}) | {
+        "list_technologies"
+    }
     assert "get_contact" not in READ_CAPABILITIES
 
 
@@ -170,6 +182,37 @@ async def test_a_page_over_the_token_cap_is_refused_never_truncated() -> None:
     books = [BOOKS[0].model_copy(update={"summary": long})]
     with pytest.raises(ToolResultTooLargeError):
         await read_tool(FakeContent(books=books), "list_books", {})
+
+
+@pytest.mark.parametrize("page_tokens", [5000, 2000])
+async def test_a_record_with_a_large_case_study_is_read_within_the_page_cap(
+    page_tokens: int,
+) -> None:
+    """#579: one record is never refused for its case study; the capability shortens it the way
+    the model's tool does, by whole leading blocks with a note."""
+    project = PROJECTS[0].model_copy(update={"case_study": large_study("Lead engineer")})
+    page = await read_tool(
+        FakeContent(projects=[project]),
+        "get_project",
+        {"slug": project.slug},
+        page_tokens=page_tokens,
+    )
+    [record] = page.records
+    data = record.data
+    assert json_tokens([data]) <= page_tokens
+    study = data["case_study"]
+    assert study["more"].endswith(
+        f"case-study blocks shown; more in the case study at /case-studies/projects/{project.slug}"
+    )
+    shown = int(study["more"].split(" ", 1)[0])
+    assert 0 < shown < len(LARGE_STUDY_BLOCKS)
+    assert study["body"] == "\n\n".join(LARGE_STUDY_BLOCKS[:shown])
+
+
+async def test_a_record_whose_identity_alone_exceeds_the_page_cap_is_still_refused() -> None:
+    project = PROJECTS[0].model_copy(update={"name": "fictional " * 3000})
+    with pytest.raises(ToolResultTooLargeError):
+        await read_tool(FakeContent(projects=[project]), "get_project", {"slug": project.slug})
 
 
 async def test_missing_and_unavailable_content_keep_their_types() -> None:

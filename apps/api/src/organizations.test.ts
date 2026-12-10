@@ -172,6 +172,104 @@ describe("the organization API", () => {
     }
   });
 
+  describe("addressed by the identifier a read returns", () => {
+    const unknownId = "00000000-0000-4000-8000-000000000000";
+
+    it("reads, updates and deletes an organization by its identifier, reporting its slug", async () => {
+      const events: WriteEvent[] = [];
+      const { app } = backend.api({
+        onWrite: (event) => {
+          events.push(event);
+          return Promise.resolve();
+        },
+      });
+      const send = (path: string, method: string, init: RequestInit = {}) =>
+        app.request(path, { method, ...init }, connection());
+      const created = OrganizationSchema.parse(
+        await (await send("/v1/organizations", "POST", json(northwind, auth))).json(),
+      );
+
+      const read = await send(`/v1/organizations/${created.id}`, "GET");
+      expect(read.status).toBe(200);
+      expect(await read.json()).toEqual(created);
+
+      const upper = await send(`/v1/organizations/${created.id.toUpperCase()}`, "GET");
+      expect(upper.status).toBe(200);
+
+      const updated = await send(
+        `/v1/organizations/${created.id}`,
+        "PATCH",
+        json({ name: "Northwind" }, auth),
+      );
+      expect(updated.status).toBe(200);
+      expect(await updated.json()).toMatchObject({
+        id: created.id,
+        slug: "northwind",
+        name: "Northwind",
+      });
+
+      const deleted = await send(`/v1/organizations/${created.id}`, "DELETE", { headers: auth });
+      expect(deleted.status).toBe(204);
+      expect(await deleted.text()).toBe("");
+      expect((await request("/v1/organizations/northwind")).status).toBe(404);
+
+      expect(events.map(({ operationId, change }) => ({ operationId, change }))).toEqual([
+        {
+          operationId: "createOrganization",
+          change: { domain: "organization", record: "northwind", action: "created" },
+        },
+        {
+          operationId: "updateOrganization",
+          change: { domain: "organization", record: "northwind", action: "updated" },
+        },
+        {
+          operationId: "deleteOrganization",
+          change: { domain: "organization", record: "northwind", action: "deleted" },
+        },
+      ]);
+      const audited = (await backend.services.audit.recentChanges())
+        .filter(({ entity }) => entity === "organization")
+        .slice(0, 2)
+        .map(({ operation, record, action }) => ({
+          operationId: operation.operationId,
+          record,
+          action,
+        }));
+      expect(audited).toEqual([
+        { operationId: "deleteOrganization", record: "northwind", action: "deleted" },
+        { operationId: "updateOrganization", record: "northwind", action: "updated" },
+      ]);
+    });
+
+    it("answers an unknown identifier with not found", async () => {
+      await request("/v1/organizations", "POST", json(northwind, auth));
+
+      for (const response of [
+        await request(`/v1/organizations/${unknownId}`),
+        await request(`/v1/organizations/${unknownId}`, "PATCH", json({ name: "X" }, auth)),
+        await request(`/v1/organizations/${unknownId}`, "DELETE", { headers: auth }),
+      ]) {
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({ error: { code: "not_found", message: anyText } });
+      }
+      await expect(backend.services.profile.listOrganizations()).resolves.toHaveLength(1);
+    });
+
+    it("refuses a slug shaped like an identifier, so no slug can shadow a record", async () => {
+      const response = await request(
+        "/v1/organizations",
+        "POST",
+        json({ ...acme, slug: unknownId }, auth),
+      );
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "validation_failed", fields: [{ path: "slug" }] },
+      });
+      await expect(backend.services.profile.listOrganizations()).resolves.toEqual([]);
+    });
+  });
+
   it("refuses a malformed slug in the path with the field", async () => {
     for (const response of [
       await request("/v1/organizations/Not%20A%20Slug"),

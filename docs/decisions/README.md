@@ -50,3 +50,4 @@ Date: YYYY-MM-DD
 | 0029 | [An uncertain abuse verdict is refused at Security](0029-uncertain-abuse-verdict-blocks.md)                                                     |
 | 0030 | [Case study blocks are drawn by the site, with two named motions](0030-case-study-blocks-are-drawn-by-the-site.md)                              |
 | 0031 | [The Main input cap is 24,000 tokens, and tool results are admitted against it](0031-main-input-cap-24000.md)                                   |
+| 0032 | [A large case study is read by whole blocks, and a replaced draft gets one revise round](0032-large-case-studies-and-one-revise-round.md)       |

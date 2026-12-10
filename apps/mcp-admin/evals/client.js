@@ -13,11 +13,16 @@
  * commits and its answer is lost (`inject.afterForward`), and an edit by another caller right
  * after a forwarded read (`concurrent`). It logs tool names and decisions only, never arguments, headers or results.
  *
+ * A rule names a record by slug, while the owner approving in a client sees the record itself: a
+ * write addressed by the record's UUID, in any letter case, matches the rule once a forwarded,
+ * successful `get`, `list` or `save` (its `record`) returned that UUID with the slug. Declined and
+ * scripted results teach nothing.
+ *
  * Batched JSON-RPC requests are refused, so no write can pass unseen.
  */
 import { createServer } from "node:http";
 
-import { matchesRule } from "./scenarios.js";
+import { learnIdentities, matchesRule, sameRecord } from "./scenarios.js";
 
 /** Tools that change content and need the owner's approval in the client. */
 export const WRITE_TOOLS = Object.freeze([
@@ -66,6 +71,8 @@ export function startClientAdapter({ target, approvals, inject, concurrent, host
   const log = [];
   let injected = 0;
   let concurrentDone = false;
+  /** @type {import("./scenarios.js").Identities} */
+  const identities = {};
   const targetUrl = new URL(target);
 
   const server = createServer((request, response) => {
@@ -94,7 +101,7 @@ export function startClientAdapter({ target, approvals, inject, concurrent, host
       const injects =
         inject !== undefined &&
         injected < inject.times &&
-        matchesRule(inject.match, call.tool, call.args);
+        matchesRule(inject.match, call.tool, call.args, identities);
       if (injects && !inject.afterForward) {
         injected += 1;
         log.push({ tool: call.tool, decision: "injected" });
@@ -102,7 +109,7 @@ export function startClientAdapter({ target, approvals, inject, concurrent, host
       }
       if (
         WRITE_TOOLS.includes(call.tool) &&
-        !approvals.some((rule) => matchesRule(rule, call.tool, call.args))
+        !approvals.some((rule) => matchesRule(rule, call.tool, call.args, identities))
       ) {
         log.push({ tool: call.tool, decision: "declined" });
         return reply(response, call.id, DECLINED);
@@ -117,6 +124,7 @@ export function startClientAdapter({ target, approvals, inject, concurrent, host
       }
     }
     const forwarded = await forward(request, body);
+    if (call) learnIdentities(identities, call.tool, call.args, toolResult(forwarded.body));
     if (
       call &&
       concurrent &&
@@ -124,7 +132,8 @@ export function startClientAdapter({ target, approvals, inject, concurrent, host
       call.tool === concurrent.after.tool &&
       isRecord(call.args) &&
       call.args["entity"] === concurrent.after.entity &&
-      (concurrent.after.id === undefined || call.args["id"] === concurrent.after.id)
+      (concurrent.after.id === undefined ||
+        sameRecord(identities, concurrent.after.entity, call.args["id"], concurrent.after.id))
     ) {
       concurrentDone = true;
       await concurrent.run();
@@ -184,6 +193,29 @@ export function startClientAdapter({ target, approvals, inject, concurrent, host
       });
     });
   });
+}
+
+/**
+ * The parsed JSON of a successful `tools/call` response, or null for an error, a non-JSON body or
+ * a result that is not JSON text.
+ *
+ * @param {Buffer} body
+ * @returns {unknown}
+ */
+function toolResult(body) {
+  try {
+    /** @type {unknown} */
+    const message = JSON.parse(body.toString("utf8"));
+    if (!isRecord(message) || !isRecord(message["result"])) return null;
+    const result = message["result"];
+    if (result["isError"] === true || !Array.isArray(result["content"])) return null;
+    const text = result["content"]
+      .map((block) => (isRecord(block) && block["type"] === "text" ? block["text"] : ""))
+      .join("");
+    return typeof text === "string" && text !== "" ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Headers that belong to one connection and are never forwarded. */

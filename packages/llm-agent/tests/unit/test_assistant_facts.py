@@ -1,0 +1,345 @@
+"""The chat's approved description of itself (#463): the read tool and the drift test.
+
+The facts ship with the package and are read through `get_assistant_facts`, cited as the Website
+assistant case study (the diagram). The drift test fails whenever the facts and the code that runs
+disagree: the stage models and efforts, the display names, the stage names, the pipeline and guard
+versions, every library the stack names, and the revision that pins the approved text.
+"""
+
+from __future__ import annotations
+
+import datetime
+import hashlib
+import json
+import re
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from llm_agent import ChatAgent, ChatRequest, ChatResult, ExecutionLimits
+from llm_agent.context.tokens import json_tokens
+from llm_agent.guardrails.output import GUARD_VERSION
+from llm_agent.models.config import STAGES
+from llm_agent.pipelines.chat.graph import chat_graph
+from llm_agent.pipelines.chat.versions import PIPELINE_VERSION
+from llm_agent.tools.assistant_facts import (
+    CASE_STUDY,
+    FACTS,
+    MODEL_NAMES,
+    REPOSITORY_URL,
+    REVISION,
+)
+from llm_agent.tools.content import PublicCaseStudy, PublicExploration
+from llm_agent.tools.registry import READ_CAPABILITIES, TOOL_SPECS
+from tests.unit.fakes import (
+    EXPLORATIONS,
+    LARGE_STUDY_BLOCKS,
+    FakeContent,
+    ScriptedModels,
+    draft,
+    large_study,
+    spans,
+    tools,
+    verdict,
+)
+
+ROOT = Path(__file__).resolve().parents[4]
+
+ASSISTANT = PublicExploration(
+    id="00000000-0000-4000-8000-000000000099",
+    slug="sebela-dev",
+    name="Website assistant",
+    summary="The chat assistant on this website.",
+    status="built",
+    concepts=["Cited answers"],
+    started_on=datetime.date(2025, 6, 1),
+    ended_on=None,
+    technologies=["Python"],
+    topics=["Evaluation"],
+    case_study=PublicCaseStudy(role="Sole engineer", body="How the assistant is built."),
+)
+
+
+async def run(
+    main: list[Any], *, content: FakeContent | None = None
+) -> tuple[ChatResult, ScriptedModels]:
+    models = ScriptedModels(security=[verdict()], main=main)
+    agent = ChatAgent(
+        content=content or FakeContent(explorations=[*EXPLORATIONS, ASSISTANT]), models=models
+    )
+    result = await agent.run(ChatRequest(question="How are you built?"))
+    return result, models
+
+
+def tool_results(models: ScriptedModels, decision: int = 1) -> list[dict[str, Any]]:
+    messages = models.stage_calls("main")[decision][1]
+    return [json.loads(str(m.content)) for m in messages if m.type == "tool"]
+
+
+# --- The tool -------------------------------------------------------------------------------------
+
+
+def test_the_facts_tool_is_offered_without_arguments_and_is_no_capability() -> None:
+    spec = next(spec for spec in TOOL_SPECS if spec["name"] == "get_assistant_facts")
+    assert spec["input_schema"]["properties"] == {}
+    assert spec["input_schema"]["additionalProperties"] is False
+    assert "get_assistant_facts" not in READ_CAPABILITIES
+
+
+def test_the_facts_tool_is_only_for_questions_about_this_chat() -> None:
+    """#463 Q19-en: a question about the person's own assistants read these facts instead of
+    their projects."""
+    spec = next(spec for spec in TOOL_SPECS if spec["name"] == "get_assistant_facts")
+    description = " ".join(str(spec["description"]).split())
+    assert "Use it only for questions about this chat itself" in description
+    assert "their projects, their other assistants" in description
+    assert "any question about this assistant" not in description
+
+
+def test_the_facts_tool_is_not_for_what_the_person_built() -> None:
+    """#463 S07: a question about the conversation memory the person implemented read these
+    facts and gave the designed exploration this chat's built status."""
+    spec = next(spec for spec in TOOL_SPECS if spec["name"] == "get_assistant_facts")
+    description = " ".join(str(spec["description"]).split())
+    assert "not for anything the person built, implemented or designed" in description
+    assert "such as conversation memory" in description
+    assert "never the status of another record" in description
+
+
+async def test_the_facts_are_cited_as_the_website_assistant_case_study() -> None:
+    result, models = await run(
+        [tools("get_assistant_facts"), draft("I run three stages.", refs=("src-1",))]
+    )
+    [read] = tool_results(models)
+    [record] = read["records"]
+    assert record["kind"] == "exploration"
+    assert record["data"]["assistant"] == FACTS
+    assert record["data"]["case_study"]["role"] == "Sole engineer"
+    assert ("tool.get_assistant_facts", "ok") in spans(result)
+    [source] = result.sources
+    assert (source.kind, source.record_id, source.href) == (
+        "exploration",
+        CASE_STUDY,
+        f"/case-studies/explorations/{CASE_STUDY}",
+    )
+    [facts] = [item for item in result.evidence if item.tool == "get_assistant_facts"]
+    assert facts.data["assistant"] == FACTS
+
+
+async def test_the_facts_keep_whole_when_the_case_study_is_larger_than_the_budget() -> None:
+    """#579: "How was this assistant built and evaluated?" read a large case study as too_large.
+
+    The approved facts are never cut; the case study gives way, by whole leading blocks.
+    """
+    large = ASSISTANT.model_copy(update={"case_study": large_study("Sole engineer")})
+    result, models = await run(
+        [tools("get_assistant_facts"), draft("I run three stages.", refs=("src-1",))],
+        content=FakeContent(explorations=[*EXPLORATIONS, large]),
+    )
+    assert ("tool.get_assistant_facts", "ok") in spans(result)
+    [record] = tool_results(models)[0]["records"]
+    data = record["data"]
+    assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
+    assert data["assistant"] == FACTS
+    study = data["case_study"]
+    match = re.fullmatch(
+        r"(\d+) of (\d+) case-study blocks shown; more in the case study at (\S+)", study["more"]
+    )
+    assert match is not None
+    assert (int(match[2]), match[3]) == (
+        len(LARGE_STUDY_BLOCKS),
+        f"/case-studies/explorations/{CASE_STUDY}",
+    )
+    assert study["body"] == "\n\n".join(LARGE_STUDY_BLOCKS[: int(match[1])])
+    assert result.outcome == "answered"
+
+
+async def test_the_facts_tool_takes_no_arguments() -> None:
+    content = FakeContent(explorations=[ASSISTANT])
+    result, _ = await run(
+        [
+            tools("get_assistant_facts", args={"slug": "sebela-dev"}),
+            draft(outcome="refused", refs=()),
+        ],
+        content=content,
+    )
+    assert ("tool.get_assistant_facts", "invalid_arguments") in spans(result)
+    assert not any(call.startswith("read_exploration") for call in content.calls)
+
+
+async def test_without_the_case_study_record_the_facts_are_not_found() -> None:
+    result, models = await run(
+        [
+            tools("get_assistant_facts"),
+            draft("I do not know.", outcome="insufficient_evidence", refs=()),
+        ],
+        content=FakeContent(),
+    )
+    assert tool_results(models)[0]["error"] == "not_found"
+    assert ("tool.get_assistant_facts", "not_found") in spans(result)
+    assert not any(item.tool == "get_assistant_facts" for item in result.evidence)
+
+
+async def test_a_later_read_of_the_same_exploration_keeps_the_facts() -> None:
+    content = FakeContent(explorations=[*EXPLORATIONS, ASSISTANT])
+    result, _ = await run(
+        [
+            tools("get_assistant_facts"),
+            tools("get_exploration", args={"slug": CASE_STUDY}),
+            draft("I run three stages.", refs=("src-1",)),
+        ],
+        content=content,
+    )
+    [item] = [e for e in result.evidence if e.record_id == CASE_STUDY]
+    assert item.tool == "get_assistant_facts"
+    assert item.data["assistant"] == FACTS
+    # The facts and the exploration detail share one read.
+    assert content.calls.count(f"read_exploration:{CASE_STUDY}") == 1
+
+
+# --- What the facts never hold --------------------------------------------------------------------
+
+
+def test_the_facts_hold_no_limits_prompts_or_infrastructure() -> None:
+    text = json.dumps(FACTS).casefold()
+    assert not any(char.isdigit() for char in json.dumps(FACTS["limits"]))
+    for secret in ("prompt", "threshold", "reason_code", "api key", "token", "server", "host"):
+        assert secret not in text, secret
+    assert FACTS["unknown"]
+
+
+# --- Drift: the facts against the code that runs --------------------------------------------------
+
+
+def test_the_stage_models_and_efforts_are_the_pinned_settings() -> None:
+    stages = {stage["id"]: stage for stage in FACTS["stages"]}
+    for name, setting in STAGES.items():
+        assert stages[name]["model"] == setting.model
+        assert stages[name]["effort"] == setting.effort
+    assert stages["output"]["model"] is None
+    assert {setting.model for setting in STAGES.values()} <= set(MODEL_NAMES)
+    assert FACTS["model"]["id"] in {setting.model for setting in STAGES.values()}
+    assert FACTS["model"]["name"] == MODEL_NAMES[FACTS["model"]["id"]]
+
+
+def test_the_stages_are_the_graph_nodes_in_order() -> None:
+    nodes = [n for n in chat_graph().get_graph().nodes if n not in ("__start__", "__end__")]
+    assert [stage["id"] for stage in FACTS["stages"]] == nodes
+    assert [stage["name"] for stage in FACTS["stages"]] == [
+        "Security classifier",
+        "Main agent",
+        "Output Guard",
+    ]
+
+
+def test_the_versions_are_the_running_versions() -> None:
+    assert FACTS["versions"] == {"pipeline": PIPELINE_VERSION, "output_guard": GUARD_VERSION}
+
+
+def test_the_output_guard_stage_describes_its_one_revise_round() -> None:
+    # #579 (owner decision, 2026-12-09): the Output Guard sends a draft it cannot show back to
+    # Main once before it falls back to the honest answer, and the facts say so.
+    does = next(stage["does"] for stage in FACTS["stages"] if stage["id"] == "output")
+    assert "goes back to the Main agent once" in does
+    assert "if the redraft fails too" in does
+    assert "honest answer and the contact" in does
+
+
+def _python_dependencies(path: str) -> set[str]:
+    project = tomllib.loads((ROOT / path).read_text())["project"]
+    return {re.split(r"[<>=!~\[ ;]", dep, maxsplit=1)[0] for dep in project["dependencies"]}
+
+
+def _node_dependencies(path: str) -> set[str]:
+    manifest = json.loads((ROOT / path).read_text())
+    return set(manifest.get("dependencies", {})) | set(manifest.get("devDependencies", {}))
+
+
+#: The manifest of the part that depends on each library the facts name.
+_MANIFESTS = {
+    "langgraph": "packages/llm-agent/pyproject.toml",
+    "fastapi": "apps/ai-service/pyproject.toml",
+    "hono": "apps/api/package.json",
+    "drizzle-orm": "packages/db/package.json",
+    "next": "apps/web/package.json",
+}
+#: What the facts name that no package manifest holds; each has its own check below.
+_NOT_IN_A_MANIFEST = frozenset({"PostgreSQL"})
+
+
+def test_every_named_library_is_checked() -> None:
+    # A library added to the facts without a manifest (or a check) to hold it fails here.
+    named = [item["library"] for item in FACTS["stack"]]
+    assert len(named) == len(set(named))
+    assert set(named) == set(_MANIFESTS) | _NOT_IN_A_MANIFEST
+
+
+@pytest.mark.parametrize(("library", "manifest"), sorted(_MANIFESTS.items()))
+def test_each_named_library_is_a_dependency_of_its_part(library: str, manifest: str) -> None:
+    dependencies = (
+        _python_dependencies(manifest)
+        if manifest.endswith(".toml")
+        else _node_dependencies(manifest)
+    )
+    assert library in dependencies
+
+
+def test_postgresql_is_the_database_the_repository_runs() -> None:
+    compose = (ROOT / "compose.yaml").read_text()
+    assert re.search(r"^\s*image:\s*\S*(postgres|pgvector)\S*pg\d+", compose, re.MULTILINE)
+    assert "pg" in _node_dependencies("packages/db/package.json")
+
+
+def test_each_display_name_spells_its_model_id() -> None:
+    assert set(MODEL_NAMES) == {setting.model for setting in STAGES.values()}
+    for model_id, name in MODEL_NAMES.items():
+        match = re.fullmatch(r"claude-([a-z]+)-(\d+)-(\d+)", model_id)
+        assert match, model_id
+        assert name == f"Claude {match[1].capitalize()} {match[2]}.{match[3]}"
+
+
+#: The fingerprint of the approved facts at each revision. A change to `FACTS` (a guard version
+#: included) without a new `REVISION` and a new line here fails; a line is never edited.
+_REVISIONS = {
+    "assistant-facts-1": "85d236bbf60c977e83a693c51ef6a9b0e87e85bca87fe7f2dd2bea735e5f3aef",
+    "assistant-facts-2": "dedc556fd25c9213ccb2ca712f71a2f33ac0609d514bf542016c1c884306117c",
+    "assistant-facts-3": "0283366431a42e3cefc0143c755135a8f475c2c3a7d1f9824783cc4804f77935",
+}
+
+
+def test_the_revision_pins_the_approved_facts() -> None:
+    text = json.dumps(FACTS, sort_keys=True, ensure_ascii=False)
+    assert list(_REVISIONS)[-1] == REVISION
+    assert hashlib.sha256(text.encode()).hexdigest() == _REVISIONS[REVISION]
+
+
+def test_the_case_study_is_the_production_exploration() -> None:
+    # Production publishes this assistant's case study as the exploration `sebela-dev`
+    # (/case-studies/explorations/sebela-dev); the eval fixture uses the same slug, so the facts,
+    # their citation and the cases agree with what runs (#463 review).
+    assert CASE_STUDY == "sebela-dev"
+    fixture = ROOT / "packages/llm-agent/evals/datasets/fixtures/profile/explorations.json"
+    [record] = [item for item in json.loads(fixture.read_text()) if item["slug"] == CASE_STUDY]
+    assert record["caseStudy"]["blocks"]
+
+
+def test_the_repository_is_the_public_project() -> None:
+    assert REPOSITORY_URL == "https://github.com/sebelapetr/sebela.dev"
+    assert FACTS["repository"] == REPOSITORY_URL
+    assert FACTS["diagram"] == f"/case-studies/explorations/{CASE_STUDY}"
+
+
+# --- The repository link passes the Output Guard only after the facts were read ------------------
+
+
+async def test_the_repository_link_passes_only_after_the_facts_read() -> None:
+    text = f"The code is public at {REPOSITORY_URL}."
+    shown, _ = await run([tools("get_assistant_facts"), draft(text, refs=("src-1",))])
+    assert (shown.outcome, shown.text) == ("answered", text)
+    replaced, _ = await run(
+        [tools("get_exploration", args={"slug": CASE_STUDY}), draft(text, refs=("src-1",))]
+    )
+    assert replaced.outcome == "insufficient_evidence"
+    assert REPOSITORY_URL not in replaced.text

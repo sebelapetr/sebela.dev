@@ -49,6 +49,7 @@ export type {
 export {
   OrganizationCreateSchema,
   OrganizationListSchema,
+  OrganizationParamsSchema,
   OrganizationSchema,
   OrganizationUpdateSchema,
 } from "./organizations.js";

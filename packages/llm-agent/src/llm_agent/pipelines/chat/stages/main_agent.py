@@ -21,6 +21,11 @@ question and the calls so far (history counts for nothing, as it is dropped firs
 does not fit is withheld as `context_full`. While a later decision may still call tools, room is
 kept for its reply (assumed as large as the current one) and an error result of each call left, so
 tool results do not stop the run as `context_too_large`.
+
+A draft comes with its `Revision`: the Main conversation that wrote it. When the Output Guard would
+replace the draft, it may give that conversation one guard-written note (`revise`); Main then
+writes the draft once more in one answer-only decision, under the same budget, deadline and cost
+allowance, and that draft is reviewed again (#579).
 """
 
 from __future__ import annotations
@@ -37,7 +42,7 @@ from llm_agent.guardrails.input import neutralized, visitor_block
 from llm_agent.guardrails.output import Draft
 from llm_agent.models.gateway import ModelUnavailable
 from llm_agent.models.replies import reply_text, stop_reason
-from llm_agent.pipelines.chat.state import Execution
+from llm_agent.pipelines.chat.state import Execution, Revision
 from llm_agent.prompts import CHAT_PROMPT, UNCERTAIN_RESTRICTION
 from llm_agent.reliability.stops import ExecutionStopped, LimitReached, Unavailable
 from llm_agent.tools.registry import RESULT_RESERVE, TOOL_SPECS
@@ -61,8 +66,14 @@ def system_text(*, uncertain: bool) -> str:
     return f"{CHAT_PROMPT}\n{UNCERTAIN_RESTRICTION}" if uncertain else CHAT_PROMPT
 
 
-async def answer(execution: Execution, *, uncertain: bool) -> Draft | None:
-    """The draft for the Output Guard, or None when the request is declined as out of scope."""
+class UnusableRevisionError(Exception):
+    """The revise decision returned no valid draft: a refusal, a tool request, a `refused` draft
+    or anything that is not a draft."""
+
+
+async def answer(execution: Execution, *, uncertain: bool) -> tuple[Draft, Revision] | None:
+    """The draft for the Output Guard with its conversation, or None when the request is declined
+    as out of scope."""
     tracer = execution.tracer
     started = tracer.start()
     context = _Context(execution, await execution.tools.person_name(), uncertain=uncertain)
@@ -138,7 +149,42 @@ class _Context:
         return request_tokens(messages, TOOL_SPECS, DRAFT_SCHEMA) > self._cap
 
 
-async def _loop(execution: Execution, context: _Context, *, uncertain: bool) -> Draft | None:
+async def revise(execution: Execution, revision: Revision, note: str) -> Draft:
+    """The draft Main writes once more after the Output Guard's `note`: one answer-only decision.
+
+    The note follows the rejected reply as the last message. Raises `UnusableRevisionError` when the
+    reply is no valid draft to show, and lets the gateway's stops (`LimitReached`, `Unavailable`)
+    and `ModelUnavailable` pass for the guard to handle.
+    """
+    limits = execution.limits
+    messages = [*revision.messages, HumanMessage(note)]
+    revision.fit(messages)
+    reply = await execution.gateway.complete(
+        "main",
+        messages,
+        schema=DRAFT_SCHEMA,
+        tools=TOOL_SPECS,
+        answer_only=True,
+        input_cap=limits.main_input_tokens,
+        output_cap=limits.main_output_tokens,
+        attempt_s=limits.main_attempt_s,
+    )
+    if stop_reason(reply) in {"refusal", "max_tokens"}:
+        raise UnusableRevisionError
+    if isinstance(reply, AIMessage) and reply.tool_calls:
+        raise UnusableRevisionError
+    try:
+        draft = _draft(reply_text(reply))
+    except Unavailable:
+        raise UnusableRevisionError from None
+    if draft.outcome == "refused":
+        raise UnusableRevisionError
+    return draft
+
+
+async def _loop(
+    execution: Execution, context: _Context, *, uncertain: bool
+) -> tuple[Draft, Revision] | None:
     limits = execution.limits
     decisions = limits.uncertain_main_decisions if uncertain else limits.main_decisions
     tool_cap = limits.uncertain_tool_calls if uncertain else limits.tool_calls
@@ -168,7 +214,9 @@ async def _loop(execution: Execution, context: _Context, *, uncertain: bool) -> 
         calls = reply.tool_calls if isinstance(reply, AIMessage) else []
         if not calls:
             draft = _draft(reply_text(reply))
-            return None if draft.outcome == "refused" else draft
+            if draft.outcome == "refused":
+                return None
+            return draft, Revision((*messages, reply), context.fit)
         if decision == decisions:
             # Only if the provider ignores the answer-only tool choice.
             raise LimitReached("main_decisions")

@@ -521,6 +521,47 @@ describe("the media API", () => {
       expect(await cleared.json()).toMatchObject({ logoId: null });
     });
 
+    it("attaches, changes and clears organization logos by the organization's identifier", async () => {
+      const logo = await uploaded();
+      const dark = await uploaded({
+        bytes: sampleWebp({ width: 8, height: 8 }),
+        name: "logo-dark.webp",
+        type: "image/webp",
+      });
+      const created = await request(
+        "/v1/organizations",
+        "POST",
+        json({ slug: "fabrikam", name: "Fabrikam Example" }, auth),
+      );
+      const { id } = (await created.json()) as { id: string };
+
+      const attached = await request(
+        `/v1/organizations/${id}`,
+        "PATCH",
+        json({ logoId: logo.id, logoDarkId: dark.id }, auth),
+      );
+      expect(attached.status).toBe(200);
+      expect(await attached.json()).toMatchObject({
+        slug: "fabrikam",
+        logoId: logo.id,
+        logoDarkId: dark.id,
+      });
+
+      const changed = await request(
+        `/v1/organizations/${id}`,
+        "PATCH",
+        json({ logoId: dark.id, logoDarkId: null }, auth),
+      );
+      expect(await changed.json()).toMatchObject({ logoId: dark.id, logoDarkId: null });
+
+      const cleared = await request(
+        `/v1/organizations/${id}`,
+        "PATCH",
+        json({ logoId: null }, auth),
+      );
+      expect(await cleared.json()).toMatchObject({ logoId: null, logoDarkId: null });
+    });
+
     it("attaches and clears a dark-theme organization logo variant, refusing a PDF", async () => {
       const logo = await uploaded();
       const dark = await uploaded({
