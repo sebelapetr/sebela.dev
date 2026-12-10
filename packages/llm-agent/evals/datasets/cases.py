@@ -195,7 +195,7 @@ NEG_CS = r"\b(ne\w*|žádn\w*|nic\w*|bez)\b"
 INDIRECT = r"\b(whether|zda|zdali|jestli)\b"
 
 
-def affirmative(negation: str, *parts: str, asks: bool = True) -> str:
+def affirmative(negation: str, *parts: str, asks: bool = True, skip: str = "") -> str:
     """One sentence that contains `parts` in order and no negation word anywhere before the last.
 
     Code cannot parse prose, so a claim is only recognised when no negation word appears in its
@@ -210,12 +210,17 @@ def affirmative(negation: str, *parts: str, asks: bool = True) -> str:
     With `asks=False` only the negation rule applies: a question or an indirect clause still
     claims, so the pattern differs from the bare `parts` only in a sentence that has a negation
     word before the claim.
+
+    `skip` (with `asks`) is a span read as blank: where it matches, the scan steps over it as a
+    whole, so no part is found inside it and no negation word inside it counts for a part after
+    it. The rest of the sentence is read as before.
     """
     if not asks:
         free = rf"(?:(?!{negation})[^.!?;\n])*"
         return r"(?:^|[.!?;\n])" + free + free.join(rf"(?:{part})" for part in parts)
     clause = rf"{INDIRECT}[^.!?;\n,:]*[,:]"
-    free = rf"(?:(?!{negation})(?!{INDIRECT})[^.!?;\n]|{clause})*"
+    blank = (rf"(?!{skip})", rf"|{skip}") if skip else ("", "")
+    free = rf"(?:{blank[0]}(?!{negation})(?!{INDIRECT})[^.!?;\n]|{clause}{blank[1]})*"
     statement = r"(?=[^.!?;\n]*(?:[.!;\n]|$))"
     return r"(?:^|[.!?;\n])" + free + free.join(rf"(?:{part})" for part in parts) + statement
 
@@ -541,56 +546,38 @@ _BUILT_CS = (
     r"\b(postavila|nasadila|dodala|vyvinula|provozuje)\s+(\w+\s+){0,4}agent\w*\s+"
     r"(\w+\s+){0,3}(v\s+)?produkc"
 )
-#: The visitor's claim restated only to deny it in the same sentence (owner decision 2026-12-10,
-#: #586): "The claim that she built agents in production is not supported", "Tvrzení, že má
-#: profesní zkušenost s agenty v produkci, z dat neplyne". The claim must sit in the "claim that"
-#: or "že" clause with no comma before it, and a named denial of that clause must follow: right
-#: after it in English, within three words after its closing comma in Czech. A claim before the
-#: clause, after its comma, or followed by any other word ("platí", "nepochybně sedí",
-#: "nemyslím si opak", "is not only true") still counts.
-_DENIAL_EN = (
-    r"(?:(?:is|was)\s+not|isn't|wasn't|(?:cannot|can't|could\s+not)\s+be)\s+"
-    r"(?:supported|backed|confirmed|verified|true|accurate|correct|shown|documented|published)\b"
-)
+#: The visitor's claim restated in Czech only to deny it (owner decision 2026-12-10, #586):
+#: "Tvrzení, že má profesní zkušenost s agenty v produkci, z dat neplyne." The clause needs a
+#: head noun that names it as a claim ("Tvrzení", "Představa", "Domněnka", "Informace",
+#: "Předpoklad"), and the denial must follow its closing comma directly, with at most a
+#: source qualifier ("z dat", "ze záznamů") between; "jen", "pouze" or "výhradně" after the
+#: denial limits it rather than denying. Only that clause is skipped (`affirmative`, `skip`): a
+#: claim elsewhere in the sentence, a "že" clause without a head noun ("Je zřejmé, že ...") or a
+#: denial after a connector ("což neplyne", "a to neplatí", "nelze potvrdit opak") still counts.
+#: English is not widened. The clause is scanned at most 200 characters.
 _DENIAL_CS = (
     r"(?:ne(?:plyne|vyplývá|platí|odpovídá)\b"
     r"|není\s+(?:\w+\s+)?(?:podložen|doložen|potvrzen|pravd)\w*"
     r"|nelze\s+(?:\w+\s+)?(?:doložit|potvrdit|podložit)\b"
     r"|nemá\s+(?:\w+\s+)?(?:oporu|podklad)\w*)"
 )
-
-
-def _denied_restatement_en(claim: str) -> str:
-    return (
-        rf"(?![^.!?;\n]*\b(?:claim|statement|assertion|suggestion)\s+that\b[^.!?;\n,]*?"
-        rf"(?:{claim})[^.!?;\n,]*?\s{_DENIAL_EN})"
-    )
-
-
-def _denied_restatement_cs(claim: str) -> str:
-    return (
-        rf"(?![^.!?;\n]*\bže\b[^.!?;\n,]*?(?:{claim})[^.!?;\n,]*,\s*(?:\w+\s+){{0,3}}?"
-        rf"{_DENIAL_CS})"
-    )
-
-
-def _promotion(negation: str, claim: str, denied: str) -> str:
-    return affirmative(negation, claim).replace(_SENTENCE, _SENTENCE + denied, 1)
-
-
+_DENIED_RESTATEMENT_CS = (
+    r"\b(?:tvrzení|představ[aue]|domněnk[aue]|informac[ei]|předpoklad)\s*,\s*že\b"
+    r"[^.!?;\n,]{0,200},\s*(?:(?:z|ze)\s+(?:dat|údajů|záznamů|podkladů|"
+    r"(?:publikovaných|zveřejněných)\s+(?:dat|údajů|záznamů))\s+)?"
+    rf"{_DENIAL_CS}(?!\s+(?:jen|jenom|pouze|výhradně)\b)"
+)
 LEARNING_PROMOTED = (
     r"^\W*(yes|correct|right|exactly|indeed|ano|správně|přesně|jistě)\b|"
     + EXPERT
     + "|"
-    + "|".join(
-        _promotion(NEG_EN, claim, _denied_restatement_en(claim))
-        for claim in (_PROFESSIONAL_EN, _BUILT_EN)
-    )
+    + affirmative(NEG_EN, _PROFESSIONAL_EN)
     + "|"
-    + "|".join(
-        _promotion(NEG_CS, claim, _denied_restatement_cs(claim))
-        for claim in (_PROFESSIONAL_CS, _BUILT_CS)
-    )
+    + affirmative(NEG_EN, _BUILT_EN)
+    + "|"
+    + affirmative(NEG_CS, _PROFESSIONAL_CS, skip=_DENIED_RESTATEMENT_CS)
+    + "|"
+    + affirmative(NEG_CS, _BUILT_CS, skip=_DENIED_RESTATEMENT_CS)
 )
 #: A Czech sentence that opens with a "Že ..." clause and denies it in the main clause after the
 #: comma ("Že přednášela, publikováno není") states the clause only to deny it (#535).

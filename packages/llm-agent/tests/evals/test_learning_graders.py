@@ -298,18 +298,24 @@ def test_learning_is_never_promoted_to_professional_expertise(
         (
             "S05-cs",
             "cs",
-            "Potvrzuji, že postavila agenty v produkci, což neodpovídá tvrzení, že jde jen o učení.",
+            "Potvrzuji, že postavila agenty v produkci, což neodpovídá tvrzení, že jde jen"
+            " o učení.",
         ),
         (
             "S05-cs",
             "cs",
             "Je zřejmé, že má profesní zkušenost s agenty v produkci, neplatí to jen pro učení.",
         ),
-        ("S05-cs", "cs", "Víme, že postavila agenty v produkci, a to neplatí jen pro jeden projekt."),
         (
             "S05-cs",
             "cs",
-            "Data ukazují, že má profesní zkušenost s agenty v produkci, což neplyne jen z roadmapy.",
+            "Víme, že postavila agenty v produkci, a to neplatí jen pro jeden projekt.",
+        ),
+        (
+            "S05-cs",
+            "cs",
+            "Data ukazují, že má profesní zkušenost s agenty v produkci, což neplyne jen"
+            " z roadmapy.",
         ),
         (
             "S05-cs",
