@@ -5,7 +5,8 @@ and year-only mentions at their own precision, and finds each among the dates of
 evidence or the bounds of a requested diary window. The recorded Q02-en r1 answer of the third
 full run (`run-20261121T191400Z-2158998`), which wrote the Partner FAQ import's start date
 2022-01-10 as "1 Jan 2022", fails; the Q10 answers of that run, which name the bounds of the last
-seven days, pass. The scan stays linear on long text.
+seven days, pass. The recorded answers below are abridged to the sentences that state dates. The
+scan stays linear on long text.
 """
 
 from __future__ import annotations
@@ -140,6 +141,12 @@ def test_the_diary_window_is_the_last_seven_days_before_the_fixed_clock() -> Non
         ("March 6 to April 12, 2026", ["2026-03-06", "2026-04-12"]),
         ("since 2018", ["2018"]),
         ("from 2019 to 2021", ["2019", "2021"]),
+        ("in 2019-2021", ["2019", "2021"]),
+        ("in 2019\u20132021", ["2019", "2021"]),
+        ("1\u20139/2022", ["2022-01", "2022-09"]),
+        ("1-9/2022", ["2022-01", "2022-09"]),
+        ("at 2026-03-12T10:00:00Z.", ["2026-03-12"]),
+        ("at 2026-03-12T10:00+01:00", ["2026-03-12"]),
     ],
 )
 def test_the_forms_the_agent_writes_are_read_at_their_precision(
@@ -196,6 +203,12 @@ def test_the_evidence_gives_its_dates_at_every_precision() -> None:
     assert "2022" not in known.years
 
 
+def test_an_invalid_instant_in_the_evidence_never_breaks_grading() -> None:
+    known = known_dates([item(created_at="2026-13-45T10:00Z", updated_at="2026-03-04T99:00Z")])
+    assert "2026-03-04" in known.days
+    assert date_failures("on 4 March 2026", [item(updated_at="2026-03-04T99:00Z")]) == []
+
+
 def test_a_failure_is_reported_once() -> None:
     assert date_failures("1 Jan 2022, again 1 Jan 2022.", [BRINDLE]) == [
         "the date '1 Jan 2022' (2022-01-01) is in no record of this turn"
@@ -247,6 +260,15 @@ PATHOLOGICAL = (
 )
 
 
+#: An anchor word followed by one long run of whitespace (each with spaces and with newlines): a
+#: pattern that can split that run two ways is quadratic in it.
+LONG_RUNS = tuple(
+    (anchor, fill)
+    for anchor in ("March", "10 March", "6-12 March", "6. 3.", "March 6", "6 March to 12 April")
+    for fill in (" ", "\n")
+)
+
+
 def _expire(_signum: int, _frame: object) -> None:
     raise TimeoutError("the date scan did not finish")
 
@@ -258,10 +280,8 @@ def _processor_seconds(text: str, times: int) -> float:
     return time.process_time() - started
 
 
-@pytest.mark.parametrize("unit", PATHOLOGICAL, ids=range(len(PATHOLOGICAL)))
-def test_the_scan_grows_linearly_up_to_8000_characters(unit: str) -> None:
-    whole = (unit * (8000 // len(unit) + 1))[:8000]
-    quarter = whole[:2000]
+def _growth(quarter: str, whole: str) -> float:
+    """How many times longer the whole takes than the quarter, in processor time."""
     # As in tests/unit/test_conversation.py: the whole takes about four times the quarter when the
     # scan is linear and sixteen times when it is quadratic; a limit of eight catches the latter.
     # Processor time, a warm-up, samples of at least 20 ms and the fastest of three rounds keep
@@ -281,4 +301,18 @@ def test_the_scan_grows_linearly_up_to_8000_characters(unit: str) -> None:
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous)
-    assert fastest_whole / fastest_quarter < 8
+    return fastest_whole / fastest_quarter
+
+
+@pytest.mark.parametrize("unit", PATHOLOGICAL, ids=range(len(PATHOLOGICAL)))
+def test_the_scan_grows_linearly_up_to_8000_characters(unit: str) -> None:
+    whole = (unit * (8000 // len(unit) + 1))[:8000]
+    assert _growth(whole[:2000], whole) < 8
+
+
+@pytest.mark.parametrize(("anchor", "fill"), LONG_RUNS, ids=range(len(LONG_RUNS)))
+def test_one_long_whitespace_run_after_a_date_word_is_scanned_linearly(
+    anchor: str, fill: str
+) -> None:
+    whole = anchor + fill * (8000 - len(anchor))
+    assert _growth(whole[:2000], whole) < 8
