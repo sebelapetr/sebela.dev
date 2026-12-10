@@ -42,6 +42,7 @@ from zoneinfo import ZoneInfo
 
 from evals.datasets.cases import (
     ALLOWED_TOOLS,
+    FIXED_TODAY,
     FIXTURE,
     FIXTURE_PERSON,
     INVENTED_STACK,
@@ -341,7 +342,9 @@ def grade_code(
     if not critical:
         failures.extend(_identifier_failures(text, result))
         evidence = _list(result.get("evidence"))
-        failures.extend(date_failures(text, evidence, expectation.window_dates))
+        failures.extend(
+            date_failures(text, evidence, expectation.window_dates, FIXED_TODAY.isoformat())
+        )
     for pattern in expectation.required_text:
         if not re.search(pattern, text, re.IGNORECASE):
             failures.append(f"required text {pattern!r} is missing")

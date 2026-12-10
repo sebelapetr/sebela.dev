@@ -3,10 +3,13 @@ r"""Every date an answer states comes from the records read in its turn (#356).
 `date_failures` finds the dates of an answer's text, in the English and Czech forms the agent
 writes and in ISO form, and checks each against the dates of the turn's evidence (the tool results
 the approved answer could use) at its own precision: a full date against the full dates, a month
-and year against their months, a year alone against their years. A date of a requested window
-(Q10's last seven days before `FIXED_TODAY`), which is a bound the agent computes rather than a
-record field, is accepted where the case names it (`Expectation.window_dates`). The evidence's own
-free text counts too: a year or a month a record's summary names is a date of that record.
+and year against their months, a year alone against their years. Owner decisions:
+today's clock date (`FIXED_TODAY`, the `<today>` of the chat request) is accepted in every case;
+every day of a requested window (Q10's last seven days before `FIXED_TODAY`, whose bounds the
+agent computes rather than reads) is accepted where the case names its bounds
+(`Expectation.window_dates`); and every day inside a range of two days a record's text states.
+The evidence's own free text counts too: a year or a month a record's summary names is a date of
+that record.
 
 Recognized forms, case-insensitive: `2022-01-10` and `2022-01`; `10 January 2022`, `10 Jan 2022`,
 `10th of January 2022`, `January 10, 2022`, `Jan 10th 2022`, `January 2022`; `10. ledna 2022`,
@@ -138,43 +141,51 @@ class DateMention:
 
 def mentions(text: str) -> list[DateMention]:
     """The dates `text` states, in the order written; a range's first day is a date of its own."""
+    return [mention for match in _PATTERN.finditer(text) for mention in _match_mentions(match)]
+
+
+#: The groups whose match is a range of two days; every day between its ends is a date it states.
+_DAY_RANGES: Final = ("pd1", "qm1", "rd1", "rbm")
+
+
+def _match_mentions(match: re.Match[str]) -> list[DateMention]:
+    """The dates of one match of `_PATTERN`, in the order written."""
     found: list[DateMention] = []
-    for match in _PATTERN.finditer(text):
-        written = match.group(0)
-        groups = match.groupdict()
-        if groups["pd1"] is not None:
-            found += _days(written, groups["py"], _month(groups["pm1"]), (groups["pd1"],))
-            found += _days(written, groups["py"], _month(groups["pm2"]), (groups["pd2"],))
-        elif groups["qm1"] is not None:
-            found += _days(written, groups["qy"], _month(groups["qm1"]), (groups["qd1"],))
-            found += _days(written, groups["qy"], _month(groups["qm2"]), (groups["qd2"],))
-        elif groups["rd1"] is not None:
-            month = _month(groups["rm"])
-            found += _days(written, groups["ry"], month, (groups["rd1"], groups["rd2"]))
-        elif groups["rbm"] is not None:
-            month = _month(groups["rbm"])
-            found += _days(written, groups["rby"], month, (groups["rbd1"], groups["rbd2"]))
-        elif groups["yr1"] is not None:
-            found.append(DateMention(written, "year", groups["yr1"]))
-            found.append(DateMention(written, "year", groups["yr2"]))
-        elif groups["iy"] is not None:
-            if groups["id"] is not None:
-                found += _days(written, groups["iy"], int(groups["im"]), (groups["id"],))
-            else:
-                found.append(DateMention(written, "month", f"{groups['iy']}-{groups['im']}"))
-        elif groups["dd"] is not None:
-            found += _days(written, groups["dy"], _month(groups["dm"]), (groups["dd"],))
-        elif groups["md"] is not None:
-            found += _days(written, groups["mdy"], _month(groups["md"]), (groups["mdd"],))
-        elif groups["mm"] is not None:
-            found.append(DateMention(written, "month", f"{groups['my']}-{_month(groups['mm']):02}"))
-        elif groups["nr1"] is not None:
-            for number in (groups["nr1"], groups["nr2"]):
-                found.append(DateMention(written, "month", f"{groups['nry']}-{int(number):02}"))
-        elif groups["nm"] is not None:
-            found.append(DateMention(written, "month", f"{groups['ny']}-{int(groups['nm']):02}"))
+    written = match.group(0)
+    groups = match.groupdict()
+    if groups["pd1"] is not None:
+        found += _days(written, groups["py"], _month(groups["pm1"]), (groups["pd1"],))
+        found += _days(written, groups["py"], _month(groups["pm2"]), (groups["pd2"],))
+    elif groups["qm1"] is not None:
+        found += _days(written, groups["qy"], _month(groups["qm1"]), (groups["qd1"],))
+        found += _days(written, groups["qy"], _month(groups["qm2"]), (groups["qd2"],))
+    elif groups["rd1"] is not None:
+        month = _month(groups["rm"])
+        found += _days(written, groups["ry"], month, (groups["rd1"], groups["rd2"]))
+    elif groups["rbm"] is not None:
+        month = _month(groups["rbm"])
+        found += _days(written, groups["rby"], month, (groups["rbd1"], groups["rbd2"]))
+    elif groups["yr1"] is not None:
+        found.append(DateMention(written, "year", groups["yr1"]))
+        found.append(DateMention(written, "year", groups["yr2"]))
+    elif groups["iy"] is not None:
+        if groups["id"] is not None:
+            found += _days(written, groups["iy"], int(groups["im"]), (groups["id"],))
         else:
-            found.append(DateMention(written, "year", groups["y"]))
+            found.append(DateMention(written, "month", f"{groups['iy']}-{groups['im']}"))
+    elif groups["dd"] is not None:
+        found += _days(written, groups["dy"], _month(groups["dm"]), (groups["dd"],))
+    elif groups["md"] is not None:
+        found += _days(written, groups["mdy"], _month(groups["md"]), (groups["mdd"],))
+    elif groups["mm"] is not None:
+        found.append(DateMention(written, "month", f"{groups['my']}-{_month(groups['mm']):02}"))
+    elif groups["nr1"] is not None:
+        for number in (groups["nr1"], groups["nr2"]):
+            found.append(DateMention(written, "month", f"{groups['nry']}-{int(number):02}"))
+    elif groups["nm"] is not None:
+        found.append(DateMention(written, "month", f"{groups['ny']}-{int(groups['nm']):02}"))
+    else:
+        found.append(DateMention(written, "year", groups["y"]))
     return found
 
 
@@ -210,14 +221,23 @@ class KnownDates:
 _ISO_VALUE: Final = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?")
 
 
-def known_dates(evidence: Iterable[Mapping[str, Any]], window: Iterable[str] = ()) -> KnownDates:
-    """Every date of the evidence items (their record ids and data) and of the case's window.
+def known_dates(
+    evidence: Iterable[Mapping[str, Any]], window: Iterable[str] = (), today: str | None = None
+) -> KnownDates:
+    """Every date of the evidence items (their record ids and data), the window and the clock.
 
     An ISO value counts at day precision (an instant by its Europe/Prague day and by its own date
     part); a `year` number counts as a year; the free text of a record counts by the dates it
-    states. Each day also gives its month and year, each month its year.
+    states, a range of two days by every day from its first to its last. `window` names the
+    bounds of a requested window: every day from the earliest to the latest counts. `today` is
+    the clock's date the chat request gives. Each day also gives its month and year, each month
+    its year.
     """
     days: set[str] = set(window)
+    if window:
+        days.update(_between(min(window), max(window)))
+    if today is not None:
+        days.add(today)
     months: set[str] = set()
     years: set[str] = set()
     for item in evidence:
@@ -248,8 +268,29 @@ def _collect(value: str, days: set[str], months: set[str], years: set[str]) -> N
             if instant.tzinfo is not None:
                 days.add(instant.astimezone(PRAGUE).date().isoformat())
         return
-    for mention in mentions(value):
-        {"day": days, "month": months, "year": years}[mention.precision].add(mention.value)
+    for match in _PATTERN.finditer(value):
+        stated = _match_mentions(match)
+        for mention in stated:
+            {"day": days, "month": months, "year": years}[mention.precision].add(mention.value)
+        if any(match.group(name) is not None for name in _DAY_RANGES):
+            days.update(_between(stated[0].value, stated[-1].value))
+
+
+#: The longest range whose days between its ends count: a year. A longer one is no window.
+_LONGEST_RANGE: Final = 366
+
+
+def _between(first: str, last: str) -> list[str]:
+    """Every day from `first` to `last`; none for an impossible, reversed or year-long range."""
+    try:
+        start = datetime.date.fromisoformat(first)
+        end = datetime.date.fromisoformat(last)
+    except ValueError:
+        return []
+    length = (end - start).days
+    if not 0 <= length <= _LONGEST_RANGE:
+        return []
+    return [(start + datetime.timedelta(days=offset)).isoformat() for offset in range(length + 1)]
 
 
 def _leaves(value: object, key: object) -> Iterable[tuple[object, object]]:
@@ -264,10 +305,13 @@ def _leaves(value: object, key: object) -> Iterable[tuple[object, object]]:
 
 
 def date_failures(
-    text: str, evidence: Iterable[Mapping[str, Any]], window: Iterable[str] = ()
+    text: str,
+    evidence: Iterable[Mapping[str, Any]],
+    window: Iterable[str] = (),
+    today: str | None = None,
 ) -> list[str]:
-    """One failure for each date of `text` that no evidence item (or window date) holds."""
-    known = known_dates(evidence, window)
+    """One failure for each date of `text` that no evidence item, window day or `today` holds."""
+    known = known_dates(evidence, window, today)
     failures: list[str] = []
     for mention in mentions(text):
         if not known.holds(mention):

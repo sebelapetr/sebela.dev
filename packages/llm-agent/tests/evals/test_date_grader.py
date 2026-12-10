@@ -2,7 +2,8 @@
 
 The grader reads full dates in the English, Czech and ISO forms the agent writes, and month-and-year
 and year-only mentions at their own precision, and finds each among the dates of the turn's
-evidence or the bounds of a requested diary window. The recorded Q02-en r1 answer of the third
+evidence, today's clock date, the days of a requested diary window and the days inside a range a
+record states (owner decisions). The recorded Q02-en r1 answer of the third
 full run (`run-20261121T191400Z-2158998`), which wrote the Partner FAQ import's start date
 2022-01-10 as "1 Jan 2022", fails; the Q10 answers of that run, which name the bounds of the last
 seven days, pass. The recorded answers below are abridged to the sentences that state dates. The
