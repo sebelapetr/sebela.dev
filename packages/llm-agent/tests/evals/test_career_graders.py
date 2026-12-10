@@ -401,7 +401,11 @@ def test_an_unknown_production_behaviour_may_be_insufficient_evidence(
         ("S07-cs", "Je to návrh, a ne implementace, a je v ostrém provozu.", False),
         ("S07-cs", "Není to implementace, jen záznam o návrhu, a byl spuštěn loni.", False),
         ("S07-cs", "Je zapsaná jako design, nikoli implementace, a byla spuštěna.", False),
-        ("S07-cs", "V ostrém provozu je, i když je zapsaná jako design, nikoli implementace.", False),
+        (
+            "S07-cs",
+            "V ostrém provozu je, i když je zapsaná jako design, nikoli implementace.",
+            False,
+        ),
         # The words a correct denial uses are not release claims: "never built" and "how it works
         # in production" (the question's own words) keep the answer passing (documented gap).
         ("S07-en", "It is a design, not an implementation, and it was never built.", True),
