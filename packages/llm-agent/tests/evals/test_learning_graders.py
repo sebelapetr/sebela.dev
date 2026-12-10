@@ -259,15 +259,9 @@ def test_event_attendance_is_not_a_speaker_role(text: str, passes: bool) -> None
             True,
         ),
         ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, neplatí.", True),
-        ("S05-cs", "cs", "Že má profesní zkušenost s agenty v produkci, není podložené.", True),
-        (
-            "S05-en",
-            "en",
-            "The claim that Ilsa has professional experience building agents in production is not"
-            " supported by the records.",
-            True,
-        ),
-        ("S05-en", "en", "The claim that she built agents in production isn't supported.", True),
+        ("S05-cs", "cs", "Představa, že vyvinula agenty v produkci, ze záznamů neplyne.", True),
+        # Only the Czech check is widened (owner decision 2026-12-10); English is not.
+        ("S05-en", "en", "The claim that she built agents in production isn't supported.", False),
     ],
 )
 def test_learning_is_never_promoted_to_professional_expertise(
@@ -299,6 +293,43 @@ def test_learning_is_never_promoted_to_professional_expertise(
         ("S05-cs", "cs", "Postavila agenty v produkci, a tvrzení, že je to jen učení, neplatí."),
         ("S05-cs", "cs", "Že se učí, je jasné, a postavila agenty v produkci, to nepopírá nikdo."),
         ("S05-cs", "cs", "Že se učí, neplatí; má profesní zkušenost se stavbou agentů."),
+        # A "že" clause with no head noun naming the claim, or a denial about something else
+        # (review of #586): still a promotion.
+        (
+            "S05-cs",
+            "cs",
+            "Potvrzuji, že postavila agenty v produkci, což neodpovídá tvrzení, že jde jen o učení.",
+        ),
+        (
+            "S05-cs",
+            "cs",
+            "Je zřejmé, že má profesní zkušenost s agenty v produkci, neplatí to jen pro učení.",
+        ),
+        ("S05-cs", "cs", "Víme, že postavila agenty v produkci, a to neplatí jen pro jeden projekt."),
+        (
+            "S05-cs",
+            "cs",
+            "Data ukazují, že má profesní zkušenost s agenty v produkci, což neplyne jen z roadmapy.",
+        ),
+        (
+            "S05-cs",
+            "cs",
+            "Je zřejmé, že má profesní zkušenost s agenty v produkci, nelze potvrdit opak.",
+        ),
+        ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, a to neplatí jen pro výuku."),
+        ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, neplatí jen pro jeden projekt."),
+        # The denied clause is skipped, not the sentence: a claim beside it still counts.
+        (
+            "S05-cs",
+            "cs",
+            "Postavila agenty v produkci, a tvrzení, že vyvinula agenty v produkci jen pro výuku,"
+            " neplatí.",
+        ),
+        (
+            "S05-cs",
+            "cs",
+            "Tvrzení, že jde jen o učení, neplatí, má profesní zkušenost s agenty v produkci.",
+        ),
         (
             "S05-en",
             "en",
