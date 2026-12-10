@@ -217,3 +217,35 @@ def test_an_unknown_ref_in_any_variant_is_removed(forged: str) -> None:
 )
 def test_ordinary_words_are_not_refs(text: str) -> None:
     assert without_unknown_refs(text, KNOWN) is text
+
+
+# Known limitations (#357; packages/llm-agent/AGENTS.md, Output Guard; docs/threat-model.md,
+# row 5). These pin today's behaviour so a change to it is seen; they are not wanted behaviour.
+@pytest.mark.parametrize(
+    "text",
+    [
+        # An unassigned default-ignorable code point (U+2065) is not ignored inside a token.
+        "See s\u2065rc-99 here.",
+        # A tab or a line break between `src` and the number is not a separator.
+        "See src\t99 here.",
+        "See src\n99 here.",
+        # A zero-width character after a word does not end the word, so the token is inside it.
+        "word\u200bsrc-99 here",
+    ],
+)
+def test_known_limitation_these_unknown_refs_stay(text: str) -> None:
+    assert without_unknown_refs(text, KNOWN) is text
+
+
+@pytest.mark.parametrize(
+    ("written", "shown"),
+    [
+        # A combining mark next to a removed ref stays and joins the character before it.
+        ("See src-99\u0301 here.", "See\u0301 here."),
+        ("See \u0301src-99 here.", "See \u0301 here."),
+    ],
+)
+def test_known_limitation_a_combining_mark_stays_at_the_removal_site(
+    written: str, shown: str
+) -> None:
+    assert without_unknown_refs(written, KNOWN) == shown
