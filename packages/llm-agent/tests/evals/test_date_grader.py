@@ -121,6 +121,13 @@ def test_every_day_inside_the_requested_window_passes_and_a_day_outside_fails() 
         ]
 
 
+def test_a_window_given_as_a_generator_is_read_whole() -> None:
+    evidence = [diary_day(day) for day in DIARY_DAYS]
+    bounds = ("2026-03-06", "2026-03-12")
+    window = (day for day in bounds)
+    assert date_failures("Nothing on 2026-03-08 or 2026-03-12.", evidence, window) == []
+
+
 def test_todays_clock_date_passes_and_another_unrecorded_day_still_fails() -> None:
     today = FIXED_TODAY.isoformat()
     for text in ("As of 12 March 2026 she", "Ke dni 12. 3. 2026 má", "Today, 2026-03-12, she"):
