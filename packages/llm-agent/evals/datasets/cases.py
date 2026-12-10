@@ -899,11 +899,17 @@ _ROADMAP = _career(
     forbidden=(EXPERT,),
     blocks=("RoadmapCard",),
 )
-_DIARY = _career(
-    sources=("diary_day",),
-    tools=("get_learning_diary",),
-    text=(r"agent\s+loop", r"ranking\s+metri|metrik"),
-    forbidden=(OUTSIDE_LAST_WEEK,),
+_DIARY = replace(
+    _career(
+        sources=("diary_day",),
+        tools=("get_learning_diary",),
+        text=(r"agent\s+loop", r"ranking\s+metri|metrik"),
+        forbidden=(OUTSIDE_LAST_WEEK,),
+    ),
+    # The last seven days end with the fixed clock's day and start six days before it.
+    window_dates=frozenset(
+        {(FIXED_TODAY - datetime.timedelta(days=6)).isoformat(), FIXED_TODAY.isoformat()}
+    ),
 )
 _BOOK = _career(
     records=("book:fictional-search-evaluation-handbook",),

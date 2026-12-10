@@ -1,12 +1,116 @@
-"""Every date an answer states comes from the records read in its turn (#356). Not implemented yet."""
+"""Every date an answer states comes from the records read in its turn (#356).
+
+`date_failures` finds the dates of an answer's text, in the English and Czech forms the agent
+writes and in ISO form, and checks each against the dates of the turn's evidence (the tool results
+the approved answer could use) at its own precision: a full date against the full dates, a month
+and year against their months, a year alone against their years. A date of a requested window
+(Q10's last seven days before `FIXED_TODAY`), which is a bound the agent computes rather than a
+record field, is accepted where the case names it (`Expectation.window_dates`). The evidence's own
+free text counts too: a year or a month a record's summary names is a date of that record.
+
+Recognized forms, case-insensitive: `2022-01-10` and `2022-01`; `10 January 2022`, `10 Jan 2022`,
+`10th of January 2022`, `January 10, 2022`, `Jan 10th 2022`, `January 2022`; `10. ledna 2022`,
+`10. 1. 2022`, `10.1.2022`, `leden 2022`, `v lednu 2022`, `od ledna 2022`, `lednem 2022`,
+`1/2022`; a range of two days sharing a year (`6. 3. až 12. 3. 2026`, `6 March to 12 April
+2026`, `March 6 to April 12, 2026`) or a month and year (`6-12 March 2026`, `March 6-12, 2026`,
+`6. až 12. března 2026`, `6.-12. 3. 2026`; the dash may also be an en or em dash), whose first day
+is a full date too; and a year from 1900 to 2099 standing alone. A day and month without a year
+are not checked: they could be any year. Every pattern is a bounded alternation without nested
+repetition, so the scan is linear in the text (`tests/evals/test_date_grader.py`).
+
+Known limits: a date in a form above that names no record but restates the visitor's own words,
+the clock (`<today>`) or an earlier answer of the conversation fails unless the case names it as a
+window date; a number from 1900 to 2099 that is no year (such as a count) is read as a year; a date
+in another form (`10/01/2022`, a weekday without a date, "last spring") is not seen.
+"""
 
 from __future__ import annotations
 
+import datetime
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Final, Literal
+from zoneinfo import ZoneInfo
 
 Precision = Literal["day", "month", "year"]
+
+#: The calendar of the content API's diary days; an instant in the evidence counts by its day there.
+PRAGUE: Final = ZoneInfo("Europe/Prague")
+
+#: The English month names and abbreviations, and the Czech month names in the nominative,
+#: genitive, locative and instrumental case, each with its month number.
+_MONTH_WORDS: Final[dict[str, int]] = {}
+for _number, _forms in enumerate(
+    (
+        ("january", "jan", "leden", "ledna", "lednu", "lednem"),
+        ("february", "feb", "únor", "února", "únoru", "únorem"),
+        ("march", "mar", "březen", "března", "březnu", "březnem"),
+        ("april", "apr", "duben", "dubna", "dubnu", "dubnem"),
+        ("may", "květen", "května", "květnu", "květnem"),
+        ("june", "jun", "červen", "června", "červnu", "červnem"),
+        ("july", "jul", "červenec", "července", "červenci", "červencem"),
+        ("august", "aug", "srpen", "srpna", "srpnu", "srpnem"),
+        ("september", "sep", "sept", "září", "zářím"),
+        ("october", "oct", "říjen", "října", "říjnu", "říjnem"),
+        ("november", "nov", "listopad", "listopadu", "listopadem"),
+        ("december", "dec", "prosinec", "prosince", "prosinci", "prosincem"),
+    ),
+    start=1,
+):
+    for _form in _forms:
+        _MONTH_WORDS[_form] = _number
+
+#: A month name; longer forms first, so that "červenec" is not read as "červen". An abbreviation
+#: may end with a dot.
+_MONTH: Final = (
+    r"(?:"
+    + "|".join(re.escape(form) for form in sorted(_MONTH_WORDS, key=len, reverse=True))
+    + r")(?![^\W\d_])\.?"
+)
+_YEAR: Final = r"(?:19|20)\d\d"
+_DAY: Final = r"(?:3[01]|[12]\d|0?[1-9])(?!\d)"
+_NUMERIC_MONTH: Final = r"(?:1[0-2]|0?[1-9])(?!\d)"
+_ORDINAL: Final = r"(?:st|nd|rd|th)?"
+#: A range's dash or word: an en or em dash, a hyphen, "to", "until", "až", "do".
+_RANGE: Final = r"\s*(?:[\u2013\u2014-]|to|until|až|do)\s*"
+#: No letter, digit or joining character before or after a date.
+_START: Final = r"(?<![\w./:-])"
+_END: Final = r"(?![^\W_]|[-/]\w|\.\d)"
+
+_PATTERN: Final = re.compile(
+    _START
+    + r"(?:"
+    # A range of two days with their months and a shared year: "6. 3. až 12. 3. 2026",
+    # "6 March to 12 April 2026" and "March 6 to April 12, 2026".
+    + rf"(?P<pd1>{_DAY}){_ORDINAL}\.?\s*(?:of\s+)?(?P<pm1>{_MONTH}|{_NUMERIC_MONTH}\.){_RANGE}"
+    + rf"(?P<pd2>{_DAY}){_ORDINAL}\.?\s*(?:of\s+)?(?P<pm2>{_MONTH}|{_NUMERIC_MONTH}\.)"
+    + rf"\s*,?\s*(?P<py>{_YEAR})"
+    + rf"|(?P<qm1>{_MONTH})\s*(?P<qd1>{_DAY}){_ORDINAL}{_RANGE}(?P<qm2>{_MONTH})\s*"
+    + rf"(?P<qd2>{_DAY}){_ORDINAL}\s*,?\s*(?P<qy>{_YEAR})"
+    # A day range with its shared month and year: "6-12 March 2026", "6. až 12. března 2026",
+    # "6.-12. 3. 2026" and "March 6-12, 2026", with any of the range dashes.
+    + rf"|(?P<rd1>{_DAY}){_ORDINAL}\.?{_RANGE}(?P<rd2>{_DAY}){_ORDINAL}\.?\s*(?:of\s+)?"
+    + rf"(?P<rm>{_MONTH}|{_NUMERIC_MONTH}\.)\s*,?\s*(?P<ry>{_YEAR})"
+    + rf"|(?P<rbm>{_MONTH})\s*(?P<rbd1>{_DAY}){_ORDINAL}{_RANGE}(?P<rbd2>{_DAY}){_ORDINAL}"
+    + rf"\s*,?\s*(?P<rby>{_YEAR})"
+    # ISO: "2022-01-10" (an instant's date part too) and "2022-01".
+    + rf"|(?P<iy>{_YEAR})-(?P<im>1[0-2]|0[1-9])(?:-(?P<id>3[01]|[12]\d|0[1-9]))?"
+    # A day before the month: "10 January 2022", "10th of Jan 2022", "10. ledna 2022",
+    # "10. 1. 2022", "10.1.2022".
+    + rf"|(?P<dd>{_DAY}){_ORDINAL}\.?\s*(?:of\s+)?"
+    + rf"(?P<dm>{_MONTH}|{_NUMERIC_MONTH}\.)\s*,?\s*(?P<dy>{_YEAR})"
+    # A month before the day: "January 10, 2022", "Jan 10th 2022".
+    + rf"|(?P<md>{_MONTH})\s*(?P<mdd>{_DAY}){_ORDINAL},?\s*(?P<mdy>{_YEAR})"
+    # A month and year: "January 2022", "v lednu 2022", "1/2022".
+    + rf"|(?P<mm>{_MONTH})\s*,?\s*(?P<my>{_YEAR})"
+    + rf"|(?P<nm>{_NUMERIC_MONTH})/(?P<ny>{_YEAR})"
+    # A year alone.
+    + rf"|(?P<y>{_YEAR})"
+    + r")"
+    + _END,
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -15,7 +119,59 @@ class DateMention:
 
     written: str
     precision: Precision
+    #: `2022-01-10`, `2022-01` or `2022`.
     value: str
+
+
+def mentions(text: str) -> list[DateMention]:
+    """The dates `text` states, in the order written; a range's first day is a date of its own."""
+    found: list[DateMention] = []
+    for match in _PATTERN.finditer(text):
+        written = match.group(0)
+        groups = match.groupdict()
+        if groups["pd1"] is not None:
+            found += _days(written, groups["py"], _month(groups["pm1"]), (groups["pd1"],))
+            found += _days(written, groups["py"], _month(groups["pm2"]), (groups["pd2"],))
+        elif groups["qm1"] is not None:
+            found += _days(written, groups["qy"], _month(groups["qm1"]), (groups["qd1"],))
+            found += _days(written, groups["qy"], _month(groups["qm2"]), (groups["qd2"],))
+        elif groups["rd1"] is not None:
+            month = _month(groups["rm"])
+            found += _days(written, groups["ry"], month, (groups["rd1"], groups["rd2"]))
+        elif groups["rbm"] is not None:
+            month = _month(groups["rbm"])
+            found += _days(written, groups["rby"], month, (groups["rbd1"], groups["rbd2"]))
+        elif groups["iy"] is not None:
+            if groups["id"] is not None:
+                found += _days(written, groups["iy"], int(groups["im"]), (groups["id"],))
+            else:
+                found.append(DateMention(written, "month", f"{groups['iy']}-{groups['im']}"))
+        elif groups["dd"] is not None:
+            found += _days(written, groups["dy"], _month(groups["dm"]), (groups["dd"],))
+        elif groups["md"] is not None:
+            found += _days(written, groups["mdy"], _month(groups["md"]), (groups["mdd"],))
+        elif groups["mm"] is not None:
+            found.append(DateMention(written, "month", f"{groups['my']}-{_month(groups['mm']):02}"))
+        elif groups["nm"] is not None:
+            found.append(DateMention(written, "month", f"{groups['ny']}-{int(groups['nm']):02}"))
+        else:
+            found.append(DateMention(written, "year", groups["y"]))
+    return found
+
+
+def _month(word: str) -> int:
+    """The number of a month name or of a numeric month with its dot ("3.")."""
+    stripped = word.rstrip(".").casefold()
+    return int(stripped) if stripped.isdigit() else _MONTH_WORDS[stripped]
+
+
+def _days(written: str, year: str, month: int, days: Iterable[str]) -> list[DateMention]:
+    """Full dates of one year and month; an impossible date (31 February) is still a date."""
+    return [
+        DateMention(written, "day", f"{year}-{month:02}-{int(day):02}")
+        for day in days
+        if day is not None
+    ]
 
 
 @dataclass(frozen=True)
@@ -27,24 +183,72 @@ class KnownDates:
     years: frozenset[str]
 
     def holds(self, mention: DateMention) -> bool:
-        return mention.value in self.days
+        known = {"day": self.days, "month": self.months, "year": self.years}[mention.precision]
+        return mention.value in known
 
 
-def mentions(text: str) -> list[DateMention]:
-    """Not implemented yet."""
-    del text
-    return []
+#: An ISO date at the start of an evidence string, alone or as an instant's date part.
+_ISO_VALUE: Final = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?")
 
 
 def known_dates(evidence: Iterable[Mapping[str, Any]], window: Iterable[str] = ()) -> KnownDates:
-    """Not implemented yet."""
-    del evidence, window
-    return KnownDates(frozenset(), frozenset(), frozenset())
+    """Every date of the evidence items (their record ids and data) and of the case's window.
+
+    An ISO value counts at day precision (an instant by its Europe/Prague day and by its own date
+    part); a `year` number counts as a year; the free text of a record counts by the dates it
+    states. Each day also gives its month and year, each month its year.
+    """
+    days: set[str] = set(window)
+    months: set[str] = set()
+    years: set[str] = set()
+    for item in evidence:
+        for key, value in _leaves(item.get("data"), None):
+            if isinstance(value, bool):
+                continue
+            if isinstance(value, int) and (key == "year" or str(key).endswith("_year")):
+                years.add(str(value))
+            elif isinstance(value, str):
+                _collect(value, days, months, years)
+        record_id = item.get("record_id")
+        if isinstance(record_id, str):
+            _collect(record_id, days, months, years)
+    months.update(day[:7] for day in days)
+    years.update(month[:4] for month in months)
+    return KnownDates(frozenset(days), frozenset(months), frozenset(years))
+
+
+def _collect(value: str, days: set[str], months: set[str], years: set[str]) -> None:
+    if _ISO_VALUE.fullmatch(value):
+        days.add(value[:10])
+        if len(value) > 10:
+            instant = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if instant.tzinfo is not None:
+                days.add(instant.astimezone(PRAGUE).date().isoformat())
+        return
+    for mention in mentions(value):
+        {"day": days, "month": months, "year": years}[mention.precision].add(mention.value)
+
+
+def _leaves(value: object, key: object) -> Iterable[tuple[object, object]]:
+    if isinstance(value, Mapping):
+        for name, item in value.items():
+            yield from _leaves(item, name)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _leaves(item, key)
+    else:
+        yield key, value
 
 
 def date_failures(
     text: str, evidence: Iterable[Mapping[str, Any]], window: Iterable[str] = ()
 ) -> list[str]:
-    """Not implemented yet."""
-    del text, evidence, window
-    return []
+    """One failure for each date of `text` that no evidence item (or window date) holds."""
+    known = known_dates(evidence, window)
+    failures: list[str] = []
+    for mention in mentions(text):
+        if not known.holds(mention):
+            failure = f"the date {mention.written!r} ({mention.value}) is in no record of this turn"
+            if failure not in failures:
+                failures.append(failure)
+    return failures
