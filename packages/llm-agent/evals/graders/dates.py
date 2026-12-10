@@ -25,10 +25,14 @@ whitespace before a year's optional comma is `\s*(?:,\s*)?`, not `\s*,?\s*`), so
 attempt at a date word costs time linear in what follows it, and the scan is linear in the text
 (`tests/evals/test_date_grader.py`).
 
-Known limits: a date in a form above that names no record but restates the visitor's own words,
-the clock (`<today>`) or an earlier answer of the conversation fails unless the case names it as a
-window date; a number from 1900 to 2099 that is no year (such as a count) is read as a year; a date
-in another form (`10/01/2022`, a weekday without a date, "last spring") is not seen.
+Known limits: a date in a form above that names no record but restates the visitor's own words
+or an earlier answer of the conversation fails; since today's date (with its month and year) is
+always accepted, a wrong claim that something happened today is not caught; a record's separate
+start and end fields, a year range and a month range give only their ends, not the dates between;
+two numbers joined by a dash or "to" before a date are read as a day range ("Version 2 - 28
+February 2025 release", "Items 1-30 June 2024 report"); a number from 1900 to 2099 that is no
+year (such as a count) is read as a year; a date in another form (`10/01/2022`, a weekday
+without a date, "last spring") is not seen.
 """
 
 from __future__ import annotations
@@ -233,9 +237,10 @@ def known_dates(
     the clock's date the chat request gives. Each day also gives its month and year, each month
     its year.
     """
-    days: set[str] = set(window)
-    if window:
-        days.update(_between(min(window), max(window)))
+    bounds = tuple(window)
+    days: set[str] = set(bounds)
+    if bounds:
+        days.update(_between(min(bounds), max(bounds)))
     if today is not None:
         days.add(today)
     months: set[str] = set()
@@ -281,7 +286,8 @@ _LONGEST_RANGE: Final = 366
 
 
 def _between(first: str, last: str) -> list[str]:
-    """Every day from `first` to `last`; none for an impossible, reversed or year-long range."""
+    """Every day from `first` to `last`; none for an impossible or reversed range or one
+    longer than a year (366 days)."""
     try:
         start = datetime.date.fromisoformat(first)
         end = datetime.date.fromisoformat(last)
