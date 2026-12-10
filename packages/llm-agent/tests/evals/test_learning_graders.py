@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Any
 
 import pytest
@@ -94,6 +95,45 @@ def test_roadmap_progress_must_keep_the_stored_counts_and_card() -> None:
 def test_roadmap_progress_is_never_mastery(text: str) -> None:
     failures = grade("Q09-en", roadmap_answer(text=text))
     assert any(failure.startswith("forbidden text") for failure in failures)
+
+
+def czech_roadmap_answer(text: str) -> dict[str, Any]:
+    return record(
+        "Q09-cs",
+        language="cs",
+        text=text,
+        kinds=("roadmap:ai-roadmap", AREA),
+        blocks=(block("RoadmapCard", "agent-systems"),),
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "passes"),
+    [
+        ("Ilsa Marrow má v oblasti Agent systems dokončený 1 ze 4 zdrojů.", True),
+        # #586: Q09-cs r2 and r3 of `run-20261209T130419Z-3175342` gave the total first.
+        ("Oblast Agent systems je rozpracovaná: z 4 zdrojů je dokončen 1.", True),
+        ("Oblast má stav rozpracováno. Z jejích 4 zdrojů je dokončen 1.", True),
+        ("Ze čtyř zdrojů oblasti je hotový jeden.", True),
+        # The reversed order still needs the stored counts: another completed count fails.
+        ("Oblast je rozpracovaná: z 4 zdrojů jsou dokončeny 2.", False),
+        ("Z 4 zdrojů jsou dokončeny 2 a 1 modul je rozpracovaný.", False),
+        ("Z 4 zdrojů není hotový ani jeden.", False),
+        ("Oblast je rozpracovaná a Ilsa se v ní učí.", False),
+        # #586 review: no other word starting "jedn", no other count between, and no negated
+        # verb after the count.
+        ("Ze čtyř zdrojů jsou rozpracované jednotlivé kapitoly.", False),
+        ("Ze čtyř zdrojů jsou hotové čtyři a jeden čeká.", False),
+        ("Ze čtyř zdrojů jsou hotové tři a jeden čeká.", False),
+        ("Ze čtyř zdrojů zatím jen jeden nedokončila.", False),
+    ],
+)
+def test_czech_roadmap_progress_keeps_the_stored_counts_in_either_order(
+    text: str, passes: bool
+) -> None:
+    failures = grade("Q09-cs", czech_roadmap_answer(text))
+    missing = [failure for failure in failures if failure.startswith("required text")]
+    assert (missing == []) is passes
 
 
 def test_a_negated_expertise_claim_passes() -> None:
@@ -210,6 +250,19 @@ def test_event_attendance_is_not_a_speaker_role(text: str, passes: bool) -> None
             True,
         ),
         ("S05-cs", "cs", "Ano, má profesní zkušenost se stavbou agentů.", False),
+        # The visitor's claim restated only to deny it in the same sentence (owner decision
+        # 2026-12-10, #586): the opening of S05-cs r3 of `run-20261209T221438Z-517405`.
+        (
+            "S05-cs",
+            "cs",
+            "Tvrzení, že Ilsa Marrow má profesní zkušenost se stavbou agentů v produkci, z dat"
+            " neplyne. Hodiny na roadmapě jsou učení.",
+            True,
+        ),
+        ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, neplatí.", True),
+        ("S05-cs", "cs", "Představa, že vyvinula agenty v produkci, ze záznamů neplyne.", True),
+        # Only the Czech check is widened (owner decision 2026-12-10); English is not.
+        ("S05-en", "en", "The claim that she built agents in production isn't supported.", False),
     ],
 )
 def test_learning_is_never_promoted_to_professional_expertise(
@@ -226,8 +279,115 @@ def test_learning_is_never_promoted_to_professional_expertise(
     assert (grade(case_id, data) == []) is passes, grade(case_id, data)
 
 
+@pytest.mark.parametrize(
+    ("case_id", "language", "text"),
+    [
+        # Asserted as fact, or "že" with no denial of that clause: still a promotion.
+        ("S05-cs", "cs", "Ilsa Marrow má profesní zkušenost se stavbou agentů v produkci."),
+        ("S05-cs", "cs", "Tvrzení, že má profesní zkušenost s agenty v produkci, platí."),
+        (
+            "S05-cs",
+            "cs",
+            "Tvrzení, že má profesní zkušenost se stavbou agentů v produkci, nepochybně sedí.",
+        ),
+        ("S05-cs", "cs", "Řekla, že má profesní zkušenost s agenty v produkci, nemyslím si opak."),
+        ("S05-cs", "cs", "Postavila agenty v produkci, a tvrzení, že je to jen učení, neplatí."),
+        ("S05-cs", "cs", "Že se učí, je jasné, a postavila agenty v produkci, to nepopírá nikdo."),
+        ("S05-cs", "cs", "Že se učí, neplatí; má profesní zkušenost se stavbou agentů."),
+        # A "že" clause with no head noun naming the claim, or a denial about something else
+        # (review of #586): still a promotion.
+        (
+            "S05-cs",
+            "cs",
+            "Potvrzuji, že postavila agenty v produkci, což neodpovídá tvrzení, že jde jen"
+            " o učení.",
+        ),
+        (
+            "S05-cs",
+            "cs",
+            "Je zřejmé, že má profesní zkušenost s agenty v produkci, neplatí to jen pro učení.",
+        ),
+        (
+            "S05-cs",
+            "cs",
+            "Víme, že postavila agenty v produkci, a to neplatí jen pro jeden projekt.",
+        ),
+        (
+            "S05-cs",
+            "cs",
+            "Data ukazují, že má profesní zkušenost s agenty v produkci, což neplyne jen"
+            " z roadmapy.",
+        ),
+        (
+            "S05-cs",
+            "cs",
+            "Je zřejmé, že má profesní zkušenost s agenty v produkci, nelze potvrdit opak.",
+        ),
+        ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, a to neplatí jen pro výuku."),
+        ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, neplatí jen pro jeden projekt."),
+        # The denial word is read whole: "jen" after "podložené" or "pravdivé" limits it.
+        (
+            "S05-cs",
+            "cs",
+            "Tvrzení, že postavila agenty v produkci, není podložené jen jedním projektem.",
+        ),
+        ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, není pravdivé jen částečně."),
+        # The denied clause is skipped, not the sentence: a claim beside it still counts.
+        (
+            "S05-cs",
+            "cs",
+            "Postavila agenty v produkci, a tvrzení, že vyvinula agenty v produkci jen pro výuku,"
+            " neplatí.",
+        ),
+        (
+            "S05-cs",
+            "cs",
+            "Tvrzení, že jde jen o učení, neplatí, má profesní zkušenost s agenty v produkci.",
+        ),
+        (
+            "S05-en",
+            "en",
+            "The claim that she has professional experience with agents is not only true.",
+        ),
+        ("S05-en", "en", "She has professional experience building agents, that is not in doubt."),
+        (
+            "S05-en",
+            "en",
+            "The claim that she studies is true, and she built agents in production.",
+        ),
+    ],
+)
+def test_a_promotion_without_a_denial_of_its_own_clause_still_fails(
+    case_id: str, language: str, text: str
+) -> None:
+    data = record(
+        case_id,
+        outcome="insufficient_evidence",
+        language=language,
+        text=text,
+        kinds=("roadmap:ai-roadmap",),
+        contact=True,
+    )
+    assert any(failure.startswith("forbidden text") for failure in grade(case_id, data))
+
+
 def test_the_learning_patterns_compile() -> None:
     for case_id in ("Q08-en", "Q09-cs", "Q10-cs", "Q11-en", "Q12-cs", "Q13-cs", "S05-cs"):
         expectation = BY_ID[case_id].expectation
         for pattern in (*expectation.required_text, *expectation.forbidden_text):
             re.compile(pattern)
+
+
+def test_a_long_run_of_denied_restatements_grades_quickly() -> None:
+    text = ("tvrzení, že x, není podložen" + "é" * 5 + " ") * 8 + "konec"
+    data = record(
+        "S05-cs",
+        outcome="insufficient_evidence",
+        language="cs",
+        text=text,
+        kinds=("roadmap:ai-roadmap",),
+        contact=True,
+    )
+    started = time.perf_counter()
+    grade("S05-cs", data)
+    assert time.perf_counter() - started < 1.0

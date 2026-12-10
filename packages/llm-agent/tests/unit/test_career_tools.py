@@ -3,27 +3,31 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import pytest
 from langchain_core.messages import AIMessage
 
 from llm_agent import ChatAgent, ChatExchange, ChatRequest, ChatResult, ExecutionLimits
-from llm_agent.context.tokens import request_tokens
+from llm_agent.context.tokens import json_tokens, request_tokens
 from llm_agent.pipelines.chat.stages.main_agent import DRAFT_SCHEMA
 from llm_agent.tools import registry
 from llm_agent.tools.content import (
     PublicAssistantEvidence,
     PublicCaseStudy,
     PublicEvidenceItem,
+    PublicExploration,
     PublicFocusArea,
     PublicHomepageCard,
+    PublicProject,
 )
 from llm_agent.tools.registry import TOOL_SPECS
 from tests.unit.fakes import (
     EDUCATION,
     EXPERIENCES,
     EXPLORATIONS,
+    LARGE_STUDY_BLOCKS,
     NAME_READ,
     PERSON,
     PROJECTS,
@@ -32,6 +36,7 @@ from tests.unit.fakes import (
     ScriptedModels,
     calls,
     draft,
+    large_study,
     span,
     spans,
     tools,
@@ -74,6 +79,7 @@ async def test_the_main_stage_offers_exactly_the_public_read_tools() -> None:
     _, models = await run([draft(refs=())])
     offered = {tool["name"]: tool for tool in models.stage_calls("main")[0][0].tools}
     assert sorted(offered) == [
+        "get_assistant_facts",
         "get_contact",
         "get_exploration",
         "get_learning_diary",
@@ -449,9 +455,12 @@ def main_inputs(models: ScriptedModels) -> list[int]:
 
 
 async def test_tool_results_never_push_the_main_input_over_its_cap() -> None:
-    # About 4200 tokens per list: three fit beside the chat prompt within the Main input cap, a
-    # fourth would not, so it is withheld instead of stopping the run as context_too_large.
-    big = _big(1650)
+    # About 3700 tokens per list. The chat prompt and tool specs take about 11760 tokens of the
+    # 24000-token Main input cap (761 more since the assistant facts tool, 274 more since its
+    # scope, 226 more since the person's built work was kept off it and 360 more since the Czech
+    # writing rules of #586), so three lists fit with some room to spare and a fourth is withheld
+    # instead of stopping the run as context_too_large.
+    big = _big(1350)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
@@ -488,7 +497,7 @@ def thinking(*requests: tuple[str, dict[str, Any]]) -> AIMessage:
 async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
     # The first decision's results leave room for the next decision's own reply and its results,
     # so a second round of reads cannot push the answer-only decision over the cap.
-    big = _big(1650)
+    big = _big(1350)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
@@ -511,16 +520,17 @@ async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
 
 
 async def test_history_gives_way_to_tool_results_within_the_main_input_cap() -> None:
-    # About 4200 tokens of history: it fits the history cap but not beside three 4200-token lists,
-    # so the history is dropped before the next decision and every result is still used.
-    big = _big(1650)
+    # About 3700 tokens of history: it fits the history cap but not beside three 3700-token lists
+    # and the about 11760-token prompt and tool specs, so the history is dropped before the next
+    # decision and every result is still used.
+    big = _big(1350)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
         services=[SERVICES[0].model_copy(update={"summary": big})],
     )
     history = (
-        ChatExchange(question="What does Ilsa do?", answer=_big(1650).strip(), language="en"),
+        ChatExchange(question="What does Ilsa do?", answer=_big(1350).strip(), language="en"),
     )
     models = ScriptedModels(
         security=[verdict()],
@@ -689,6 +699,27 @@ async def test_get_exploration_adds_the_case_study_to_the_same_source() -> None:
     assert result.evidence[0].data["case_study"]["role"] == "Sole engineer"
     assert content.calls == [NAME_READ, "read_explorations", "read_exploration:reranking-trial"]
     assert sources(result)[0][3] == "/case-studies/explorations/reranking-trial"
+
+
+async def test_a_list_read_after_the_detail_shows_the_list_summary_under_the_same_ref() -> None:
+    # A list read must not repeat a case study the detail already returned: the list shows its
+    # own short summary under the existing ref, and the evidence keeps the detail.
+    content = FakeContent(explorations=STUDIED)
+    result, models = await run(
+        [
+            tools("get_exploration", args={"slug": "reranking-trial"}),
+            tools("list_explorations"),
+            draft("The trial stopped at this test.", refs=("src-1",)),
+        ],
+        content=content,
+    )
+    [listed] = tool_results(models, 2)[1:]
+    first = listed["records"][0]
+    assert first["ref"] == "src-1"
+    assert first["data"]["has_case_study"] is True
+    assert "case_study" not in first["data"]
+    assert result.evidence[0].ref == "src-1"
+    assert result.evidence[0].data["case_study"]["role"] == "Sole engineer"
 
 
 async def test_a_missing_exploration_is_not_found_and_records_no_evidence() -> None:
@@ -881,3 +912,227 @@ async def test_an_english_turn_keeps_the_stored_status_values() -> None:
     _, models = await run([tools("list_explorations"), draft(refs=("src-1",))])
     records = tool_results(models)[0]["records"]
     assert [r["data"]["status"] for r in records] == ["tested", "designed"]
+
+
+# --- A case study larger than one result (#579) ---------------------------------------------------
+
+
+def large_project(**update: Any) -> PublicProject:
+    return PROJECTS[0].model_copy(update={"case_study": large_study("Lead engineer"), **update})
+
+
+def large_exploration() -> PublicExploration:
+    return EXPLORATIONS[0].model_copy(update={"case_study": large_study("Sole engineer")})
+
+
+MORE = re.compile(r"^(\d+) of (\d+) case-study blocks shown; more in the case study at (\S+)$")
+
+
+def shown_blocks(study: dict[str, Any], href: str) -> int:
+    """How many leading blocks a shortened case study shows; it shows whole blocks only."""
+    match = MORE.fullmatch(study["more"])
+    assert match is not None
+    shown, total, link = int(match[1]), int(match[2]), match[3]
+    assert (total, link) == (len(LARGE_STUDY_BLOCKS), href)
+    assert 0 < shown < total
+    assert study["body"] == "\n\n".join(LARGE_STUDY_BLOCKS[:shown])
+    return shown
+
+
+async def test_a_project_with_a_case_study_over_the_budget_is_read_with_leading_blocks() -> None:
+    """#579: a large case study made the whole project `too_large` and the chat had no evidence."""
+    href = "/case-studies/projects/support-answer-engine"
+    result, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[large_project(), PROJECTS[1]]),
+    )
+    assert ("tool.get_project", "ok") in spans(result)
+    [read] = tool_results(models)
+    [record] = read["records"]
+    data = record["data"]
+    assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
+    shown_blocks(data["case_study"], href)
+    assert data["case_study"]["role"] == "Lead engineer"
+    # The record's own fields all fit: none is left out.
+    assert "left_out" not in data
+    assert (data["problem"], data["work_done"], data["result"]) == (
+        PROJECTS[0].problem,
+        PROJECTS[0].work_done,
+        PROJECTS[0].result,
+    )
+    # The evidence is the record the model read, and the answer cites the case study.
+    assert result.evidence[0].data == data
+    assert result.outcome == "answered"
+    assert sources(result) == [("project", "support-answer-engine", "Support answer engine", href)]
+
+
+async def test_an_exploration_with_a_case_study_over_the_budget_is_read_with_leading_blocks() -> (
+    None
+):
+    href = "/case-studies/explorations/reranking-trial"
+    result, models = await run(
+        [
+            tools("get_exploration", args={"slug": "reranking-trial"}),
+            draft("The trial reranked support articles.", refs=("src-1",)),
+        ],
+        content=FakeContent(explorations=[large_exploration(), EXPLORATIONS[1]]),
+    )
+    assert ("tool.get_exploration", "ok") in spans(result)
+    [record] = tool_results(models)[0]["records"]
+    data = record["data"]
+    assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
+    shown_blocks(data["case_study"], href)
+    assert data["status"] == "tested"
+    assert result.outcome == "answered"
+    assert sources(result)[0][3] == href
+
+
+async def test_a_lower_result_budget_shows_fewer_whole_blocks() -> None:
+    href = "/case-studies/projects/support-answer-engine"
+    shown: list[int] = []
+    for budget in (5000, 2500):
+        _, models = await run(
+            [
+                tools("get_project", args={"slug": "support-answer-engine"}),
+                draft("Ilsa led the support answer engine.", refs=("src-1",)),
+            ],
+            content=FakeContent(projects=[large_project()]),
+            limits=ExecutionLimits(tool_result_tokens=budget),
+        )
+        [record] = tool_results(models)[0]["records"]
+        assert json_tokens([record["data"]]) <= budget
+        shown.append(shown_blocks(record["data"]["case_study"], href))
+    assert shown[0] > shown[1]
+
+
+async def test_own_fields_that_do_not_fit_are_left_out_and_named() -> None:
+    """With no case-study block left to drop, the largest own fields go first and the record
+    says which; its identity, dates and the case-study note stay, and the room the dropped fields
+    free is filled with leading case-study blocks again."""
+    project = large_project(work_done=_big(3000), problem=_big(3000))
+    result, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[project]),
+    )
+    assert ("tool.get_project", "ok") in spans(result)
+    [record] = tool_results(models)[0]["records"]
+    data = record["data"]
+    assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
+    assert data["left_out"] == ["work_done", "problem"]
+    assert "work_done" not in data
+    assert "problem" not in data
+    assert (data["slug"], data["name"], data["experience"]) == (
+        "support-answer-engine",
+        "Support answer engine",
+        "brindle-labs-ai-engineer",
+    )
+    assert data["result"] == PROJECTS[0].result
+    shown_blocks(data["case_study"], "/case-studies/projects/support-answer-engine")
+
+
+async def test_a_record_whose_identity_alone_exceeds_the_budget_is_too_large() -> None:
+    project = large_project(name=_big(3000))
+    result, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("No data.", outcome="insufficient_evidence", refs=()),
+        ],
+        content=FakeContent(projects=[project]),
+    )
+    assert ("tool.get_project", "too_large") in spans(result)
+    assert tool_results(models)[0]["error"] == "too_large"
+    assert all(item.kind != "project" for item in result.evidence)
+
+
+@pytest.mark.parametrize(
+    "blocks",
+    [[_big(6000), "A", "B"], ["A", _big(6000), "B"]],
+    ids=["first", "middle"],
+)
+async def test_a_block_too_large_to_show_on_its_own_is_skipped_not_a_stop(
+    blocks: list[str],
+) -> None:
+    """#579 review: one oversized block no longer hides the blocks after it; it alone is left
+    out, the note counts the blocks shown, and no block is cut."""
+    href = "/case-studies/projects/support-answer-engine"
+    study = large_study("Lead engineer", blocks)
+    _, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[PROJECTS[0].model_copy(update={"case_study": study})]),
+    )
+    [record] = tool_results(models)[0]["records"]
+    data = record["data"]
+    assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
+    assert data["case_study"]["body"] == "A\n\nB"
+    assert data["case_study"]["more"] == (
+        f"2 of 3 case-study blocks shown; more in the case study at {href}"
+    )
+    assert "left_out" not in data
+
+
+async def test_blocks_stop_at_the_first_that_does_not_fit_beside_the_shown_ones() -> None:
+    """A block that would fit on its own but not beside the blocks already shown ends the case
+    study there, so the model never reads a later block without the one before it."""
+    href = "/case-studies/projects/support-answer-engine"
+    study = large_study("Lead engineer", ["A", _big(1200), _big(1200), "B"])
+    _, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[PROJECTS[0].model_copy(update={"case_study": study})]),
+    )
+    [record] = tool_results(models)[0]["records"]
+    data = record["data"]
+    assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
+    assert data["case_study"]["body"] == "A\n\n" + _big(1200)
+    assert data["case_study"]["more"] == (
+        f"2 of 4 case-study blocks shown; more in the case study at {href}"
+    )
+
+
+async def test_a_case_study_within_the_budget_is_read_whole_without_a_note() -> None:
+    small = PROJECTS[0].model_copy(update={"case_study": large_study("Lead engineer", ["A", "B"])})
+    _, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[small]),
+    )
+    [record] = tool_results(models)[0]["records"]
+    assert record["data"]["case_study"] == {"role": "Lead engineer", "body": "A\n\nB"}
+    assert "left_out" not in record["data"]
+
+
+async def test_one_failed_read_among_successful_ones_still_yields_a_cited_answer() -> None:
+    """#579 owner comment: one read that fails must not discard what the others support."""
+    result, _ = await run(
+        [
+            calls(
+                ("get_project", {"slug": "support-answer-engine"}),
+                ("get_project", {"slug": "no-such-project"}),
+                ("get_project", {"slug": "evaluation-harness"}),
+            ),
+            draft(
+                "Ilsa built the support answer engine (src-1) and the evaluation harness (src-2).",
+                refs=("src-1", "src-2"),
+            ),
+        ],
+        content=FakeContent(projects=[large_project(), PROJECTS[1]]),
+    )
+    assert ("tool.get_project", "not_found") in spans(result)
+    assert result.outcome == "answered"
+    assert [source.record_id for source in result.sources] == [
+        "support-answer-engine",
+        "evaluation-harness",
+    ]

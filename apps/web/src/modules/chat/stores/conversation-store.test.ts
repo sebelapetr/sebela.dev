@@ -947,6 +947,67 @@ describe("stopping an answer", () => {
 describe("clearing the conversation", () => {
   const fresh = page([], { retentionDays: 730 });
 
+  it("learns the conversation a new visitor's first question created, so it can be cleared", async () => {
+    const context = setup();
+    const opened = context.store.open(null);
+    at(context.restores, 0).resolve({ ...emptyPage, conversationId: null });
+    await opened;
+    await flush();
+    expect(context.store.getSnapshot().conversationId).toBeNull();
+
+    context.store.submit("Q?");
+    const sent = at(context.sent, 0);
+    await answer(sent, "A.");
+    const asked = { requestId: sent.question.requestId };
+    at(context.restores, 1).resolve(
+      page([
+        { ...user(1, "Q?"), ...asked },
+        { ...answered(1, "A."), ...asked },
+      ]),
+    );
+    await flush();
+
+    expect(context.store.getSnapshot()).toMatchObject({
+      conversationId: CONVERSATION,
+      turns: [{ requestId: sent.question.requestId, status: "complete", text: "A." }],
+    });
+    void context.store.clear();
+    expect(at(context.clears, 0).conversationId).toBe(CONVERSATION);
+  });
+
+  it("keeps the first answer as shown, its progress included, when it learns the new conversation", async () => {
+    const context = setup();
+    const opened = context.store.open(null);
+    at(context.restores, 0).resolve({ ...emptyPage, conversationId: null });
+    await opened;
+    await flush();
+
+    context.store.submit("Q?");
+    const sent = at(context.sent, 0);
+    const at0 = "2026-12-07T10:00:00.000Z";
+    sent.stream.push(event(sent, 0, { type: "start" }));
+    sent.stream.push(event(sent, 1, { type: "status", code: "checking", at: at0 }));
+    sent.stream.push(event(sent, 2, { type: "status", code: "done", at: at0 }));
+    sent.stream.push(event(sent, 3, { type: "text_delta", text: "A." }));
+    sent.stream.push(event(sent, 4, { type: "complete", outcome: "answered" }));
+    sent.stream.end();
+    await flush();
+    const shown = at(context.store.getSnapshot().turns, 0);
+    expect(shown.statuses).toHaveLength(2);
+
+    const asked = { requestId: sent.question.requestId };
+    at(context.restores, 1).resolve(
+      page([
+        { ...user(1, "Q?"), ...asked },
+        { ...answered(1, "A."), ...asked },
+      ]),
+    );
+    await flush();
+
+    expect(context.store.getSnapshot().conversationId).toBe(CONVERSATION);
+    expect(context.store.getSnapshot().turns).toEqual([shown]);
+  });
+
   it("names the conversation it read, so a clear deletes only what the visitor saw", async () => {
     const context = setup();
     await openWith(context, page([user(1, "Q?"), answered(1, "A.")]));

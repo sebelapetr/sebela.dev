@@ -220,8 +220,19 @@ export interface ChatTelemetryDeletionReport {
 
 export interface ChatService {
   readonly retentionDays: number;
+  /**
+   * Resolves the presented cookie, or creates a new identity and its conversation with a new
+   * cookie value when it is missing, unknown or malformed. Only an explicit chat action (a
+   * question, a compaction or a clear) opens; a read resolves.
+   */
   open(cookie: string | null): Promise<ChatOpened>;
-  conversation(caller: ChatCaller, query: ChatConversationQuery): Promise<ChatConversation>;
+  /**
+   * Resolves the presented cookie to its caller and refreshes its last activity; `null` for a
+   * missing, unknown or malformed cookie. Never creates an identity.
+   */
+  resolve(cookie: string | null): Promise<ChatCaller | null>;
+  /** The caller's conversation; a caller without an identity (`null`) reads it empty, without an ID. */
+  conversation(caller: ChatCaller | null, query: ChatConversationQuery): Promise<ChatConversation>;
   submit(
     caller: ChatCaller,
     submission: ChatMessageSubmission,
@@ -288,6 +299,10 @@ export interface ChatService {
    * in bounded requests: failures back off, a rate limit stops the run.
    */
   deleteTelemetry(run: ChatTelemetryDeletionRun): Promise<ChatTelemetryDeletionReport>;
-  /** The caller's own usage and policy snapshot; never another visitor's or the global spend. */
-  usage(caller: ChatCaller, context: { clientAddress: string | null }): Promise<ChatUsage>;
+  /**
+   * The caller's own usage and policy snapshot; never another visitor's or the global spend. A
+   * caller without an identity (`null`) has empty meters, though its network and the spend may
+   * still restrict a first question.
+   */
+  usage(caller: ChatCaller | null, context: { clientAddress: string | null }): Promise<ChatUsage>;
 }

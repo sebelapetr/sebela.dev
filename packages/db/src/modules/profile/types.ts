@@ -123,14 +123,19 @@ export type UpdateOrganizationResult =
   | MediaReferenceFailure;
 
 export type DeleteOrganizationResult =
-  { ok: true } | { ok: false; reason: "not_found" | "referenced" };
+  | { ok: true; organization: OrganizationRecord }
+  | { ok: false; reason: "not_found" | "referenced" };
 
-/** Persistence operations of the organizations, addressed by slug. */
+/**
+ * Persistence operations of the organizations, addressed by slug or by identifier (`id`): a value
+ * in the form of a UUID, in either case, names the organization with that identifier only, any
+ * other value the organization with that slug.
+ */
 export interface OrganizationPersistence {
   /** Every organization, ordered by name ignoring case, then by slug. */
   listOrganizations(): Promise<OrganizationRecord[]>;
-  /** The organization with the slug, or `null`. */
-  findOrganization(slug: string): Promise<OrganizationRecord | null>;
+  /** The organization with the slug or identifier, or `null`. */
+  findOrganization(identifier: string): Promise<OrganizationRecord | null>;
   /**
    * `conflict` when the slug is taken, also for a racing create; see `MediaReferenceFailure`. An
    * omitted logo or dark logo variant is `null`.
@@ -140,14 +145,15 @@ export interface OrganizationPersistence {
   ): Promise<CreateOrganizationResult>;
   /** Changes only the given fields; `not_found` when there is no such organization. */
   updateOrganization(
-    slug: string,
+    identifier: string,
     changes: Partial<OrganizationFields & OrganizationMedia>,
   ): Promise<UpdateOrganizationResult>;
   /**
-   * Deletes the organization; `not_found` when there is none, `referenced` (and nothing deleted)
-   * while another record still refers to it through a foreign key.
+   * Deletes the organization and returns it as it was; `not_found` when there is none,
+   * `referenced` (and nothing deleted) while another record still refers to it through a foreign
+   * key.
    */
-  deleteOrganization(slug: string): Promise<DeleteOrganizationResult>;
+  deleteOrganization(identifier: string): Promise<DeleteOrganizationResult>;
 }
 
 export type ExperienceKind = "main_job" | "side_project" | "own_business";
@@ -168,7 +174,7 @@ export interface ExperienceFields {
 
 /** Relations of an experience as written: slugs of existing records. */
 export interface ExperienceRelations {
-  /** The slug of the organization. */
+  /** The slug or the identifier of the organization. */
   organization: string;
   /** Slugs of the technologies, each once, in their intended order. */
   technologies: string[];
@@ -192,7 +198,7 @@ export interface ExperienceRecord extends ExperienceFields {
 /**
  * Why a create or an update wrote nothing, besides `conflict` and `not_found`:
  *
- * - `unknown_organization`: no organization has the given slug.
+ * - `unknown_organization`: no organization has the given slug or identifier.
  * - `unknown_technologies`: some technology slugs exist nowhere; `slugs` lists them.
  * - `repeated_technologies`: a technology slug is given more than once.
  * - `invalid_period`: the end would be before the start.

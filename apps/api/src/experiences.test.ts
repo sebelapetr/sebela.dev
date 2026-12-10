@@ -204,6 +204,33 @@ describe("the experience API", () => {
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));
   });
 
+  it("names the organization by the identifier a read returns, as well as by its slug", async () => {
+    const northwind = await backend.services.profile.getOrganization("northwind");
+    const acme = await backend.services.profile.getOrganization("acme");
+
+    const created = await create({ ...lead, organization: northwind.id });
+    expect(created.status).toBe(201);
+    expect(ExperienceSchema.parse(await created.json()).organization.slug).toBe("northwind");
+
+    const updated = await request(
+      "/v1/experiences/northwind-lead",
+      "PATCH",
+      json({ organization: acme.id.toUpperCase() }, auth),
+    );
+    expect(updated.status).toBe(200);
+    expect(ExperienceSchema.parse(await updated.json()).organization.slug).toBe("acme");
+
+    const unknown = await request(
+      "/v1/experiences/northwind-lead",
+      "PATCH",
+      json({ organization: "00000000-0000-4000-8000-000000000000" }, auth),
+    );
+    expect(unknown.status).toBe(400);
+    expect(await unknown.json()).toMatchObject({
+      error: { code: "validation_failed", fields: [{ path: "organization" }] },
+    });
+  });
+
   it("replaces the technologies with a given list, in its order", async () => {
     await create(lead);
 

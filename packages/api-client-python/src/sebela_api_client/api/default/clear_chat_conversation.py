@@ -106,8 +106,9 @@ def sync_detailed(
     `pending` while exported telemetry still awaits deletion.
 
     Args:
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
         body (ChatConversationClear):
 
     Raises:
@@ -145,8 +146,9 @@ def sync(
     `pending` while exported telemetry still awaits deletion.
 
     Args:
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
         body (ChatConversationClear):
 
     Raises:
@@ -179,8 +181,9 @@ async def asyncio_detailed(
     `pending` while exported telemetry still awaits deletion.
 
     Args:
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
         body (ChatConversationClear):
 
     Raises:
@@ -216,8 +219,9 @@ async def asyncio(
     `pending` while exported telemetry still awaits deletion.
 
     Args:
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
         body (ChatConversationClear):
 
     Raises:

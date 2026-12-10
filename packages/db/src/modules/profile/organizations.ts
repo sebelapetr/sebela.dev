@@ -19,6 +19,21 @@ export const organizationColumns = {
   updatedAt: organizations.updatedAt,
 };
 
+/** The form of a record identifier (a UUID), in either case. */
+const IDENTIFIER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The condition that selects the organization a slug or identifier names, as reads return both: a
+ * value in the form of a UUID is compared with the identifier only, anything else with the slug.
+ * A slug in the form of a UUID can therefore never shadow another organization; the contract
+ * refuses such a slug when an organization is created.
+ */
+export function organizationNamed(identifier: string) {
+  return IDENTIFIER.test(identifier)
+    ? eq(organizations.id, identifier.toLowerCase())
+    : eq(organizations.slug, identifier);
+}
+
 /** Both logo variants must be images. */
 const logo = (fields: Partial<OrganizationMedia>): MediaReference[] => [
   { field: "logoId", id: fields.logoId, kind: "image" },
@@ -29,9 +44,10 @@ const logo = (fields: Partial<OrganizationMedia>): MediaReference[] => [
 const now = sql`clock_timestamp()`;
 
 /**
- * The organizations. Slugs are unique in the database, so concurrent creates of one slug leave
- * exactly one row; referencing tables hold foreign keys, so a referenced row is never deleted. A
- * write that sets a logo variant checks it and locks it in the same transaction.
+ * The organizations, each found, updated and deleted by its slug or its identifier. Slugs are
+ * unique in the database, so concurrent creates of one slug leave exactly one row; referencing
+ * tables hold foreign keys, so a referenced row is never deleted. A write that sets a logo variant
+ * checks it and locks it in the same transaction.
  */
 export function createOrganizationPersistence(db: Database): OrganizationPersistence {
   return {
@@ -41,11 +57,11 @@ export function createOrganizationPersistence(db: Database): OrganizationPersist
         .from(organizations)
         .orderBy(asc(sql`lower(${organizations.name})`), asc(organizations.slug));
     },
-    async findOrganization(slug) {
+    async findOrganization(identifier) {
       const [row] = await db
         .select(organizationColumns)
         .from(organizations)
-        .where(eq(organizations.slug, slug));
+        .where(organizationNamed(identifier));
       return row ?? null;
     },
     createOrganization(fields) {
@@ -63,14 +79,14 @@ export function createOrganizationPersistence(db: Database): OrganizationPersist
         }),
       );
     },
-    updateOrganization(slug, changes) {
+    updateOrganization(identifier, changes) {
       return refusingMedia(() =>
         db.transaction(async (tx) => {
           await checkMediaReferences(tx, logo(changes));
           const [row] = await tx
             .update(organizations)
             .set({ ...changes, updatedAt: now })
-            .where(eq(organizations.slug, slug))
+            .where(organizationNamed(identifier))
             .returning(organizationColumns);
           return row
             ? ({ ok: true, organization: row } as const)
@@ -78,13 +94,13 @@ export function createOrganizationPersistence(db: Database): OrganizationPersist
         }),
       );
     },
-    async deleteOrganization(slug) {
+    async deleteOrganization(identifier) {
       try {
-        const rows = await db
+        const [row] = await db
           .delete(organizations)
-          .where(eq(organizations.slug, slug))
-          .returning({ id: organizations.id });
-        return rows.length > 0 ? { ok: true } : { ok: false, reason: "not_found" };
+          .where(organizationNamed(identifier))
+          .returning(organizationColumns);
+        return row ? { ok: true, organization: row } : { ok: false, reason: "not_found" };
       } catch (error) {
         if (isStillReferenced(error)) return { ok: false, reason: "referenced" };
         throw error;

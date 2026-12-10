@@ -631,9 +631,9 @@ try {
       ["Ask", "/ask", [], 200, "no-store"],
       ["a POST", "/", ["--request", "POST"], null, "no-store"],
       ["the closed internal route", "/internal/invalidation", [], 404, "no-store"],
-      // The website relays the visitor chat with its token: the API opens a conversation instead
-      // of refusing the request (403). Which address the relay names is checked by the website's
-      // browser tests.
+      // The website relays the visitor chat with its token: the API answers a new visitor's empty
+      // conversation, without a cookie, instead of refusing the request (403). Which address the
+      // relay names is checked by the website's browser tests.
       ["the visitor chat through the relay", "/api/chat/conversation", [], 200, "no-store"],
     ];
     for (const [what, pathname, options, status, rule] of expectations) {
@@ -723,14 +723,11 @@ try {
     const opened = await fetch(`${web}/api/chat/conversation`, { headers });
     assert.equal(opened.status, 200, "the conversation opens through the relay");
     await opened.arrayBuffer();
-    const cookie = opened.headers
-      .getSetCookie()
-      .map((entry) => entry.split(";")[0])
-      .join("; ");
-    assert.ok(cookie.includes("sebela_chat="), "the API gave the visitor its cookie");
+    assert.deepEqual(opened.headers.getSetCookie(), [], "reading the conversation sets no cookie");
+    // The first question creates the visitor's identity: its answer carries the cookie.
     const asked = await fetch(`${web}/api/chat/conversation/messages`, {
       method: "POST",
-      headers: { ...headers, cookie },
+      headers,
       body: JSON.stringify({
         requestId: randomUUID(),
         question: "What does the fictional engineer build?",
@@ -738,6 +735,11 @@ try {
       }),
     });
     assert.equal(asked.status, 202, `the question is accepted, got ${String(asked.status)}`);
+    const cookie = asked.headers
+      .getSetCookie()
+      .map((entry) => entry.split(";")[0])
+      .join("; ");
+    assert.ok(cookie.includes("sebela_chat="), "the first question gave the visitor its cookie");
     const { operationId } = await asked.json();
     let operation = { status: "accepted" };
     await waitFor(

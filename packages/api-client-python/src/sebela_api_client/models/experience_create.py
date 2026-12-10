@@ -22,7 +22,8 @@ class ExperienceCreate:
         started_on (datetime.date): The first day of the role, an ISO date.
         summary (str): Markdown.
         in_cv (bool): Whether the experience appears in the CV.
-        organization (str): The slug of an existing organization.
+        organization (str): The slug or the identifier (`id`) of an existing organization; a value in the form of a UUID
+            names the organization with that identifier.
         ended_on (datetime.date | None | Unset): The last day of the role, an ISO date; `null` marks a current role.
         responsibilities (list[str] | Unset): Plain-text responsibilities, in their intended order.
         technologies (list[str] | Unset): Slugs of existing technologies, each once, in their intended order. On an

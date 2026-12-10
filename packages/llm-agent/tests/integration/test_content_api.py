@@ -178,15 +178,18 @@ async def test_the_projects_keep_their_parent_experience_and_case_study(api_url:
         assert item.experience == record["experience"]
         assert item.started_on == _day(record["startedOn"])
         assert item.ended_on == _day(record.get("endedOn"))
+    # The fixture's case study holds every block type a seed can declare (#579): each block keeps
+    # its own text projection, and the body joins them in order.
     case_study = seeded["support-answer-engine"]["caseStudy"]
     assert detail.case_study is not None
-    prose = [
-        block["props"]["text"] for block in case_study["blocks"] if block["type"] == "markdown"
-    ]
-    assert (detail.case_study.role, detail.case_study.body) == (
-        case_study["role"],
-        "\n\n".join(prose),
-    )
+    assert detail.case_study.role == case_study["role"]
+    assert len(detail.case_study.blocks) == len(case_study["blocks"])
+    assert detail.case_study.body == "\n\n".join(detail.case_study.blocks)
+    for block, text in zip(case_study["blocks"], detail.case_study.blocks, strict=True):
+        for key in ("heading", "text"):
+            value = block["props"].get(key)
+            if isinstance(value, str):
+                assert value in text
 
 
 @pytest.mark.asyncio(loop_scope="module")

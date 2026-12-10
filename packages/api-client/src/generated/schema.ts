@@ -203,7 +203,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organization
-         * @description The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.
+         * @description The slug is unique and stable; a taken slug is a conflict, and a slug in the form of a UUID is refused. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.
          */
         post: operations["createOrganization"];
         delete?: never;
@@ -219,20 +219,23 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read an organization */
+        /**
+         * Read an organization
+         * @description The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier.
+         */
         get: operations["getOrganization"];
         put?: never;
         post?: never;
         /**
          * Delete an organization
-         * @description An organization that other records, such as experiences, still refer to is not deleted; remove those references first.
+         * @description The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier. An organization that other records, such as experiences, still refer to is not deleted; remove those references first.
          */
         delete: operations["deleteOrganization"];
         options?: never;
         head?: never;
         /**
          * Update an organization
-         * @description Changes only the fields sent; `null` clears an optional field; the slug cannot change.
+         * @description The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier. Changes only the fields sent; `null` clears an optional field, such as a logo; the slug cannot change.
          */
         patch: operations["updateOrganization"];
         trace?: never;
@@ -252,7 +255,7 @@ export interface paths {
         put?: never;
         /**
          * Create an experience
-         * @description Stores the experience and its technology links together or not at all. The organization and the technologies are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
+         * @description Stores the experience and its technology links together or not at all. The organization is named by the slug or the identifier of an existing record, the technologies by the slugs of existing records; the slug is unique and stable, a taken slug is a conflict.
          */
         post: operations["createExperience"];
         delete?: never;
@@ -281,7 +284,7 @@ export interface paths {
         head?: never;
         /**
          * Update an experience
-         * @description Changes only the fields sent, together or not at all; the slug cannot change. A sent `technologies` list replaces every link in its order; an omitted one keeps them. The period is checked against the stored start or end.
+         * @description Changes only the fields sent, together or not at all; the slug cannot change. A sent `organization` names an existing organization by slug or identifier. A sent `technologies` list replaces every link in its order; an omitted one keeps them. The period is checked against the stored start or end.
          */
         patch: operations["updateExperience"];
         trace?: never;
@@ -1420,7 +1423,7 @@ export interface paths {
         };
         /**
          * Read the visitor's chat conversation
-         * @description The caller's one conversation, newest messages first in pages, with its active operation. The caller is the chat cookie; a request without one gets a new identity. Never cached.
+         * @description The caller's one conversation, newest messages first in pages, with its active operation. The caller is the chat cookie; without a known one the conversation is empty, has no ID and no identity or cookie is created. Never cached.
          */
         get: operations["getChatConversation"];
         put?: never;
@@ -1902,7 +1905,7 @@ export interface components {
             group?: ("engineering_focus" | "ai_engineering_focus") | null;
         };
         OrganizationCreate: {
-            /** @description The stable, unique address of the record, for example `northwind-freight`. */
+            /** @description The stable, unique address of the organization, for example `northwind-freight`; never in the form of an identifier (UUID), which addresses an organization by its `id`. */
             slug: string;
             name: string;
             /**
@@ -1965,7 +1968,7 @@ export interface components {
             responsibilities?: string[];
             /** @description Whether the experience appears in the CV. */
             inCv: boolean;
-            /** @description The slug of an existing organization. */
+            /** @description The slug or the identifier (`id`) of an existing organization; a value in the form of a UUID names the organization with that identifier. */
             organization: string;
             /**
              * @description Slugs of existing technologies, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged.
@@ -1993,7 +1996,7 @@ export interface components {
             responsibilities?: string[];
             /** @description Whether the experience appears in the CV. */
             inCv?: boolean;
-            /** @description The slug of an existing organization. */
+            /** @description The slug or the identifier (`id`) of an existing organization; a value in the form of a UUID names the organization with that identifier. */
             organization?: string;
             /** @description Slugs of existing technologies, each once, in their intended order. On an update the list replaces every link; an omitted list leaves the links unchanged. */
             technologies?: string[];
@@ -4782,8 +4785,8 @@ export interface components {
             };
         };
         ChatConversation: {
-            /** Format: uuid */
-            conversationId: string;
+            /** @description `null` until the visitor's first question, compaction or clear creates the conversation. */
+            conversationId: string | null;
             messages: components["schemas"]["ChatMessage"][];
             /** @description Pass as `before` to read older messages; `null` when there are none. */
             nextCursor: string | null;
@@ -6578,7 +6581,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                /** @description The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier. */
                 slug: string;
             };
             cookie?: never;
@@ -6642,7 +6645,7 @@ export interface operations {
                 "sebela-provenance"?: string;
             };
             path: {
-                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                /** @description The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier. */
                 slug: string;
             };
             cookie?: never;
@@ -6724,7 +6727,7 @@ export interface operations {
                 "sebela-provenance"?: string;
             };
             path: {
-                /** @description The stable, unique address of the record, for example `northwind-freight`. */
+                /** @description The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier. */
                 slug: string;
             };
             cookie?: never;
@@ -15016,7 +15019,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15025,8 +15028,6 @@ export interface operations {
             /** @description The conversation. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15088,7 +15089,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15173,7 +15174,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15278,7 +15279,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15385,7 +15386,7 @@ export interface operations {
                 operationId: string;
             };
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15394,8 +15395,6 @@ export interface operations {
             /** @description The operation. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15471,7 +15470,7 @@ export interface operations {
                 operationId: string;
             };
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15480,8 +15479,6 @@ export interface operations {
             /** @description The event stream. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15552,7 +15549,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15561,8 +15558,6 @@ export interface operations {
             /** @description The usage snapshot. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15626,7 +15621,7 @@ export interface operations {
                 operationId: string;
             };
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15635,8 +15630,6 @@ export interface operations {
             /** @description The operation, cancelled or as it ended. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15709,7 +15702,7 @@ export interface operations {
                 operationId: string;
             };
             cookie?: {
-                /** @description The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity. */
+                /** @description The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it. */
                 sebela_chat?: string;
             };
         };
@@ -15722,8 +15715,6 @@ export interface operations {
             /** @description The retry or the attempt recovered: its operation. */
             200: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15733,8 +15724,6 @@ export interface operations {
             /** @description The retry is admitted. */
             202: {
                 headers: {
-                    /** @description `sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {

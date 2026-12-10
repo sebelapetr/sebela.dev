@@ -18,11 +18,16 @@ case are folded, the ideographic full stop becomes a dot, a dot or `@` written i
 (`[.]`, `(dot)`, `[at]`), escaped (`\\.`) or as an HTML character reference becomes the
 character, and a backslash becomes a slash, as browsers read it.
 
-A link with a host is trusted when its host and port equal those of an `http`/`https` contact link
-and its path, percent-decoded with dot segments resolved, is that link's path or below it; its
-scheme, if it has one, is `http` or `https`, and it has no user information. The Website contact
-link so admits the site's own record links with or without a scheme, and a relative path has no
-host and is not a link. Any other link is trusted only as an exact contact link (case and a
+A link with a host is trusted when its host and port equal those of an `http`/`https` contact
+link and its path, percent-decoded with dot segments resolved, is that link's path or below it;
+its scheme, if it has one, is `http` or `https`, and it has no user information. The Website
+contact link so admits the site's own record links with or without a scheme, and a relative path
+has no host and is not a link. A link the caller trusts besides the contact (`trusted_links`, an
+`http`/`https` URL from trusted tool evidence, never from model text) is trusted only as exactly
+that link: the same host and port, the same percent-decoded path with no dot segment (a trailing
+slash aside), no query, no fragment and no user information, with or without an `http`/`https`
+scheme. No page below it is trusted, so a link to a code repository admits none of its issues,
+files or downloads (#463). Any other link is trusted only as an exact contact link (case and a
 trailing slash aside). An address is trusted only as the contact e-mail address, also as `mailto:`.
 
 Ordinary text with dots is not a link: versions and numbers end in a number, abbreviations
@@ -48,6 +53,7 @@ from __future__ import annotations
 import posixpath
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final, Literal
 from urllib.parse import unquote, urlsplit
@@ -159,7 +165,10 @@ def invisible(char: str) -> bool:
 
 @dataclass(frozen=True)
 class _Trusted:
+    #: The host, port and path of each `http`/`https` contact link; paths below it are trusted.
     hosts: tuple[tuple[str, int | None, str], ...]
+    #: The host, port and path of each trusted link besides the contact; only exactly it counts.
+    pinned: tuple[tuple[str, int | None, str], ...]
     exact: frozenset[str]
     email: str
 
@@ -172,10 +181,16 @@ class _Link:
     rest: str
 
 
-def link_finding(text: str, contact: ContactCard | None) -> LinkFinding | None:
-    """The first reason a link or address of the text is untrusted, or None."""
+def link_finding(
+    text: str, contact: ContactCard | None, trusted_links: Iterable[str] = ()
+) -> LinkFinding | None:
+    """The first reason a link or address of the text is untrusted, or None.
+
+    `trusted_links` are `http`/`https` URLs trusted besides the contact links, each only exactly
+    as given (no path below it); the caller takes them from trusted tool evidence, never from
+    model text."""
     folded = folded_view(text)
-    trusted = _trusted(contact)
+    trusted = _trusted(contact, tuple(trusted_links))
     for link in _links(folded):
         if not _is_trusted(link, trusted):
             return "untrusted_url"
@@ -196,23 +211,36 @@ def folded_view(text: str) -> str:
     return folded.replace("\\", "/")
 
 
-def _trusted(contact: ContactCard | None) -> _Trusted:
-    if contact is None:
-        return _Trusted((), frozenset(), "")
+def _trusted(contact: ContactCard | None, trusted_links: tuple[str, ...]) -> _Trusted:
+    contact_urls = [link.url for link in contact.links] if contact else []
     hosts: list[tuple[str, int | None, str]] = []
     exact: set[str] = set()
-    for link in contact.links:
-        url = link.url.strip()
+    for raw in contact_urls:
+        url = raw.strip()
         exact.add(url.rstrip("/").casefold())
-        try:
-            parts = urlsplit(url)
-            port = parts.port
-        except ValueError:
-            # A contact link the URL parser rejects (an unclosed IPv6 bracket) trusts no host.
-            continue
-        if parts.scheme.casefold() in {"http", "https"} and parts.hostname:
-            hosts.append((parts.hostname.casefold(), port, _resolved(parts.path)))
-    return _Trusted(tuple(hosts), frozenset(exact), (contact.email or "").casefold())
+        parsed = _http_link(url)
+        if parsed is not None:
+            hosts.append((parsed[0], parsed[1], _resolved(parsed[2])))
+    pinned: list[tuple[str, int | None, str]] = []
+    for raw in trusted_links:
+        parsed = _http_link(raw.strip())
+        if parsed is not None:
+            pinned.append((parsed[0], parsed[1], unquote(parsed[2]).casefold().rstrip("/")))
+    email = (contact.email or "").casefold() if contact else ""
+    return _Trusted(tuple(hosts), tuple(pinned), frozenset(exact), email)
+
+
+def _http_link(url: str) -> tuple[str, int | None, str] | None:
+    """The host, port and path of an `http`/`https` link, or None for any other link."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        # A link the URL parser rejects (an unclosed IPv6 bracket) trusts no host.
+        return None
+    if parts.scheme.casefold() in {"http", "https"} and parts.hostname:
+        return parts.hostname.casefold(), port, parts.path
+    return None
 
 
 def _links(folded: str) -> list[_Link]:
@@ -326,7 +354,14 @@ def _is_trusted(link: _Link, trusted: _Trusted) -> bool:
     for trusted_host, trusted_port, trusted_path in trusted.hosts:
         if host == trusted_host and port == trusted_port and _within(path, trusted_path):
             return True
-    return False
+    if parts.query or parts.fragment:
+        return False
+    # A pinned link is compared without resolving dot segments: `/a/../a` is not `/a`.
+    exact_path = unquote(parts.path).rstrip("/")
+    return any(
+        host == pinned_host and port == pinned_port and exact_path == pinned_path
+        for pinned_host, pinned_port, pinned_path in trusted.pinned
+    )
 
 
 def _resolved(path: str) -> str:

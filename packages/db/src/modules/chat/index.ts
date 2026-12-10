@@ -286,10 +286,14 @@ export interface ChatContextMeasurement {
   capTokens: number;
 }
 
-/** What one usage read counts, all decided by the services. */
+/**
+ * What one usage read counts, all decided by the services. A visitor without an identity has
+ * `null` for both: its identity quotas count nothing and it has no operation, only the
+ * fingerprint quotas and the spend windows are read.
+ */
 export interface ChatUsageInput {
-  identityId: string;
-  conversationId: string;
+  identityId: string | null;
+  conversationId: string | null;
   fingerprint: string;
   at: Date;
   quotas: readonly ChatQuotaRule[];
@@ -682,12 +686,17 @@ type GateInput = Omit<ChatAdmissionInput, "requestId" | "question" | "questionHa
  */
 async function countQuota(
   tx: Transaction,
-  owner: { identityId: string; fingerprint: string; at: Date },
+  owner: { identityId: string | null; fingerprint: string; at: Date },
   quota: ChatQuotaRule,
 ): Promise<ChatQuotaUsage> {
+  const { identityId } = owner;
+  if (quota.scope === "identity" && identityId === null) {
+    // A visitor without an identity has admitted nothing of its own.
+    return { used: 0, retryAt: null, nextReleaseAt: null };
+  }
   const whose =
-    quota.scope === "identity"
-      ? eq(admissions.identityId, owner.identityId)
+    quota.scope === "identity" && identityId !== null
+      ? eq(admissions.identityId, identityId)
       : eq(admissions.fingerprint, owner.fingerprint);
   const window =
     quota.resetsAt === null
@@ -2320,12 +2329,14 @@ export function createChatPersistence(db: Database): ChatPersistence {
               );
             spendRoom.push((row?.committed ?? 0) + input.allowanceMicroUsd <= window.limitMicroUsd);
           }
+          const { identityId, conversationId } = input;
+          if (identityId === null || conversationId === null) {
+            return { quotas, spendRoom, activeOperation: null, context: null, nextRequest: null };
+          }
           const [running] = await tx
             .select()
             .from(operations)
-            .where(
-              and(eq(operations.identityId, input.identityId), inArray(operations.status, active)),
-            )
+            .where(and(eq(operations.identityId, identityId), inArray(operations.status, active)))
             .orderBy(desc(operations.admittedAt))
             .limit(1);
           const [measured] = await tx
@@ -2333,8 +2344,8 @@ export function createChatPersistence(db: Database): ChatPersistence {
             .from(operations)
             .where(
               and(
-                eq(operations.identityId, input.identityId),
-                eq(operations.conversationId, input.conversationId),
+                eq(operations.identityId, identityId),
+                eq(operations.conversationId, conversationId),
                 eq(operations.kind, "answer"),
                 isNotNull(operations.contextEstimatedInputTokens),
                 isNotNull(operations.finishedAt),
@@ -2352,8 +2363,8 @@ export function createChatPersistence(db: Database): ChatPersistence {
             .from(operations)
             .where(
               and(
-                eq(operations.identityId, input.identityId),
-                eq(operations.conversationId, input.conversationId),
+                eq(operations.identityId, identityId),
+                eq(operations.conversationId, conversationId),
                 eq(operations.kind, "compaction"),
                 isNotNull(operations.compactionNextInputTokens),
                 isNotNull(operations.finishedAt),

@@ -140,6 +140,25 @@ describe("visitor chat service", () => {
       expect(again.caller).toEqual(first.caller);
     });
 
+    it("resolves a presented cookie without ever creating an identity", async () => {
+      const opened = await chat.open(null);
+
+      await expect(chat.resolve(opened.cookie)).resolves.toEqual(opened.caller);
+      await expect(chat.resolve(null)).resolves.toBeNull();
+      await expect(chat.resolve("A".repeat(43))).resolves.toBeNull();
+      await expect(chat.resolve("not a cookie; at all")).resolves.toBeNull();
+    });
+
+    it("reads an empty conversation without a conversation ID for a caller without an identity", async () => {
+      expect(await chat.conversation(null, { limit: 20 })).toEqual({
+        conversationId: null,
+        messages: [],
+        nextCursor: null,
+        activeOperation: null,
+        retentionDays: 730,
+      });
+    });
+
     it("treats an unknown or malformed cookie as a new visitor", async () => {
       const unknown = await chat.open("A".repeat(43));
       const malformed = await chat.open("not a cookie; at all");
@@ -900,6 +919,7 @@ describe("visitor chat service", () => {
         context: { status: "unavailable" },
         nextRequest: { status: "unavailable" },
       });
+      expect(await chat.usage(null, context)).toEqual(await chat.usage(caller, context));
 
       const result = await ask(caller, context.clientAddress);
       if (result.status !== "admitted") throw new Error("Expected admission.");
@@ -1110,6 +1130,9 @@ describe("visitor chat service", () => {
         status: "quota_exceeded",
         retryAt: new Date("2032-01-11T10:01:00.000Z"),
       });
+      expect((await chat.usage(null, { clientAddress: shared })).restriction).toEqual(
+        usage.restriction,
+      );
       expect((await chat.usage(fresh, { clientAddress: "203.0.113.8" })).restriction).toBeNull();
       expect((await ask(fresh, "203.0.113.8")).status).toBe("admitted");
     });
@@ -1142,10 +1165,9 @@ describe("visitor chat service", () => {
         later(1000);
       }
       const cleared = await chat.clear(caller, { conversationId: caller.conversationId });
-      const after = {
-        identityId: caller.identityId,
-        conversationId: cleared.cleared.conversation.conversationId,
-      };
+      const conversationId = cleared.cleared.conversation.conversationId;
+      if (conversationId === null) throw new Error("A clear names the new conversation.");
+      const after = { identityId: caller.identityId, conversationId };
       chat = createChatService(persistence.chat, { config, verifier, now: () => now });
 
       const usage = await chat.usage(after, context);

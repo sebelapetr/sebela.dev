@@ -1782,7 +1782,7 @@
       "post": {
         "operationId": "createOrganization",
         "summary": "Create an organization",
-        "description": "The slug is unique and stable; a taken slug is a conflict. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.",
+        "description": "The slug is unique and stable; a taken slug is a conflict, and a slug in the form of a UUID is refused. `logoId` attaches uploaded image media, and the optional `logoDarkId` its variant for the dark theme; a PDF or unknown media is refused.",
         "security": [
           {
             "bearerAuth": []
@@ -1923,6 +1923,7 @@
       "get": {
         "operationId": "getOrganization",
         "summary": "Read an organization",
+        "description": "The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier.",
         "security": [],
         "parameters": [
           {
@@ -1932,11 +1933,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 100,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "description": "The stable, unique address of the record, for example `northwind-freight`."
+              "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
             },
             "required": true,
-            "description": "The stable, unique address of the record, for example `northwind-freight`."
+            "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
           }
         ],
         "responses": {
@@ -2003,7 +2004,7 @@
       "patch": {
         "operationId": "updateOrganization",
         "summary": "Update an organization",
-        "description": "Changes only the fields sent; `null` clears an optional field; the slug cannot change.",
+        "description": "The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier. Changes only the fields sent; `null` clears an optional field, such as a logo; the slug cannot change.",
         "security": [
           {
             "bearerAuth": []
@@ -2017,11 +2018,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 100,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "description": "The stable, unique address of the record, for example `northwind-freight`."
+              "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
             },
             "required": true,
-            "description": "The stable, unique address of the record, for example `northwind-freight`."
+            "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
           },
           {
             "in": "header",
@@ -2147,7 +2148,7 @@
       "delete": {
         "operationId": "deleteOrganization",
         "summary": "Delete an organization",
-        "description": "An organization that other records, such as experiences, still refer to is not deleted; remove those references first.",
+        "description": "The path names the organization by its slug or by its identifier (`id`) as reads return it; a value in the form of a UUID names the organization with that identifier. An organization that other records, such as experiences, still refer to is not deleted; remove those references first.",
         "security": [
           {
             "bearerAuth": []
@@ -2161,11 +2162,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 100,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "description": "The stable, unique address of the record, for example `northwind-freight`."
+              "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
             },
             "required": true,
-            "description": "The stable, unique address of the record, for example `northwind-freight`."
+            "description": "The organization's slug, or its identifier (`id`) as reads return it. A value in the form of a UUID names the organization with that identifier."
           },
           {
             "in": "header",
@@ -2322,7 +2323,7 @@
       "post": {
         "operationId": "createExperience",
         "summary": "Create an experience",
-        "description": "Stores the experience and its technology links together or not at all. The organization and the technologies are slugs of existing records; the slug is unique and stable, a taken slug is a conflict.",
+        "description": "Stores the experience and its technology links together or not at all. The organization is named by the slug or the identifier of an existing record, the technologies by the slugs of existing records; the slug is unique and stable, a taken slug is a conflict.",
         "security": [
           {
             "bearerAuth": []
@@ -2543,7 +2544,7 @@
       "patch": {
         "operationId": "updateExperience",
         "summary": "Update an experience",
-        "description": "Changes only the fields sent, together or not at all; the slug cannot change. A sent `technologies` list replaces every link in its order; an omitted one keeps them. The period is checked against the stored start or end.",
+        "description": "Changes only the fields sent, together or not at all; the slug cannot change. A sent `organization` names an existing organization by slug or identifier. A sent `technologies` list replaces every link in its order; an omitted one keeps them. The period is checked against the stored start or end.",
         "security": [
           {
             "bearerAuth": []
@@ -13811,7 +13812,7 @@
       "get": {
         "operationId": "getChatConversation",
         "summary": "Read the visitor's chat conversation",
-        "description": "The caller's one conversation, newest messages first in pages, with its active operation. The caller is the chat cookie; a request without one gets a new identity. Never cached.",
+        "description": "The caller's one conversation, newest messages first in pages, with its active operation. The caller is the chat cookie; without a known one the conversation is empty, has no ID and no identity or cookie is created. Never cached.",
         "security": [],
         "parameters": [
           {
@@ -13839,23 +13840,15 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "responses": {
           "200": {
             "description": "The conversation.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -13934,10 +13927,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "requestBody": {
@@ -14051,10 +14044,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "requestBody": {
@@ -14196,10 +14189,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "requestBody": {
@@ -14351,23 +14344,15 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "responses": {
           "200": {
             "description": "The operation.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -14477,23 +14462,15 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "responses": {
           "200": {
             "description": "The event stream.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "text/event-stream": {}
             }
@@ -14580,23 +14557,15 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "responses": {
           "200": {
             "description": "The usage snapshot.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -14687,23 +14656,15 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "responses": {
           "200": {
             "description": "The operation, cancelled or as it ended.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -14804,10 +14765,10 @@
             "in": "cookie",
             "name": "sebela_chat",
             "schema": {
-              "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+              "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it.",
               "type": "string"
             },
-            "description": "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity."
+            "description": "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, unknown or forged value a fresh identity and sets the cookie; every other route reads it only and never sets it."
           }
         ],
         "requestBody": {
@@ -14823,14 +14784,6 @@
         "responses": {
           "200": {
             "description": "The retry or the attempt recovered: its operation.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -14841,14 +14794,6 @@
           },
           "202": {
             "description": "The retry is admitted.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "`sebela_chat`, only when a new identity was issued: HttpOnly, SameSite=Lax, Path=/, Secure in production, for the retention period.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -16502,7 +16447,7 @@
             "minLength": 1,
             "maxLength": 100,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The stable, unique address of the record, for example `northwind-freight`."
+            "description": "The stable, unique address of the organization, for example `northwind-freight`; never in the form of an identifier (UUID), which addresses an organization by its `id`."
           },
           "name": {
             "type": "string",
@@ -16704,8 +16649,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The slug of an existing organization."
+            "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The slug or the identifier (`id`) of an existing organization; a value in the form of a UUID names the organization with that identifier."
           },
           "technologies": {
             "default": [],
@@ -16792,8 +16737,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "description": "The slug of an existing organization."
+            "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The slug or the identifier (`id`) of an existing organization; a value in the form of a UUID names the organization with that identifier."
           },
           "technologies": {
             "maxItems": 50,
@@ -27208,9 +27153,17 @@
         "type": "object",
         "properties": {
           "conversationId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` until the visitor's first question, compaction or clear creates the conversation."
           },
           "messages": {
             "maxItems": 20,

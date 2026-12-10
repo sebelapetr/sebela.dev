@@ -103,13 +103,15 @@ def sync_detailed(
     """Read the visitor's chat conversation
 
      The caller's one conversation, newest messages first in pages, with its active operation. The caller
-    is the chat cookie; a request without one gets a new identity. Never cached.
+    is the chat cookie; without a known one the conversation is empty, has no ID and no identity or
+    cookie is created. Never cached.
 
     Args:
         before (UUID | Unset): Read the messages before this message of the caller's conversation.
         limit (int | Unset):  Default: 20.
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -142,13 +144,15 @@ def sync(
     """Read the visitor's chat conversation
 
      The caller's one conversation, newest messages first in pages, with its active operation. The caller
-    is the chat cookie; a request without one gets a new identity. Never cached.
+    is the chat cookie; without a known one the conversation is empty, has no ID and no identity or
+    cookie is created. Never cached.
 
     Args:
         before (UUID | Unset): Read the messages before this message of the caller's conversation.
         limit (int | Unset):  Default: 20.
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -176,13 +180,15 @@ async def asyncio_detailed(
     """Read the visitor's chat conversation
 
      The caller's one conversation, newest messages first in pages, with its active operation. The caller
-    is the chat cookie; a request without one gets a new identity. Never cached.
+    is the chat cookie; without a known one the conversation is empty, has no ID and no identity or
+    cookie is created. Never cached.
 
     Args:
         before (UUID | Unset): Read the messages before this message of the caller's conversation.
         limit (int | Unset):  Default: 20.
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -213,13 +219,15 @@ async def asyncio(
     """Read the visitor's chat conversation
 
      The caller's one conversation, newest messages first in pages, with its active operation. The caller
-    is the chat cookie; a request without one gets a new identity. Never cached.
+    is the chat cookie; without a known one the conversation is empty, has no ID and no identity or
+    cookie is created. Never cached.
 
     Args:
         before (UUID | Unset): Read the messages before this message of the caller's conversation.
         limit (int | Unset):  Default: 20.
-        sebela_chat (str | Unset): The visitor's opaque chat identity. A missing, unknown or
-            forged value gets a fresh identity.
+        sebela_chat (str | Unset): The visitor's opaque chat identity. A question, a compaction or
+            a clear gives a missing, unknown or forged value a fresh identity and sets the cookie;
+            every other route reads it only and never sets it.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

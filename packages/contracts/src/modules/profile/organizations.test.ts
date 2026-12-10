@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ExperienceCreateSchema,
   OrganizationCreateSchema,
   OrganizationListSchema,
+  OrganizationParamsSchema,
   OrganizationSchema,
   OrganizationUpdateSchema,
 } from "./index.js";
@@ -38,6 +40,14 @@ describe("OrganizationCreateSchema", () => {
       logoId: null,
       logoDarkId: null,
     });
+  });
+
+  it("refuses a slug shaped like an identifier, so a slug never shadows another record", () => {
+    for (const slug of [stored.id, "00000000-0000-4000-8000-000000000000"]) {
+      const result = OrganizationCreateSchema.safeParse({ ...northwind, slug });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(["slug"]);
+    }
   });
 
   it("accepts a logo by media identifier", () => {
@@ -145,5 +155,38 @@ describe("OrganizationSchema and OrganizationListSchema", () => {
   it("require the dark-theme logo variant, null when there is none", () => {
     const withoutDark = { ...stored, ...northwind, logoId: null };
     expect(OrganizationSchema.safeParse(withoutDark).success).toBe(false);
+  });
+});
+
+describe("OrganizationParamsSchema", () => {
+  it("addresses an organization by its slug or by its identifier in either case", () => {
+    for (const slug of ["northwind", stored.id, stored.id.toUpperCase()]) {
+      expect(OrganizationParamsSchema.parse({ slug })).toEqual({ slug });
+    }
+  });
+
+  it("refuses a value that is neither a slug nor an identifier", () => {
+    for (const slug of ["Not A Slug", "north.wind", "UPPER", ""]) {
+      expect(OrganizationParamsSchema.safeParse({ slug }).success).toBe(false);
+    }
+  });
+});
+
+describe("an experience's organization", () => {
+  const experience = {
+    slug: "northwind-lead",
+    title: "Lead Engineer",
+    kind: "main_job",
+    startedOn: "2021-03-01",
+    summary: "Led a fictional platform.",
+    inCv: true,
+  };
+
+  it("names the organization by its slug or by its identifier in either case", () => {
+    for (const organization of ["northwind", stored.id, stored.id.toUpperCase()]) {
+      expect(ExperienceCreateSchema.parse({ ...experience, organization })).toMatchObject({
+        organization,
+      });
+    }
   });
 });

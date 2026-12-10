@@ -561,9 +561,18 @@ export function createChatService(
   const cancelled = { code: "cancelled" as const, retryable: true };
 
   const readConversation = async (
-    caller: ChatCaller,
+    caller: ChatCaller | null,
     query: ChatConversationQuery,
   ): Promise<ChatConversation> => {
+    if (caller === null) {
+      return {
+        conversationId: null,
+        messages: [],
+        nextCursor: null,
+        activeOperation: null,
+        retentionDays: config.retentionDays,
+      };
+    }
     const page = await persistence.listMessages(caller.conversationId, {
       ...(query.before === undefined ? {} : { before: query.before }),
       limit: query.limit,
@@ -579,20 +588,23 @@ export function createChatService(
     };
   };
 
+  const resolveCaller = async (cookie: string | null, at: Date): Promise<ChatCaller | null> => {
+    if (cookie === null || !tokenPattern.test(cookie)) return null;
+    const known = await persistence.resolveIdentity(digest(cookie), at);
+    return known === null
+      ? null
+      : { identityId: known.identityId, conversationId: known.conversation.id };
+  };
+
   return {
     retentionDays: config.retentionDays,
 
+    resolve: (cookie) => resolveCaller(cookie, now()),
+
     async open(cookie) {
       const at = now();
-      if (cookie !== null && tokenPattern.test(cookie)) {
-        const known = await persistence.resolveIdentity(digest(cookie), at);
-        if (known !== null) {
-          return {
-            caller: { identityId: known.identityId, conversationId: known.conversation.id },
-            cookie: null,
-          };
-        }
-      }
+      const known = await resolveCaller(cookie, at);
+      if (known !== null) return { caller: known, cookie: null };
       const issued = newToken();
       const created = await persistence.createIdentity(digest(issued), at);
       return {
@@ -925,8 +937,8 @@ export function createChatService(
       const rules = namedQuotaRules(at);
       const windows = spendWindows(at, new Date(at.getTime() + policy.deadlineMs), policy);
       const read = await persistence.usage({
-        identityId: caller.identityId,
-        conversationId: caller.conversationId,
+        identityId: caller?.identityId ?? null,
+        conversationId: caller?.conversationId ?? null,
         fingerprint: fingerprint(context.clientAddress),
         at,
         quotas: rules.map((named) => named.rule),
@@ -1014,6 +1026,7 @@ const chatOff = (): never => {
 export const unconfiguredChat: ChatService = {
   retentionDays: chatRetentionDaysDefault,
   open: chatOff,
+  resolve: chatOff,
   conversation: chatOff,
   submit: chatOff,
   retry: chatOff,

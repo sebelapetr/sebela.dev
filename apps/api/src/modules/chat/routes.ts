@@ -90,8 +90,13 @@ const unavailableRefusal = "`unavailable`: the chat is off or its database canno
 const cookie = {
   name: chatCookieName,
   description:
-    "The visitor's opaque chat identity. A missing, unknown or forged value gets a fresh identity.",
+    "The visitor's opaque chat identity. A question, a compaction or a clear gives a missing, " +
+    "unknown or forged value a fresh identity and sets the cookie; every other route reads it " +
+    "only and never sets it.",
 };
+
+/** The cookie of a route that issues a new identity: a question, a compaction or a clear. */
+const issuingCookie = { ...cookie, issues: true };
 
 const visitorRoutes = {
   conversation: {
@@ -102,7 +107,8 @@ const visitorRoutes = {
     summary: "Read the visitor's chat conversation",
     description:
       "The caller's one conversation, newest messages first in pages, with its active operation. " +
-      "The caller is the chat cookie; a request without one gets a new identity. Never cached.",
+      "The caller is the chat cookie; without a known one the conversation is empty, has no ID " +
+      "and no identity or cookie is created. Never cached.",
     query: ChatConversationQuerySchema,
     cookie,
     response: { status: 200, description: "The conversation.", schema: ChatConversationSchema },
@@ -122,7 +128,7 @@ const visitorRoutes = {
       "challenge is the one the website's relay names, if any. Admission returns at once; the answer is " +
       "generated detached from the request and read from the operation's events.",
     sameOrigin: true,
-    cookie,
+    cookie: issuingCookie,
     body: ChatMessageSubmissionSchema,
     response: {
       status: 202,
@@ -157,7 +163,7 @@ const visitorRoutes = {
       "conversation as a question does; its progress is read from the operation, from any tab. " +
       "The same request ID again is recovered before any challenge. Never retried automatically.",
     sameOrigin: true,
-    cookie,
+    cookie: issuingCookie,
     body: ChatCompactionSubmissionSchema,
     response: {
       status: 202,
@@ -308,7 +314,7 @@ const visitorRoutes = {
       "clears nothing and returns the caller's conversation unchanged; a URL is never a delete " +
       "credential. `telemetryDeletion` is `pending` while exported telemetry still awaits deletion.",
     sameOrigin: true,
-    cookie,
+    cookie: issuingCookie,
     body: ChatConversationClearSchema,
     response: {
       status: 200,
@@ -548,20 +554,28 @@ export function registerChatRoutes(app: Hono<ApiEnv>, options: ChatRouteOptions)
       ...(route.params ? [pathParams(route.params)] : []),
     );
 
-  /** Resolves the caller from the cookie; a new identity's cookie is set on every answer. */
-  const open = async (
-    c: Context<ApiEnv>,
-  ): Promise<{ caller: ChatCaller; setCookie: string | null }> => {
+  /**
+   * Resolves the caller from the cookie, or creates a new identity and sets its cookie. Only the
+   * explicit chat actions (a question, a compaction, a clear) open; every other route resolves.
+   */
+  const open = async (c: Context<ApiEnv>): Promise<ChatCaller> => {
     const opened = await chat.open(getCookie(c, chatCookieName) ?? null);
-    if (opened.cookie === null) return { caller: opened.caller, setCookie: null };
+    if (opened.cookie === null) return opened.caller;
     // Built by hand: Hono refuses a Max-Age over 400 days, and the retention may be longer.
     const maxAge = String(chat.retentionDays * 86_400);
     const secure = http?.cookieSecure === true ? "; Secure" : "";
     const setCookie = `${chatCookieName}=${opened.cookie}; Max-Age=${maxAge}; Path=/; HttpOnly; SameSite=Lax${secure}`;
     c.header("Set-Cookie", setCookie);
-    return { caller: opened.caller, setCookie };
+    return opened.caller;
   };
-  const callerOf = async (c: Context<ApiEnv>) => (await open(c)).caller;
+  /** The caller the cookie names, or `null`; never creates an identity or sets a cookie. */
+  const resolve = (c: Context<ApiEnv>) => chat.resolve(getCookie(c, chatCookieName) ?? null);
+  /** The caller of an operation route; without a known cookie it has no operations to name. */
+  const operationCaller = async (c: Context<ApiEnv>): Promise<ChatCaller> => {
+    const caller = await resolve(c);
+    if (caller === null) throw new ApiError(404, "not_found", "There is no such operation.");
+    return caller;
+  };
 
   const operationIdOf = (c: Context<ApiEnv>) =>
     (c.get("params") as z.infer<typeof OperationParamsSchema>).operationId;
@@ -571,8 +585,7 @@ export function registerChatRoutes(app: Hono<ApiEnv>, options: ChatRouteOptions)
     if (!query.success) {
       throw validationFailed("Some query parameters are invalid.", query.error.issues);
     }
-    const caller = await callerOf(c);
-    return c.json(await chat.conversation(caller, query.data), 200);
+    return c.json(await chat.conversation(await resolve(c), query.data), 200);
   });
 
   /** The answer to an admission of a question or a retry: dispatched, recovered or refused. */
@@ -609,7 +622,7 @@ export function registerChatRoutes(app: Hono<ApiEnv>, options: ChatRouteOptions)
   };
 
   app.post(visitorRoutes.ask.path, visitor(visitorRoutes.ask), async (c) => {
-    const caller = await callerOf(c);
+    const caller = await open(c);
     const submission = c.get("body") as ChatMessageSubmission;
     // Behind the relay token, so the website named it; anything but one IP literal is unknown.
     const result = await chat.submit(caller, submission, { clientAddress: namedAddress(c) });
@@ -617,7 +630,7 @@ export function registerChatRoutes(app: Hono<ApiEnv>, options: ChatRouteOptions)
   });
 
   app.post(visitorRoutes.compact.path, visitor(visitorRoutes.compact), async (c) => {
-    const caller = await callerOf(c);
+    const caller = await open(c);
     const submission = c.get("body") as ChatCompactionSubmission;
     const result = await chat.compact(caller, submission, { clientAddress: namedAddress(c) });
     switch (result.status) {
@@ -634,7 +647,7 @@ export function registerChatRoutes(app: Hono<ApiEnv>, options: ChatRouteOptions)
   });
 
   app.post(visitorRoutes.retry.path, visitor(visitorRoutes.retry), async (c) => {
-    const caller = await callerOf(c);
+    const caller = await operationCaller(c);
     const submission = c.get("body") as ChatRetrySubmission;
     const result = await chat.retry(caller, operationIdOf(c), submission, {
       clientAddress: namedAddress(c),
@@ -650,7 +663,7 @@ export function registerChatRoutes(app: Hono<ApiEnv>, options: ChatRouteOptions)
   });
 
   app.post(visitorRoutes.stop.path, visitor(visitorRoutes.stop), async (c) => {
-    const caller = await callerOf(c);
+    const caller = await operationCaller(c);
     const outcome = await chat.stop(caller, operationIdOf(c));
     if (outcome === null) throw new ApiError(404, "not_found", "There is no such operation.");
     if (outcome.status === "stopped" && outcome.running)
@@ -659,21 +672,21 @@ export function registerChatRoutes(app: Hono<ApiEnv>, options: ChatRouteOptions)
   });
 
   app.delete(visitorRoutes.clear.path, visitor(visitorRoutes.clear), async (c) => {
-    const caller = await callerOf(c);
+    const caller = await open(c);
     const outcome = await chat.clear(caller, c.get("body") as ChatConversationClear);
     for (const operationId of outcome.cancelled) dispatcher?.cancel(operationId);
     return c.json(outcome.cleared, 200);
   });
 
   app.get(visitorRoutes.operation.path, visitor(visitorRoutes.operation), async (c) => {
-    const caller = await callerOf(c);
+    const caller = await operationCaller(c);
     const operation = await chat.operation(caller, operationIdOf(c));
     if (operation === null) throw new ApiError(404, "not_found", "There is no such operation.");
     return c.json(operation, 200);
   });
 
   app.get(visitorRoutes.events.path, visitor(visitorRoutes.events), async (c) => {
-    const { caller, setCookie } = await open(c);
+    const caller = await operationCaller(c);
     const first = await chat.observe(caller, operationIdOf(c));
     if (first === null) throw new ApiError(404, "not_found", "There is no such operation.");
     return chatEventStream({
@@ -683,13 +696,11 @@ export function registerChatRoutes(app: Hono<ApiEnv>, options: ChatRouteOptions)
       lastEventId: lastEventIdOf(c.req.header("last-event-id")),
       now,
       timing,
-      headers: setCookie === null ? {} : { "set-cookie": setCookie },
     });
   });
 
   app.get(visitorRoutes.usage.path, visitor(visitorRoutes.usage), async (c) => {
-    const caller = await callerOf(c);
-    return c.json(await chat.usage(caller, { clientAddress: namedAddress(c) }), 200);
+    return c.json(await chat.usage(await resolve(c), { clientAddress: namedAddress(c) }), 200);
   });
 
   const controlToken: MiddlewareHandler<ApiEnv> = async (c, next) => {

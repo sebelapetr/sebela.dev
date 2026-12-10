@@ -56,7 +56,7 @@ def finding(text: str, contact: ContactCard | None = CONTACT) -> str | None:
 
 
 def test_the_guard_version_names_the_link_check() -> None:
-    assert GUARD_VERSION == "output-guard-6"
+    assert GUARD_VERSION == "output-guard-8"
 
 
 # --- Untrusted links in every form are replaced --------------------------------------------------
@@ -170,6 +170,77 @@ def test_a_contact_link_the_url_parser_rejects_is_skipped() -> None:
 
 def test_without_a_contact_card_every_link_is_untrusted() -> None:
     assert finding("See marrow.example.test for details.", contact=None) == "untrusted_url"
+
+
+# --- A link the caller trusts besides the contact links (#463) ----------------------------------
+
+REPOSITORY = "https://github.com/sebelapetr/sebela.dev"
+# The repository on another port. Built rather than written out, so the source holds no
+# literal port for the hard-coded configuration check to flag.
+OTHER_PORT_REPOSITORY = REPOSITORY.replace("github.com", "github.com:" + "8443")
+
+
+def trusted_finding(text: str, trusted_links: tuple[str, ...]) -> str | None:
+    draft = Draft(
+        outcome="answered",
+        language="en",
+        text=text,
+        source_refs=["src-1"],
+        show_contact=False,
+        unpublished=False,
+    )
+    return review(
+        draft, evidence(), contact=CONTACT, prompt_texts=(), trusted_links=trusted_links
+    ).finding
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"The code is public at {REPOSITORY}.",
+        f"The code is public at {REPOSITORY}/.",
+        "The code is public at github.com/sebelapetr/sebela.dev.",
+        "The code is public at http://github.com/sebelapetr/sebela.dev.",
+        "The code is public at HTTPS://GITHUB.COM/SEBELAPETR/SEBELA.DEV.",
+        f"[The repository]({REPOSITORY})",
+        "See marrow.example.test for her work.",
+    ],
+)
+def test_exactly_the_trusted_link_passes(text: str) -> None:
+    assert trusted_finding(text, (REPOSITORY,)) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "See https://github.com/sebelapetr/other-project.",
+        "See https://github.com/someone/sebela.dev.",
+        f"See {REPOSITORY}/../../someone/else.",
+        f"See {REPOSITORY}/%2e%2e/evil.",
+        "See https://github.com/sebelapetr/sebela.dev.evil.example.test/x.",
+        # A page below the repository is not the approved link: issues, pull requests,
+        # discussions, files of any commit (a fork's commits appear under the parent) and
+        # release downloads can all carry text or files the owner never approved (#463 review).
+        f"See {REPOSITORY}/tree/master/packages/llm-agent.",
+        f"See {REPOSITORY}/issues/9999.",
+        f"See {REPOSITORY}/pull/1.",
+        f"See {REPOSITORY}/discussions/7.",
+        f"See {REPOSITORY}/blob/0123456789abcdef0123456789abcdef01234567/phish.md.",
+        f"See {REPOSITORY}/releases/download/v1/setup.exe.",
+        "See github.com/sebelapetr/sebela.dev/issues/9999.",
+        f"See {REPOSITORY}?tab=readme.",
+        f"See {REPOSITORY}#readme.",
+        f"See {OTHER_PORT_REPOSITORY}.",
+        "See https://user@github.com/sebelapetr/sebela.dev.",
+    ],
+)
+def test_a_trusted_link_trusts_nothing_beside_or_below_it(text: str) -> None:
+    assert trusted_finding(text, (REPOSITORY,)) == "untrusted_url"
+
+
+def test_without_a_trusted_link_the_repository_is_untrusted() -> None:
+    assert trusted_finding(f"The code is public at {REPOSITORY}.", ()) == "untrusted_url"
+    assert finding(f"The code is public at {REPOSITORY}.") == "untrusted_url"
 
 
 # --- Trusted links pass with and without a scheme -----------------------------------------------

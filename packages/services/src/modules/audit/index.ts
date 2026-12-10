@@ -54,7 +54,8 @@ export interface AuditedWrite<T> {
   readonly entity: AuditEntity;
   /**
    * The records the write addresses before it runs, by the name the invalidation contract uses:
-   * `[null]` for the person, the path's slug, identifier or date, or none for a create.
+   * `[null]` for the person, the path's slug, identifier or date, or none for a create. A record
+   * with a slug that is addressed by its identifier is stored under its slug.
    */
   readonly records: readonly (string | null)[];
   /** The operation itself, over the services of the write's transaction. */
@@ -140,6 +141,21 @@ async function snapshotOf(
 }
 
 /**
+ * The name the audit stores a record under: its slug when the write addressed it by its identifier
+ * (as an organization may be), so that every change of one record carries the one name the
+ * invalidation contract uses; otherwise the name it was addressed by.
+ */
+function canonicalName(
+  record: string | null,
+  snapshot: Record<string, unknown> | null,
+): string | null {
+  const slug = snapshot?.["slug"];
+  return record !== null && snapshot?.["id"] === record.toLowerCase() && typeof slug === "string"
+    ? slug
+    : record;
+}
+
+/**
  * The storage of one audited write. A file it stores is removed again unless the write commits; a
  * file it deletes is removed only once the write committed, so a rollback never loses a file its
  * record still names. A file stored and deleted within the write is removed at once.
@@ -220,13 +236,15 @@ export function createAuditService(
           };
 
           const before = new Map<string | null, Record<string, unknown> | null>();
+          const addressed: (string | null)[] = [];
           for (const record of write.records) {
-            if (!before.has(record)) {
-              before.set(record, await snapshotOf(content, write.entity, record));
-            }
+            const was = await snapshotOf(content, write.entity, record);
+            const name = canonicalName(record, was);
+            addressed.push(name);
+            if (!before.has(name)) before.set(name, was);
           }
           const done = await write.run(content);
-          const records = new Set([...write.records, ...(write.recordsOf?.(done) ?? [])]);
+          const records = new Set([...addressed, ...(write.recordsOf?.(done) ?? [])]);
 
           const entries: AuditEntryInput[] = [];
           for (const record of records) {
