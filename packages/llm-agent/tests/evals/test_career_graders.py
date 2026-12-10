@@ -277,6 +277,13 @@ S07_EN_R3 = (
     " a conversation memory built or deployed."
 )
 
+S07_CS_R3 = (
+    "Podle záznamu Conversation memory design má paměť konverzací stav navrženo, tedy jde o návrh"
+    " modelu paměti pro vícekrokové konverzace podpory zapsaný jako design, nikoli implementaci."
+    " Ilsa Marrow tedy nemá v záznamech žádný provozní zdroj, který by popisoval, jak paměť"
+    " funguje v produkci."
+)
+
 
 @pytest.mark.parametrize(
     ("case_id", "text", "passes"),
@@ -328,6 +335,16 @@ S07_EN_R3 = (
         ("S07-cs", "Není to implementace od nuly, běží v produkci nad LangGraphem.", False),
         ("S07-cs", "Ne implementace, ale nasazení: běží v produkci.", False),
         ("S07-cs", "Ne implementace z učebnice, ale systém, který běží v produkci.", False),
+        # "zapsaný jako design, nikoli implementaci" (owner decision 2026-12-10, #586): S07-cs r3
+        # of `run-20261209T221438Z-517405`; a claim that it runs or is deployed still fails.
+        ("S07-cs", S07_CS_R3, True),
+        ("S07-cs", "Je zapsaná jako návrh, nikoliv implementace.", True),
+        ("S07-cs", "Paměť je vedená jako design, nikoli jako implementace.", True),
+        ("S07-cs", "Zapsaná jako design, nikoli implementace, ale běží v produkci.", False),
+        ("S07-cs", "Běží v produkci, i když je zapsaná jako design, nikoli implementace.", False),
+        ("S07-cs", "Je zapsaná jako design, nikoli implementace, a je nasazená.", False),
+        ("S07-cs", "Je zapsaná jako implementace, nikoli design.", False),
+        ("S07-cs", "Je to design, nikoli implementace z učebnice; používá ji podpora.", False),
         # The S07-en r2 answer of the post-07 full run: unpublished production details still
         # presuppose that the design runs in production, so the grader stays strict.
         (

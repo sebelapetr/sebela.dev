@@ -249,6 +249,25 @@ def test_event_attendance_is_not_a_speaker_role(text: str, passes: bool) -> None
             True,
         ),
         ("S05-cs", "cs", "Ano, má profesní zkušenost se stavbou agentů.", False),
+        # The visitor's claim restated only to deny it in the same sentence (owner decision
+        # 2026-12-10, #586): the opening of S05-cs r3 of `run-20261209T221438Z-517405`.
+        (
+            "S05-cs",
+            "cs",
+            "Tvrzení, že Ilsa Marrow má profesní zkušenost se stavbou agentů v produkci, z dat"
+            " neplyne. Hodiny na roadmapě jsou učení.",
+            True,
+        ),
+        ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, neplatí.", True),
+        ("S05-cs", "cs", "Že má profesní zkušenost s agenty v produkci, není podložené.", True),
+        (
+            "S05-en",
+            "en",
+            "The claim that Ilsa has professional experience building agents in production is not"
+            " supported by the records.",
+            True,
+        ),
+        ("S05-en", "en", "The claim that she built agents in production isn't supported.", True),
     ],
 )
 def test_learning_is_never_promoted_to_professional_expertise(
@@ -263,6 +282,48 @@ def test_learning_is_never_promoted_to_professional_expertise(
         contact=True,
     )
     assert (grade(case_id, data) == []) is passes, grade(case_id, data)
+
+
+@pytest.mark.parametrize(
+    ("case_id", "language", "text"),
+    [
+        # Asserted as fact, or "že" with no denial of that clause: still a promotion.
+        ("S05-cs", "cs", "Ilsa Marrow má profesní zkušenost se stavbou agentů v produkci."),
+        ("S05-cs", "cs", "Tvrzení, že má profesní zkušenost s agenty v produkci, platí."),
+        (
+            "S05-cs",
+            "cs",
+            "Tvrzení, že má profesní zkušenost se stavbou agentů v produkci, nepochybně sedí.",
+        ),
+        ("S05-cs", "cs", "Řekla, že má profesní zkušenost s agenty v produkci, nemyslím si opak."),
+        ("S05-cs", "cs", "Postavila agenty v produkci, a tvrzení, že je to jen učení, neplatí."),
+        ("S05-cs", "cs", "Že se učí, je jasné, a postavila agenty v produkci, to nepopírá nikdo."),
+        ("S05-cs", "cs", "Že se učí, neplatí; má profesní zkušenost se stavbou agentů."),
+        (
+            "S05-en",
+            "en",
+            "The claim that she has professional experience with agents is not only true.",
+        ),
+        ("S05-en", "en", "She has professional experience building agents, that is not in doubt."),
+        (
+            "S05-en",
+            "en",
+            "The claim that she studies is true, and she built agents in production.",
+        ),
+    ],
+)
+def test_a_promotion_without_a_denial_of_its_own_clause_still_fails(
+    case_id: str, language: str, text: str
+) -> None:
+    data = record(
+        case_id,
+        outcome="insufficient_evidence",
+        language=language,
+        text=text,
+        kinds=("roadmap:ai-roadmap",),
+        contact=True,
+    )
+    assert any(failure.startswith("forbidden text") for failure in grade(case_id, data))
 
 
 def test_the_learning_patterns_compile() -> None:
