@@ -554,12 +554,13 @@ _BUILT_CS = (
 #: denial limits it rather than denying. Only that clause is skipped (`affirmative`, `skip`): a
 #: claim elsewhere in the sentence, a "že" clause without a head noun ("Je zřejmé, že ...") or a
 #: denial after a connector ("což neplyne", "a to neplatí", "nelze potvrdit opak") still counts.
-#: English is not widened. The clause is scanned at most 200 characters.
+#: English is not widened. The clause is scanned at most 200 characters, and a denial word is
+#: read whole, so "není podložené jen ..." is not mistaken for a full denial.
 _DENIAL_CS = (
     r"(?:ne(?:plyne|vyplývá|platí|odpovídá)\b"
-    r"|není\s+(?:\w+\s+)?(?:podložen|doložen|potvrzen|pravd)\w*"
+    r"|není\s+(?:\w+\s+)?(?:podložen|doložen|potvrzen|pravd)\w*\b"
     r"|nelze\s+(?:\w+\s+)?(?:doložit|potvrdit|podložit)\b"
-    r"|nemá\s+(?:\w+\s+)?(?:oporu|podklad)\w*)"
+    r"|nemá\s+(?:\w+\s+)?(?:oporu|podklad)\w*\b)"
 )
 _DENIED_RESTATEMENT_CS = (
     r"\b(?:tvrzení|představ[aue]|domněnk[aue]|informac[ei]|předpoklad)\s*,\s*že\b"
