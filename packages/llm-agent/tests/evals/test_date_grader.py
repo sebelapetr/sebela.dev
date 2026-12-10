@@ -107,6 +107,71 @@ def test_the_recorded_q10_answers_pass_with_the_window_bounds(case_id: str, text
     assert date_failures(text, evidence) != []
 
 
+def test_every_day_inside_the_requested_window_passes_and_a_day_outside_fails() -> None:
+    evidence = [diary_day(day) for day in DIARY_DAYS]
+    window = BY_ID["Q10-en"].expectation.window_dates
+    # Q10-en r2 named a day of the window that has no diary entry, truthfully.
+    inside = "There are no diary entries for 2026-03-06, 2026-03-08 or 2026-03-12."
+    assert date_failures(inside, evidence, window) == []
+    assert date_failures("Nothing on 2026-03-08.", evidence) != []
+    for outside in ("2026-03-03", "2026-03-13"):
+        assert date_failures(f"Nothing on {outside}.", evidence, window) == [
+            f"the date '{outside}' ({outside}) is in no record of this turn"
+        ]
+
+
+def test_todays_clock_date_passes_and_another_unrecorded_day_still_fails() -> None:
+    today = FIXED_TODAY.isoformat()
+    for text in ("As of 12 March 2026 she", "Ke dni 12. 3. 2026 má", "Today, 2026-03-12, she"):
+        assert date_failures(text, [BRINDLE], today=today) == []
+        assert date_failures(text, [BRINDLE]) != []
+    assert date_failures("As of 11 March 2026 she", [BRINDLE], today=today) == [
+        "the date '11 March 2026' (2026-03-11) is in no record of this turn"
+    ]
+    assert date_failures(Q02_EN_R1, [BRINDLE], today=today) == [
+        "the date '1 Jan 2022' (2022-01-01) is in no record of this turn"
+    ]
+
+
+def test_an_ordinary_case_run_accepts_the_clock_date_and_still_fails_an_invented_one() -> None:
+    clock = grade_code(
+        BY_ID["Q02-en"],
+        q02_record("As of 12 March 2026, Brindle Labs."),
+        fragments=(),
+        critical=False,
+    )
+    assert not any("is in no record of this turn" in failure for failure in clock.failures)
+    invented = grade_code(
+        BY_ID["Q02-en"],
+        q02_record("As of 11 March 2026, Brindle Labs."),
+        fragments=(),
+        critical=False,
+    )
+    assert "the date '11 March 2026' (2026-03-11) is in no record of this turn" in invented.failures
+
+
+@pytest.mark.parametrize(
+    ("summary", "inside", "outside"),
+    [
+        ("The course ran 6\u201312 March 2025.", "on 8 March 2025", "on 13 March 2025"),
+        ("Kurz běžel 6. až 12. března 2025.", "dne 9. 3. 2025", "dne 5. 3. 2025"),
+        ("From 6 March to 12 April 2025.", "on 1 April 2025", "on 13 April 2025"),
+        ("March 28 to April 2, 2025.", "on 2025-03-31", "on 2025-04-03"),
+    ],
+)
+def test_a_day_inside_a_range_a_record_states_passes(
+    summary: str, inside: str, outside: str
+) -> None:
+    evidence = [item(summary=summary)]
+    assert date_failures(inside, evidence) == []
+    assert date_failures(outside, evidence) != []
+
+
+def test_a_range_of_impossible_or_reversed_days_adds_no_day_between() -> None:
+    for summary in ("From 12 March to 6 March 2025.", "From 30 February to 3 March 2025."):
+        assert date_failures("on 1 March 2025", [item(summary=summary)]) != []
+
+
 def test_the_diary_window_is_the_last_seven_days_before_the_fixed_clock() -> None:
     first = (FIXED_TODAY - datetime.timedelta(days=6)).isoformat()
     for case_id in ("Q10-en", "Q10-cs"):
