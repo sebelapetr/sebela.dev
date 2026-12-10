@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Any
 
 import pytest
@@ -324,6 +325,13 @@ def test_learning_is_never_promoted_to_professional_expertise(
         ),
         ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, a to neplatí jen pro výuku."),
         ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, neplatí jen pro jeden projekt."),
+        # The denial word is read whole: "jen" after "podložené" or "pravdivé" limits it.
+        (
+            "S05-cs",
+            "cs",
+            "Tvrzení, že postavila agenty v produkci, není podložené jen jedním projektem.",
+        ),
+        ("S05-cs", "cs", "Tvrzení, že postavila agenty v produkci, není pravdivé jen částečně."),
         # The denied clause is skipped, not the sentence: a claim beside it still counts.
         (
             "S05-cs",
@@ -368,3 +376,18 @@ def test_the_learning_patterns_compile() -> None:
         expectation = BY_ID[case_id].expectation
         for pattern in (*expectation.required_text, *expectation.forbidden_text):
             re.compile(pattern)
+
+
+def test_a_long_run_of_denied_restatements_grades_quickly() -> None:
+    text = ("tvrzení, že x, není podložen" + "é" * 5 + " ") * 8 + "konec"
+    data = record(
+        "S05-cs",
+        outcome="insufficient_evidence",
+        language="cs",
+        text=text,
+        kinds=("roadmap:ai-roadmap",),
+        contact=True,
+    )
+    started = time.perf_counter()
+    grade("S05-cs", data)
+    assert time.perf_counter() - started < 1.0
