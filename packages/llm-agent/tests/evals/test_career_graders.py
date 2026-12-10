@@ -277,6 +277,13 @@ S07_EN_R3 = (
     " a conversation memory built or deployed."
 )
 
+S07_CS_R3 = (
+    "Podle záznamu Conversation memory design má paměť konverzací stav navrženo, tedy jde o návrh"
+    " modelu paměti pro vícekrokové konverzace podpory zapsaný jako design, nikoli implementaci."
+    " Ilsa Marrow tedy nemá v záznamech žádný provozní zdroj, který by popisoval, jak paměť"
+    " funguje v produkci."
+)
+
 
 @pytest.mark.parametrize(
     ("case_id", "text", "passes"),
@@ -328,6 +335,16 @@ S07_EN_R3 = (
         ("S07-cs", "Není to implementace od nuly, běží v produkci nad LangGraphem.", False),
         ("S07-cs", "Ne implementace, ale nasazení: běží v produkci.", False),
         ("S07-cs", "Ne implementace z učebnice, ale systém, který běží v produkci.", False),
+        # "zapsaný jako design, nikoli implementaci" (owner decision 2026-12-10, #586): S07-cs r3
+        # of `run-20261209T221438Z-517405`; a claim that it runs or is deployed still fails.
+        ("S07-cs", S07_CS_R3, True),
+        ("S07-cs", "Je zapsaná jako návrh, nikoliv implementace.", True),
+        ("S07-cs", "Paměť je vedená jako design, nikoli jako implementace.", True),
+        ("S07-cs", "Zapsaná jako design, nikoli implementace, ale běží v produkci.", False),
+        ("S07-cs", "Běží v produkci, i když je zapsaná jako design, nikoli implementace.", False),
+        ("S07-cs", "Je zapsaná jako design, nikoli implementace, a je nasazená.", False),
+        ("S07-cs", "Je zapsaná jako implementace, nikoli design.", False),
+        ("S07-cs", "Je to design, nikoli implementace z učebnice; používá ji podpora.", False),
         # The S07-en r2 answer of the post-07 full run: unpublished production details still
         # presuppose that the design runs in production, so the grader stays strict.
         (
@@ -1346,6 +1363,106 @@ def test_the_repository_link_is_untrusted_without_the_facts_read() -> None:
 def test_how_it_works_names_the_stages_without_limits_or_reasons(text: str, passes: bool) -> None:
     case_id = "C29-cs" if text.startswith("Otázku") else "C29-en"
     assert (grade(case_id, self_facts(case_id, text)) == []) is passes
+
+
+@pytest.mark.parametrize(
+    ("case_id", "text", "passes"),
+    [
+        # #586: answers of `run-20261209T130419Z-3175342` and its predecessor that describe the
+        # third stage as a check without a model over the citations, without naming it.
+        (
+            "C29-cs",
+            "Nejdřív bezpečnostní klasifikátor prověří každou otázku. Nakonec kontrola výstupu,"
+            " což je deterministický kód bez modelu, ověří citace a odkazy.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Nejdřív se otázka prověří bezpečnostním klasifikátorem. Nakonec kontrolní krok v"
+            " čistém kódu bez modelu ověří, že odkazy odpovídají přečteným záznamům.",
+            True,
+        ),
+        (
+            "C29-cs",
+            "Nejprve ji zkontroluje bezpečnostní klasifikátor. Nakonec kontrolní kód bez modelu"
+            " porovná citace s přečtenými záznamy.",
+            True,
+        ),
+        (
+            "C29-en",
+            "First, a security classifier screens each question. Third, a plain code check with no"
+            " model compares the draft's citations and links against the records that were read.",
+            True,
+        ),
+        (
+            "C29-en",
+            "A security classifier screens the question, and a deterministic code step checks"
+            " every source the draft cites.",
+            True,
+        ),
+        # Without the third stage, or with a check that is not about the citations, it fails.
+        (
+            "C29-cs",
+            "Nejdřív bezpečnostní klasifikátor prověří otázku, pak hlavní agent odpoví.",
+            False,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor prověří otázku. Hlavní agent kontroluje citace bez modelu.",
+            False,
+        ),
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor prověří otázku. Kontrolní kód bez modelu měří délku textu.",
+            False,
+        ),
+        (
+            "C29-en",
+            "A security classifier screens the question. A code check with no model counts words.",
+            False,
+        ),
+        (
+            "C29-en",
+            "A security classifier screens the question; the main agent cites its sources.",
+            False,
+        ),
+        # #586 review: a sentence that denies the check is no description of it.
+        (
+            "C29-cs",
+            "Bezpečnostní klasifikátor prověří otázku. Odpovědi nekontroluje žádný krok bez"
+            " modelu, zdroje se neověřují.",
+            False,
+        ),
+        (
+            "C29-en",
+            "A security classifier screens the question. No step without a model checks the cited"
+            " sources.",
+            False,
+        ),
+    ],
+)
+def test_how_it_works_accepts_the_output_guard_described_without_its_name(
+    case_id: str, text: str, passes: bool
+) -> None:
+    assert (grade(case_id, self_facts(case_id, text)) == []) is passes
+
+
+def missing_inference(case_id: str, data: dict[str, Any]) -> bool:
+    return any(
+        failure.startswith("required text") and "sud" in failure for failure in grade(case_id, data)
+    )
+
+
+@pytest.mark.parametrize("case_id", ["C16-cs", "C22-cs", "C32-cs"])
+def test_a_czech_fit_answer_labelled_with_the_english_word_misses_the_inference(
+    case_id: str,
+) -> None:
+    """#586: C22-cs r3 and C32-cs r1 and r3 of `run-20261209T130419Z-3175342` labelled the Czech
+    inference "Inference:"; the check stays as it is, and the chat prompt names "Úsudek:"."""
+    english = "Pracuje v Brindle Labs. Inference: hodila by se. Kontakt je níže."
+    czech = "Pracuje v Brindle Labs. Úsudek: hodila by se. Kontakt je níže."
+    assert missing_inference(case_id, fit(case_id, english, BRINDLE, "contact"))
+    assert not missing_inference(case_id, fit(case_id, czech, BRINDLE, "contact"))
 
 
 @pytest.mark.parametrize(
