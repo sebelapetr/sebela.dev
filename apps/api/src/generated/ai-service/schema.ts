@@ -207,7 +207,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read what the person is focused on now: each focus entry's title, description, topics and the project it builds on, if any. A focus is current, not delivered work. */
+        /** Read what the person is focused on now: each focus entry's title, description, topics and the project it builds on, if any. A focus is current, not past work. */
         get: operations["list_current_focus_v1_capabilities_current_focus_get"];
         put?: never;
         post?: never;
