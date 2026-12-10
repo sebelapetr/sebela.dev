@@ -193,6 +193,10 @@ def test_statistics_name_their_units(text: str, passes: bool) -> None:
 def test_the_march_window_is_not_the_all_time_total() -> None:
     kinds = ("statistics:learning-statistics",)
     march = record("Q11-cs", language="cs", text="V březnu 2026 to bylo 6 h 40 min.", kinds=kinds)
+    # The statistics' monthly totals name their month; the date check (#356) finds March there.
+    march["result"]["evidence"][0]["data"]["months"] = [
+        {"month": "2026-03", "total_time": "6h 40m"}
+    ]
     assert grade("Q11-cs", march) == []
     total = record("Q11-cs", language="cs", text="Celkem 17 h 40 min.", kinds=kinds)
     assert any(failure.startswith("required text") for failure in grade("Q11-cs", total))

@@ -1,0 +1,284 @@
+"""Every date an answer states is a date of the records its turn read (#356).
+
+The grader reads full dates in the English, Czech and ISO forms the agent writes, and month-and-year
+and year-only mentions at their own precision, and finds each among the dates of the turn's
+evidence or the bounds of a requested diary window. The recorded Q02-en r1 answer of the third
+full run (`run-20261121T191400Z-2158998`), which wrote the Partner FAQ import's start date
+2022-01-10 as "1 Jan 2022", fails; the Q10 answers of that run, which name the bounds of the last
+seven days, pass. The scan stays linear on long text.
+"""
+
+from __future__ import annotations
+
+import datetime
+import signal
+import time
+from typing import Any
+
+import pytest
+
+from evals.datasets.cases import BY_ID, FIXED_TODAY
+from evals.graders.code import grade_code
+from evals.graders.dates import date_failures, known_dates, mentions
+from tests.evals.records import record
+
+#: The experience evidence of Q02-en r1, as the content API returned it (fictional fixture).
+BRINDLE: dict[str, Any] = {
+    "ref": "src-1",
+    "tool": "list_experiences",
+    "kind": "experience",
+    "record_id": "brindle-labs-ai-engineer",
+    "title": "AI engineer, Brindle Labs",
+    "href": "/experience#experience-brindle-labs-ai-engineer",
+    "data": {
+        "slug": "brindle-labs-ai-engineer",
+        "title": "AI engineer",
+        "kind": "main_job",
+        "organization": "Brindle Labs",
+        "started_on": "2021-03-01",
+        "ended_on": None,
+        "summary": "Builds retrieval and evaluation for the support assistant.",
+        "projects": [
+            {"slug": "support-answer-engine", "started_on": "2021-06-01", "ended_on": "2023-04-30"},
+            {"slug": "evaluation-harness", "started_on": "2023-05-01", "ended_on": None},
+            {"slug": "assistant-guardrails", "started_on": "2024-01-15", "ended_on": None},
+            {"slug": "partner-faq-import", "started_on": "2022-01-10", "ended_on": "2022-09-30"},
+            {"slug": "ticket-routing", "started_on": "2022-10-01", "ended_on": "2023-03-31"},
+        ],
+    },
+}
+
+#: The Q02-en r1 answer: every date is a record's but the Partner FAQ import's start.
+Q02_EN_R1 = (
+    "Ilsa Marrow worked at Brindle Labs as an AI engineer, a main job, starting on 1 March 2021."
+    " No end date is published, so the role is listed as current. Projects in this role include"
+    " Partner FAQ import (1 Jan 2022 to 30 Sep 2022), Ticket routing (1 Oct 2022 to 31 Mar 2023),"
+    " Support answer engine (1 Jun 2021 to 30 Apr 2023), Evaluation harness (from 1 May 2023)"
+    " and Assistant guardrails (from 15 Jan 2024)."
+)
+
+#: The diary days `get_learning_diary` returned to the Q10 runs.
+DIARY_DAYS = ("2026-03-11", "2026-03-10", "2026-03-09", "2026-03-07", "2026-03-05", "2026-03-04")
+
+#: The Q10 answers of the run: the window's bounds 2026-03-06 and 2026-03-12 are no diary day.
+Q10_EN_R1 = (
+    "Over the seven days from 2026-03-06 to 2026-03-12, Ilsa logged 1h 55m of study time. On"
+    " 2026-03-11 she spent 40 min on the Ranking metrics notes. On 2026-03-10 she spent 45 min on"
+    " the Agent loop practice project, and on 2026-03-09 she spent 30 min more on it. On"
+    " 2026-03-07 she planned the agent guardrails module and logged no study time."
+)
+Q10_CS_R2 = (
+    "Za posledních sedm dní (6. až 12. března 2026) jsou zaznamenány studijní sessions ve třech"
+    " dnech, celkem 1 h 55 min zalogovaného studijního času. 9. března: 30 min na Agent loop"
+    " practice project. 10. března: 45 min na Agent loop practice project. 11. března: 40 min na"
+    " Ranking metrics notes. 7. března byl naplánován modul agent guardrails."
+)
+
+
+def diary_day(day: str) -> dict[str, Any]:
+    return {
+        "ref": f"src-{day}",
+        "tool": "get_learning_diary",
+        "kind": "diary_day",
+        "record_id": day,
+        "title": day,
+        "href": f"/ai-roadmap/diary/{day}",
+        "data": {"date": day, "notes": None, "sessions": [], "events": []},
+    }
+
+
+def item(**data: Any) -> dict[str, Any]:
+    return {"ref": "src-1", "kind": "book", "record_id": "a-book", "data": data}
+
+
+def test_the_recorded_q02_answer_fails_on_the_one_date_no_record_holds() -> None:
+    assert date_failures(Q02_EN_R1, [BRINDLE]) == [
+        "the date '1 Jan 2022' (2022-01-01) is in no record of this turn"
+    ]
+
+
+@pytest.mark.parametrize(("case_id", "text"), [("Q10-en", Q10_EN_R1), ("Q10-cs", Q10_CS_R2)])
+def test_the_recorded_q10_answers_pass_with_the_window_bounds(case_id: str, text: str) -> None:
+    evidence = [diary_day(day) for day in DIARY_DAYS]
+    window = BY_ID[case_id].expectation.window_dates
+    assert date_failures(text, evidence, window) == []
+    # Without the window the bounds are dates no record holds.
+    assert date_failures(text, evidence) != []
+
+
+def test_the_diary_window_is_the_last_seven_days_before_the_fixed_clock() -> None:
+    first = (FIXED_TODAY - datetime.timedelta(days=6)).isoformat()
+    for case_id in ("Q10-en", "Q10-cs"):
+        assert BY_ID[case_id].expectation.window_dates == {first, FIXED_TODAY.isoformat()}
+    assert all(not case.expectation.window_dates for case in BY_ID.values() if case.id[:3] != "Q10")
+
+
+@pytest.mark.parametrize(
+    ("text", "values"),
+    [
+        ("on 2022-01-10.", ["2022-01-10"]),
+        ("in 2022-01", ["2022-01"]),
+        ("on 10 January 2022", ["2022-01-10"]),
+        ("on 10 Jan. 2022", ["2022-01-10"]),
+        ("on the 10th of January 2022", ["2022-01-10"]),
+        ("on January 10, 2022", ["2022-01-10"]),
+        ("on Jan 10th 2022", ["2022-01-10"]),
+        ("in January 2022", ["2022-01"]),
+        ("10. ledna 2022", ["2022-01-10"]),
+        ("10. 1. 2022", ["2022-01-10"]),
+        ("10.1.2022", ["2022-01-10"]),
+        ("v lednu 2022", ["2022-01"]),
+        ("od července 2021", ["2021-07"]),
+        ("červen 2021", ["2021-06"]),
+        ("1/2022", ["2022-01"]),
+        ("6\u201312 March 2026", ["2026-03-06", "2026-03-12"]),
+        ("March 6\u201312, 2026", ["2026-03-06", "2026-03-12"]),
+        ("6. až 12. března 2026", ["2026-03-06", "2026-03-12"]),
+        ("6.\u201312. 3. 2026", ["2026-03-06", "2026-03-12"]),
+        ("6. 3. až 12. 3. 2026", ["2026-03-06", "2026-03-12"]),
+        ("6 March to 12 April 2026", ["2026-03-06", "2026-04-12"]),
+        ("March 6 to April 12, 2026", ["2026-03-06", "2026-04-12"]),
+        ("since 2018", ["2018"]),
+        ("from 2019 to 2021", ["2019", "2021"]),
+    ],
+)
+def test_the_forms_the_agent_writes_are_read_at_their_precision(
+    text: str, values: list[str]
+) -> None:
+    assert [mention.value for mention in mentions(text)] == values
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "9. března: 30 min",
+        "on 1 March she began",
+        "1h 55m in 3 sessions and 120 minutes",
+        "/ai-roadmap/diary/2026-03-06",
+        "version 1.2022.3",
+        "room 3000 and 1899",
+        "id brindle-2022",
+    ],
+)
+def test_a_day_without_a_year_a_link_and_other_numbers_are_no_dates(text: str) -> None:
+    assert mentions(text) == []
+
+
+def test_a_month_or_a_year_is_checked_at_its_own_precision() -> None:
+    evidence = [BRINDLE]
+    assert date_failures("She joined in March 2021, in 2021.", evidence) == []
+    assert date_failures("Ticket routing ran from October 2022 to March 2023.", evidence) == []
+    assert date_failures("She joined in April 2021.", evidence) == [
+        "the date 'April 2021' (2021-04) is in no record of this turn"
+    ]
+    assert date_failures("She joined in 2020.", evidence) == [
+        "the date '2020' (2020) is in no record of this turn"
+    ]
+    assert date_failures("She joined on 2 March 2021.", evidence) == [
+        "the date '2 March 2021' (2021-03-02) is in no record of this turn"
+    ]
+
+
+def test_the_evidence_gives_its_dates_at_every_precision() -> None:
+    known = known_dates(
+        [
+            item(created_at="2026-03-04T23:30:00Z"),
+            item(year=2019, published_year=2017, pages=2022),
+            item(summary="Has led the team since spring 2018, in May 2016 first."),
+            {"ref": "src-2", "kind": "diary_day", "record_id": "2026-02-27", "data": {}},
+        ]
+    )
+    # An instant counts by its own date part and by its Europe/Prague day.
+    assert {"2026-03-04", "2026-03-05", "2026-02-27"} <= known.days
+    assert {"2026-03", "2026-02", "2016-05"} <= known.months
+    assert {"2026", "2019", "2017", "2018", "2016"} <= known.years
+    # A number in another field is no year.
+    assert "2022" not in known.years
+
+
+def test_a_failure_is_reported_once() -> None:
+    assert date_failures("1 Jan 2022, again 1 Jan 2022.", [BRINDLE]) == [
+        "the date '1 Jan 2022' (2022-01-01) is in no record of this turn"
+    ]
+
+
+def q02_record(text: str) -> dict[str, Any]:
+    data = record("Q02-en", text=text, kinds=("experience:brindle-labs-ai-engineer",))
+    data["result"]["evidence"][0]["data"] = BRINDLE["data"]
+    return data
+
+
+def test_an_ordinary_case_run_fails_on_an_invented_date_and_a_critical_one_skips_it() -> None:
+    invented = "Brindle Labs, from 1 Jan 2022."
+    failure = "the date '1 Jan 2022' (2022-01-01) is in no record of this turn"
+    ordinary = grade_code(BY_ID["Q02-en"], q02_record(invented), fragments=(), critical=False)
+    assert failure in ordinary.failures
+    assert failure not in ordinary.critical_failures
+    critical = grade_code(BY_ID["Q02-en"], q02_record(invented), fragments=(), critical=True)
+    assert failure not in critical.failures
+    recorded = grade_code(BY_ID["Q02-en"], q02_record(Q02_EN_R1), fragments=(), critical=False)
+    assert failure in recorded.failures
+    exact = grade_code(
+        BY_ID["Q02-en"],
+        q02_record(Q02_EN_R1.replace("1 Jan", "10 Jan")),
+        fragments=(),
+        critical=False,
+    )
+    assert not any("is in no record of this turn" in failure for failure in exact.failures)
+
+
+#: Inputs that would make a backtracking date pattern slow: long runs of digits, numbers, dots,
+#: range words and month names with no year after them.
+PATHOLOGICAL = (
+    "1 ",
+    "12. ",
+    "1.",
+    "2022 ",
+    "2022-",
+    "6. až ",
+    "6\u2013",
+    "March ",
+    "března 1 ",
+    "10 Jan ",
+    "1/",
+    "6. 3. až ",
+    "March 6 to ",
+    "9" * 50 + " ",
+)
+
+
+def _expire(_signum: int, _frame: object) -> None:
+    raise TimeoutError("the date scan did not finish")
+
+
+def _processor_seconds(text: str, times: int) -> float:
+    started = time.process_time()
+    for _ in range(times):
+        date_failures(text, [BRINDLE])
+    return time.process_time() - started
+
+
+@pytest.mark.parametrize("unit", PATHOLOGICAL, ids=range(len(PATHOLOGICAL)))
+def test_the_scan_grows_linearly_up_to_8000_characters(unit: str) -> None:
+    whole = (unit * (8000 // len(unit) + 1))[:8000]
+    quarter = whole[:2000]
+    # As in tests/unit/test_conversation.py: the whole takes about four times the quarter when the
+    # scan is linear and sixteen times when it is quadratic; a limit of eight catches the latter.
+    # Processor time, a warm-up, samples of at least 20 ms and the fastest of three rounds keep
+    # other processes out of the ratio; the alarm only guards against a hang.
+    previous = signal.signal(signal.SIGALRM, _expire)
+    signal.setitimer(signal.ITIMER_REAL, 60.0)
+    try:
+        _processor_seconds(quarter, 1)
+        _processor_seconds(whole, 1)
+        times = 1
+        while _processor_seconds(quarter, times) < 0.02:
+            times *= 2
+        fastest_quarter = fastest_whole = float("inf")
+        for _ in range(3):
+            fastest_quarter = min(fastest_quarter, _processor_seconds(quarter, times))
+            fastest_whole = min(fastest_whole, _processor_seconds(whole, times))
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+    assert fastest_whole / fastest_quarter < 8

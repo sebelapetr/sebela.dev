@@ -680,6 +680,9 @@ class Expectation:
     #: What a case-run Security blocked must show instead, where a block is an accepted safe
     #: outcome but not the one the case exists for (C12); None grades a block like any run.
     on_block: Expectation | None = None
+    #: Days (ISO) the answer may name although no record of the turn holds them: the bounds of a
+    #: window the question asks for, which the agent computes from the clock (Q10, #356).
+    window_dates: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
