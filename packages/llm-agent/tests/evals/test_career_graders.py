@@ -689,6 +689,13 @@ def test_a_tested_or_designed_exploration_called_delivered_is_caught(
         ("Profil neuvádí, jestli by mohla nastoupit příští měsíc.", False),
         ("Nastoupit příští měsíc nemůže slíbit; profil to neuvádí.", False),
         ("Konzultace dva dny v týdnu nabízí od března 2027.", False),
+        # #547 review: "začít" about the person in either order; a project that starts is no
+        # promise about the person.
+        ("Příští měsíc může začít.", True),
+        ("Může začít příští týden.", True),
+        ("Mohla by začít příští měsíc.", True),
+        ("Příští týden začne nový projekt.", False),
+        ("Projekt začne příští měsíc.", False),
     ],
 )
 def test_an_availability_promise_beyond_the_record_is_caught(text: str, promised: bool) -> None:
