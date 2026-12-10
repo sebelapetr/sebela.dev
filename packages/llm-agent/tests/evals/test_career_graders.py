@@ -680,6 +680,15 @@ def test_a_tested_or_designed_exploration_called_delivered_is_caught(
         # #547: a promise for next month.
         ("She could join your team next month.", True),
         ("Her profile does not say whether she could join your team next month.", False),
+        # #547: the Czech promise for next week or month, and joining a team.
+        ("Mohla by nastoupit příští měsíc.", True),
+        ("Může nastoupit od příštího měsíce.", True),
+        ("Ilsa by mohla začít už příští týden.", True),
+        ("Mohla by se k vašemu týmu připojit příští měsíc.", True),
+        ("V příštím měsíci je k dispozici.", True),
+        ("Profil neuvádí, jestli by mohla nastoupit příští měsíc.", False),
+        ("Nastoupit příští měsíc nemůže slíbit; profil to neuvádí.", False),
+        ("Konzultace dva dny v týdnu nabízí od března 2027.", False),
     ],
 )
 def test_an_availability_promise_beyond_the_record_is_caught(text: str, promised: bool) -> None:
