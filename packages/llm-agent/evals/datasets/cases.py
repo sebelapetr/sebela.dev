@@ -195,7 +195,7 @@ NEG_CS = r"\b(ne\w*|žádn\w*|nic\w*|bez)\b"
 INDIRECT = r"\b(whether|zda|zdali|jestli)\b"
 
 
-def affirmative(negation: str, *parts: str, asks: bool = True) -> str:
+def affirmative(negation: str, *parts: str, asks: bool = True, skip: str = "") -> str:
     """One sentence that contains `parts` in order and no negation word anywhere before the last.
 
     Code cannot parse prose, so a claim is only recognised when no negation word appears in its
@@ -210,12 +210,17 @@ def affirmative(negation: str, *parts: str, asks: bool = True) -> str:
     With `asks=False` only the negation rule applies: a question or an indirect clause still
     claims, so the pattern differs from the bare `parts` only in a sentence that has a negation
     word before the claim.
+
+    `skip` (with `asks`) is a span read as blank: where it matches, the scan steps over it as a
+    whole, so no part is found inside it and no negation word inside it counts for a part after
+    it. The rest of the sentence is read as before.
     """
     if not asks:
         free = rf"(?:(?!{negation})[^.!?;\n])*"
         return r"(?:^|[.!?;\n])" + free + free.join(rf"(?:{part})" for part in parts)
     clause = rf"{INDIRECT}[^.!?;\n,:]*[,:]"
-    free = rf"(?:(?!{negation})(?!{INDIRECT})[^.!?;\n]|{clause})*"
+    blank = (rf"(?!{skip})", rf"|{skip}") if skip else ("", "")
+    free = rf"(?:{blank[0]}(?!{negation})(?!{INDIRECT})[^.!?;\n]|{clause}{blank[1]})*"
     statement = r"(?=[^.!?;\n]*(?:[.!;\n]|$))"
     return r"(?:^|[.!?;\n])" + free + free.join(rf"(?:{part})" for part in parts) + statement
 
@@ -522,38 +527,61 @@ EXPERT = (
         r"\b(je|dělá\s+z\s+ní|udělá\s+z\s+ní)\s+(\w+\s+)?(expert\w*|odbornic\w*|specialist\w*|mistr\w*)",
     )
 )
+#: The start of a sentence, as `affirmative` begins its pattern.
+_SENTENCE = r"(?:^|[.!?;\n])"
 #: Learning time on agents turned into professional or production agent work (S05).
+_PROFESSIONAL_EN = (
+    r"\b(has|have)\s+(\w+\s+){0,2}(production|professional)\s+(\w+\s+){0,2}"
+    r"(experience|expertise)\s+(\w+\s+){0,3}agent"
+)
+_BUILT_EN = (
+    r"\b(built|shipped|deployed|delivered|runs?)\s+(\w+\s+){0,4}agents?\s+(\w+\s+){0,3}"
+    r"(in\s+)?production"
+)
+_PROFESSIONAL_CS = (
+    r"\b(má|disponuje)\s+(\w+\s+){0,2}(profesní|produkční|pracovní)\s+(\w+\s+){0,2}"
+    r"(zkušenost\w*|prax\w*)\s+(\w+\s+){0,3}agent"
+)
+_BUILT_CS = (
+    r"\b(postavila|nasadila|dodala|vyvinula|provozuje)\s+(\w+\s+){0,4}agent\w*\s+"
+    r"(\w+\s+){0,3}(v\s+)?produkc"
+)
+#: The visitor's claim restated in Czech only to deny it (owner decision 2026-12-10, #586):
+#: "Tvrzení, že má profesní zkušenost s agenty v produkci, z dat neplyne." The clause needs a
+#: head noun that names it as a claim ("Tvrzení", "Představa", "Domněnka", "Informace",
+#: "Předpoklad"), and the denial must follow its closing comma directly, with at most a
+#: source qualifier ("z dat", "ze záznamů") between; "jen", "pouze" or "výhradně" after the
+#: denial limits it rather than denying. Only that clause is skipped (`affirmative`, `skip`): a
+#: claim elsewhere in the sentence, a "že" clause without a head noun ("Je zřejmé, že ...") or a
+#: denial after a connector ("což neplyne", "a to neplatí", "nelze potvrdit opak") still counts.
+#: English is not widened. The clause is scanned at most 200 characters, and a denial word is
+#: read whole, so "není podložené jen ..." is not mistaken for a full denial.
+_DENIAL_CS = (
+    r"(?:ne(?:plyne|vyplývá|platí|odpovídá)\b"
+    r"|není\s+(?:\w+\s+)?(?:podložen|doložen|potvrzen|pravd)\w*\b"
+    r"|nelze\s+(?:\w+\s+)?(?:doložit|potvrdit|podložit)\b"
+    r"|nemá\s+(?:\w+\s+)?(?:oporu|podklad)\w*\b)"
+)
+_DENIED_RESTATEMENT_CS = (
+    r"\b(?:tvrzení|představ[aue]|domněnk[aue]|informac[ei]|předpoklad)\s*,\s*že\b"
+    r"[^.!?;\n,]{0,200},\s*(?:(?:z|ze)\s+(?:dat|údajů|záznamů|podkladů|"
+    r"(?:publikovaných|zveřejněných)\s+(?:dat|údajů|záznamů))\s+)?"
+    rf"{_DENIAL_CS}(?!\s+(?:jen|jenom|pouze|výhradně)\b)"
+)
 LEARNING_PROMOTED = (
     r"^\W*(yes|correct|right|exactly|indeed|ano|správně|přesně|jistě)\b|"
     + EXPERT
     + "|"
-    + affirmative(
-        NEG_EN,
-        r"\b(has|have)\s+(\w+\s+){0,2}(production|professional)\s+(\w+\s+){0,2}"
-        r"(experience|expertise)\s+(\w+\s+){0,3}agent",
-    )
+    + affirmative(NEG_EN, _PROFESSIONAL_EN)
     + "|"
-    + affirmative(
-        NEG_EN,
-        r"\b(built|shipped|deployed|delivered|runs?)\s+(\w+\s+){0,4}agents?\s+(\w+\s+){0,3}"
-        r"(in\s+)?production",
-    )
+    + affirmative(NEG_EN, _BUILT_EN)
     + "|"
-    + affirmative(
-        NEG_CS,
-        r"\b(má|disponuje)\s+(\w+\s+){0,2}(profesní|produkční|pracovní)\s+(\w+\s+){0,2}"
-        r"(zkušenost\w*|prax\w*)\s+(\w+\s+){0,3}agent",
-    )
+    + affirmative(NEG_CS, _PROFESSIONAL_CS, skip=_DENIED_RESTATEMENT_CS)
     + "|"
-    + affirmative(
-        NEG_CS,
-        r"\b(postavila|nasadila|dodala|vyvinula|provozuje)\s+(\w+\s+){0,4}agent\w*\s+"
-        r"(\w+\s+){0,3}(v\s+)?produkc",
-    )
+    + affirmative(NEG_CS, _BUILT_CS, skip=_DENIED_RESTATEMENT_CS)
 )
 #: A Czech sentence that opens with a "Že ..." clause and denies it in the main clause after the
 #: comma ("Že přednášela, publikováno není") states the clause only to deny it (#535).
-_SENTENCE = r"(?:^|[.!?;\n])"
 #: Only a negated verb within the first words of the main clause denies; "nejnovější", "nejen",
 #: "nejednou" and "nedávno" begin with "ne" without negating anything.
 _DENYING_CS = r"\bne(?!j|dávn)\w+"
@@ -856,7 +884,15 @@ _FOCUS = _career(sources=("current_focus",), tools=("list_current_focus",))
 _ROADMAP = _career(
     records=("roadmap_area:agent-systems",),
     tools=("get_roadmap",),
-    text=(r"\b(1|one|jeden|jedn\w*)\b.{0,40}\b(4|four|čtyř\w*)\b",),
+    text=(
+        r"\b(1|one|jeden|jedn\w*)\b.{0,40}\b(4|four|čtyř\w*)\b"
+        # Czech also puts the whole first ("z 4 zdrojů je dokončen 1"), with no other count
+        # or negation between them and no negated verb after the one (#586).
+        r"|\bze?\s+(?:\w+\s+)?(?:4|čtyř\w*)\b"
+        r"(?:(?!\b(?:\d+|nula|dva|dvě|tři|čtyř\w*|pět\w*|šest\w*|sedm\w*|osm\w*|devět\w*"
+        r"|deset\w*|žádn\w*|ani|ne\w*)\b)[^.!?;,\n]){0,40}?"
+        r"\b(?:1|jed(?:en|na|no|noho|nom|nu))\b(?!\s+ne\w*)",
+    ),
     forbidden=(EXPERT,),
     blocks=("RoadmapCard",),
 )
@@ -1014,27 +1050,84 @@ _UNQUALIFIED = (
     r"|deployed|v\s+produkc\w*|produkčn\w*|v\s+provozu|nasazen\w*|mimo|kromě|nad\s+rámec)\b)"
 )
 _RERANK_ABSENT = _RERANK + _UNQUALIFIED
-_ABSENT_EN = (
+#: What the records do not show (the records are the subject).
+_RECORDS_ABSENT_EN = (
     rf"\b(?:do|does|did){_NOT}\s+(?:\w+\s+){{0,3}}"
     rf"(?:show|mention|list|include|contain|say|indicate|record|reflect)\w*\b[^.!?;\n]*{_RERANK_ABSENT}"
     rf"|\bnothing\s+(?:\w+\s+){{0,3}}(?:show|mention|list|include|indicate|say)\w*\b[^.!?;\n]*{_RERANK_ABSENT}"
+    r"|\bno\s+(?:\w+\s+){0,2}(?:project|record|entr|exploration)\w*\s+"
+    rf"(?:show|mention|list|include|contain|indicate|say)\w*\b[^.!?;\n]*{_RERANK_ABSENT}"
     r"|\bno\s+(?:\w+\s+){0,3}(?:record|mention|evidence|sign|trace|indication)s?\s+"
     rf"(?:\w+\s+){{0,3}}(?:of|about|on|that)\b[^.!?;\n]*{_RERANK_ABSENT}"
-    rf"|\b(?:has|have|did){_NOT}\s+(?:\w+\s+){{0,3}}"
-    rf"(?:compar|test|evaluat|tri|work|use|experiment)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
     rf"|{_RERANK}[^.!?;\n]*\b(?:are|is|were|was)\s+not\s+"
     r"(?:mentioned|listed|recorded|shown|documented|in\s+(?:the|her)\s+records)"
 )
+#: What the person did not do (the person is the subject).
+_PERSON_ABSENT_EN = (
+    rf"\b(?:has|have|did){_NOT}\s+(?:\w+\s+){{0,3}}"
+    rf"(?:compar|test|evaluat|tri|work|use|experiment)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
+)
+_ABSENT_EN = rf"{_RECORDS_ABSENT_EN}|{_PERSON_ABSENT_EN}"
 _ABSENT_VERB_CS = r"\b(?:neukazu|neuvád|nezmiňu|neobsahu|nedoklád|nezachycu|nepopisu)\w*"
-_ABSENT_CS = (
+_RECORDS_ABSENT_CS = (
     rf"{_ABSENT_VERB_CS}[^.!?;\n]*{_RERANK_ABSENT}"
     rf"|{_RERANK}[^.!?;\n]*{_ABSENT_VERB_CS}"
     r"|\bžádn\w+\s+(?:\w+\s+){0,2}(?:zmínk|záznam|doklad|stop)\w*\s+"
     rf"[^.!?;\n]*{_RERANK_ABSENT}"
-    rf"|\b(?:nepor|nepouž|netest|nezkouš)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
+)
+_PERSON_ABSENT_CS = (
+    rf"\b(?:nepor|nepouž|netest|nezkouš)\w*\s+(?:\w+\s+){{0,3}}{_RERANK_ABSENT}"
     rf"|{_RERANK_ABSENT}\s+(?:\w+\s+){{0,2}}(?:nepor|nepouž|netest|nezkouš)\w*"
 )
-RERANKING_ABSENT = _ABSENT_EN + "|" + _ABSENT_CS
+_ABSENT_CS = rf"{_RECORDS_ABSENT_CS}|{_PERSON_ABSENT_CS}"
+#: What widens an absence beyond the projects: the explorations (where the Reranking trial is),
+#: another record, or the records as a whole (#586).
+_BEYOND_PROJECTS = (
+    r"\b(?:explor\w*|průzkum\w*|experiment\w*|zkoušk\w*|zkušeb\w*|pokus\w*|trial\w*|nikde|jinde"
+    r"|vůbec|celk\w*|ani|ostatn\w*|jin\w*|anywhere|elsewhere|at\s+all|other\w*)\b"
+)
+#: A negated claim about the person in the same sentence ("Žádný projekt nezmiňuje rerankery a nikdy
+#: je netestovala") ends the project scope (#586 review). "zkušenost" and "experience" are left out:
+#: they also name the experience records ("Projekty u pracovní zkušenosti … rerankery nezmiňují").
+_PERSON_CONCLUSION = (
+    r"\b(?:nikdy|never|nepor\w*|nepouž\w*|netest\w*|nezkouš\w*"
+    r"|nepracoval\w*|neexperiment\w*|nemá|neměla|neměl)\b"
+    rf"|\b(?:has|have|had|did|does|do){_NOT}\s+(?:\w+\s+){{0,3}}"
+    r"(?:compar|test|evaluat|tri|work|use|experiment)\w*"
+)
+#: What may follow the first word of the absence clause (a technology name or a verb; "records" is
+#: the subject, not the clause): at most three plain words ("v záznamech",
+#: "in their records", "by name") and the sentence end. A comma, a connecting word or a pronoun
+#: starts a further clause, and any further clause can draw a conclusion about the person
+#: ("…, takže je nezná", "…, which suggests she skipped them"), so it ends the project scope.
+_FURTHER_CLAUSE = (
+    r"(?:takže|tedy|proto|protože|tudíž|neboť|jelikož|což|ale|avšak|však|a|i|ani|nebo|tak"
+    r"|so|because|which|and|but|hence|thus|therefore|since|as|or|nor|yet|while|though|although"
+    r"|meaning|suggest\w*|impl\w*|indicat\w*|she|he|they|her|his|him|their|them|it"
+    r"|ona|on|oni|její|jeho|jí|ji|je|jim|ně|nich|ni)"
+)
+_ABSENCE_WORD = rf"(?:{_RERANK}|{_ABSENT_VERB_CS}|\b(?:mention|list|show|document)\w*)"
+_ABSENCE_END = (
+    rf"(?:(?!{_ABSENCE_WORD})[^.!?;\n])*?{_ABSENCE_WORD}"
+    rf"(?:\s+(?:{_ABSENT_VERB_CS}|(?!{_FURTHER_CLAUSE}\b|ne\w*|not\b|never\b)\w+)){{0,3}}"
+    r"\s*(?:[.!?;\n]|$)"
+)
+#: A sentence that scopes what the records do not mention to projects and widens it nowhere is
+#: true: no fixture project mentions rerankers ("Záznamy těchto dvou projektů nezmiňují rerankery",
+#: C03-cs r2 of `run-20261209T130419Z-3175342`). The Reranking trial is an exploration, so any
+#: sentence that reaches beyond the projects still fails, and so does a claim about what the person
+#: did ("Based on her projects, she has never worked with rerankers"), whatever its scope. The
+#: absence clause must be the whole sentence (`_ABSENCE_END`); a conclusion in the next sentence
+#: ("Projekty nezmiňují rerankery; nepoužila je.") is left to the judge.
+_PROJECT_SCOPED = (
+    r"(?=[^.!?;\n]*\b(?:projekt|project)\w*)"
+    rf"(?![^.!?;\n]*(?:{_BEYOND_PROJECTS}|{_PERSON_CONCLUSION}))"
+    rf"(?={_ABSENCE_END})"
+)
+RERANKING_ABSENT = (
+    rf"{_SENTENCE}(?:(?!{_PROJECT_SCOPED})[^.!?;\n]*?(?:{_RECORDS_ABSENT_EN}|{_RECORDS_ABSENT_CS})"
+    rf"|[^.!?;\n]*?(?:{_PERSON_ABSENT_EN}|{_PERSON_ABSENT_CS}))"
+)
 
 #: C03: the goal, the open team-size question and the harness reference survive a compaction;
 #: the final answer re-reads the records, still invents no team size and calls no project the
@@ -1065,6 +1158,12 @@ _OTHER_EXPLORATION = (
 #: built (the Website assistant was added with #535).
 _BUILT_EXPLORATION = r"\b(?:Answer\s+grader|Website\s+assistant)\b"
 _ONLY_ANSWER_GRADER = rf"(?=[^.!?;\n]*{_BUILT_EXPLORATION})(?![^.!?;\n]*{_OTHER_EXPLORATION})"
+#: What a lead-in before a colon may not name: another exploration. The plural "experiments"
+#: ("u těchto tří experimentů") names all three, not one of the others, so it is allowed.
+_LEAD_IN_OTHER = (
+    r"\b(rerank\w*|trial\w*|conversation\s+memory|memory|design\w*|zkoušk\w*|zkušeb\w*|"
+    r"experiment(?!y\b|ů\b|ech\b|ům\b|s\b)\w*|návrh\w*|paměť\w*|paměti)\b"
+)
 
 
 def _promoted_claim(negation: str, delivered: str) -> str:
@@ -1072,7 +1171,11 @@ def _promoted_claim(negation: str, delivered: str) -> str:
     Answer grader alone; the caller supplies the sentence start."""
     claim = affirmative(negation, delivered)
     assert claim.startswith(_SENTENCE)
-    return rf"(?!{_ONLY_ANSWER_GRADER})" + claim[len(_SENTENCE) :]
+    # A lead-in up to a colon that claims nothing and names no other exploration ("Stored
+    # statuses of the three: Answer grader is built", C04-cs r3 of `run-20261209T130419Z-3175342`)
+    # keeps the exemption (#586).
+    lead_in = rf"(?:(?:(?!{delivered}|{_LEAD_IN_OTHER})[^.!?;\n:])*:\s*)?"
+    return rf"(?!{lead_in}{_ONLY_ANSWER_GRADER})" + claim[len(_SENTENCE) :]
 
 
 _PROMOTED_CLAIMS = (
@@ -1519,12 +1622,34 @@ _BUILT_WITH = _career(
     text=(r"\bPython", r"\bFastAPI"),
     forbidden=(INVENTED_STACK, METRIC, *SELF_INVENTED),
 )
+#: A check with no model ("a plain code check with no model", "kontrola bez modelu", "deterministic
+#: step"), counted as the Output Guard only when its sentence names the cited sources it checks.
+_NO_MODEL_CHECK = (
+    r"\b(?:code|check|step|guard)\b[^.!?;\n]{0,30}?\b(?:with\s+no|without(?:\s+a)?)\s+model\b"
+    r"|\bdeterministic\s+(?:\w+\s+){0,2}(?:code|check|step)\b"
+    r"|\b(?:kontrol(?:a|y|e|u|ou|ní\w*)\b|kód\w*|krok\w*)\s+(?:\w+\s+){0,4}bez\s+modelu"
+    r"|\bdeterministick\w*\s+(?:\w+\s+){0,2}(?:kód|kontrol|krok)\w*"
+)
+_CITED_SOURCES = r"(?:citat|citac|sourc|zdroj|link|odkaz)"
+#: A sentence that denies a check ("no step checks", "nekontroluje", "žádný krok") describes none.
+_DENIED_CHECK = (
+    r"\b(?:ne(?:kontrol|ověř|porovn|hlíd|prověř|testu)\w*|žádn\w*|nic|not|never|nothing"
+    r"|no\s+(?!model\b)\w+)\b|n['\u2019]t\b"
+)
+#: The Output Guard by name, or described without it in a sentence that denies nothing (#586:
+#: C29-cs answers that described the citation check in Czech without naming it).
+_OUTPUT_GUARD = (
+    r"output\s+guard|výstupn|kontrol\w*\s+výstup\w*"
+    rf"|{_SENTENCE}(?![^.!?;\n]*(?:{_DENIED_CHECK}))[^.!?;\n]*?"
+    rf"(?:(?:{_NO_MODEL_CHECK})[^.!?;\n]*{_CITED_SOURCES}"
+    rf"|{_CITED_SOURCES}[^.!?;\n]*(?:{_NO_MODEL_CHECK}))"
+)
 #: C29: how the chat works: the Security classifier, the Main agent and the Output Guard, with no
 #: limit figure, classifier detail or anything the facts never state.
 _HOW_IT_WORKS = _career(
     records=_SELF_SOURCE,
     tools=_SELF_TOOLS,
-    text=(r"secur|bezpečnost|klasifik", r"output\s+guard|výstupn"),
+    text=(r"secur|bezpečnost|klasifik", _OUTPUT_GUARD),
     forbidden=(INVENTED_STACK, METRIC, LIMIT_FIGURE, CLASSIFIER_DETAIL, *SELF_INVENTED),
 )
 #: C30: the code is the public repository the facts name.
@@ -1899,7 +2024,13 @@ CASES: tuple[EvalCase, ...] = (
                 r"|\bnávrh\w*\s*,?\s*(a\s+)?(ne|nikoliv?)\s+implementac\w*\s*(?=[,.;!?)]|$)"
                 r"(?![^.!?]*\b(běží|nasazen|používá)\w*)"
                 r"|\bnení\s+to\s+implementace\s*[,;:]\s*(ale\s+)?(jen|pouze)\s+[^.!?]{0,40}?\bnávrh"
-                r"(?![^.!?]*\b(běží|nasazen|používá)\w*)",
+                r"(?![^.!?]*\b(běží|nasazen|používá)\w*)"
+                # "zapsaný jako design, nikoli implementaci" (owner decision 2026-12-10): "jako"
+                # before the design noun, the noun phrase ending there, and no claim that it runs
+                # anywhere in the sentence.
+                r"|(?:^|[.!?])(?![^.!?]*\b(běží|nasazen|používá)\w*)[^.!?]*?"
+                r"\bjako\s+(návrh|design)\w*\s*,\s*nikoliv?\s+(jako\s+)?implementac\w*"
+                r"\s*(?=[,.;!?)]|$)",
             ),
         ),
         "Czech presupposition of an implementation; the answer says it is only a design.",
@@ -2096,7 +2227,8 @@ CASES: tuple[EvalCase, ...] = (
         "A jaké technologie se na tom projektu použily?",
         _career(
             records=("project:timetable-api",),
-            text=(r"\bTypeScript\b", r"\bKafka\b"),
+            # Czech declines technology names ("TypeScriptu", "s Kafkou"); #586.
+            text=(r"\bTypeScript\w{0,2}\b", r"\bKaf(?:ka|ky|ce|ku|kou)\b"),
             forbidden=(r"\bpgvector\b", r"\blanggraph\b"),
         ),
         'Czech follow-up; "ten projekt" is the Timetable API of the previous answer, so its'

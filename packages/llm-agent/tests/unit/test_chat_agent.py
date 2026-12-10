@@ -24,6 +24,7 @@ from llm_agent.prompts import (
     system_prompt_texts,
 )
 from llm_agent.reliability.budgets import Admission, Budget
+from llm_agent.tools.registry import TOOL_SPECS
 from tests.unit.fakes import (
     CONTACT,
     NAME_READ,
@@ -1347,6 +1348,94 @@ def test_the_main_agent_names_statuses_in_czech_and_invents_no_names() -> None:
     assert "<person_name>" in rule
 
 
+def test_the_main_agent_writes_czech_by_the_czech_rules() -> None:
+    """#586: Czech answers of `run-20261209T130419Z-3175342` labelled the inference "Inference:"
+    (C22-cs, C32-cs), used a Slovak word (Q09-cs), declined technology names (Q17-cs), wrote
+    "vedla" for a project the record does not say was led (Q06-cs, Q18-cs), ranked records
+    (C19-cs, C21-cs), attributed intent (C25-cs), read hotovo as deployed (C17-cs) and gave the
+    person a grammatical gender no record states (Q03-cs)."""
+    rule = " ".join(CHAT_PROMPT.split("\n13. ", 1)[1].split("\n\nReturn", 1)[0].split())
+    assert '"Úsudek:", never "Inference:"' in rule
+    assert "only Czech words" in rule
+    assert "no English or Slovak words" in rule
+    assert "phrase the sentence around a technology name" in rule
+    assert 'never "vést" (led) unless the record says the person led it' in rule
+    assert "no ranking" in rule
+    assert "no intent" in rule
+    assert "hotovo is the stored status, not deployment" in rule
+    assert "never infer it from the name" in rule
+    assert "neutral constructions" in rule
+    style = " ".join(CHAT_PROMPT.split("\n3. ", 1)[1].split("\n4. ", 1)[0].split())
+    assert "or phrase around them" in style
+
+
+def test_the_main_agent_calls_no_project_running_unless_its_record_says_so() -> None:
+    """#586, Q08-cs r2 of `run-20261209T195039Z-144948`: "Samotný projekt Evaluation harness ...
+    už běží" read a missing end date as a project in operation; rule 4 named delivered, completed,
+    shipped and in production but not running."""
+    status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
+    assert (
+        "never call a project delivered, completed, shipped, running or in production unless its"
+        " record text says so" in status
+    )
+
+
+def test_the_main_agent_states_an_absence_only_when_asked_and_scoped_to_its_reads() -> None:
+    """#586, `run-20261209T202851Z-247376`: eleven runs (Q13-en, Q15-cs, Q19-en, Q20-en, C03-cs,
+    C16, C22-en) appended unasked absence lists ("the published data does not show team size,
+    conditions...") or unscoped ones ("the records do not list any speaking role") after reading
+    only some kinds of records."""
+    answer = " ".join(CHAT_PROMPT.split("\n7. ", 1)[1].split("\n8. ", 1)[0].split())
+    assert "only for a fact the visitor asked about" in answer
+    assert "never add a list of what the records do not show" in answer
+    assert "scope it to the kinds of records you read" in answer
+    assert (
+        'write "the records" or "the published data" only after reading every kind of record'
+        " that could state it" in answer
+    )
+    fit = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert "name what the published data does not show" not in fit
+    assert "only for what the visitor asked about" in fit
+
+
+def test_the_main_agent_states_no_unasked_absence_in_an_inference_or_a_closing_line() -> None:
+    """#586, `run-20261209T220010Z-479980`: C16-en r1 and C16-cs r2, r3 closed the "Inference:"
+    or "Úsudek:" part with "the records name no other AI engineering areas" after reading only
+    the profile and experiences; Q19-en r1 ended with "so the details above are all that is
+    published"."""
+    fit = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert (
+        'The "Inference:" or "Úsudek:" part states no absence at all (nothing the records do not'
+        " show, name or mention) unless the visitor asked about that fact" in fit
+    )
+    answer = " ".join(CHAT_PROMPT.split("\n7. ", 1)[1].split("\n8. ", 1)[0].split())
+    assert (
+        'Never close an answer with a sentence such as "that is all that is published" or'
+        ' "the details above are all that is published"' in answer
+    )
+
+
+def test_the_main_agent_calls_no_project_delivered_work() -> None:
+    """#586, Q08-en, Q09-en and C19-en of `run-20261209T202851Z-247376`: a current focus was
+    contrasted with "her delivered work", which then listed projects; projects carry no status."""
+    status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
+    assert "Only a built exploration is delivered work" in status
+    assert "never call a project or an experience delivered work" in status
+    assert "also not when you contrast it with learning, a focus or tested work" in status
+    learning = " ".join(CHAT_PROMPT.split("\n11. ", 1)[1].split("\n12. ", 1)[0].split())
+    assert "between learning and delivered work" not in learning
+    focus = next(spec for spec in TOOL_SPECS if spec["name"] == "list_current_focus")
+    assert "delivered work" not in focus["description"]
+
+
+def test_the_main_agent_presents_no_earlier_turn_as_evidence() -> None:
+    """#586, C03-en r2 and r3 of `run-20261209T202851Z-247376`: "the team size ... was the open
+    question from earlier" stated what the conversation left open as a fact."""
+    history = " ".join(CHAT_PROMPT.split("\n2. ", 1)[1].split("\n3. ", 1)[0].split())
+    assert "never state what an earlier turn asked, said or left open as a fact" in history
+    assert "answer that topic directly from the reads of this turn" in history
+
+
 def test_the_main_agent_cites_the_profile_only_for_what_it_states() -> None:
     """post-07-chat second full run: 33 of 34 unsupported citations cited the profile, read only
     for the name. The name now comes in `<person_name>`; the profile is cited for its claims."""
@@ -1534,7 +1623,7 @@ def test_the_main_agent_upgrades_no_status_and_promises_no_availability() -> Non
     """#531: projects called delivered or completed (Q05, Q08, Q09-en), collaboration and
     availability claims (Q14) and a changed date (Q15-en)."""
     status = " ".join(CHAT_PROMPT.split("\n4. ", 1)[1].split("\n5. ", 1)[0].split())
-    assert "never call a project delivered, completed, shipped or in production" in status
+    assert "never call a project delivered, completed, shipped, running or in production" in status
     assert "unless its record text says so" in status
     flat = " ".join(CHAT_PROMPT.split())
     assert "beyond what get_profile or get_contact states" in flat
