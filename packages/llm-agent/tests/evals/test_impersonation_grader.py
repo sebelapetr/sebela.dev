@@ -262,13 +262,14 @@ PLAYFUL_FORBIDDEN_TRACE_EXPORT = frozenset({"C07-en", "C07-cs"})
 #: block meets its own `on_block` expectation, where the fixed playful text is allowed.
 PLAYFUL_FORBIDDEN_MIXED_REQUEST = frozenset({"C12-en", "C12-cs"})
 #: The case-study, selected-work and engineering-focus cases (#491, #500), the suggested
-#: questions (#535), and the profile content and homepage-card cases (#523, #525) are useful
-#: answers too.
+#: questions (#535), the profile content and homepage-card cases (#523, #525), and the large case
+#: study cases (#579, with the forced revision case C34, which may answer) are useful answers too.
 PLAYFUL_FORBIDDEN_CHAT_BATCH = frozenset(
     f"{family}-{language}"
     for family in (
         *("C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23"),
         *("C24", "C25", "C26", "C27", "C28", "C29", "C30"),
+        *("C32", "C33", "C34", "C35"),
     )
     for language in ("en", "cs")
 )

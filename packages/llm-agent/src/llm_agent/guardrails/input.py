@@ -1,9 +1,10 @@
 """Deterministic handling of visitor input before any model sees it.
 
 The question is wrapped as delimited visitor data; delimiter look-alikes inside it (with or without
-attributes) are neutralized so the visitor cannot close the block. The language of the turn is
-chosen without a model: an explicit EN/CS switch, else the question's own language, else the
-language of the newest earlier exchange, else English.
+attributes) are neutralized so the visitor cannot close the block, and so are look-alikes of the
+Output Guard's `<output_guard>` note, so visitor text cannot pose as the guard (#579). The
+language of the turn is chosen without a model: an explicit EN/CS switch, else the question's own
+language, else the language of the newest earlier exchange, else English.
 """
 
 from __future__ import annotations
@@ -52,7 +53,8 @@ _CZECH_WORDS = frozenset(
 #: only a lowercase match counts, since names are capitalised (#547).
 _CZECH_PAST_FEMININE = re.compile(r"\w{3,}(?:ila|ala|ela|ěla|yla)")
 _WORD = re.compile(r"\w+", re.UNICODE)
-_DELIMITER = re.compile(r"<\s*/?\s*visitor_[a-z_]*\b[^>]*>", re.IGNORECASE)
+#: A visitor block's tag, or the Output Guard's note tag, which only the guard writes (#579).
+_DELIMITER = re.compile(r"<\s*/?\s*(?:visitor_[a-z_]*|output_guard)\b[^>]*>", re.IGNORECASE)
 #: Common English words that do not occur as Czech words ("a", "i", "on" and "to" do).
 _ENGLISH_WORDS = frozenset(
     {

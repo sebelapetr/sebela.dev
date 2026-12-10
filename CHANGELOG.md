@@ -25,6 +25,42 @@ All notable changes to sebela.dev, newest first. The format follows [Keep a Chan
 
 How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
 
+## [v0.13.1] - 2026-12-09
+
+### Fixes
+
+- **chat**
+  - set the chat cookie on the first question ([#584](https://github.com/sebelapetr/sebela.dev/pull/584))
+
+**Full Changelog**: [v0.13.0...v0.13.1](https://github.com/sebelapetr/sebela.dev/compare/v0.13.0...v0.13.1)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:7bb0c6fb5a592f80f9e016314e7670ce4ccfbc77`, built for this release: `sebela-api-v0.13.1.spdx.json` and `sebela-api-v0.13.1.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-web:7bb0c6fb5a592f80f9e016314e7670ce4ccfbc77`, built for this release: `sebela-web-v0.13.1.spdx.json` and `sebela-web-v0.13.1.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:7bb0c6fb5a592f80f9e016314e7670ce4ccfbc77`, built for this release: `sebela-mcp-admin-v0.13.1.spdx.json` and `sebela-mcp-admin-v0.13.1.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-ai-service:7bb0c6fb5a592f80f9e016314e7670ce4ccfbc77`, built for this release: `sebela-ai-service-v0.13.1.spdx.json` and `sebela-ai-service-v0.13.1.intoto.jsonl` are attached.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
+## [v0.13.0] - 2026-12-09
+
+### Features
+
+- **web**
+  - add a site icon and Apple touch icon ([#582](https://github.com/sebelapetr/sebela.dev/pull/582))
+
+**Full Changelog**: [v0.12.0...v0.13.0](https://github.com/sebelapetr/sebela.dev/compare/v0.12.0...v0.13.0)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:96e09a5ec9b105a6962e8382fd293b02b61f12cc`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-web:6644aa6220903174d56b96c2cece26854d03d70d`, built for this release: `sebela-web-v0.13.0.spdx.json` and `sebela-web-v0.13.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:96e09a5ec9b105a6962e8382fd293b02b61f12cc`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-ai-service:96e09a5ec9b105a6962e8382fd293b02b61f12cc`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
 ## [v0.12.0] - 2026-12-09
 
 ### Features
@@ -649,6 +685,8 @@ No changes since v0.2.0; re-release of the same commit.
 - `ghcr.io/sebelapetr/sebela-mcp-admin:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 
 [v0.14.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.14.0
+[v0.13.1]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.13.1
+[v0.13.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.13.0
 [v0.12.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.12.0
 [v0.11.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.11.0
 [v0.10.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.10.0

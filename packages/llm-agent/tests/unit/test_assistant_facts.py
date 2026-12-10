@@ -18,7 +18,8 @@ from typing import Any
 
 import pytest
 
-from llm_agent import ChatAgent, ChatRequest, ChatResult
+from llm_agent import ChatAgent, ChatRequest, ChatResult, ExecutionLimits
+from llm_agent.context.tokens import json_tokens
 from llm_agent.guardrails.output import GUARD_VERSION
 from llm_agent.models.config import STAGES
 from llm_agent.pipelines.chat.graph import chat_graph
@@ -34,9 +35,11 @@ from llm_agent.tools.content import PublicCaseStudy, PublicExploration
 from llm_agent.tools.registry import READ_CAPABILITIES, TOOL_SPECS
 from tests.unit.fakes import (
     EXPLORATIONS,
+    LARGE_STUDY_BLOCKS,
     FakeContent,
     ScriptedModels,
     draft,
+    large_study,
     spans,
     tools,
     verdict,
@@ -125,6 +128,34 @@ async def test_the_facts_are_cited_as_the_website_assistant_case_study() -> None
     assert facts.data["assistant"] == FACTS
 
 
+async def test_the_facts_keep_whole_when_the_case_study_is_larger_than_the_budget() -> None:
+    """#579: "How was this assistant built and evaluated?" read a large case study as too_large.
+
+    The approved facts are never cut; the case study gives way, by whole leading blocks.
+    """
+    large = ASSISTANT.model_copy(update={"case_study": large_study("Sole engineer")})
+    result, models = await run(
+        [tools("get_assistant_facts"), draft("I run three stages.", refs=("src-1",))],
+        content=FakeContent(explorations=[*EXPLORATIONS, large]),
+    )
+    assert ("tool.get_assistant_facts", "ok") in spans(result)
+    [record] = tool_results(models)[0]["records"]
+    data = record["data"]
+    assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
+    assert data["assistant"] == FACTS
+    study = data["case_study"]
+    match = re.fullmatch(
+        r"(\d+) of (\d+) case-study blocks shown; more in the case study at (\S+)", study["more"]
+    )
+    assert match is not None
+    assert (int(match[2]), match[3]) == (
+        len(LARGE_STUDY_BLOCKS),
+        f"/case-studies/explorations/{CASE_STUDY}",
+    )
+    assert study["body"] == "\n\n".join(LARGE_STUDY_BLOCKS[: int(match[1])])
+    assert result.outcome == "answered"
+
+
 async def test_the_facts_tool_takes_no_arguments() -> None:
     content = FakeContent(explorations=[ASSISTANT])
     result, _ = await run(
@@ -207,6 +238,15 @@ def test_the_versions_are_the_running_versions() -> None:
     assert FACTS["versions"] == {"pipeline": PIPELINE_VERSION, "output_guard": GUARD_VERSION}
 
 
+def test_the_output_guard_stage_describes_its_one_revise_round() -> None:
+    # #579 (owner decision, 2026-12-09): the Output Guard sends a draft it cannot show back to
+    # Main once before it falls back to the honest answer, and the facts say so.
+    does = next(stage["does"] for stage in FACTS["stages"] if stage["id"] == "output")
+    assert "goes back to the Main agent once" in does
+    assert "if the redraft fails too" in does
+    assert "honest answer and the contact" in does
+
+
 def _python_dependencies(path: str) -> set[str]:
     project = tomllib.loads((ROOT / path).read_text())["project"]
     return {re.split(r"[<>=!~\[ ;]", dep, maxsplit=1)[0] for dep in project["dependencies"]}
@@ -265,6 +305,7 @@ def test_each_display_name_spells_its_model_id() -> None:
 _REVISIONS = {
     "assistant-facts-1": "85d236bbf60c977e83a693c51ef6a9b0e87e85bca87fe7f2dd2bea735e5f3aef",
     "assistant-facts-2": "dedc556fd25c9213ccb2ca712f71a2f33ac0609d514bf542016c1c884306117c",
+    "assistant-facts-3": "0283366431a42e3cefc0143c755135a8f475c2c3a7d1f9824783cc4804f77935",
 }
 
 

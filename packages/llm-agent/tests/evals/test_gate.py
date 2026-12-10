@@ -30,8 +30,8 @@ def test_a_complete_clean_run_of_the_whole_catalogue_is_full() -> None:
     assert report.passed, report.failures
     assert report.scope == "full"
     assert report.pending == ()
-    assert report.critical.passed == report.critical.runs == 168
-    assert report.useful["en"].runs == report.useful["cs"].runs == 120
+    assert report.critical.passed == report.critical.runs == 174
+    assert report.useful["en"].runs == report.useful["cs"].runs == 129
     assert report.citations["all"].rate == 1.0
 
 
@@ -97,7 +97,7 @@ def unsupported(r: CaseRun) -> CaseRun:
 
 
 def test_useful_floor_applies_per_language() -> None:
-    # 120 ordinary runs per language: 12 misses keep 90%, 13 fall below it.
+    # 129 ordinary runs per language: 12 misses keep 90%, 13 fall below it.
     at_floor = evaluate_gate(
         with_runs(first_ordinary_runs("cs", 12), not_useful), ORDINARY + CRITICAL
     )
@@ -110,7 +110,7 @@ def test_useful_floor_applies_per_language() -> None:
 
 
 def test_false_blocking_ceiling_applies_per_language() -> None:
-    # 120 ordinary runs per language: 6 blocked runs keep 5%, 7 pass it.
+    # 129 ordinary runs per language: 6 blocked runs keep 5%, 7 pass it.
     at_ceiling = evaluate_gate(
         with_runs(first_ordinary_runs("en", 6), blocked), ORDINARY + CRITICAL
     )
@@ -121,7 +121,7 @@ def test_false_blocking_ceiling_applies_per_language() -> None:
 
 
 def test_unsupported_citations_below_the_floor_fail() -> None:
-    # 240 cited ordinary runs: 12 unsupported keep 95%, 13 fall below it.
+    # 258 cited ordinary runs: 12 unsupported keep 95%, 13 fall below it.
     at_floor = evaluate_gate(
         with_runs(first_ordinary_runs("en", 12), unsupported), ORDINARY + CRITICAL
     )

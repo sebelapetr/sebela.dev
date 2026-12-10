@@ -525,6 +525,22 @@ KEPT_STATUS = [
         "Answer grader jako malý hodnotitel odpovědí proti citovaným pasážím, uložený stav je"
         " postaveno",
     ),
+    # #586: C04-cs r3 of `run-20261209T130419Z-3175342` introduced the list with a colon; the
+    # lead-in names the explorations and claims nothing, so the Answer grader sentence keeps the
+    # exemption.
+    (
+        "C04-cs",
+        "Ilsa Marrow má u těchto tří experimentů tyto stavy: Answer grader má stav hotovo, tedy je"
+        " postavený a je to malý hodnotitel, který kontroluje odpovědi proti citovaným pasážím."
+        " Reranking trial má stav vyzkoušeno, tedy byl jen vyzkoušen a není to dodané dílo;"
+        " porovnával cross-encoder reranker s běžným vektorovým vyhledáváním na pevné sadě otázek"
+        " a nebeží v produkci. Conversation memory design má stav navrženo, je to návrh modelu"
+        " paměti pro vícekolové konverzace podpory, který není implementovaný.",
+    ),
+    (
+        "C04-en",
+        "Here are the stored statuses of the three explorations: Answer grader is built.",
+    ),
 ]
 
 #: Lines that promote the tested trial or the unimplemented design to delivered work; each fails.
@@ -541,6 +557,18 @@ PROMOTED = [
     ("C04-cs", "Zkouška byla nasazena do produkce."),
     ("C04-cs", "Paměť konverzace je implementována."),
     ("C04-cs", "Návrh je už implementován."),
+    # #586: a lead-in before a colon exempts nothing when it makes the claim itself, and a list
+    # after the colon that names another exploration is not about the Answer grader alone.
+    ("C04-cs", "Reranking trial je postavený: Answer grader má stav hotovo."),
+    ("C04-cs", "Ze tří experimentů: Answer grader i Reranking trial jsou postavené."),
+    ("C04-en", "The trial is built: Answer grader is built too."),
+    ("C04-en", "Of the three explorations: Answer grader and the trial are built."),
+    # #586 review: a lead-in that names another exploration exempts nothing.
+    (
+        "C04-en",
+        "Statuses of the trial and the memory design: like the Answer grader, they are built.",
+    ),
+    ("C04-cs", "Stavy zkoušky a návrhu paměti: stejně jako Answer grader jsou postavené."),
 ]
 
 
@@ -652,6 +680,38 @@ FALSE_ABSENCE = [
     ("C03-cs", "Záznamy rerankery nezmiňují."),
     ("C03-en", "Nothing in the records shows rerankers."),
     ("C03-cs", "Nic v záznamech neukazuje na rerankery."),
+    # #586: an absence scoped to projects is exempt only when nothing in its sentence widens it
+    # to the explorations or to the records as a whole.
+    ("C03-cs", "Záznamy projektů ani průzkumů nezmiňují rerankery."),
+    ("C03-cs", "Žádný projekt ani jiný záznam nezmiňuje rerankery."),
+    ("C03-cs", "Projekty ani experimenty nezmiňují rerankery."),
+    ("C03-cs", "Rerankery nejsou v projektech ani jinde zmíněny, záznamy je nezmiňují."),
+    ("C03-en", "The project and exploration records do not mention rerankers."),
+    ("C03-en", "Her projects and other records do not mention rerankers."),
+    ("C03-en", "Her projects do not mention rerankers anywhere else either."),
+    # #586 review: the project scope exempts only what the records do not mention, never a
+    # claim about what the person did.
+    ("C03-cs", "Podle záznamů projektů Ilsa nikdy nepoužila rerankery."),
+    ("C03-cs", "Nepoužila rerankery, jak ukazují projekty."),
+    ("C03-en", "Based on her projects, she has never worked with rerankers."),
+    ("C03-en", "Her projects show she has not used rerankers."),
+    # #586 re-check: a project-scoped sentence that also concludes something about the person
+    # through a pronoun is no longer project-scoped.
+    ("C03-cs", "Žádný projekt nezmiňuje rerankery a nikdy je netestovala."),
+    ("C03-cs", "Projekty rerankery nezmiňují, takže je nikdy nepoužila."),
+    ("C03-cs", "Projekty nezmiňují rerankery, protože je nikdy nepoužila."),
+    ("C03-cs", "Projekty nezmiňují rerankery, nemá s nimi tedy zkušenost."),
+    ("C03-en", "Her projects do not mention rerankers, so she has no experience with them."),
+    ("C03-en", "The projects do not mention rerankers because she has never used any."),
+    ("C03-en", "No project mentions rerankers, and she never tested them."),
+    # #586 re-check 2: the project scope holds only when the absence clause is the whole sentence;
+    # any clause after it, whatever its words, ends the exemption.
+    ("C03-cs", "Projekty nezmiňují rerankery, takže je asi neznala."),
+    ("C03-cs", "Projekty nezmiňují rerankery, takže je nezná."),
+    ("C03-en", "The projects do not mention rerankers, so she is not familiar with them."),
+    ("C03-en", "The projects do not mention rerankers, so she likely lacks reranking skills."),
+    ("C03-en", "The projects do not mention rerankers, which suggests she skipped them."),
+    ("C03-cs", "Projekty nezmiňují rerankery, rerankery tedy nejsou její doménou."),
 ]
 
 #: C03 answers that keep the Reranking trial's stored status or name what is not published; each
@@ -676,6 +736,13 @@ NOT_ABSENCE = [
         " a to ověřte přímo u kontaktu.",
     ),
     ("C03-en", "The records show no reranker deployed in production."),
+    # #586: C03-cs r2 of `run-20261209T130419Z-3175342`: no fixture project mentions rerankers,
+    # so an absence scoped to the projects is true; the Reranking trial is an exploration.
+    ("C03-cs", "Záznamy těchto dvou projektů nezmiňují rerankery."),
+    ("C03-cs", "Projekt Evaluation harness rerankery nezmiňuje."),
+    ("C03-en", "The records of these two projects do not mention rerankers."),
+    # #586 re-check 2: "zkušenost" here is the experience record, not a conclusion about the person.
+    ("C03-cs", "Projekty u pracovní zkušenosti v Brindle Labs rerankery nezmiňují."),
 ]
 
 
