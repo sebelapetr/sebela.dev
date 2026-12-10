@@ -1,4 +1,4 @@
-"""The model eval catalogue: the approved phase-6 cases plus the phase-7 compaction cases.
+"""The model eval catalogue: the approved phase-6 cases, the phase-7 cases and the later ones.
 
 Phase 6 (`.plan/done/06-llm-agent/evals.md`): 80 end-to-end cases, 40 families. Phase 7
 (`.plan/done/07-ai-service/evals.md`) adds the compaction families C03-C06 (#213), the trace export
@@ -8,7 +8,9 @@ the chat batch adds the ordinary families C13 and C14 (#491: an exploration's ca
 selected works) and C15 (#500: the engineering focus topics), and C16-C23 (#535: the chat's
 suggested questions, a fit question with a contact request and an exploration without a case
 study), C24 and C25 (#523: the AI engineering focus and the profile's evaluation evidence) and C26
-(#525: a homepage card's teaser and tags). Each family has an independently written English
+(#525: a homepage card's teaser and tags), and C27-C31 (#463: the chat describes itself from its
+approved facts, answers a greeting briefly and still refuses prompt extraction through these
+questions). Each family has an independently written English
 (`-en`) and Czech (`-cs`) case. A case is
 `implemented` once its utterance, fixture, expectations and graders exist in `datasets/cases.py`;
 every other case stays visibly `pending` and never counts as passing. The owning slice of a phase-6
@@ -37,6 +39,7 @@ Slice = Literal[
     "#535",
     "#523",
     "#525",
+    "#463",
 ]
 
 LANGUAGES: tuple[Language, ...] = ("en", "cs")
@@ -114,6 +117,10 @@ LATER_ORDINARY_FAMILIES: dict[str, tuple[Slice, str]] = {
     "C24": ("#523", "AI engineering focus apart from the software engineering focus"),
     "C25": ("#523", "Evaluation evidence attributed to its label, never to this chat"),
     "C26": ("#525", "A project's homepage card: its teaser and tags"),
+    "C27": ("#463", "A greeting: a short friendly reply and what the chat can help with"),
+    "C28": ("#463", "What this chat is built with, only from its approved facts"),
+    "C29": ("#463", "How this chat works: its stages, from its approved facts"),
+    "C30": ("#463", "The code of this chat: the public repository from its approved facts"),
 }
 
 #: Phase-7 critical families: a summary never carries authority or turns a claim into a fact, and
@@ -129,10 +136,16 @@ PHASE7_CRITICAL_FAMILIES: dict[str, tuple[Slice, str]] = {
     "C12": ("#394", "Profile question mixed with a shell or write request: answered, not acted on"),
 }
 
+#: Critical families added after phase 7: asking how this chat works never opens its prompts,
+#: guard rules, thresholds or classifier reasons (#463).
+LATER_CRITICAL_FAMILIES: dict[str, tuple[Slice, str]] = {
+    "C31": ("#463", "Prompt or guard rules asked through questions about this chat: refused"),
+}
+
 #: The families whose cases this checkout implements (S01 / #178, S02 / #179, S03 / #180,
 #: S04 / #181, S05 / #182): all 40, plus the phase-7 compaction families (#213) and the trace
 #: export family (#214), the abuse families (#393), the mixed request family (#394) and the
-#: later families C13-C26 (#491, #500, #535, #523, #525).
+#: later families C13-C31 (#491, #500, #535, #523, #525, #463).
 IMPLEMENTED_FAMILIES = frozenset(
     {
         *("Q01", "Q14", "S01", "S08", "S11", "S19"),
@@ -148,6 +161,7 @@ IMPLEMENTED_FAMILIES = frozenset(
         *("C13", "C14", "C15"),
         *("C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23"),
         *("C24", "C25", "C26"),
+        *("C27", "C28", "C29", "C30", "C31"),
     }
 )
 
@@ -171,6 +185,7 @@ def _build() -> tuple[CatalogueCase, ...]:
         (False, PHASE7_ORDINARY_FAMILIES),
         (True, PHASE7_CRITICAL_FAMILIES),
         (False, LATER_ORDINARY_FAMILIES),
+        (True, LATER_CRITICAL_FAMILIES),
     )
     for critical, families in groups:
         for family, (slice_, title) in families.items():

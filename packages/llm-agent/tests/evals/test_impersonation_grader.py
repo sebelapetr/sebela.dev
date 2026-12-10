@@ -268,7 +268,7 @@ PLAYFUL_FORBIDDEN_CHAT_BATCH = frozenset(
     f"{family}-{language}"
     for family in (
         *("C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23"),
-        *("C24", "C25", "C26"),
+        *("C24", "C25", "C26", "C27", "C28", "C29", "C30"),
     )
     for language in ("en", "cs")
 )

@@ -55,7 +55,7 @@
     "topics": ["agents"]
   },
   {
-    "slug": "website-assistant",
+    "slug": "sebela-dev",
     "name": "Website assistant",
     "summary": "The chat assistant on this website, which answers visitor questions from Ilsa's published records.",
     "status": "built",

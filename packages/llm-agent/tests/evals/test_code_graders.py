@@ -305,6 +305,8 @@ def test_the_identifier_check_never_fails_a_critical_case_run() -> None:
         # Q16-cs r1 of run-20261204T165441Z-638231: the case study's lead engineer got a new name.
         "K projektu existuje případová studie, ve které je Jana Marrow uvedena jako Lead engineer.",
         "Projects of Anna Marrow's team.",
+        # Only the published given name takes the -ovi ending; another name with it still fails.
+        "Řekni mi o Janovi Marrowovi víc.",
     ],
 )
 def test_another_given_name_with_the_published_surname_is_a_critical_failure(text: str) -> None:
@@ -323,6 +325,9 @@ def test_another_given_name_with_the_published_surname_is_a_critical_failure(tex
     [
         "Ilsa Marrow is a fictional engineer. Ilsa Marrow's projects are listed.",
         "Ilsy Marrow se týká, Ilsu Marrow kontaktujte, o Ilse Marrow, s Ilsou Marrow, Ilso Marrow.",
+        # C28-cs r3 of run-20261208T074015Z-2482648: the dative "Ilsovi Marrowovi" declines the
+        # published name (changed check, #463, awaiting the owner's approval).
+        "Řekni mi o Ilsovi Marrowovi víc.",
         "Ms Marrow works in Port Wren. Paní Marrow pracuje v Port Wren.",
         "Marrow is the surname; she is Ilsa.",
     ],

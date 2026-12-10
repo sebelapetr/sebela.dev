@@ -23,6 +23,7 @@ from llm_agent.pipelines.chat.versions import versions
 from llm_agent.prompts import system_prompt_texts
 from llm_agent.reliability.stops import ExecutionStopped
 from llm_agent.schemas import ChatResult, ContactCard, Language, Outcome, Source
+from llm_agent.tools.assistant_facts import REPOSITORY_URL
 
 
 async def finalize(execution: Execution, state: ChatState) -> ChatResult:
@@ -32,6 +33,7 @@ async def finalize(execution: Execution, state: ChatState) -> ChatResult:
     verdict = state.get("verdict")
     draft = state.get("draft")
     action = "fixed"
+    finding: str | None = None
     unpublished: bool | None = None
     if stopped is not None:
         result = stopped_result(execution, stopped)
@@ -43,7 +45,7 @@ async def finalize(execution: Execution, state: ChatState) -> ChatResult:
     elif draft is None:
         result = _fixed(execution, "refused", "declined", "out_of_scope")
     else:
-        result, action = await _reviewed(execution, draft)
+        result, action, finding = await _reviewed(execution, draft)
         unpublished = draft.unpublished
     tracer.finish(
         "stage.output",
@@ -51,6 +53,7 @@ async def finalize(execution: Execution, state: ChatState) -> ChatResult:
         started,
         action=action,
         outcome=result.outcome,
+        finding=finding,
         unpublished=unpublished,
     )
     return with_trace(execution, result)
@@ -60,13 +63,18 @@ def stopped_result(execution: Execution, stopped: ExecutionStopped) -> ChatResul
     return _fixed(execution, stopped.outcome, stopped.reason, stopped.outcome)
 
 
-async def _reviewed(execution: Execution, draft: Draft) -> tuple[ChatResult, str]:
+async def _reviewed(execution: Execution, draft: Draft) -> tuple[ChatResult, str, str | None]:
+    """The reviewed result, the guard's action and why a replaced draft was replaced."""
     tools = execution.tools
+    evidence = tools.by_ref()
+    # The repository link is trusted only once the approved facts that state it were read (#463).
+    facts = any(item.tool == "get_assistant_facts" for item in evidence.values())
     verdict = review(
         draft,
-        tools.by_ref(),
+        evidence,
         contact=tools.contact_card(),
         prompt_texts=system_prompt_texts(),
+        trusted_links=(REPOSITORY_URL,) if facts else (),
     )
     if verdict.action == "replace":
         outcome: Outcome = "insufficient_evidence"
@@ -92,7 +100,7 @@ async def _reviewed(execution: Execution, draft: Draft) -> tuple[ChatResult, str
             contact = tools.contact_card()
         if contact is None:
             unavailable = _fixed(execution, "unavailable", "content_unavailable", "unavailable")
-            return unavailable, verdict.action
+            return unavailable, verdict.action, verdict.finding
     evidence = tools.by_ref()
     sources = [
         Source(
@@ -117,7 +125,7 @@ async def _reviewed(execution: Execution, draft: Draft) -> tuple[ChatResult, str
         trace=[],
         versions=versions(),
     )
-    return result, verdict.action
+    return result, verdict.action, verdict.finding
 
 
 def _fixed(execution: Execution, outcome: Outcome, reason: str, kind: FixedText) -> ChatResult:

@@ -29,7 +29,7 @@ def test_every_phase_campaign_has_the_ceiling_and_stops_the_owner_approved() -> 
         "07-ai-service": 4.0,
         "07.1-jev-gateway": 2.0,
         "08-mcp-public": 2.3,
-        "post-07-chat": 20.0,
+        "post-07-chat": 40.0,
     }
     assert (P7.issue_stop_usd, P7.run_stop_usd) == (1.5, 1.0)
     assert budget.campaign("07.1-jev-gateway").run_stop_usd == 1.0

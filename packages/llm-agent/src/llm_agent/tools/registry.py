@@ -3,9 +3,11 @@
 The tools are the public profile and contact reads, the career reads (experiences, projects, one
 project's detail, services, explorations, one exploration's detail and education) and the learning
 reads (current focus, the roadmap tree, one area's detail, the learning diary, learning statistics,
-books and events). A requested tool outside the allowlist is rejected and never executed; arguments
-are validated before any read (only `get_project`, `get_exploration` and `get_roadmap_area` take
-one, a bounded slug). Every result is projected (no ids, no outside URLs; logged seconds and
+books and events), and the chat's approved description of itself (`get_assistant_facts`, #463),
+cited as the Website assistant exploration whose case study is its diagram. A requested tool
+outside the allowlist is rejected and never executed; arguments are validated before any read
+(only `get_project`, `get_exploration` and `get_roadmap_area` take one, a bounded slug). Every
+result is projected (no ids, no outside URLs but the facts' repository link; logged seconds and
 estimated minutes become the website's formatted times; a list shows only whether a record has a
 case study, and a project list leaves out problem, work done and result, which the detail read
 gives with the case study), checked against the record and token caps (rejected, never truncated),
@@ -48,6 +50,7 @@ from llm_agent.schemas import (
     SourceKind,
     ToolName,
 )
+from llm_agent.tools.assistant_facts import CASE_STUDY, FACTS
 from llm_agent.tools.content import (
     SLUG_MAX_LENGTH,
     SLUG_PATTERN,
@@ -165,6 +168,22 @@ TOOL_SPECS: Final[tuple[dict[str, Any], ...]] = (
         "input_schema": _SLUG_SCHEMA,
     },
     {
+        "name": "get_assistant_facts",
+        "description": (
+            "Read the approved facts about this chat assistant itself: what it is, the languages"
+            " and main libraries it is built with, its model, its pipeline stages, how it keeps"
+            " long conversations, that it has a budget and rate limits, its public repository and"
+            " its case study with the architecture diagram. Use it only for questions about this"
+            " chat itself (you, this chat, this assistant); anything these facts do not state is"
+            " unknown."
+            " It is not for anything the person built, implemented or designed, such as"
+            " conversation memory, their projects, their other assistants, their AI-security or"
+            " guardrail work or comparisons of their work: those are read with the career tools,"
+            " and this chat's status is never the status of another record."
+        ),
+        "input_schema": _NO_ARGUMENTS,
+    },
+    {
         "name": "list_education",
         "description": (
             "Read every published education record: school, course, certification or milestone,"
@@ -259,7 +278,7 @@ _PERSON_KIND: Final[dict[ToolName, SourceKind]] = {
     "get_contact": "contact",
 }
 #: The detail reads whose record supersedes the list summary of the same record.
-_DETAIL_READS: Final = ("get_project", "get_exploration")
+_DETAIL_READS: Final = ("get_project", "get_exploration", "get_assistant_facts")
 #: The canonical site page of the profile and contact sources.
 CANONICAL_HREF: Final[dict[SourceKind, str]] = {"profile": "/", "contact": "/#contact"}
 #: The canonical site page of a record of each kind (`apps/web` routes and anchors); `{area}` is a
@@ -762,8 +781,10 @@ class Tools:
     def _evidence(self, tool: ToolName, record: _Record) -> Evidence:
         for index, item in enumerate(self.evidence):
             if item.kind == record.kind and item.record_id == record.slug:
-                # A detail read supersedes its list summary under the same ref.
-                if tool in _DETAIL_READS and item.data != record.data:
+                # A detail read supersedes its list summary under the same ref; the approved facts
+                # are never superseded by a plain read of the same exploration.
+                facts_kept = item.tool == "get_assistant_facts"
+                if tool in _DETAIL_READS and item.data != record.data and not facts_kept:
                     item = item.model_copy(update={"tool": tool, "data": record.data})
                     self.evidence[index] = item
                 return item
@@ -800,6 +821,9 @@ def _reader(
         return ("project", slug), lambda: content.read_project(slug)
     if tool == "get_exploration" and slug is not None:
         return ("exploration", slug), lambda: content.read_exploration(slug)
+    if tool == "get_assistant_facts":
+        # The same read as `get_exploration` of the case study, so the two share it.
+        return ("exploration", CASE_STUDY), lambda: content.read_exploration(CASE_STUDY)
     if tool == "get_roadmap_area" and slug is not None:
         return ("roadmap_area", slug), lambda: content.read_roadmap_area(slug)
     reads: dict[str, Callable[[], Awaitable[Any]]] = {
@@ -830,6 +854,8 @@ def _records(tool: ToolName, read: Any) -> list[_Record]:
         return [_studied("project", read, _dump(read))]
     if tool == "get_exploration":
         return [_studied("exploration", read, _dump(read))]
+    if tool == "get_assistant_facts":
+        return [_studied("exploration", read, {**_dump(read), "assistant": FACTS})]
     projections: dict[str, Callable[[Any], list[_Record]]] = {
         "list_experiences": _experiences,
         "list_projects": _projects,
