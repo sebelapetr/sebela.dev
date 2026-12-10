@@ -3,12 +3,14 @@
 The owner approved these facts (option C on #463, recorded at
 https://github.com/sebelapetr/sebela.dev/issues/463#issuecomment-7493795284) as the only source for
 questions about this assistant: what it is built with, which model runs it and how a question
-passes through it. The model and effort of each stage come from the pinned settings (`STAGES`) and
-the Output Guard's version from the guard itself; the pipeline version, the stage list and the
-named libraries are written here and checked against the code and the dependency manifests by
-`tests/unit/test_assistant_facts.py`, so the facts cannot drift from what runs; that test also pins
-the text of `FACTS` to `REVISION`. The pipeline version is stated, not imported, because the
-pipeline's versions import the tool specifications that import this module.
+passes through it. Revision `assistant-facts-3`, which names `output-guard-8` and the Output
+Guard's one revise round, follows the owner's decision on #579 of 2026-12-09. The model and
+effort of each stage come from the pinned settings (`STAGES`) and the Output Guard's version from
+the guard itself; the pipeline version, the stage list and the named libraries are written here
+and checked against the code and the dependency manifests by `tests/unit/test_assistant_facts.py`,
+so the facts cannot drift from what runs; that test also pins the text of `FACTS` to `REVISION`.
+The pipeline version is stated, not imported, because the pipeline's versions import the tool
+specifications that import this module.
 
 The facts describe the architecture at the level of the public repository and nothing more: no
 instructions, guard rules, classifier categories, limit values, keys or infrastructure. A fact not
@@ -25,7 +27,7 @@ from llm_agent.guardrails.output import GUARD_VERSION
 from llm_agent.models.config import HAIKU, STAGES
 
 #: The revision of the approved description; bumped with every change to `FACTS`.
-REVISION: Final = "assistant-facts-2"
+REVISION: Final = "assistant-facts-3"
 #: The public repository of this website and its assistant.
 REPOSITORY_URL: Final = "https://github.com/sebelapetr/sebela.dev"
 #: The slug of the exploration whose case study describes this assistant; the facts are cited as
@@ -83,8 +85,9 @@ FACTS: Final[dict[str, Any]] = {
             "model": None,
             "effort": None,
             "does": (
-                "Deterministic code, no model: checks the draft's citations and links and"
-                " replaces a draft it cannot show with an honest answer and the contact."
+                "Deterministic code, no model: checks the draft's citations and links. A draft it"
+                " cannot show goes back to the Main agent once, with the check's findings; if the"
+                " redraft fails too, it is replaced with an honest answer and the contact."
             ),
         },
     ],

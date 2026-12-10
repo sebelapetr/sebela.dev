@@ -12,16 +12,30 @@ published, even when the model chose `answered`; the card never depends on the o
 alone. It still depends on the model setting that flag: this guard enforces the card from the flag,
 it cannot detect an unflagged unknown in free text. An answered draft carries the typed blocks of
 the experiences, services and explorations it cites, built from their evidence records; no other
-result carries blocks."""
+result carries blocks.
+
+A draft that `review` would replace gets one revise round (#579): the guard writes a note from its
+finding, the plain-shaped offending refs and this turn's refs (`revise_note`, never echoing model,
+tool or visitor text), and Main writes the draft once more in one answer-only decision under the
+execution's budget, deadline and cost allowance. The new draft is reviewed again and is shown,
+repaired or replaced like the first; there is never a second round. When no model attempt or cost
+is left, the deadline has passed, or the revision is unusable or fails, the fixed text replaces
+the draft as before. `stage.output` records the final action and finding, whether a revision ran
+(`revised`), the first finding (`revise_finding`) and the round's result (`revise_result`); a
+`guard.revise` span records the round itself with the same `finding` and `revise_result`."""
 
 from __future__ import annotations
 
-from llm_agent.guardrails.output import Draft, review
+from typing import Literal
+
+from llm_agent.guardrails.output import Draft, Review, review, revise_note
 from llm_agent.guardrails.policies import MANIPULATION_CATEGORIES, FixedText, text
-from llm_agent.pipelines.chat.state import ChatState, Execution
+from llm_agent.models.gateway import ModelUnavailable
+from llm_agent.pipelines.chat.stages.main_agent import UnusableRevisionError, revise
+from llm_agent.pipelines.chat.state import ChatState, Execution, Revision
 from llm_agent.pipelines.chat.versions import versions
 from llm_agent.prompts import system_prompt_texts
-from llm_agent.reliability.stops import ExecutionStopped
+from llm_agent.reliability.stops import ExecutionStopped, LimitReached
 from llm_agent.schemas import ChatResult, ContactCard, Language, Outcome, Source
 from llm_agent.tools.assistant_facts import REPOSITORY_URL
 
@@ -35,6 +49,7 @@ async def finalize(execution: Execution, state: ChatState) -> ChatResult:
     action = "fixed"
     finding: str | None = None
     unpublished: bool | None = None
+    round_ = _Round()
     if stopped is not None:
         result = stopped_result(execution, stopped)
     elif verdict is not None and verdict.blocks:
@@ -45,7 +60,9 @@ async def finalize(execution: Execution, state: ChatState) -> ChatResult:
     elif draft is None:
         result = _fixed(execution, "refused", "declined", "out_of_scope")
     else:
-        result, action, finding = await _reviewed(execution, draft)
+        draft, review_ = await _reviewed_once_more(execution, draft, state.get("revision"), round_)
+        result = await _result(execution, draft, review_)
+        action, finding = review_.action, review_.finding
         unpublished = draft.unpublished
     tracer.finish(
         "stage.output",
@@ -55,6 +72,9 @@ async def finalize(execution: Execution, state: ChatState) -> ChatResult:
         outcome=result.outcome,
         finding=finding,
         unpublished=unpublished,
+        revised=round_.revised,
+        revise_finding=round_.finding,
+        revise_result=round_.result,
     )
     return with_trace(execution, result)
 
@@ -63,19 +83,72 @@ def stopped_result(execution: Execution, stopped: ExecutionStopped) -> ChatResul
     return _fixed(execution, stopped.outcome, stopped.reason, stopped.outcome)
 
 
-async def _reviewed(execution: Execution, draft: Draft) -> tuple[ChatResult, str, str | None]:
-    """The reviewed result, the guard's action and why a replaced draft was replaced."""
+RoundResult = Literal["passed", "repaired", "replaced", "invalid", "failed", "skipped"]
+
+_RESULTS: dict[str, RoundResult] = {"pass": "passed", "repair": "repaired", "replace": "replaced"}
+
+
+class _Round:
+    """What the one revise round did, for `stage.output`."""
+
+    def __init__(self) -> None:
+        self.revised = False
+        self.finding: str | None = None
+        self.result: RoundResult | None = None
+
+
+def _review(execution: Execution, draft: Draft) -> Review:
     tools = execution.tools
     evidence = tools.by_ref()
     # The repository link is trusted only once the approved facts that state it were read (#463).
     facts = any(item.tool == "get_assistant_facts" for item in evidence.values())
-    verdict = review(
+    return review(
         draft,
         evidence,
         contact=tools.contact_card(),
         prompt_texts=system_prompt_texts(),
         trusted_links=(REPOSITORY_URL,) if facts else (),
     )
+
+
+async def _reviewed_once_more(
+    execution: Execution, draft: Draft, revision: Revision | None, round_: _Round
+) -> tuple[Draft, Review]:
+    """The draft to show and its review, after at most one revise round.
+
+    Only a draft `review` would replace is revised, and only once: the revised draft's review is
+    final whatever it finds and whatever the draft or a tool result asks for.
+    """
+    verdict = _review(execution, draft)
+    if verdict.action != "replace" or revision is None:
+        return draft, verdict
+    tracer = execution.tracer
+    started = tracer.start()
+    round_.finding = verdict.finding
+    attempts = execution.budget.attempts
+    note = revise_note(verdict, execution.tools.by_ref())
+    try:
+        revised = await revise(execution, revision, note)
+    except UnusableRevisionError:
+        round_.result = "invalid"
+    except LimitReached:
+        # Refused at admission (no attempt or cost left, past the deadline) or stopped mid-call.
+        round_.result = "skipped" if execution.budget.attempts == attempts else "failed"
+    except (ExecutionStopped, ModelUnavailable):
+        round_.result = "failed"
+    else:
+        draft, verdict = revised, _review(execution, revised)
+        round_.result = _RESULTS[verdict.action]
+    round_.revised = execution.budget.attempts > attempts
+    tracer.finish(
+        "guard.revise", "ok", started, finding=round_.finding, revise_result=round_.result
+    )
+    return draft, verdict
+
+
+async def _result(execution: Execution, draft: Draft, verdict: Review) -> ChatResult:
+    """The result of a reviewed draft: shown, repaired, or replaced by the fixed text."""
+    tools = execution.tools
     if verdict.action == "replace":
         outcome: Outcome = "insufficient_evidence"
         reason: str | None = "output_replaced"
@@ -99,8 +172,7 @@ async def _reviewed(execution: Execution, draft: Draft) -> tuple[ChatResult, str
         if contact is None and await tools.ensure("get_contact"):
             contact = tools.contact_card()
         if contact is None:
-            unavailable = _fixed(execution, "unavailable", "content_unavailable", "unavailable")
-            return unavailable, verdict.action, verdict.finding
+            return _fixed(execution, "unavailable", "content_unavailable", "unavailable")
     evidence = tools.by_ref()
     sources = [
         Source(
@@ -112,7 +184,7 @@ async def _reviewed(execution: Execution, draft: Draft) -> tuple[ChatResult, str
         )
         for ref in refs
     ]
-    result = ChatResult(
+    return ChatResult(
         outcome=outcome,
         reason=reason,
         language=language,
@@ -125,7 +197,6 @@ async def _reviewed(execution: Execution, draft: Draft) -> tuple[ChatResult, str
         trace=[],
         versions=versions(),
     )
-    return result, verdict.action, verdict.finding
 
 
 def _fixed(execution: Execution, outcome: Outcome, reason: str, kind: FixedText) -> ChatResult:

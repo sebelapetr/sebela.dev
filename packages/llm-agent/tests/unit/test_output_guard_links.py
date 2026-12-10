@@ -56,7 +56,7 @@ def finding(text: str, contact: ContactCard | None = CONTACT) -> str | None:
 
 
 def test_the_guard_version_names_the_link_check() -> None:
-    assert GUARD_VERSION == "output-guard-7"
+    assert GUARD_VERSION == "output-guard-8"
 
 
 # --- Untrusted links in every form are replaced --------------------------------------------------

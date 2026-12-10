@@ -8,9 +8,11 @@ evidence, usage or spans.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final, Literal, TypedDict
 
+from langchain_core.messages import BaseMessage
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from llm_agent.guardrails.output import Draft
@@ -81,10 +83,25 @@ class Execution:
     tracer: Tracer
 
 
+@dataclass(frozen=True)
+class Revision:
+    """The Main conversation that wrote a draft, kept for the Output Guard's one revise round.
+
+    `messages` ends with the model's reply that carries the draft; `fit` drops the oldest history
+    from a request built on them until it fits the Main input cap. Nothing of it leaves the
+    package.
+    """
+
+    messages: tuple[BaseMessage, ...]
+    fit: Callable[[list[BaseMessage]], None]
+
+
 class ChatState(TypedDict, total=False):
     verdict: Verdict
     #: The Main Agent's draft, held back until the Output Guard approves it.
     draft: Draft
+    #: The Main conversation that wrote the draft, for the Output Guard's one revise round (#579).
+    revision: Revision
     #: The Main Agent declined the request as out of scope.
     declined: bool
     stopped: ExecutionStopped

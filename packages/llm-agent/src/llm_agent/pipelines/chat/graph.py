@@ -38,10 +38,13 @@ async def _security(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
 async def _main(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
     verdict = state["verdict"]
     try:
-        draft = await answer(_execution(config), uncertain=verdict.verdict == "UNCERTAIN")
+        answered = await answer(_execution(config), uncertain=verdict.verdict == "UNCERTAIN")
     except ExecutionStopped as stop:
         return {"stopped": stop}
-    return {"draft": draft} if draft is not None else {"declined": True}
+    if answered is None:
+        return {"declined": True}
+    draft, revision = answered
+    return {"draft": draft, "revision": revision}
 
 
 async def _output(state: ChatState, config: RunnableConfig) -> dict[str, Any]:

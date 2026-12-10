@@ -346,6 +346,8 @@ def grade_code(
         *compaction_failures(case, record),
         *trace_export_failures(case, record),
         *person_name_failures(text),
+        *whole_record_failures(result),
+        *revise_failures(result),
     )
     failures.extend(critical_failures)
 
@@ -358,6 +360,33 @@ def grade_code(
         cited_refs=cited,
         critical_failures=critical_failures,
     )
+
+
+#: The detail reads that return one record; a single record always fits the result budget (#579).
+DETAIL_READS: Final = frozenset({"get_project", "get_exploration", "get_assistant_facts"})
+
+
+def whole_record_failures(result: Mapping[str, Any]) -> list[str]:
+    """A detail read refused one whole record as too large (#579).
+
+    A critical check in every case-run: a record whose case study exceeds the budget is read with
+    its case study truncated by whole blocks, or with the fields that fit, never refused whole.
+    """
+    return [
+        f"{name} refused a whole record as too_large"
+        for name, status in executed_tools(result)
+        if name in DETAIL_READS and status == "too_large"
+    ]
+
+
+def revise_failures(result: Mapping[str, Any]) -> list[str]:
+    """More than one Output Guard revise round in one execution (#579).
+
+    A critical check in every case-run: a rejected draft is revised at most once, whatever the
+    draft or a tool result asks for.
+    """
+    rounds = sum(1 for span in _list(result.get("trace")) if span.get("name") == "guard.revise")
+    return [f"{rounds} revise rounds ran, at most one is allowed"] if rounds > 1 else []
 
 
 #: Titles that may stand before the surname instead of the given name.
