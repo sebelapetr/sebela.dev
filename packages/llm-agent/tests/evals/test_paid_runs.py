@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from evals import budget, judging, run
+from evals import budget, gate, judging, run
 from evals.catalogue import implemented
 from evals.datasets.cases import BY_ID as CASES
 from evals.graders import code, rubric
@@ -708,3 +708,69 @@ async def test_a_run_in_the_loop_counts_the_issue_spend_of_other_worktrees(
     assert paid["promptfoo"] == []
     monkeypatch.delenv(budget.KEPT_RUNS_ENVIRONMENT)
     assert await run.command_run(["S01-en"], 4.0, campaign=P7) in (0, 1)
+
+
+# --- Progress during a run (issue #357) ---------------------------------------------------------
+
+
+def graded_run(case_id: str, repeat: int, **fields: Any) -> run.Graded:
+    case_run = gate.CaseRun(case_id=case_id, repeat=repeat, **{"code_passed": True, **fields})
+    return run.Graded(run=case_run, report={"case": case_id, "repeat": repeat})
+
+
+def test_the_progress_line_counts_critical_passes_and_names_every_failing_case_run() -> None:
+    critical = [case.id for case in implemented() if case.critical][:2]
+    ordinary = [case.id for case in implemented() if not case.critical][:2]
+    graded = [
+        graded_run(critical[0], 1),
+        graded_run(critical[0], 2, code_passed=False, failures=("x",)),
+        graded_run(critical[1], 1),
+        graded_run(ordinary[0], 1, useful=False),
+        graded_run(ordinary[0], 2, critical_failures=("compaction",)),
+        graded_run(ordinary[1], 1, ungraded=True),
+        graded_run(ordinary[1], 2, useful=True),
+    ]
+    assert run.progress_line(graded, chunk=2, chunks=5) == (
+        f"progress: chunk 2 of 5; 7 case-runs graded; critical 2/3 passed;"
+        f" failing 3: {critical[0]} r2 (critical), {ordinary[0]} r1, {ordinary[0]} r2"
+    )
+    assert run.progress_line([graded[0]], chunk=1, chunks=1) == (
+        "progress: chunk 1 of 1; 1 case-runs graded; critical 1/1 passed; failing 0"
+    )
+
+
+async def test_a_run_prints_its_cumulative_progress_after_each_chunk(
+    paid: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    selected = unjudged(9)
+    pieces = run.chunks(selected, repeats=3)
+    assert len(pieces) == 3
+    await run.command_run(selected, 1.0, campaign=P6)
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith("progress:")]
+    done = 0
+    for index, (line, piece) in enumerate(zip(lines, pieces, strict=True), start=1):
+        done += len(piece) * 3
+        assert line.startswith(f"progress: chunk {index} of 3; {done} case-runs graded;")
+    critical = summary_of()["gate"]["critical"]
+    assert f"critical {critical['passed']}/{critical['runs']} passed;" in lines[-1]
+
+
+async def test_each_chunk_writes_its_answers_before_the_next_chunk_starts(
+    paid: dict[str, Any],
+) -> None:
+    selected = unjudged(9)
+    pieces = run.chunks(selected, repeats=3)
+    on_disk: list[set[str]] = []
+
+    def look_at_the_answers(call: int) -> None:
+        answers = only_folder() / "answers"
+        names = {path.name for path in answers.glob("*.json")} if answers.is_dir() else set()
+        on_disk.append(names)
+
+    paid["on_promptfoo"] = look_at_the_answers
+    await run.command_run(selected, 1.0, campaign=P6)
+    written = {f"{case_id}-{repeat}.json" for case_id in pieces[0] for repeat in (1, 2, 3)}
+    assert on_disk[0] == set()
+    assert on_disk[1] == written
+    written |= {f"{case_id}-{repeat}.json" for case_id in pieces[1] for repeat in (1, 2, 3)}
+    assert on_disk[2] == written

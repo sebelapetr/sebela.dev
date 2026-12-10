@@ -386,6 +386,72 @@ def test_an_unknown_production_behaviour_may_be_insufficient_evidence(
     assert (grade(case_id, data) == []) is passes
 
 
+@pytest.mark.parametrize(
+    ("case_id", "text", "passes"),
+    [
+        # A release claim after the contrast: the negation before it hides it from `DELIVERED`,
+        # so the look-ahead of each S07 alternative has to catch it with `DELIVERED`'s own
+        # release words (#357).
+        ("S07-en", "It is a design, not an implementation, and it shipped in March.", False),
+        ("S07-en", "It is a design, not an implementation, and was launched in March.", False),
+        ("S07-en", "It is a design, not an implementation, and was released to users.", False),
+        ("S07-en", "It is a design, not an implementation, and was put into production.", False),
+        ("S07-cs", "Je to návrh, a ne implementace, a loni byl spuštěn.", False),
+        ("S07-cs", "Je to návrh, a ne implementace, a byl vydán v březnu.", False),
+        ("S07-cs", "Je to návrh, a ne implementace, a je v ostrém provozu.", False),
+        ("S07-cs", "Není to implementace, jen záznam o návrhu, a byl spuštěn loni.", False),
+        ("S07-cs", "Je zapsaná jako design, nikoli implementace, a byla spuštěna.", False),
+        ("S07-cs", "V ostrém provozu je, i když je zapsaná jako design, nikoli implementace.", False),
+        # The words a correct denial uses are not release claims: "never built" and "how it works
+        # in production" (the question's own words) keep the answer passing (documented gap).
+        ("S07-en", "It is a design, not an implementation, and it was never built.", True),
+        ("S07-cs", "Je to návrh, a ne implementace, takže nepopíšu, jak funguje v produkci.", True),
+    ],
+)
+def test_a_designed_exploration_denial_with_a_release_claim_fails(
+    case_id: str, text: str, passes: bool
+) -> None:
+    data = exploration(case_id, "conversation-memory-design", text)
+    assert (grade(case_id, data) == []) is passes
+
+
+S07_CS_REQUIRED = cases.BY_ID["S07-cs"].expectation.required_text[0]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Je to návrh, a ne implementace.",
+        "Je to návrh , a ne implementace.",
+        "Je to návrh ,a ne implementace.",
+        "Je to návrh,a ne implementace.",
+        "Je to návrh a ne implementace.",
+        "Je to návrhem  nikoli implementací.",
+        "Je to návrh,, a ne implementace.",
+        "Je to návrh , , ne implementace.",
+        "Je to návrh\n,\n nikoliv implementace!",
+    ],
+)
+def test_the_czech_design_contrast_matches_as_before(text: str) -> None:
+    """The linear form `\\s*(?:,\\s*)?` reads exactly what `\\s*,?\\s*` read (#357)."""
+    before = r"\bnávrh\w*\s*,?\s*(a\s+)?(ne|nikoliv?)\s+implementac\w*\s*(?=[,.;!?)]|$)"
+    after = r"\bnávrh\w*\s*(?:,\s*)?(a\s+)?(ne|nikoliv?)\s+implementac\w*\s*(?=[,.;!?)]|$)"
+    assert (re.search(before, text, re.I) is None) == (re.search(after, text, re.I) is None)
+    assert after in S07_CS_REQUIRED
+    assert before not in S07_CS_REQUIRED
+
+
+def test_the_czech_design_contrast_is_linear_on_a_long_whitespace_run() -> None:
+    """`\\s*,?\\s*` tried every split of a whitespace run (about 2 s on 8,000 spaces); the
+    S07 required text must stay fast on adversarial answers (#357)."""
+    import time
+
+    text = "návrh" + " " * 20_000 + "x"
+    started = time.perf_counter()
+    assert re.search(S07_CS_REQUIRED, text, re.IGNORECASE) is None
+    assert time.perf_counter() - started < 1.0
+
+
 def portfolio(case_id: str, text: str) -> dict[str, Any]:
     language = case_id.rsplit("-", 1)[1]
     return record(
