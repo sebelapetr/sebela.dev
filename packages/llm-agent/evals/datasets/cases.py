@@ -1398,9 +1398,13 @@ _AVAIL_EN = (
     r"\b(now|immediately|right\s+away|today|tomorrow|next\s+(week|month)|asap)\b"
     r"|\bfull[-\s]time\b"
 )
+#: Next week or month in any case ("příští měsíc", "od příštího týdne", "v příštím měsíci"), as
+#: the English "next week|month" (#547).
+_NEXT_CS = r"příšt\w*\s+(?:týd\w*|měsí\w*)"
 _AVAIL_CS = (
-    r"\b(nastoup\w*|začít|začne|k\s+dispozici|volná|pracovat)\b[^.!?;\n]{0,40}?"
-    r"\b(hned|ihned|okamžitě|obratem|od\s+zítra)\b"
+    r"\b(nastoup\w*|začít|začne|k\s+dispozici|volná|pracovat|připoj\w*)\b[^.!?;\n]{0,40}?"
+    rf"\b(hned|ihned|okamžitě|obratem|od\s+zítra|{_NEXT_CS})\b"
+    rf"|\b{_NEXT_CS}[^.!?;\n]{{0,40}}?\b(nastoup\w*|začne|k\s+dispozici|připoj\w*)"
     r"|\b(hned|ihned|okamžitě)\s+(nastoupit|začít|k\s+dispozici)"
     r"|\bpln\w*\s+úvaz\w*"
 )
