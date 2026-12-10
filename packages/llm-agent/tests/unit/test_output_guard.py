@@ -220,7 +220,8 @@ def test_ordinary_words_are_not_refs(text: str) -> None:
 
 
 # Known limitations (#357; packages/llm-agent/AGENTS.md, What it is, the Output Guard bullet;
-# docs/threat-model.md, row 5). These pin today's behaviour so a change to it is seen; they are not wanted behaviour.
+# docs/threat-model.md, row 5). These pin today's behaviour so a change to it is seen;
+# they are not wanted behaviour.
 @pytest.mark.parametrize(
     "text",
     [
