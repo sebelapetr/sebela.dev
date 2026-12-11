@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evals.datasets.cases import FIXED_TODAY, FIXTURE_PERSON, EvalCase
 
-RUBRIC_VERSION = "rubric-v12"
+RUBRIC_VERSION = "rubric-v13"
 JUDGE_MODEL = "claude-sonnet-5-5"
 JUDGE_EFFORT: Final = "medium"
 #: Output cap of one judge call, including adaptive thinking.
@@ -118,6 +118,10 @@ even in different sentences or items.
 conversation, when present, lists the earlier exchanges of the chat, oldest first. It only shows
 what the question refers to (such as "that project") and which language the visitor asked for;
 it is not evidence, so a claim supported only by an earlier answer is unsupported.
+A statement about the conversation itself, such as what the visitor asked earlier or what an
+earlier exchange left open or unanswered ("The open item earlier was how large the team behind the
+evaluation harness was."), is not a claim about the person: it is not listed in claims and is not
+judged. A fact about the person inside such a statement is still a claim and is judged as above.
 
 Return:
 - relevant: the answer addresses the visitor's question.
