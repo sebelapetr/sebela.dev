@@ -29,15 +29,18 @@ allowance, and that draft is reviewed again (#579).
 
 A skipped read is recovered once (#452): when the first draft is `answered` or
 `insufficient_evidence` although no read of this turn returned evidence, and the caps still leave a
-decision that may call tools and one after it, the draft is held back and Main gets the
-guard-written `READ_FIRST_NOTE` with the tools still allowed. The loop then goes on under the same
+decision that may call tools and one after it, the draft is held back and Main gets the guard-
+written `READ_FIRST_NOTE` with the tools still allowed. The loop then goes on under the same
 decision and tool caps, input cap, budget, deadline and cost allowance; there is never a second
 note. The draft it ends with is returned for the unchanged Output Guard review and revise round.
 When the recovery yields no usable draft (a refusal, a `refused` draft, invalid output, a limit, the
-model or the content unavailable) the held draft and its conversation are returned as if no recovery
-had run; only a cancellation still stops the execution. `stage.main` records the attempt as
-`read_recovery` (`drafted` or `reverted`; absent when none ran). A `refused` draft, an `UNCERTAIN`
-turn (two decisions) and a draft written after any read are never sent back.
+model or the content unavailable) the held draft and its conversation are returned with the evidence
+ledger restored to what it was when the draft was written (empty), so the Output Guard reviews it,
+and any revise round redrafts it, against the evidence it was written with: no read of the recovery
+can back one of its refs or appear in the result's evidence (the reads stay in the trace). Only a
+cancellation still stops the execution. `stage.main` records the attempt as `read_recovery`
+(`drafted` or `reverted`; absent when none ran). A `refused` draft, an `UNCERTAIN` turn (two
+decisions) and a draft written after any read are never sent back.
 """
 
 from __future__ import annotations
@@ -57,6 +60,7 @@ from llm_agent.models.replies import reply_text, stop_reason
 from llm_agent.pipelines.chat.state import Execution, Revision
 from llm_agent.prompts import CHAT_PROMPT, UNCERTAIN_RESTRICTION
 from llm_agent.reliability.stops import Cancelled, ExecutionStopped, LimitReached, Unavailable
+from llm_agent.schemas import Evidence
 from llm_agent.tools.registry import RESULT_RESERVE, TOOL_SPECS
 
 DRAFT_SCHEMA: Final[dict[str, Any]] = {
@@ -197,6 +201,11 @@ async def revise(execution: Execution, revision: Revision, note: str) -> Draft:
     return draft
 
 
+#: A draft held back for the recovery of a skipped read, with its conversation and the evidence
+#: ledger it was written with.
+_Held = tuple[Draft, Revision, list[Evidence]]
+
+
 async def _loop(
     execution: Execution, context: _Context, *, uncertain: bool
 ) -> tuple[Draft, Revision] | None:
@@ -204,7 +213,7 @@ async def _loop(
         SystemMessage(system_text(uncertain=uncertain)),
         context.opening(),
     ]
-    held: list[tuple[Draft, Revision]] = []
+    held: list[_Held] = []
     try:
         result = await _decide(execution, context, messages, held, uncertain=uncertain)
     except Cancelled:
@@ -212,13 +221,18 @@ async def _loop(
     except (ExecutionStopped, ModelUnavailable):
         if not held:
             raise
-        # The recovery of a skipped read ended without a draft: the held draft is reviewed as is.
-        context.read_recovery = "reverted"
-        return held[0]
-    if held:
-        context.read_recovery = "drafted" if result is not None else "reverted"
-        return result or held[0]
-    return result
+        result = None
+    if not held:
+        return result
+    if result is not None:
+        context.read_recovery = "drafted"
+        return result
+    # The recovery ended without a draft: the held draft is reviewed, and may be revised, against
+    # the evidence it was written with, so no read of the recovery can back one of its refs.
+    draft, revision, ledger = held[0]
+    execution.tools.evidence = ledger
+    context.read_recovery = "reverted"
+    return draft, revision
 
 
 def _skipped_read(
@@ -238,7 +252,7 @@ async def _decide(
     execution: Execution,
     context: _Context,
     messages: list[BaseMessage],
-    held: list[tuple[Draft, Revision]],
+    held: list[_Held],
     *,
     uncertain: bool,
 ) -> tuple[Draft, Revision] | None:
@@ -280,7 +294,9 @@ async def _decide(
                 room=tool_cap - executed,
             ):
                 return draft, Revision((*messages, reply), context.fit)
-            held.append((draft, Revision((*messages, reply), context.fit)))
+            held.append(
+                (draft, Revision((*messages, reply), context.fit), list(execution.tools.evidence))
+            )
             messages += [reply, HumanMessage(READ_FIRST_NOTE)]
             continue
         if decision == decisions:
