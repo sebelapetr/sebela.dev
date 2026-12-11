@@ -15,13 +15,13 @@ exploration detail with a large case study is fitted instead, by whole case-stud
 `more` note and, if still over, its largest optional fields named in `left_out`, #579), admitted
 only while the next Main input stays within its cap (a detail read is fitted the same way to the
 room left; a list, or a record that cannot be shortened to the room, is withheld as
-`context_full`) and recorded as evidence with a turn-local ref before it reaches the model. In a Czech turn the model reads an
-exploration's status as its Czech word (`CZECH_STATUS`); the evidence, the cards and every check
-keep the stored value (#474). A detail read supersedes the list summary of the same record in the
-evidence; a list read after the detail or the approved facts shows its own summary under that ref
-and never repeats the case study (#579). A detail read of a record an earlier detail read (or the
-approved facts) already gave the model returns only a short ok note naming that ref, never the
-record again (C17, C32).
+`context_full`) and recorded as evidence with a turn-local ref before it reaches the model. In a
+Czech turn the model reads an exploration's status as its Czech word (`CZECH_STATUS`); the
+evidence, the cards and every check keep the stored value (#474). A detail read supersedes the list
+summary of the same record in the evidence; a list read after the detail or the approved facts
+shows its own summary under that ref and never repeats the case study (#579). A detail read of a
+record an earlier detail read (or the approved facts) already gave the model returns only a short
+ok note naming that ref, never the record again (C17, C32).
 
 Each read runs at most once per execution; at most `MAX_CONCURRENT_READS` independent reads run at
 once. Results, evidence refs and trace spans follow the order of the model's requests, not the order
