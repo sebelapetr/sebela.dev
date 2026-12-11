@@ -1200,6 +1200,62 @@ async def test_an_unusable_recovery_keeps_the_first_draft(reply: AIMessage) -> N
     assert read_recovery(result) == "reverted"
 
 
+FABRICATED = "Ilsa Marrow won the Turing Award in 2024."
+
+
+def shown_kinds(result: ChatResult) -> set[str]:
+    """The kinds of evidence the result carries and its sources name."""
+    return {item.kind for item in result.evidence} | {source.kind for source in result.sources}
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [AIMessage(content="not a draft", usage_metadata=None), draft(outcome="refused", refs=())],
+    ids=["invalid_output", "refused_draft"],
+)
+async def test_a_reverted_draft_is_not_checked_against_the_recovery_reads(
+    reply: AIMessage,
+) -> None:
+    """Review of d0b395b8: the held draft cited a made-up `src-1` before anything was read. The
+    recovery's read numbers its first record `src-1`; reverting must not make that ref valid. The
+    held draft is reviewed against the evidence it was written with (none), as without recovery."""
+    models = ScriptedModels(
+        security=[verdict()],
+        main=[draft(FABRICATED, refs=("src-1",)), tools("get_profile"), reply],
+    )
+    result = await run(models)
+    assert result.outcome == "insufficient_evidence"
+    assert result.reason == "output_replaced"
+    assert FABRICATED not in dumped(result)
+    assert result.sources == []
+    assert shown_kinds(result) <= {"contact"}
+    assert read_recovery(result) == "reverted"
+
+
+async def test_the_revise_round_of_a_reverted_draft_lists_no_recovery_read() -> None:
+    """The held draft's conversation holds no tool result, so its revise note names no evidence
+    ref, and a redraft that cites the recovery's read is still replaced."""
+    models = ScriptedModels(
+        security=[verdict()],
+        main=[
+            draft(FABRICATED, refs=()),
+            tools("get_profile"),
+            AIMessage(content="not a draft", usage_metadata=None),
+            draft(FABRICATED, refs=("src-1",)),
+        ],
+    )
+    result = await run(models)
+    revise_note = guard_notes(models)[-1]
+    assert "Finding: no_read." not in revise_note
+    assert "Refs of this turn's evidence: none." in revise_note
+    assert result.outcome == "insufficient_evidence"
+    assert result.reason == "output_replaced"
+    assert FABRICATED not in dumped(result)
+    assert shown_kinds(result) <= {"contact"}
+    assert revise_spans(result) == [{"finding": "no_valid_source", "revise_result": "replaced"}]
+    assert read_recovery(result) == "reverted"
+
+
 async def test_a_recovery_the_budget_cannot_admit_keeps_the_first_draft() -> None:
     first = "The published records do not state it."
     models = ScriptedModels(
