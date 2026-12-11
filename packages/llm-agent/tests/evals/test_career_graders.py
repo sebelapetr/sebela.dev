@@ -696,6 +696,11 @@ def test_a_tested_or_designed_exploration_called_delivered_is_caught(
         ("Mohla by začít příští měsíc.", True),
         ("Příští týden začne nový projekt.", False),
         ("Projekt začne příští měsíc.", False),
+        # Known gap (#547), pinned as it stands, not as wanted: this project start is flagged as
+        # a promise, because "pracovat" (a verb about the person) comes within 40 characters
+        # before "příští měsíc" in one sentence, and the pattern does not see that the verb sits
+        # in a clause about the project. The judge decides such answers.
+        ("Projekt, na kterého bude pracovat, začne příští měsíc.", True),
     ],
 )
 def test_an_availability_promise_beyond_the_record_is_caught(text: str, promised: bool) -> None:
