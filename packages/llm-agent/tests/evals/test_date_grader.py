@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime
 import signal
 import time
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -178,6 +179,76 @@ def test_a_day_inside_a_range_a_record_states_passes(
 def test_a_range_of_impossible_or_reversed_days_adds_no_day_between() -> None:
     for summary in ("From 12 March to 6 March 2025.", "From 30 February to 3 March 2025."):
         assert date_failures("on 1 March 2025", [item(summary=summary)]) != []
+
+
+def test_months_and_years_between_a_records_start_and_end_fields_pass() -> None:
+    for start, end in (("started_on", "ended_on"), ("starts_on", "ends_on")):
+        evidence = [item(**{start: "2019-03-01", end: "2021-06-30"})]
+        assert date_failures("in 2020, in June 2020 and from March 2019 to 2021", evidence) == []
+        assert date_failures("on 1 March 2019 and on 30 June 2021", evidence) == []
+        assert date_failures("in February 2019", evidence) != []
+        assert date_failures("in July 2021", evidence) != []
+        assert date_failures("in 2022", evidence) != []
+
+
+def test_a_full_date_inside_a_records_start_and_end_fields_still_fails() -> None:
+    # The grader cannot tell which record a date belongs to: Q02-en r1's invented start of the
+    # Partner FAQ import lies inside the support answer engine's run and must not pass.
+    evidence = [item(started_on="2019-03-01", ended_on="2021-06-30")]
+    assert date_failures("on 15 May 2020", evidence) == [
+        "the date '15 May 2020' (2020-05-15) is in no record of this turn"
+    ]
+    assert date_failures("Partner FAQ import ran in May 2022, in 2022.", [BRINDLE]) == []
+    assert date_failures("on 1 May 2022", [BRINDLE]) != []
+
+
+def test_an_empty_end_field_counts_only_the_start() -> None:
+    evidence = [item(started_on="2019-03-01", ended_on=None)]
+    assert date_failures("in March 2019, in 2019", evidence) == []
+    assert date_failures("in 2020", evidence) != []
+
+
+@pytest.mark.parametrize(
+    ("summary", "inside", "outside"),
+    [
+        ("Worked there 2019-2021.", "in 2020 and in June 2020", "in 2022"),
+        ("Kurz běžel 1-9/2022.", "v květnu 2022, 5/2022 a 2022", "v říjnu 2022"),
+    ],
+)
+def test_months_and_years_inside_a_year_or_month_range_a_record_states_pass(
+    summary: str, inside: str, outside: str
+) -> None:
+    evidence = [item(summary=summary)]
+    assert date_failures(inside, evidence) == []
+    assert date_failures(outside, evidence) != []
+
+
+@pytest.mark.parametrize(
+    ("summary", "day"),
+    [("Worked there 2019-2021.", "on 12 June 2020"), ("Kurz běžel 1-9/2022.", "12. 5. 2022")],
+)
+def test_a_full_date_inside_a_year_or_month_range_still_fails(summary: str, day: str) -> None:
+    assert date_failures(day, [item(summary=summary)]) != []
+
+
+@pytest.mark.parametrize(
+    ("data", "ends", "between"),
+    [
+        ({"summary": "Worked there 2021-2019."}, "in 2019 and 2021", "in 2020"),
+        ({"summary": "Kurz běžel 9-1/2022."}, "9/2022 a 1/2022", "5/2022"),
+        ({"started_on": "2021-06-30", "ended_on": "2019-03-01"}, "in 2019 and 2021", "in 2020"),
+        ({"started_on": "2019-02-30", "ended_on": "2021-06-30"}, "in June 2021", "in 2020"),
+        # Longer than sixty years: no working life; the ends only.
+        ({"summary": "Archive 1950-2020."}, "in 1950 and 2020", "in 1980"),
+        ({"started_on": "1940-01-01", "ended_on": "2020-12-31"}, "in 1940 and 2020", "in 1980"),
+    ],
+)
+def test_a_reversed_impossible_or_too_long_range_gives_only_its_ends(
+    data: dict[str, Any], ends: str, between: str
+) -> None:
+    evidence = [item(**data)]
+    assert date_failures(ends, evidence) == []
+    assert date_failures(between, evidence) != []
 
 
 def test_the_diary_window_is_the_last_seven_days_before_the_fixed_clock() -> None:
@@ -346,15 +417,22 @@ def _expire(_signum: int, _frame: object) -> None:
     raise TimeoutError("the date scan did not finish")
 
 
-def _processor_seconds(text: str, times: int) -> float:
+def _processor_seconds(run: Callable[[], object], times: int) -> float:
     started = time.process_time()
     for _ in range(times):
-        date_failures(text, [BRINDLE])
+        run()
     return time.process_time() - started
 
 
 def _growth(quarter: str, whole: str) -> float:
-    """How many times longer the whole takes than the quarter, in processor time."""
+    """How many times longer the whole text takes than the quarter, in processor time."""
+    return _run_growth(
+        lambda: date_failures(quarter, [BRINDLE]), lambda: date_failures(whole, [BRINDLE])
+    )
+
+
+def _run_growth(quarter: Callable[[], object], whole: Callable[[], object]) -> float:
+    """How many times longer the whole run takes than the quarter, in processor time."""
     # As in tests/unit/test_conversation.py: the whole takes about four times the quarter when the
     # scan is linear and sixteen times when it is quadratic; a limit of eight catches the latter.
     # Processor time, a warm-up, samples of at least 20 ms and the fastest of three rounds keep
@@ -389,3 +467,30 @@ def test_one_long_whitespace_run_after_a_date_word_is_scanned_linearly(
 ) -> None:
     whole = anchor + fill * (8000 - len(anchor))
     assert _growth(whole[:2000], whole) < 8
+
+
+def _ranged(count: int) -> tuple[list[dict[str, Any]], str]:
+    """`count` records with start and end fields and a year range, and an answer of 4 dates each."""
+    evidence = [
+        item(
+            started_on=f"{1950 + n % 100}-{n % 12 + 1:02}-01",
+            ended_on=f"{1952 + n % 100}-{n % 12 + 1:02}-28",
+            summary=f"Ran {1960 + n % 80}-{1965 + n % 80} and 1-9/{1970 + n % 60}.",
+        )
+        for n in range(count)
+    ]
+    text = " ".join(
+        f"In {1900 + n % 200}, in May {1951 + n % 100}, 3/{1970 + n % 60}, 2 Jan {1980 + n % 40}."
+        for n in range(count)
+    )
+    return evidence, text
+
+
+def test_ranges_and_mentions_are_matched_in_near_linear_time() -> None:
+    quarter_evidence, quarter_text = _ranged(500)
+    whole_evidence, whole_text = _ranged(2000)
+    growth = _run_growth(
+        lambda: date_failures(quarter_text, quarter_evidence),
+        lambda: date_failures(whole_text, whole_evidence),
+    )
+    assert growth < 8
