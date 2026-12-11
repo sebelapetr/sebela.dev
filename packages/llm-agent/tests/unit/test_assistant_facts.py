@@ -199,6 +199,51 @@ async def test_a_later_read_of_the_same_exploration_keeps_the_facts() -> None:
     assert content.calls.count(f"read_exploration:{CASE_STUDY}") == 1
 
 
+async def test_the_exploration_read_after_the_facts_returns_their_ref_not_the_record_again() -> (
+    None
+):
+    """C17: get_exploration of the case study after the facts sent the same record (about 5000
+    tokens) again; with a large case study it no longer fit and the required read was withheld."""
+    large = ASSISTANT.model_copy(update={"case_study": large_study("Sole engineer")})
+    result, models = await run(
+        [
+            tools("get_assistant_facts"),
+            tools("get_exploration", args={"slug": CASE_STUDY}),
+            draft("I run three stages.", refs=("src-1",)),
+        ],
+        content=FakeContent(explorations=[*EXPLORATIONS, large]),
+    )
+    [later] = tool_results(models, 2)[1:]
+    assert len(json.dumps(later)) < 200
+    [record] = later["records"]
+    assert (record["ref"], record["kind"]) == ("src-1", "exploration")
+    assert "data" not in record
+    assert record["note"] == "Already read in this answer as src-1; use that earlier result."
+    # The required exploration read counts as a successful read; the evidence keeps the facts.
+    assert ("tool.get_exploration", "ok") in spans(result)
+    [item] = [e for e in result.evidence if e.record_id == CASE_STUDY]
+    assert (item.ref, item.tool) == ("src-1", "get_assistant_facts")
+    assert item.data["assistant"] == FACTS
+    assert result.outcome == "answered"
+
+
+async def test_the_facts_after_the_exploration_read_are_returned_whole() -> None:
+    """The facts add the approved description the plain exploration read does not have."""
+    result, models = await run(
+        [
+            tools("get_exploration", args={"slug": CASE_STUDY}),
+            tools("get_assistant_facts"),
+            draft("I run three stages.", refs=("src-1",)),
+        ],
+    )
+    [facts] = tool_results(models, 2)[1:]
+    [record] = facts["records"]
+    assert record["ref"] == "src-1"
+    assert record["data"]["assistant"] == FACTS
+    [item] = [e for e in result.evidence if e.record_id == CASE_STUDY]
+    assert item.tool == "get_assistant_facts"
+
+
 # --- What the facts never hold --------------------------------------------------------------------
 
 

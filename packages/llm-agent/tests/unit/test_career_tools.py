@@ -10,7 +10,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from llm_agent import ChatAgent, ChatExchange, ChatRequest, ChatResult, ExecutionLimits
-from llm_agent.context.tokens import json_tokens, request_tokens
+from llm_agent.context.tokens import json_tokens, request_tokens, text_tokens
 from llm_agent.pipelines.chat.stages.main_agent import DRAFT_SCHEMA
 from llm_agent.tools import registry
 from llm_agent.tools.content import (
@@ -1116,6 +1116,81 @@ async def test_a_case_study_within_the_budget_is_read_whole_without_a_note() -> 
     [record] = tool_results(models)[0]["records"]
     assert record["data"]["case_study"] == {"role": "Lead engineer", "body": "A\n\nB"}
     assert "left_out" not in record["data"]
+
+
+# --- A record already read in this turn -----------------------------------------------------------
+
+#: A result that points back at an earlier ref is a small fraction of the record it stands for.
+ALREADY_READ_TOKENS = 100
+
+
+def already_read(result: dict[str, Any], ref: str, kind: str) -> None:
+    """`result` is the short reply to a detail read of a record the model already read as `ref`."""
+    assert text_tokens(json.dumps(result, ensure_ascii=False, separators=(",", ":"))) < (
+        ALREADY_READ_TOKENS
+    )
+    [record] = result["records"]
+    assert record["ref"] == ref
+    assert record["kind"] == kind
+    assert "data" not in record
+    assert record["note"] == f"Already read in this answer as {ref}; use that earlier result."
+
+
+async def test_a_second_read_of_the_same_project_returns_its_ref_not_the_record_again() -> None:
+    """C32: a repeated detail read sent the whole record again and the next one did not fit."""
+    href = "/case-studies/projects/support-answer-engine"
+    result, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[large_project(), PROJECTS[1]]),
+    )
+    first = tool_results(models)[0]["records"][0]
+    already_read(tool_results(models, 2)[1], "src-1", "project")
+    # Both reads count as successful reads of the tool; the evidence is the first read unchanged.
+    statuses = [status for name, status in spans(result) if name == "tool.get_project"]
+    assert statuses == ["ok", "ok"]
+    [item] = result.evidence
+    assert (item.ref, item.tool, item.data) == ("src-1", "get_project", first["data"])
+    assert result.outcome == "answered"
+    assert sources(result) == [("project", "support-answer-engine", "Support answer engine", href)]
+
+
+async def test_a_second_read_of_the_same_exploration_in_one_decision_returns_its_ref() -> None:
+    result, models = await run(
+        [
+            calls(
+                ("get_exploration", {"slug": "reranking-trial"}),
+                ("get_exploration", {"slug": "reranking-trial"}),
+            ),
+            draft("The trial stopped at this test.", refs=("src-1",)),
+        ],
+        content=FakeContent(explorations=STUDIED),
+    )
+    first, second = tool_results(models)
+    assert first["records"][0]["data"]["case_study"]["role"] == "Sole engineer"
+    already_read(second, "src-1", "exploration")
+    statuses = [status for name, status in spans(result) if name == "tool.get_exploration"]
+    assert statuses == ["ok", "ok"]
+    assert [e.ref for e in result.evidence] == ["src-1"]
+
+
+async def test_a_detail_read_after_the_list_still_returns_the_whole_record() -> None:
+    """Only a detail already read is pointed back at; a list summary is not the record."""
+    _, models = await run(
+        [
+            tools("list_projects"),
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+    )
+    [detail] = tool_results(models, 2)[1:]
+    [record] = detail["records"]
+    assert record["ref"] == "src-1"
+    assert record["data"]["problem"] == PROJECTS[0].problem
+    assert "note" not in record
 
 
 async def test_one_failed_read_among_successful_ones_still_yields_a_cited_answer() -> None:
