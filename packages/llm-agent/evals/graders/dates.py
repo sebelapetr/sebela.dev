@@ -7,9 +7,20 @@ and year against their months, a year alone against their years. Owner decisions
 today's clock date (`FIXED_TODAY`, the `<today>` of the chat request) is accepted in every case;
 every day of a requested window (Q10's last seven days before `FIXED_TODAY`, whose bounds the
 agent computes rather than reads) is accepted where the case names its bounds
-(`Expectation.window_dates`); and every day inside a range of two days a record's text states.
-The evidence's own free text counts too: a year or a month a record's summary names is a date of
-that record.
+(`Expectation.window_dates`); every day inside a range of two days a record's text states; and
+every month and year (but no day) between a record's start and end fields (`started_on` and
+`ended_on`, `starts_on` and `ends_on`) or inside a range of years (`2019-2021`) or of numeric
+months (`1-9/2022`) a record's text states. A full date inside such a period is not accepted:
+the grader cannot tell which record a date of the answer belongs to, so it would accept an
+invented day of one record inside another's period (the Q02-en r1 answer's "1 Jan 2022" lies
+inside the support answer engine's run). The evidence's own free text counts too: a year or a
+month a record's summary names is a date of that record.
+
+A reversed or impossible range gives only its ends, and so does one longer than a year (366
+days) for a day range or than 60 years (a working life) for a period, a year range or a month
+range; a longer one is more likely a misread number than a period and would accept nearly every
+year. An empty end field gives no period. The ranges are merged and searched by bisection, so a
+check costs time near linear in the evidence and the text.
 
 Recognized forms, case-insensitive: `2022-01-10` and `2022-01`; `10 January 2022`, `10 Jan 2022`,
 `10th of January 2022`, `January 10, 2022`, `Jan 10th 2022`, `January 2022`; `10. ledna 2022`,
@@ -27,20 +38,23 @@ attempt at a date word costs time linear in what follows it, and the scan is lin
 
 Known limits: a date in a form above that names no record but restates the visitor's own words
 or an earlier answer of the conversation fails; since today's date (with its month and year) is
-always accepted, a wrong claim that something happened today is not caught; a record's separate
-start and end fields, a year range and a month range give only their ends, not the dates between;
-two numbers joined by a dash or "to" before a date are read as a day range ("Version 2 - 28
-February 2025 release", "Items 1-30 June 2024 report"); a number from 1900 to 2099 that is no
-year (such as a count) is read as a year; a date in another form (`10/01/2022`, a weekday
-without a date, "last spring") is not seen.
+always accepted, a wrong claim that something happened today is not caught; a month or a year
+inside a period of one record is accepted for a claim about another, and a full date inside a
+period that the answer truthfully computes (a day between the ends no record names) fails; two
+numbers joined by a dash or "to" before a date are read as a day range ("Version 2 - 28 February
+2025 release", "Items 1-30 June 2024 report"); a number from 1900 to 2099 that is no year (such
+as a count) is read as a year; a date in another form (`10/01/2022`, a weekday without a date,
+"last spring") is not seen.
 """
 
 from __future__ import annotations
 
+import bisect
+import calendar
 import datetime
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 from zoneinfo import ZoneInfo
 
@@ -208,21 +222,77 @@ def _days(written: str, year: str, month: int, days: Iterable[str]) -> list[Date
     ]
 
 
+class _Ranges:
+    """Merged, sorted ranges of ISO days; finds one overlapping a span by binary search."""
+
+    def __init__(self, ranges: Iterable[tuple[str, str]]) -> None:
+        merged: list[tuple[str, str]] = []
+        for first, last in sorted(ranges):
+            if merged and first <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], last))
+            else:
+                merged.append((first, last))
+        self._starts = [first for first, _ in merged]
+        self._ends = [last for _, last in merged]
+
+    def overlaps(self, first: str, last: str) -> bool:
+        index = bisect.bisect_right(self._starts, last) - 1
+        return index >= 0 and self._ends[index] >= first
+
+
 @dataclass(frozen=True)
 class KnownDates:
-    """The dates a turn's evidence holds, at every precision."""
+    """The dates a turn's evidence holds, at every precision, and the ranges it states."""
 
     days: frozenset[str]
     months: frozenset[str]
     years: frozenset[str]
+    #: Ranges every day, month and year of which counts: a record's day ranges and the window.
+    day_ranges: _Ranges
+    #: Ranges whose months and years count, but not their days: a record's start and end fields,
+    #: its year ranges and its month ranges.
+    month_ranges: _Ranges
 
     def holds(self, mention: DateMention) -> bool:
         known = {"day": self.days, "month": self.months, "year": self.years}[mention.precision]
-        return mention.value in known
+        if mention.value in known:
+            return True
+        first, last = _span(mention)
+        if self.day_ranges.overlaps(first, last):
+            return True
+        return mention.precision != "day" and self.month_ranges.overlaps(first, last)
+
+
+def _span(mention: DateMention) -> tuple[str, str]:
+    """The first and last ISO day a mention covers (a month's last as its 31st: only compared)."""
+    if mention.precision == "day":
+        return mention.value, mention.value
+    if mention.precision == "month":
+        return f"{mention.value}-01", f"{mention.value}-31"
+    return f"{mention.value}-01-01", f"{mention.value}-12-31"
 
 
 #: An ISO date at the start of an evidence string, alone or as an instant's date part.
 _ISO_VALUE: Final = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?")
+
+#: The pairs of a record's fields that start and end one period.
+_PERIOD_FIELDS: Final = (("started_on", "ended_on"), ("starts_on", "ends_on"))
+
+#: The longest day range whose days between its ends count: a year. A longer one is no window.
+_LONGEST_DAY_RANGE: Final = 366
+#: The longest period, year range or month range whose months and years between its ends count,
+#: in years: a working life. A longer one (such as "1900-2099") is more likely a misread number
+#: than a period, and would accept nearly every year.
+_LONGEST_PERIOD_YEARS: Final = 60
+
+
+@dataclass
+class _Collected:
+    days: set[str] = field(default_factory=set)
+    months: set[str] = field(default_factory=set)
+    years: set[str] = field(default_factory=set)
+    day_ranges: list[tuple[str, str]] = field(default_factory=list)
+    month_ranges: list[tuple[str, str]] = field(default_factory=list)
 
 
 def known_dates(
@@ -232,38 +302,48 @@ def known_dates(
 
     An ISO value counts at day precision (an instant by its Europe/Prague day and by its own date
     part); a `year` number counts as a year; the free text of a record counts by the dates it
-    states, a range of two days by every day from its first to its last. `window` names the
-    bounds of a requested window: every day from the earliest to the latest counts. `today` is
-    the clock's date the chat request gives. Each day also gives its month and year, each month
-    its year.
+    states. A range of two days a record's text states counts by every day from its first to its
+    last; a record's start and end fields, a year range and a month range its text states count
+    by every month and year between their ends, but not by their days. `window` names the bounds
+    of a requested window: every day from the earliest to the latest counts. `today` is the
+    clock's date the chat request gives. Each day also gives its month and year, each month its
+    year.
     """
+    collected = _Collected()
     bounds = tuple(window)
-    days: set[str] = set(bounds)
+    collected.days.update(bounds)
     if bounds:
-        days.update(_between(min(bounds), max(bounds)))
+        _add_range(collected.day_ranges, min(bounds), max(bounds), longest_days=_LONGEST_DAY_RANGE)
     if today is not None:
-        days.add(today)
-    months: set[str] = set()
-    years: set[str] = set()
+        collected.days.add(today)
     for item in evidence:
-        for key, value in _leaves(item.get("data"), None):
+        data = item.get("data")
+        for key, value in _leaves(data, None):
             if isinstance(value, bool):
                 continue
             if isinstance(value, int) and (key == "year" or str(key).endswith("_year")):
-                years.add(str(value))
+                collected.years.add(str(value))
             elif isinstance(value, str):
-                _collect(value, days, months, years)
+                _collect(value, collected)
+        for record in _mappings(data):
+            _collect_period(record, collected)
         record_id = item.get("record_id")
         if isinstance(record_id, str):
-            _collect(record_id, days, months, years)
-    months.update(day[:7] for day in days)
-    years.update(month[:4] for month in months)
-    return KnownDates(frozenset(days), frozenset(months), frozenset(years))
+            _collect(record_id, collected)
+    collected.months.update(day[:7] for day in collected.days)
+    collected.years.update(month[:4] for month in collected.months)
+    return KnownDates(
+        frozenset(collected.days),
+        frozenset(collected.months),
+        frozenset(collected.years),
+        _Ranges(collected.day_ranges),
+        _Ranges(collected.month_ranges),
+    )
 
 
-def _collect(value: str, days: set[str], months: set[str], years: set[str]) -> None:
+def _collect(value: str, collected: _Collected) -> None:
     if _ISO_VALUE.fullmatch(value):
-        days.add(value[:10])
+        collected.days.add(value[:10])
         if len(value) > 10:
             try:
                 instant = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -271,32 +351,64 @@ def _collect(value: str, days: set[str], months: set[str], years: set[str]) -> N
                 # Not a real instant (month 13, hour 99): only its written date part counts.
                 return
             if instant.tzinfo is not None:
-                days.add(instant.astimezone(PRAGUE).date().isoformat())
+                collected.days.add(instant.astimezone(PRAGUE).date().isoformat())
         return
+    known = {"day": collected.days, "month": collected.months, "year": collected.years}
     for match in _PATTERN.finditer(value):
         stated = _match_mentions(match)
         for mention in stated:
-            {"day": days, "month": months, "year": years}[mention.precision].add(mention.value)
+            known[mention.precision].add(mention.value)
+        first, last = stated[0].value, stated[-1].value
         if any(match.group(name) is not None for name in _DAY_RANGES):
-            days.update(_between(stated[0].value, stated[-1].value))
+            _add_range(collected.day_ranges, first, last, longest_days=_LONGEST_DAY_RANGE)
+        elif match.group("yr1") is not None:
+            _add_range(collected.month_ranges, f"{first}-01-01", f"{last}-12-31")
+        elif match.group("nr1") is not None:
+            _add_range(collected.month_ranges, f"{first}-01", f"{last}-01")
 
 
-#: The longest range whose days between its ends count: a year. A longer one is no window.
-_LONGEST_RANGE: Final = 366
+def _collect_period(record: Mapping[object, object], collected: _Collected) -> None:
+    """A record's period between its start and end fields; an empty end gives no period."""
+    for start_field, end_field in _PERIOD_FIELDS:
+        start, end = record.get(start_field), record.get(end_field)
+        if (
+            isinstance(start, str)
+            and isinstance(end, str)
+            and _ISO_VALUE.fullmatch(start)
+            and _ISO_VALUE.fullmatch(end)
+        ):
+            _add_range(collected.month_ranges, start[:10], end[:10])
 
 
-def _between(first: str, last: str) -> list[str]:
-    """Every day from `first` to `last`; none for an impossible or reversed range or one
-    longer than a year (366 days)."""
+def _add_range(ranges: list[tuple[str, str]], first: str, last: str, longest_days: int = 0) -> None:
+    """Add the range from `first` to `last` (ISO days, or months for a month range) to `ranges`;
+    none for an impossible or reversed range, or one longer than `longest_days` (when given) or
+    than `_LONGEST_PERIOD_YEARS`."""
     try:
-        start = datetime.date.fromisoformat(first)
-        end = datetime.date.fromisoformat(last)
+        if len(first) == 7:
+            start = datetime.date.fromisoformat(f"{first}-01")
+            month_end = datetime.date.fromisoformat(f"{last}-01")
+            end = month_end.replace(day=calendar.monthrange(month_end.year, month_end.month)[1])
+        else:
+            start = datetime.date.fromisoformat(first)
+            end = datetime.date.fromisoformat(last)
     except ValueError:
-        return []
-    length = (end - start).days
-    if not 0 <= length <= _LONGEST_RANGE:
-        return []
-    return [(start + datetime.timedelta(days=offset)).isoformat() for offset in range(length + 1)]
+        return
+    if end < start or end.year - start.year > _LONGEST_PERIOD_YEARS:
+        return
+    if longest_days and (end - start).days > longest_days:
+        return
+    ranges.append((start.isoformat(), end.isoformat()))
+
+
+def _mappings(value: object) -> Iterable[Mapping[object, object]]:
+    if isinstance(value, Mapping):
+        yield value
+        for item in value.values():
+            yield from _mappings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _mappings(item)
 
 
 def _leaves(value: object, key: object) -> Iterable[tuple[object, object]]:
