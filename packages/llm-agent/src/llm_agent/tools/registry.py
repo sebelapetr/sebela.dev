@@ -13,8 +13,9 @@ and a project list leaves out problem, work done and result, which the detail re
 case study), checked against the record and token caps (rejected, never truncated; only a project or
 exploration detail with a large case study is fitted instead, by whole case-study blocks with a
 `more` note and, if still over, its largest optional fields named in `left_out`, #579), admitted
-only while the next Main input stays within its cap (`context_full` otherwise) and recorded as
-evidence with a turn-local ref before it reaches the model. In a Czech turn the model reads an
+only while the next Main input stays within its cap (a detail read is fitted the same way to the
+room left; a list, or a record that cannot be shortened to the room, is withheld as
+`context_full`) and recorded as evidence with a turn-local ref before it reaches the model. In a Czech turn the model reads an
 exploration's status as its Czech word (`CZECH_STATUS`); the evidence, the cards and every check
 keep the stored value (#474). A detail read supersedes the list summary of the same record in the
 evidence; a list read after the detail or the approved facts shows its own summary under that ref
@@ -617,9 +618,11 @@ class Tools:
 
         Arguments are validated before any read; the reads run concurrently within the cap; the
         results are admitted (size, context, evidence) and traced in request order. `room` is the
-        tokens the results may still add to the model input: a result that does not fit beside
-        the reserve for the requests after it is withheld as `context_full`, so the results never
-        push the input over its cap. None admits by the per-result caps only.
+        tokens the results may still add to the model input: a project or exploration detail that
+        does not fit beside the reserve for the requests after it is shortened to that room by
+        whole case-study blocks; any other result that does not fit, or a record that cannot be
+        shortened enough, is withheld as `context_full`, so the results never push the input over
+        its cap. None admits by the per-result caps only.
         """
         started = self._tracer.start()
         planned: list[tuple[str, ToolName | None, str | None, _Rejected | None]] = []
@@ -743,20 +746,46 @@ class Tools:
             if isinstance(read, BaseException):
                 raise read
             if tool in _PERSON_KIND:
-                payload = self._person(tool, read)
+                text = _compact(self._person(tool, read))
             else:
-                payload = self._records(tool, _records(tool, read, self._result_tokens))
-            text = _compact(payload)
+                text = self._fitted(tool, read, ledger, fits if model else None)
             if model and fits is not None and text_tokens(text) + MESSAGE_OVERHEAD > fits:
-                raise _Rejected(
-                    "context_full",
-                    "context_full",
-                    "No more published data fits this answer; answer with what you have.",
-                )
+                raise _context_full()
         except _Rejected as rejected:
             self.evidence = ledger
             return _Outcome(rejected.status, _error(rejected.code, rejected.message))
         return _Outcome("ok", text)
+
+    def _fitted(self, tool: ToolName, read: Any, ledger: list[Evidence], fits: int | None) -> str:
+        """The result text of a records read, a detail read fitted to the room `fits` leaves.
+
+        A detail read over the room is read again with its record budget lowered by the excess,
+        so `_fit` shortens it by whole case-study blocks (then its optional fields) until the
+        result fits; each round starts from `ledger`, so the evidence keeps exactly the record the
+        model is shown under its ref. A detail read whose record cannot be shortened to the room
+        is withheld as `context_full`; a list is never shortened (decision 0031) and is left to
+        the caller's room check.
+        """
+        budget = self._result_tokens
+        while True:
+            self.evidence = list(ledger)
+            records = _records(tool, read, budget)
+            if budget < self._result_tokens and json_tokens([r.data for r in records]) > budget:
+                raise _context_full()  # not even the bare record fits the room
+            try:
+                text = _compact(self._records(tool, records))
+            except _Rejected as rejected:
+                if budget < self._result_tokens and rejected.code == "too_large":
+                    raise _context_full() from None
+                raise
+            if fits is None or tool not in _DETAIL_READS:
+                return text
+            excess = text_tokens(text) + MESSAGE_OVERHEAD - fits
+            if excess <= 0:
+                return text
+            budget -= excess
+            if budget <= 0:
+                raise _context_full()
 
     def _person(self, tool: ToolName, person: PublicPerson) -> dict[str, Any]:
         kind = _PERSON_KIND[tool]
@@ -979,6 +1008,14 @@ def _fit(record: _Record, read: PublicProject | PublicExploration, budget: int) 
         elif fits(shortened([index], dropped)):
             break
     return _Record(record.kind, record.slug, record.title, record.href, shortened(shown, dropped))
+
+
+def _context_full() -> _Rejected:
+    return _Rejected(
+        "context_full",
+        "context_full",
+        "No more published data fits this answer; answer with what you have.",
+    )
 
 
 def _block(item: Evidence) -> Block | None:
