@@ -1326,7 +1326,8 @@ async def test_the_evidence_keeps_the_list_summary_a_fitted_detail_left_out() ->
             limits=ExecutionLimits(main_input_tokens=base + extra),
         )
         assert_evidence_holds_what_was_shown(result, models)
-        if ("tool.get_project", "ok") not in spans(result):
+        statuses = [status for name, status in spans(result) if name.startswith("tool.")]
+        if statuses != ["ok", "ok"]:
             continue
         [detail] = tool_results(models, 2)[1:]
         if "summary" in detail["records"][0]["data"].get("left_out", []):
@@ -1341,7 +1342,7 @@ async def test_the_evidence_keeps_a_fitted_detail_after_its_list_summary() -> No
     """#579 review: a list read after a fitted detail must not lose the detail's case study, and
     the summary the detail left out, which the list then showed, is held too."""
     exploration = EXPLORATIONS[0].model_copy(
-        update={"summary": _big(150), "case_study": large_study("Sole engineer")}
+        update={"summary": _big(60), "case_study": large_study("Sole engineer")}
     )
     base = await first_input()
     exercised = 0
