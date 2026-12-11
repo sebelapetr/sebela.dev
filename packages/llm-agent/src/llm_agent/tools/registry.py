@@ -18,7 +18,9 @@ evidence with a turn-local ref before it reaches the model. In a Czech turn the 
 exploration's status as its Czech word (`CZECH_STATUS`); the evidence, the cards and every check
 keep the stored value (#474). A detail read supersedes the list summary of the same record in the
 evidence; a list read after the detail or the approved facts shows its own summary under that ref
-and never repeats the case study (#579).
+and never repeats the case study (#579). A detail read of a record an earlier detail read (or the
+approved facts) already gave the model returns only a short ok note naming that ref, never the
+record again (C17, C32).
 
 Each read runs at most once per execution; at most `MAX_CONCURRENT_READS` independent reads run at
 once. Results, evidence refs and trace spans follow the order of the model's requests, not the order
@@ -773,6 +775,15 @@ class Tools:
             raise _Rejected("error", "unavailable", "The published data could not be read.")
         if json_tokens([record.data for record in records]) > self._result_tokens:
             raise _Rejected("too_large", "too_large", "The result is too large to use.")
+        if tool in _DETAIL_READS:
+            [record] = records
+            earlier = self._already_read(tool, record)
+            if earlier is not None:
+                note = f"Already read in this answer as {earlier.ref}; use that earlier result."
+                return {
+                    "ok": True,
+                    "records": [{"ref": earlier.ref, "kind": earlier.kind, "note": note}],
+                }
         items: list[dict[str, Any]] = []
         for record in records:
             evidence = self._evidence(tool, record)
@@ -784,13 +795,33 @@ class Tools:
             items.append({"ref": evidence.ref, "kind": record.kind, "data": data})
         return {"ok": True, "records": items}
 
+    def _already_read(self, tool: ToolName, record: _Record) -> Evidence | None:
+        """The evidence of `record` when an earlier detail read of this turn already gave the model
+        everything this detail read would, so its result only names that ref (C17, C32).
+
+        The approved facts already hold the plain exploration of the case study; a plain read
+        never holds the facts, so the facts after it are read. Otherwise the earlier read stands
+        when this one would show no more of the record (an earlier read shortened to the room is
+        superseded by a fuller one).
+        """
+        for item in self.evidence:
+            if item.kind != record.kind or item.record_id != record.slug:
+                continue
+            if item.tool not in _DETAIL_READS:
+                return None  # a list summary, which the detail supersedes
+            if item.tool == "get_assistant_facts":
+                return item
+            if tool == "get_assistant_facts":
+                return None
+            return item if json_tokens([record.data]) <= json_tokens([item.data]) else None
+        return None
+
     def _evidence(self, tool: ToolName, record: _Record) -> Evidence:
         for index, item in enumerate(self.evidence):
             if item.kind == record.kind and item.record_id == record.slug:
-                # A detail read supersedes its list summary under the same ref; the approved facts
-                # are never superseded by a plain read of the same exploration.
-                facts_kept = item.tool == "get_assistant_facts"
-                if tool in _DETAIL_READS and item.data != record.data and not facts_kept:
+                # A detail read supersedes the list summary, or a detail read shortened further,
+                # under the same ref (`_already_read` keeps every other earlier detail).
+                if tool in _DETAIL_READS and item.data != record.data:
                     item = item.model_copy(update={"tool": tool, "data": record.data})
                     self.evidence[index] = item
                 return item
