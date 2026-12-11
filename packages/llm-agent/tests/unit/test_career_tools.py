@@ -34,6 +34,7 @@ from tests.unit.fakes import (
     SERVICES,
     FakeContent,
     ScriptedModels,
+    assert_evidence_holds_what_was_shown,
     calls,
     draft,
     large_study,
@@ -921,6 +922,15 @@ async def test_an_english_turn_keeps_the_stored_status_values() -> None:
 # --- A case study larger than one result (#579) ---------------------------------------------------
 
 
+#: The note of a detail read whose optional fields were left out to fit (#579 review).
+LEFT_OUT_NOTE = (
+    "The fields named in left_out are published but not shown here to fit this answer; do not"
+    " say they are not published."
+)
+#: The fitting rounds one detail read may take (#579 review): the first, and a few to converge.
+MAX_FIT_ROUNDS = 4
+
+
 def large_project(**update: Any) -> PublicProject:
     return PROJECTS[0].model_copy(update={"case_study": large_study("Lead engineer"), **update})
 
@@ -1029,6 +1039,7 @@ async def test_own_fields_that_do_not_fit_are_left_out_and_named() -> None:
     data = record["data"]
     assert json_tokens([data]) <= ExecutionLimits().tool_result_tokens
     assert data["left_out"] == ["work_done", "problem"]
+    assert data["left_out_note"] == LEFT_OUT_NOTE
     assert "work_done" not in data
     assert "problem" not in data
     assert (data["slug"], data["name"], data["experience"]) == (
@@ -1296,6 +1307,98 @@ async def test_a_detail_read_after_the_list_still_returns_the_whole_record() -> 
     assert record["ref"] == "src-1"
     assert record["data"]["problem"] == PROJECTS[0].problem
     assert "note" not in record
+
+
+async def test_the_evidence_keeps_the_list_summary_a_fitted_detail_left_out() -> None:
+    """#579 review: a detail read fitted to the room with its summary left out replaced the list
+    summary the model had read under the same ref, so the evidence no longer held that summary."""
+    project = large_project(summary=_big(900))
+    base = await first_input()
+    exercised = 0
+    for extra in range(1500, 5000, 250):
+        result, models = await run(
+            [
+                tools("list_projects"),
+                tools("get_project", args={"slug": "support-answer-engine"}),
+                draft("Ilsa led the support answer engine.", refs=("src-1",)),
+            ],
+            content=FakeContent(projects=[project, PROJECTS[1]]),
+            limits=ExecutionLimits(main_input_tokens=base + extra),
+        )
+        assert_evidence_holds_what_was_shown(result, models)
+        if ("tool.get_project", "ok") not in spans(result):
+            continue
+        [detail] = tool_results(models, 2)[1:]
+        if "summary" in detail["records"][0]["data"].get("left_out", []):
+            exercised += 1
+            [item] = [e for e in result.evidence if e.record_id == "support-answer-engine"]
+            assert item.data["summary"] == project.summary
+            assert "summary" not in item.data.get("left_out", [])
+    assert exercised
+
+
+async def test_the_evidence_keeps_a_fitted_detail_after_its_list_summary() -> None:
+    """#579 review: a list read after a fitted detail must not lose the detail's case study, and
+    the summary the detail left out, which the list then showed, is held too."""
+    exploration = EXPLORATIONS[0].model_copy(
+        update={"summary": _big(150), "case_study": large_study("Sole engineer")}
+    )
+    base = await first_input()
+    exercised = 0
+    for extra in range(200, 3000, 50):
+        result, models = await run(
+            [
+                tools("get_exploration", args={"slug": exploration.slug}),
+                tools("list_explorations"),
+                draft("The trial stopped at this test.", refs=("src-1",)),
+            ],
+            content=FakeContent(explorations=[exploration, *EXPLORATIONS[1:]]),
+            limits=ExecutionLimits(main_input_tokens=base + extra),
+        )
+        assert_evidence_holds_what_was_shown(result, models)
+        statuses = [status for name, status in spans(result) if name.startswith("tool.")]
+        [detail] = tool_results(models, 1)
+        if statuses == ["ok", "ok"] and detail["records"][0]["data"].get("left_out"):
+            exercised += 1
+            [item] = [e for e in result.evidence if e.record_id == exploration.slug]
+            assert item.data["summary"] == exploration.summary
+            assert item.data["case_study"] == detail["records"][0]["data"]["case_study"]
+    assert exercised
+
+
+@pytest.mark.parametrize(
+    "project",
+    [
+        large_project(),
+        large_project(work_done=_big(3000), problem=_big(3000)),
+        PROJECTS[0].model_copy(update={"case_study": None, "summary": _big(600)}),
+    ],
+)
+async def test_fitting_a_detail_read_to_the_room_takes_few_rounds(
+    project: PublicProject, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#579 review: the budget was lowered from the record cap by the excess of each round, so a
+    small record over a small room took one round per token it started below the cap."""
+    rounds: list[int] = []
+    fit = registry._fit
+
+    def counted(*args: Any) -> Any:
+        rounds.append(1)
+        return fit(*args)
+
+    monkeypatch.setattr(registry, "_fit", counted)
+    base = await first_input()
+    for extra in range(300, 6000, 150):
+        rounds.clear()
+        await run(
+            [
+                tools("get_project", args={"slug": "support-answer-engine"}),
+                draft("Ilsa led the support answer engine.", refs=("src-1",)),
+            ],
+            content=FakeContent(projects=[project]),
+            limits=ExecutionLimits(main_input_tokens=base + extra),
+        )
+        assert len(rounds) <= MAX_FIT_ROUNDS, extra
 
 
 async def test_one_failed_read_among_successful_ones_still_yields_a_cited_answer() -> None:

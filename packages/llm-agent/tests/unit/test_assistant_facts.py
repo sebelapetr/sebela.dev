@@ -19,10 +19,11 @@ from typing import Any
 import pytest
 
 from llm_agent import ChatAgent, ChatRequest, ChatResult, ExecutionLimits
-from llm_agent.context.tokens import json_tokens
+from llm_agent.context.tokens import json_tokens, request_tokens
 from llm_agent.guardrails.output import GUARD_VERSION
 from llm_agent.models.config import STAGES
 from llm_agent.pipelines.chat.graph import chat_graph
+from llm_agent.pipelines.chat.stages.main_agent import DRAFT_SCHEMA
 from llm_agent.pipelines.chat.versions import PIPELINE_VERSION
 from llm_agent.tools.assistant_facts import (
     CASE_STUDY,
@@ -38,6 +39,8 @@ from tests.unit.fakes import (
     LARGE_STUDY_BLOCKS,
     FakeContent,
     ScriptedModels,
+    assert_evidence_holds_what_was_shown,
+    calls,
     draft,
     large_study,
     spans,
@@ -63,14 +66,24 @@ ASSISTANT = PublicExploration(
 
 
 async def run(
-    main: list[Any], *, content: FakeContent | None = None
+    main: list[Any],
+    *,
+    content: FakeContent | None = None,
+    limits: ExecutionLimits | None = None,
 ) -> tuple[ChatResult, ScriptedModels]:
     models = ScriptedModels(security=[verdict()], main=main)
     agent = ChatAgent(
         content=content or FakeContent(explorations=[*EXPLORATIONS, ASSISTANT]), models=models
     )
-    result = await agent.run(ChatRequest(question="How are you built?"))
+    result = await agent.run(ChatRequest(question="How are you built?"), limits=limits)
     return result, models
+
+
+async def first_input() -> int:
+    """The estimated input of the first Main decision, before any tool result."""
+    _, models = await run([draft("No data.", outcome="insufficient_evidence", refs=())])
+    [(_, messages)] = models.stage_calls("main")
+    return request_tokens(messages, TOOL_SPECS, DRAFT_SCHEMA)
 
 
 def tool_results(models: ScriptedModels, decision: int = 1) -> list[dict[str, Any]]:
@@ -227,8 +240,10 @@ async def test_the_exploration_read_after_the_facts_returns_their_ref_not_the_re
     assert result.outcome == "answered"
 
 
-async def test_the_facts_after_the_exploration_read_are_returned_whole() -> None:
-    """The facts add the approved description the plain exploration read does not have."""
+async def test_the_facts_after_the_exploration_read_add_only_the_facts_under_its_ref() -> None:
+    """The plain exploration read already gave the record; the facts read adds only the approved
+    description it did not have, and the evidence of src-1 keeps the record the model read with
+    the facts beside it (#579 review: a later read never takes away what an earlier one showed)."""
     result, models = await run(
         [
             tools("get_exploration", args={"slug": CASE_STUDY}),
@@ -236,12 +251,44 @@ async def test_the_facts_after_the_exploration_read_are_returned_whole() -> None
             draft("I run three stages.", refs=("src-1",)),
         ],
     )
+    [plain] = tool_results(models, 1)
     [facts] = tool_results(models, 2)[1:]
     [record] = facts["records"]
-    assert record["ref"] == "src-1"
-    assert record["data"]["assistant"] == FACTS
+    assert (record["ref"], record["kind"]) == ("src-1", "exploration")
+    assert record["data"] == {"assistant": FACTS}
+    assert record["note"] == (
+        "Already read in this answer as src-1; these are the approved facts it did not include."
+    )
+    assert ("tool.get_assistant_facts", "ok") in spans(result)
     [item] = [e for e in result.evidence if e.record_id == CASE_STUDY]
-    assert item.tool == "get_assistant_facts"
+    assert (item.ref, item.tool) == ("src-1", "get_assistant_facts")
+    assert item.data == {**plain["records"][0]["data"], "assistant": FACTS}
+    assert_evidence_holds_what_was_shown(result, models)
+
+
+@pytest.mark.parametrize("extra", [None, 3000, 5000, 7000, 9000])
+@pytest.mark.parametrize("one_decision", [True, False])
+async def test_the_evidence_keeps_the_exploration_read_before_the_facts(
+    extra: int | None, one_decision: bool
+) -> None:
+    """#579 review: with a large case study and little room, the facts read was shortened to the
+    room and replaced the evidence of src-1, although the model had read many more case-study
+    blocks under that ref from the plain read before it."""
+    large = ASSISTANT.model_copy(update={"case_study": large_study("Sole engineer")})
+    limits = None
+    if extra is not None:
+        limits = ExecutionLimits(main_input_tokens=await first_input() + extra)
+    reads = [("get_exploration", {"slug": CASE_STUDY}), ("get_assistant_facts", {})]
+    decisions = [calls(*reads)] if one_decision else [tools(n, args=a) for n, a in reads]
+    result, models = await run(
+        [*decisions, draft("I run three stages.", refs=("src-1",))],
+        content=FakeContent(explorations=[*EXPLORATIONS, large]),
+        limits=limits,
+    )
+    assert_evidence_holds_what_was_shown(result, models)
+    if ("tool.get_assistant_facts", "ok") in spans(result):
+        [item] = [e for e in result.evidence if e.record_id == CASE_STUDY]
+        assert (item.tool, item.data["assistant"]) == ("get_assistant_facts", FACTS)
 
 
 # --- What the facts never hold --------------------------------------------------------------------
