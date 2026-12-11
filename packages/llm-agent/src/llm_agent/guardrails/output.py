@@ -18,6 +18,9 @@ replaced as a whole, and so is one that is empty after the repair.
 `review` itself never loops. A replaced draft's finding and its plain-shaped offending refs feed
 `revise_note`, the guard-written note of the one revise round the Output Guard stage may give Main
 (#579); the revised draft is reviewed again by `review`.
+
+`READ_FIRST_NOTE` is the guard-written note Main gets once when its first draft rests on no read
+of the turn (#452): it echoes nothing and lets Main read before the draft is reviewed here.
 """
 
 from __future__ import annotations
@@ -156,6 +159,21 @@ def revise_note(rejected: Review, evidence: Iterable[str]) -> str:
         "</output_guard>",
     ]
     return "\n".join(lines)
+
+
+#: The note Main gets once when its draft rests on no read of this turn (#452), with the tools still
+#: allowed: fixed guard text that echoes nothing of the draft, a tool or the visitor.
+READ_FIRST_NOTE: Final = "\n".join(
+    [
+        "<output_guard>",
+        "Your draft was not shown. Finding: no_read.",
+        "Every answered or insufficient_evidence outcome rests on reads of this turn, and no"
+        " published record was read yet. Read the published records the question needs with the"
+        " tools first, then write the whole draft again in the same JSON shape and the visitor's"
+        " language. If the reads do not support an answer, set outcome to insufficient_evidence.",
+        "</output_guard>",
+    ]
+)
 
 
 def without_unknown_refs(text: str, known: Container[str]) -> str | None:

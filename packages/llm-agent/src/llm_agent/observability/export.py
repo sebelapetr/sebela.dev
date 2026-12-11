@@ -61,6 +61,8 @@ ATTRIBUTES: Final = frozenset(
         "revised",
         "revise_finding",
         "revise_result",
+        # Main's one recovery of a skipped read (#452).
+        "read_recovery",
     }
 )
 
