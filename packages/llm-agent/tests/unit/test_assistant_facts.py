@@ -49,6 +49,8 @@ from tests.unit.fakes import (
 )
 
 ROOT = Path(__file__).resolve().parents[4]
+#: Switches the read recovery off (#452) for helpers whose first draft reads nothing on purpose.
+NO_RECOVERY = ExecutionLimits(main_decisions=2)
 
 ASSISTANT = PublicExploration(
     id="00000000-0000-4000-8000-000000000099",
@@ -80,8 +82,11 @@ async def run(
 
 
 async def first_input() -> int:
-    """The estimated input of the first Main decision, before any tool result."""
-    _, models = await run([draft("No data.", outcome="insufficient_evidence", refs=())])
+    """The estimated input of the first Main decision, before any tool result. It does not depend
+    on `main_decisions`, so switching the read recovery off leaves it as it is with any limits."""
+    _, models = await run(
+        [draft("No data.", outcome="insufficient_evidence", refs=())], limits=NO_RECOVERY
+    )
     [(_, messages)] = models.stage_calls("main")
     return request_tokens(messages, TOOL_SPECS, DRAFT_SCHEMA)
 
