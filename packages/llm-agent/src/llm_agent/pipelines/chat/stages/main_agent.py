@@ -17,8 +17,10 @@ caller's installed summary when it fits too, precede the question as untrusted c
 every decision the summary and then the oldest exchanges are dropped until the input fits the Main
 input cap; the instructions, the question and every tool call with its result are never dropped.
 Tool results are admitted against the room the cap leaves beside the instructions, the bare
-question and the calls so far (history counts for nothing, as it is dropped first): a result that
-does not fit is withheld as `context_full`. While a later decision may still call tools, room is
+question and the calls so far (history counts for nothing, as it is dropped first): a project or
+exploration detail that does not fit is shortened to the room by whole case-study blocks (then
+named fields), and a list, or a record that cannot be shortened enough, is withheld as
+`context_full` (decision 0033). While a later decision may still call tools, room is
 kept for its reply (assumed as large as the current one) and an error result of each call left, so
 tool results do not stop the run as `context_too_large`.
 

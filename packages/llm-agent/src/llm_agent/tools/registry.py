@@ -17,11 +17,14 @@ only while the next Main input stays within its cap (a detail read is fitted the
 room left; a list, or a record that cannot be shortened to the room, is withheld as
 `context_full`) and recorded as evidence with a turn-local ref before it reaches the model. In a
 Czech turn the model reads an exploration's status as its Czech word (`CZECH_STATUS`); the
-evidence, the cards and every check keep the stored value (#474). A detail read supersedes the list
-summary of the same record in the evidence; a list read after the detail or the approved facts
-shows its own summary under that ref and never repeats the case study (#579). A detail read of a
+evidence, the cards and every check keep the stored value (#474). The evidence of a ref holds
+everything the turn showed under it (decision 0033): a detail read supersedes the list summary of
+the same record, and a list read after the detail shows its own summary under that ref; either way
+a field the detail left out to fit is held as the summary showed it (#579). A detail read of a
 record an earlier detail read (or the approved facts) already gave the model returns only a short
-ok note naming that ref, never the record again (C17, C32).
+ok note naming that ref, never the record again, and never replaces its evidence (C17, C32); the
+approved facts after a plain read of the case study return only the facts, which the ref's evidence
+gains beside the record.
 
 Each read runs at most once per execution; at most `MAX_CONCURRENT_READS` independent reads run at
 once. Results, evidence refs and trace spans follow the order of the model's requests, not the order
