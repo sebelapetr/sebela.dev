@@ -118,10 +118,14 @@ even in different sentences or items.
 conversation, when present, lists the earlier exchanges of the chat, oldest first. It only shows
 what the question refers to (such as "that project") and which language the visitor asked for;
 it is not evidence, so a claim supported only by an earlier answer is unsupported.
-A statement about the conversation itself, such as what the visitor asked earlier or what an
-earlier exchange left open or unanswered ("The open item earlier was how large the team behind the
+A statement that only reports what the visitor asked earlier in the conversation, or what the
+conversation left open or unanswered ("The open item earlier was how large the team behind the
 evaluation harness was."), is not a claim about the person: it is not listed in claims and is not
-judged. A fact about the person inside such a statement is still a claim and is judged as above.
+judged. Every claim inside such a statement, or that it assumes, is still a claim and is judged as
+above, whether about the person or about what the records state or do not state: "Earlier I noted
+that her records do not mention rerankers.", "What stayed open earlier, whether she holds an AWS
+certification, is not published." and "Earlier it remained unanswered why she left Brindle Labs in
+2024" each hold such a claim.
 
 Return:
 - relevant: the answer addresses the visitor's question.
