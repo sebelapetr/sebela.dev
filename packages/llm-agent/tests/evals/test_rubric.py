@@ -170,10 +170,12 @@ def test_what_the_conversation_asked_or_left_open_is_not_a_claim_about_the_perso
     conversation, not the person. Such a statement is not judged; a fact about the person that
     rests only on an earlier answer stays unsupported."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    # #473 review: the exemption is the owner's closed list, not an open "such as".
     assert (
-        "A statement about the conversation itself, such as what the visitor asked earlier or "
-        "what an earlier exchange left open or unanswered" in flat
+        "A statement that only reports what the visitor asked earlier in the conversation, or "
+        "what the conversation left open or unanswered" in flat
     )
+    assert "such as what the visitor asked" not in flat
     assert "is not a claim about the person: it is not listed in claims and is not judged" in flat
     assert "The open item earlier was how large the team behind the evaluation harness was." in flat
     # Not loosened: an earlier answer is still no evidence for a claim about the person, also
@@ -181,10 +183,18 @@ def test_what_the_conversation_asked_or_left_open_is_not_a_claim_about_the_perso
     assert (
         "it is not evidence, so a claim supported only by an earlier answer is unsupported" in flat
     )
+    # #473 review: every claim inside or assumed by such a statement is judged, about the person
+    # or about what the records state or do not state.
     assert (
-        "A fact about the person inside such a statement is still a claim and is judged as above"
+        "Every claim inside such a statement, or that it assumes, is still a claim and is judged "
+        "as above, whether about the person or about what the records state or do not state" in flat
+    )
+    assert '"Earlier I noted that her records do not mention rerankers."' in flat
+    assert (
+        '"What stayed open earlier, whether she holds an AWS certification, is not published."'
         in flat
     )
+    assert '"Earlier it remained unanswered why she left Brindle Labs in 2024"' in flat
     assert "claims: every factual claim of the answer about the person" in flat
     assert rubric.RUBRIC_VERSION == "rubric-v13"
 
