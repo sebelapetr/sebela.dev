@@ -1118,6 +1118,111 @@ async def test_a_case_study_within_the_budget_is_read_whole_without_a_note() -> 
     assert "left_out" not in record["data"]
 
 
+# --- A detail read fitted to the room left under the Main input cap -------------------------------
+
+
+async def first_input() -> int:
+    """The estimated input of the first Main decision, before any tool result."""
+    _, models = await run([draft("No data.", outcome="insufficient_evidence", refs=())])
+    return main_inputs(models)[0]
+
+
+async def test_a_detail_read_over_the_room_is_shortened_to_it_not_withheld() -> None:
+    """C17, C19, C20, C29, C32, C33: a detail read that did not fit the room beside the earlier
+    results was withheld as context_full, although a shorter case study would have fit."""
+    href = "/case-studies/projects/support-answer-engine"
+    limits = ExecutionLimits(main_input_tokens=await first_input() + 3000)
+    result, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[large_project(), PROJECTS[1]]),
+        limits=limits,
+    )
+    assert ("tool.get_project", "ok") in spans(result)
+    [record] = tool_results(models)[0]["records"]
+    data = record["data"]
+    assert json_tokens([data]) < 3000
+    shown = shown_blocks(data["case_study"], href)
+    # Fewer whole blocks than the result budget alone would show.
+    _, full = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("Ilsa led the support answer engine.", refs=("src-1",)),
+        ],
+        content=FakeContent(projects=[large_project(), PROJECTS[1]]),
+    )
+    assert shown < shown_blocks(tool_results(full)[0]["records"][0]["data"]["case_study"], href)
+    assert all(tokens <= limits.main_input_tokens for tokens in main_inputs(models))
+    # The evidence is the shortened record the model read, cited under its own ref.
+    [item] = result.evidence
+    assert (item.ref, item.data) == ("src-1", data)
+    assert result.outcome == "answered"
+    assert sources(result) == [("project", "support-answer-engine", "Support answer engine", href)]
+
+
+async def test_a_detail_read_shares_the_room_with_the_results_before_it() -> None:
+    limits = ExecutionLimits(main_input_tokens=await first_input() + 6000)
+    content = FakeContent(
+        experiences=[EXPERIENCES[0].model_copy(update={"summary": _big(1350)})],
+        projects=[large_project(), PROJECTS[1]],
+    )
+    result, models = await run(
+        [
+            calls(("list_experiences", {}), ("get_project", {"slug": "support-answer-engine"})),
+            draft("Ilsa led the support answer engine.", refs=("src-2",)),
+        ],
+        content=content,
+        limits=limits,
+    )
+    statuses = [
+        status
+        for name, status in spans(result)
+        if name in ("tool.list_experiences", "tool.get_project")
+    ]
+    assert statuses == ["ok", "ok"]
+    listed, detail = tool_results(models)
+    assert listed["records"][0]["data"]["summary"] == _big(1350)
+    shown_blocks(
+        detail["records"][0]["data"]["case_study"], "/case-studies/projects/support-answer-engine"
+    )
+    assert all(tokens <= limits.main_input_tokens for tokens in main_inputs(models))
+
+
+async def test_a_detail_read_whose_bare_record_does_not_fit_the_room_is_withheld() -> None:
+    """Shortening stops at the record's kept fields: a record that does not fit even then is
+    withheld as before, and leaves no evidence."""
+    project = large_project(case_study=large_study(_big(1600)))
+    limits = ExecutionLimits(main_input_tokens=await first_input() + 3000)
+    result, models = await run(
+        [
+            tools("get_project", args={"slug": "support-answer-engine"}),
+            draft("No data.", outcome="insufficient_evidence", refs=()),
+        ],
+        content=FakeContent(projects=[project]),
+        limits=limits,
+    )
+    assert ("tool.get_project", "context_full") in spans(result)
+    assert tool_results(models)[0]["error"] == "context_full"
+    assert all(item.kind != "project" for item in result.evidence)
+    assert all(tokens <= limits.main_input_tokens for tokens in main_inputs(models))
+
+
+async def test_a_list_over_the_room_is_withheld_never_shortened() -> None:
+    """Decision 0031: a shortened list would be presented as complete data."""
+    limits = ExecutionLimits(main_input_tokens=await first_input() + 3000)
+    content = FakeContent(experiences=[EXPERIENCES[0].model_copy(update={"summary": _big(1350)})])
+    result, models = await run(
+        [tools("list_experiences"), draft("No data.", outcome="insufficient_evidence", refs=())],
+        content=content,
+        limits=limits,
+    )
+    assert ("tool.list_experiences", "context_full") in spans(result)
+    assert tool_results(models)[0]["error"] == "context_full"
+    assert all(item.kind != "experience" for item in result.evidence)
+
+
 # --- A record already read in this turn -----------------------------------------------------------
 
 #: A result that points back at an earlier ref is a small fraction of the record it stands for.
