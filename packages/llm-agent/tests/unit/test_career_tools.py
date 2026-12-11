@@ -43,6 +43,10 @@ from tests.unit.fakes import (
     verdict,
 )
 
+#: Two decisions leave none after the first that may call tools, so a draft that skipped every
+#: read is not sent back (#452): for tests about something else.
+NO_RECOVERY = ExecutionLimits(main_decisions=2)
+
 QUESTION = "What has Ilsa Marrow built in retrieval and evaluation?"
 
 
@@ -76,7 +80,7 @@ def blocks(result: ChatResult) -> list[dict[str, Any]]:
 
 
 async def test_the_main_stage_offers_exactly_the_public_read_tools() -> None:
-    _, models = await run([draft(refs=())])
+    _, models = await run([draft(refs=())], limits=NO_RECOVERY)
     offered = {tool["name"]: tool for tool in models.stage_calls("main")[0][0].tools}
     assert sorted(offered) == [
         "get_assistant_facts",
