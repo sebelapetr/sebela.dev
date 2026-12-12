@@ -471,8 +471,14 @@ describe("loadCv", () => {
     });
 
     it.each([
-      ["is not an image", { ...image(PHOTO_ID, "portrait.pdf"), mediaType: "application/pdf" }],
-      ["is not an image file", { ...image(PHOTO_ID, "portrait.txt"), mediaType: "image/png" }],
+      [
+        "is not an image",
+        { ...image(PHOTO_ID, "portrait.pdf"), mediaType: "application/pdf" as const },
+      ],
+      [
+        "is not an image file",
+        { ...image(PHOTO_ID, "portrait.txt"), mediaType: "image/png" as const },
+      ],
       ["has no dimensions", { ...image(PHOTO_ID, "portrait.jpg"), width: null }],
       ["has no web address", { ...image(PHOTO_ID, "portrait.jpg"), url: null }],
       [

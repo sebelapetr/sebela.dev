@@ -69,6 +69,8 @@ export interface CvDocument {
     readonly location: string | null;
     readonly email: { readonly address: string; readonly href: string } | null;
     readonly links: readonly { readonly label: string; readonly url: string }[];
+    /** The person's photo with the media's alt text; null without a usable one. */
+    readonly photo: MediaImageSource | null;
   };
   /** Markdown. */
   readonly summary: string;
@@ -115,6 +117,7 @@ export function toCvDocument(content: CvContent): CvDocument {
       location: content.location,
       email: content.contact.email,
       links: content.contact.links,
+      photo: content.photo,
     },
     summary: content.shortBio,
     experiences: content.experiences.map((experience) => ({
