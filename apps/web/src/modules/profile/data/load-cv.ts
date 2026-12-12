@@ -3,7 +3,7 @@ import type { ApiClient, Cv, Topic } from "@sebela/api-client";
 import { toContact, type Contact } from "./contact";
 import { toCvPdf, type CvPdf } from "./cv-pdf";
 import { aiEngineeringFocusOf, engineeringFocusOf } from "./engineering-focus";
-import { readImages, type ImageMedia } from "./image";
+import { readImage, readImages, type ImageMedia } from "./image";
 
 /**
  * The content of the CV page: the API's assembled CV, unchanged in its selection and order, with
@@ -30,6 +30,8 @@ export interface CvContent {
   readonly aiEngineeringFocus: readonly Topic[];
   /** The current, manually uploaded PDF; null without one or when it cannot be offered. */
   readonly cvPdf: CvPdf | null;
+  /** The person's photo, as the homepage shows it; null without one or when it cannot be shown. */
+  readonly photo: ImageMedia | null;
   /**
    * The logos the CV shows, by media id: with the person's `cvShowLogos` on, each organization's
    * and education record's logo and its dark-theme variant that can be shown; empty with it off.
@@ -60,6 +62,8 @@ const DEFAULT_TIMEOUT_MS = 5_000;
  * and limited in time. The API assembles the CV (which experiences it holds, in what order);
  * nothing here selects or reorders it. A person that does not exist makes the page missing; any
  * other failed read, of either route, makes it unavailable.
+ * When the person has a photo it reads it once, as the homepage does; a photo that cannot be read
+ * or shown is only left out.
  * With the person's `cvShowLogos` on, it then reads each organization's and education record's
  * logo and the logo's dark-theme variant once (a variant only beside a logo, for the dark theme on
  * screen; print shows the logo itself); a logo that cannot be read or shown is only left out.
@@ -93,12 +97,13 @@ export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise
           logoId === null ? [] : logoDarkId === null ? [logoId] : [logoId, logoDarkId],
       )
     : [];
-  const logos = await readImages(
-    client,
-    logoIds,
-    () => ({ cache: "no-store", signal: AbortSignal.timeout(timeoutMs) }),
-    options.mediaBaseUrl,
-  );
+  const mediaInit = () => ({ cache: "no-store" as const, signal: AbortSignal.timeout(timeoutMs) });
+  const [photo, logos] = await Promise.all([
+    person.photoId === null
+      ? null
+      : readImage(client, person.photoId, mediaInit(), options.mediaBaseUrl),
+    readImages(client, logoIds, mediaInit, options.mediaBaseUrl),
+  ]);
   return {
     status: "ready",
     content: {
@@ -114,6 +119,7 @@ export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise
       engineeringFocus: engineeringFocusOf(topics),
       aiEngineeringFocus: aiEngineeringFocusOf(topics),
       cvPdf: toCvPdf(cv.cvPdf),
+      photo,
       logos,
     },
   };

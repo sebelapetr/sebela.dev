@@ -21,6 +21,7 @@ const ORG_LOGO_ID = "7d2c4e6f-8a1b-4c3d-9e5f-0a1b2c3d4e5f";
 const ORG_DARK_ID = "1e2d3c4b-5a69-4788-8a9b-0c1d2e3f4a5b";
 const SCHOOL_LOGO_ID = "5c4b3a29-1807-4f6e-9d5c-4b3a29180716";
 const SCHOOL_DARK_ID = "2f3e4d5c-6b7a-4891-a0b1-c2d3e4f5a6b7";
+const PHOTO_ID = "4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8";
 
 function person(overrides: Partial<Person> = {}): Person {
   return {
@@ -225,6 +226,7 @@ describe("loadCv", () => {
         engineeringFocus,
         aiEngineeringFocus,
         cvPdf: { updatedOn: "2026-03-14" },
+        photo: null,
         logos: new Map(),
       },
     });
@@ -422,6 +424,76 @@ describe("loadCv", () => {
         SCHOOL_LOGO_ID,
         SCHOOL_DARK_ID,
       ]);
+    });
+  });
+  describe("photo", () => {
+    const answering = (photo: Media | "failing" | "missing") =>
+      clientAnswering((request) => {
+        const path = new URL(request.url).pathname;
+        if (path === "/v1/cv") return json(cv({ person: person({ photoId: PHOTO_ID }) }));
+        if (photo === "failing") return apiError("internal_error", 500);
+        if (photo === "missing") return apiError("not_found", 404);
+        return json(photo);
+      });
+
+    it("reads the person's photo once through the public media route", async () => {
+      const { client, requests } = answering(image(PHOTO_ID, "portrait.jpg"));
+
+      const result = await loadCv(client, OPTIONS);
+
+      expect(result.status === "ready" && result.content.photo).toEqual({
+        url: "/media/portrait.jpg",
+        altText: "The fictional portrait.jpg.",
+        width: 96,
+        height: 48,
+      });
+      expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
+        "/v1/cv",
+        "/v1/topics",
+        `/v1/media/${PHOTO_ID}`,
+      ]);
+      for (const request of requests) {
+        expect(request.headers.get("Authorization")).toBeNull();
+        expect(request.cache).toBe("no-store");
+      }
+    });
+
+    it("has no photo and reads no media when the person has none", async () => {
+      const { client, requests } = clientAnswering(() => json(cv()));
+
+      const result = await loadCv(client, OPTIONS);
+
+      expect(result.status === "ready" && result.content.photo).toBeNull();
+      expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
+        "/v1/cv",
+        "/v1/topics",
+      ]);
+    });
+
+    it.each([
+      [
+        "is not an image",
+        { ...image(PHOTO_ID, "portrait.pdf"), mediaType: "application/pdf" as const },
+      ],
+      [
+        "is not an image file",
+        { ...image(PHOTO_ID, "portrait.txt"), mediaType: "image/png" as const },
+      ],
+      ["has no dimensions", { ...image(PHOTO_ID, "portrait.jpg"), width: null }],
+      ["has no web address", { ...image(PHOTO_ID, "portrait.jpg"), url: null }],
+      [
+        "is outside the media folder",
+        { ...image(PHOTO_ID, "portrait.jpg"), url: "https://elsewhere.example.test/portrait.jpg" },
+      ],
+      ["cannot be read", "failing" as const],
+      ["no longer exists", "missing" as const],
+    ])("has no photo, and keeps the CV, when the photo %s", async (_label, photo) => {
+      const { client } = answering(photo);
+
+      const result = await loadCv(client, OPTIONS);
+
+      expect(result.status).toBe("ready");
+      expect(result.status === "ready" && result.content.photo).toBeNull();
     });
   });
 });

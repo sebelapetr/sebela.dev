@@ -116,6 +116,7 @@ function content(overrides: Partial<CvContent> = {}): CvContent {
     engineeringFocus: [],
     aiEngineeringFocus: [],
     cvPdf: { updatedOn: "2026-03-14" },
+    photo: null,
     logos: new Map(),
     ...overrides,
   };
@@ -131,9 +132,25 @@ describe("toCvDocument", () => {
       location: "Fictional City",
       email: { address: "robin@example.test", href: "mailto:robin@example.test" },
       links: [{ label: "Code", url: "https://code.example.test/robin" }],
+      photo: null,
     });
     expect(document.summary).toBe("Robin is **made up** for the tests.");
     expect(document.pdf).toEqual({ updatedOn: "2026-03-14" });
+  });
+
+  it("shows the person's photo in the header, with its alt text, when the profile module read one", () => {
+    const photo = {
+      url: "/media/portrait.jpg",
+      altText: "Robin Example, smiling, in front of a fictional wall.",
+      width: 800,
+      height: 1000,
+    };
+
+    expect(toCvDocument(content({ photo })).header.photo).toEqual(photo);
+  });
+
+  it("has no photo in the header when the person has none or it cannot be shown", () => {
+    expect(toCvDocument(content({ photo: null })).header.photo).toBeNull();
   });
 
   it("lists exactly the experiences the API selected, in the API's order", () => {
