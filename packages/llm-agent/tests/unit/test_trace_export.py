@@ -440,3 +440,18 @@ def test_the_guard_finding_and_the_revise_round_are_exported() -> None:
     assert output["langfuse.observation.metadata.revised"] == "true"
     assert output["langfuse.observation.metadata.revise_finding"] == "untrusted_url"
     assert output["langfuse.observation.metadata.revise_result"] == "passed"
+
+
+def test_the_recovery_of_a_skipped_read_is_exported() -> None:
+    """#452: whether Main was sent back to read first, and how that ended, reaches the trace."""
+    spans = [
+        Span(
+            name="stage.main",
+            status="ok",
+            start_ms=0,
+            duration_ms=40,
+            attributes={"declined": False, "read_recovery": "reverted"},
+        )
+    ]
+    main = attributes(by_name(build(record(spans)))["stage.main"])
+    assert main["langfuse.observation.metadata.read_recovery"] == "reverted"

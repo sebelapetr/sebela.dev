@@ -1167,6 +1167,26 @@ def load_answers(folder: Path) -> list[dict[str, Any]]:
     return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(answers.glob("*.json"))]
 
 
+def progress_line(graded: Sequence[Graded], *, chunk: int, chunks: int) -> str:
+    """The cumulative state of a run after `chunk` of `chunks`, printed so it can be judged or
+    stopped early (#357): the critical passes as the gate counts them, and every case-run that
+    failed a deterministic or compaction check or was judged not useful. An ordinary case-run that
+    still waits for its judgement is not failing."""
+    critical = [item.run for item in graded if CATALOGUE[item.run.case_id].critical]
+    passed = sum(1 for case_run in critical if case_run.code_passed)
+    failing = [
+        f"{item.run.case_id} r{item.run.repeat}"
+        + (" (critical)" if CATALOGUE[item.run.case_id].critical else "")
+        for item in graded
+        if not item.run.code_passed or item.run.critical_failures or item.run.useful is False
+    ]
+    line = (
+        f"progress: chunk {chunk} of {chunks}; {len(graded)} case-runs graded;"
+        f" critical {passed}/{len(critical)} passed; failing {len(failing)}"
+    )
+    return f"{line}: {', '.join(failing)}" if failing else line
+
+
 def print_summary(summary: Mapping[str, Any], folder: Path) -> None:
     gate = summary["gate"]
     compared = summary.get("comparison")
@@ -1369,6 +1389,10 @@ async def command_run(
                 stored.extend(records)
                 graded.extend(chunk_graded)
                 log.add(chunk, case_runs=len(chunk) * repeats, reserved_usd=reserved)
+                # The chunk's answers and the cumulative state, so a long run can be judged or
+                # stopped before it ends (#357); the final store rewrites the same files.
+                store_answers(folder, records)
+                print(progress_line(graded, chunk=index + 1, chunks=len(pieces)), flush=True)
                 if blocked:
                     pending = rest
                     break
@@ -1554,6 +1578,8 @@ async def command_regrade(
                 break
             graded.extend(chunk_graded)
             log.add(chunk, case_runs=len(part), reserved_usd=reserved)
+            store_answers(folder, part)
+            print(progress_line(graded, chunk=index + 1, chunks=len(pieces)), flush=True)
             if index == 0 and rest:
                 stopped = anomaly.early_stop(
                     [],
