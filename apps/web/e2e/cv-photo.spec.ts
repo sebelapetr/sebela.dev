@@ -222,7 +222,9 @@ test.describe("CV photo whose file is gone", () => {
   });
 
   test("leaves nothing in the photo's place, never a broken image", async ({ page }) => {
-    await page.goto(`${website.url}/cv`);
+    // The server renders the photo (its media is still usable); only its file fails to load.
+    const response = await page.goto(`${website.url}/cv`);
+    expect(await response?.text()).toContain('data-slot="cv-photo"');
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jordan Vale");
     await expect(page.locator("main header img")).toHaveCount(0);
     await expectNoHorizontalScroll(page);
