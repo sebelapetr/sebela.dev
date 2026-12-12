@@ -8,8 +8,8 @@ queues) and `timeout_s` for one read (`Unavailable`). The name and the arguments
 before any API read (`NotAvailable`, `InvalidArguments`); a missing record is `NotFound`; an
 unreadable or oversized result is `Unavailable`, never truncated, except that a project or
 exploration detail with a large case study is fitted as the model's detail read is (whole case-study
-blocks with a `more` note, the largest optional fields named in `left_out`; #579). It reads public
-content only and holds no bearer.
+blocks with a `more` note, the largest optional fields named in `left_out` with a `left_out_note`
+that they are published but not shown; #579). It reads public content only and holds no bearer.
 """
 
 from __future__ import annotations
