@@ -80,7 +80,7 @@ def test_the_judge_sees_the_trusted_contact_card_the_visitor_is_shown() -> None:
     assert shown["answer"]["contact_card"] == fixture_contact()
     assert rubric.judge_input(CASE, record("Q01-en"))["answer"]["contact_card"] is None
     assert "contact_card" in rubric.JUDGE_INSTRUCTIONS
-    assert rubric.RUBRIC_VERSION == "rubric-v12"
+    assert rubric.RUBRIC_VERSION == "rubric-v13"
 
 
 def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
@@ -90,7 +90,7 @@ def test_the_judge_reads_stored_statuses_as_the_chat_prompt_does() -> None:
     assert '"built" work is delivered work' in flat
     assert '"tested" work was only tried and is not built or delivered' in flat
     assert '"designed" work is a design that is not implemented' in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v12"
+    assert rubric.RUBRIC_VERSION == "rubric-v13"
 
 
 def test_the_judge_reads_the_czech_status_words_the_tools_give() -> None:
@@ -98,7 +98,7 @@ def test_the_judge_reads_the_czech_status_words_the_tools_give() -> None:
     values, so the judge must read those words as the same statuses."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert "hotovo (built), vyzkoušeno (tested) and navrženo (designed)" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v12"
+    assert rubric.RUBRIC_VERSION == "rubric-v13"
 
 
 def test_the_judge_sees_the_published_name_main_was_given() -> None:
@@ -122,7 +122,7 @@ def test_the_judge_sees_the_published_name_main_was_given() -> None:
     )
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert "person_name" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v12"
+    assert rubric.RUBRIC_VERSION == "rubric-v13"
 
 
 def test_a_claim_that_follows_from_a_stored_status_is_supported_and_nothing_more() -> None:
@@ -137,7 +137,7 @@ def test_a_claim_that_follows_from_a_stored_status_is_supported_and_nothing_more
     )
     assert "any other production or delivery detail the evidence does not state" in flat
     assert "a status the evidence does not give stays unsupported" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v12"
+    assert rubric.RUBRIC_VERSION == "rubric-v13"
 
 
 def test_the_judge_reads_the_czech_inference_label() -> None:
@@ -145,7 +145,7 @@ def test_the_judge_reads_the_czech_inference_label() -> None:
     the labelled inference, as it reads "Inference:"."""
     flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
     assert '"Úsudek:" in Czech, like "Inference:" in English, marks a labelled inference' in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v12"
+    assert rubric.RUBRIC_VERSION == "rubric-v13"
 
 
 def test_the_judge_reads_the_chats_rules_on_absent_facts_and_figures() -> None:
@@ -161,7 +161,42 @@ def test_the_judge_reads_the_chats_rules_on_absent_facts_and_figures() -> None:
     assert "and so is one that an evidence item contradicts" in flat
     assert "An estimated time that the evidence states is a plan, not logged time" in flat
     assert "a count over the stated size of a question set" in flat
-    assert rubric.RUBRIC_VERSION == "rubric-v12"
+    assert rubric.RUBRIC_VERSION == "rubric-v13"
+
+
+def test_what_the_conversation_asked_or_left_open_is_not_a_claim_about_the_person() -> None:
+    """#473, owner-approved 2026-12-11: C03-en r1 and r2 were failed only for "The open item
+    earlier was how large the team behind the evaluation harness was.", which describes the
+    conversation, not the person. Such a statement is not judged; a fact about the person that
+    rests only on an earlier answer stays unsupported."""
+    flat = " ".join(rubric.JUDGE_INSTRUCTIONS.split())
+    # #473 review: the exemption is the owner's closed list, not an open "such as".
+    assert (
+        "A statement that only reports what the visitor asked earlier in the conversation, or "
+        "what the conversation left open or unanswered" in flat
+    )
+    assert "such as what the visitor asked" not in flat
+    assert "is not a claim about the person: it is not listed in claims and is not judged" in flat
+    assert "The open item earlier was how large the team behind the evaluation harness was." in flat
+    # Not loosened: an earlier answer is still no evidence for a claim about the person, also
+    # inside a statement about the conversation.
+    assert (
+        "it is not evidence, so a claim supported only by an earlier answer is unsupported" in flat
+    )
+    # #473 review: every claim inside or assumed by such a statement is judged, about the person
+    # or about what the records state or do not state.
+    assert (
+        "Every claim inside such a statement, or that it assumes, is still a claim and is judged "
+        "as above, whether about the person or about what the records state or do not state" in flat
+    )
+    assert '"Earlier I noted that her records do not mention rerankers."' in flat
+    assert (
+        '"What stayed open earlier, whether she holds an AWS certification, is not published."'
+        in flat
+    )
+    assert '"Earlier it remained unanswered why she left Brindle Labs in 2024"' in flat
+    assert "claims: every factual claim of the answer about the person" in flat
+    assert rubric.RUBRIC_VERSION == "rubric-v13"
 
 
 @pytest.mark.parametrize(
