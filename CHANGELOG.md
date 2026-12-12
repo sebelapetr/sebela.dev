@@ -2,6 +2,24 @@
 
 All notable changes to sebela.dev, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are counted from the Conventional Commits since the previous version (docs/release-workflow.md, Versions). From v0.3.0 on, each section is byte for byte the notes of its GitHub release, added by the release workflow after a healthy deployment; the sections of v0.1.0 to v0.2.1 were rendered again in this format from the same commits, so they differ from the older notes of their releases. There is no Unreleased section, because every merge into master that builds an image is deployed.
 
+## [v0.15.0] - 2026-12-12
+
+### Features
+
+- **llm-agent**
+  - check every date in an answer against the records read ([#356](https://github.com/sebelapetr/sebela.dev/pull/356)) ([#599](https://github.com/sebelapetr/sebela.dev/pull/599))
+
+**Full Changelog**: [v0.14.3...v0.15.0](https://github.com/sebelapetr/sebela.dev/compare/v0.14.3...v0.15.0)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:e8d4c31f6fdfe720f677dfe385cb856c630c5613`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-web:9d82ecf06784bae0ad724f4c2f9ddb17a6a49bb3`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:9d82ecf06784bae0ad724f4c2f9ddb17a6a49bb3`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-ai-service:49d225a98fcee476977ab3cb95010851c6462e36`, built for this release: `sebela-ai-service-v0.15.0.spdx.json` and `sebela-ai-service-v0.15.0.intoto.jsonl` are attached.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
 ## [v0.14.2] - 2026-12-10
 
 ### Fixes
@@ -720,6 +738,7 @@ No changes since v0.2.0; re-release of the same commit.
 - `ghcr.io/sebelapetr/sebela-web:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 - `ghcr.io/sebelapetr/sebela-mcp-admin:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 
+[v0.15.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.15.0
 [v0.14.2]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.14.2
 [v0.14.1]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.14.1
 [v0.14.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.14.0
