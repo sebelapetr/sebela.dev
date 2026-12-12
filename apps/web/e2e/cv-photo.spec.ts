@@ -148,8 +148,8 @@ test.describe("CV photo on the demo seed", () => {
 
       await expect(page.getByRole("img", { name: demoPhotoAlt })).toBeVisible();
       const { photo, header } = await headerBoxes(page);
-      // 96 px (about 25 mm) wide on paper, at the photo's own aspect ratio.
-      expect(Math.round(photo.width)).toBe(96);
+      // 124 px (about 33 mm) wide on paper, at the photo's own aspect ratio.
+      expect(Math.round(photo.width)).toBe(124);
       await expectOwnAspect(page.locator(photoSlot));
       await expectPhotoBeside(page);
       expect(header.y + header.height).toBeLessThan(firstPageHeight);

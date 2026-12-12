@@ -53,9 +53,9 @@ export function CvHeader({ header }: { readonly header: CvDocument["header"] }) 
         <MediaImage
           image={header.photo}
           preload
-          sizes="(min-width: 768px) 8rem, (min-width: 640px) 7rem, 5rem"
+          sizes="(min-width: 768px) 10.5rem, (min-width: 640px) 9rem, 6.5rem"
           slot="cv-photo"
-          className="h-auto w-20 shrink-0 rounded-xl bg-muted object-cover sm:w-28 md:w-32 print:w-24"
+          className="h-auto w-26 shrink-0 rounded-xl bg-muted object-cover sm:w-36 md:w-42 print:w-31"
         />
       )}
     </header>
