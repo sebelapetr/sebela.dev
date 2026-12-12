@@ -5,7 +5,7 @@
 # (apps/ai-service/AGENTS.md, Settings).
 
 # Python exactly as .python-version, pinned by tag and by the digest of its multi-platform index.
-FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
+FROM python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS base
 # BEGIN debian-package-fixes (identical in every Dockerfile; scripts/checks/image-debian-packages.test.mjs)
 # Debian packages upgraded past the base image to at least the version that fixes a finding, from
 # the suites the base already lists: libzstd1, libc6, libc-bin, libssl3t64, openssl-provider-legacy
@@ -51,7 +51,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
 # uv at the lower bound of `required-version` in the root pyproject.toml, pinned by digest.
-FROM ghcr.io/astral-sh/uv:0.7.22@sha256:629240833dd25d03949509fc01ceff56ae74f5e5f0fd264da634dd2f70e9cc70 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
 # Build stage: the locked runtime dependencies of ai-service, with the workspace members installed
 # as packages (not editable), so the runtime stage needs only the virtual environment.
