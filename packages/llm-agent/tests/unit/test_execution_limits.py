@@ -37,6 +37,10 @@ from tests.unit.fakes import (
     verdict,
 )
 
+#: Two decisions leave none after the first that may call tools, so a draft that skipped every
+#: read is not sent back (#452): for tests about something else.
+NO_RECOVERY = ExecutionLimits(main_decisions=2)
+
 EN = "Who is Ilsa Marrow and what does she work on these days?"
 
 
@@ -96,7 +100,7 @@ async def test_admission_time_shortens_every_later_timeout() -> None:
 async def test_retry_after_is_honoured_within_the_deadline(headers: dict[str, str]) -> None:
     models = ScriptedModels(security=[status_error(429, headers), verdict()], main=[draft()])
     started = time.monotonic()
-    result = await run(models)
+    result = await run(models, limits=NO_RECOVERY)
     assert time.monotonic() - started >= 0.4
     assert result.usage.retries == 1
     assert len(models.stage_calls("security")) == 2
@@ -178,7 +182,7 @@ async def test_cached_tokens_are_charged_at_their_own_prices() -> None:
         input_tokens=1000, input_token_details={"cache_read": 600, "cache_creation": 200}
     )
     models = ScriptedModels(security=[message(verdict_payload(), usage=cached)], main=[draft()])
-    result = await run(models)
+    result = await run(models, limits=NO_RECOVERY)
     assert result.usage.cache_read_tokens >= 600
     assert result.usage.cache_creation_tokens >= 200
     assert result.usage.input_tokens >= 1000

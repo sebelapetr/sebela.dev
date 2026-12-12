@@ -17,8 +17,10 @@ caller's installed summary when it fits too, precede the question as untrusted c
 every decision the summary and then the oldest exchanges are dropped until the input fits the Main
 input cap; the instructions, the question and every tool call with its result are never dropped.
 Tool results are admitted against the room the cap leaves beside the instructions, the bare
-question and the calls so far (history counts for nothing, as it is dropped first): a result that
-does not fit is withheld as `context_full`. While a later decision may still call tools, room is
+question and the calls so far (history counts for nothing, as it is dropped first): a project or
+exploration detail that does not fit is shortened to the room by whole case-study blocks (then
+named fields), and a list, or a record that cannot be shortened enough, is withheld as
+`context_full` (decision 0033). While a later decision may still call tools, room is
 kept for its reply (assumed as large as the current one) and an error result of each call left, so
 tool results do not stop the run as `context_too_large`.
 
@@ -26,12 +28,27 @@ A draft comes with its `Revision`: the Main conversation that wrote it. When the
 replace the draft, it may give that conversation one guard-written note (`revise`); Main then
 writes the draft once more in one answer-only decision, under the same budget, deadline and cost
 allowance, and that draft is reviewed again (#579).
+
+A skipped read is recovered once (#452): when the first draft is `answered` or
+`insufficient_evidence` although no read of this turn returned evidence, and the caps still leave a
+decision that may call tools and one after it, the draft is held back and Main gets the guard-
+written `READ_FIRST_NOTE` with the tools still allowed. The loop then goes on under the same
+decision and tool caps, input cap, budget, deadline and cost allowance; there is never a second
+note. The draft it ends with is returned for the unchanged Output Guard review and revise round.
+When the recovery yields no usable draft (a refusal, a `refused` draft, invalid output, a limit, the
+model or the content unavailable) the held draft and its conversation are returned with the evidence
+ledger restored to what it was when the draft was written (empty), so the Output Guard reviews it,
+and any revise round redrafts it, against the evidence it was written with: no read of the recovery
+can back one of its refs or appear in the result's evidence (the reads stay in the trace). Only a
+cancellation still stops the execution. `stage.main` records the attempt as `read_recovery`
+(`drafted` or `reverted`; absent when none ran). A `refused` draft, an `UNCERTAIN` turn (two
+decisions) and a draft written after any read are never sent back.
 """
 
 from __future__ import annotations
 
 import json
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import ValidationError
@@ -39,12 +56,13 @@ from pydantic import ValidationError
 from llm_agent.context.history import history_block, select_context
 from llm_agent.context.tokens import REQUEST_OVERHEAD, message_tokens, request_tokens
 from llm_agent.guardrails.input import neutralized, visitor_block
-from llm_agent.guardrails.output import Draft
+from llm_agent.guardrails.output import READ_FIRST_NOTE, Draft
 from llm_agent.models.gateway import ModelUnavailable
 from llm_agent.models.replies import reply_text, stop_reason
 from llm_agent.pipelines.chat.state import Execution, Revision
 from llm_agent.prompts import CHAT_PROMPT, UNCERTAIN_RESTRICTION
-from llm_agent.reliability.stops import ExecutionStopped, LimitReached, Unavailable
+from llm_agent.reliability.stops import Cancelled, ExecutionStopped, LimitReached, Unavailable
+from llm_agent.schemas import Evidence
 from llm_agent.tools.registry import RESULT_RESERVE, TOOL_SPECS
 
 DRAFT_SCHEMA: Final[dict[str, Any]] = {
@@ -115,13 +133,16 @@ class _Context:
         self._head = dated + f"<visitor_language>{execution.language}</visitor_language>\n" + named
         self._question = visitor_block(request.question)
         self._cap = limits.main_input_tokens
+        #: What the one recovery of a skipped read did, if one ran (#452).
+        self.read_recovery: Literal["drafted", "reverted"] | None = None
 
-    def labels(self, uncertain: bool) -> dict[str, bool | int]:
+    def labels(self, uncertain: bool) -> dict[str, bool | int | str | None]:
         """The stage span's attributes: what of the working context the model was shown."""
         return {
             "uncertain": uncertain,
             "history_exchanges": len(self._history),
             "history_summary": self._summary is not None,
+            "read_recovery": self.read_recovery,
         }
 
     def opening(self) -> HumanMessage:
@@ -182,16 +203,67 @@ async def revise(execution: Execution, revision: Revision, note: str) -> Draft:
     return draft
 
 
+#: A draft held back for the recovery of a skipped read, with its conversation and the evidence
+#: ledger it was written with.
+_Held = tuple[Draft, Revision, list[Evidence]]
+
+
 async def _loop(
     execution: Execution, context: _Context, *, uncertain: bool
 ) -> tuple[Draft, Revision] | None:
-    limits = execution.limits
-    decisions = limits.uncertain_main_decisions if uncertain else limits.main_decisions
-    tool_cap = limits.uncertain_tool_calls if uncertain else limits.tool_calls
     messages: list[BaseMessage] = [
         SystemMessage(system_text(uncertain=uncertain)),
         context.opening(),
     ]
+    held: list[_Held] = []
+    try:
+        result = await _decide(execution, context, messages, held, uncertain=uncertain)
+    except Cancelled:
+        raise
+    except (ExecutionStopped, ModelUnavailable):
+        if not held:
+            raise
+        result = None
+    if not held:
+        return result
+    if result is not None:
+        context.read_recovery = "drafted"
+        return result
+    # The recovery ended without a draft: the held draft is reviewed, and may be revised, against
+    # the evidence it was written with, so no read of the recovery can back one of its refs.
+    draft, revision, ledger = held[0]
+    execution.tools.evidence = ledger
+    context.read_recovery = "reverted"
+    return draft, revision
+
+
+def _skipped_read(
+    execution: Execution, draft: Draft, *, decision: int, decisions: int, room: int
+) -> bool:
+    """Whether a draft rests on no read of this turn and the caps still leave a decision that may
+    call tools (`room` calls) and one after it to answer."""
+    return (
+        draft.outcome in {"answered", "insufficient_evidence"}
+        and not execution.tools.evidence
+        and decision + 2 <= decisions
+        and room > 0
+    )
+
+
+async def _decide(
+    execution: Execution,
+    context: _Context,
+    messages: list[BaseMessage],
+    held: list[_Held],
+    *,
+    uncertain: bool,
+) -> tuple[Draft, Revision] | None:
+    """Main's decisions on `messages`. A first draft that skipped every read is put in `held` and
+    the loop goes on after `READ_FIRST_NOTE`; after that, a refusal or a `refused` draft returns
+    None for the caller to resolve."""
+    limits = execution.limits
+    decisions = limits.uncertain_main_decisions if uncertain else limits.main_decisions
+    tool_cap = limits.uncertain_tool_calls if uncertain else limits.tool_calls
     executed = 0
     for decision in range(1, decisions + 1):
         context.fit(messages)
@@ -216,7 +288,19 @@ async def _loop(
             draft = _draft(reply_text(reply))
             if draft.outcome == "refused":
                 return None
-            return draft, Revision((*messages, reply), context.fit)
+            if held or not _skipped_read(
+                execution,
+                draft,
+                decision=decision,
+                decisions=decisions,
+                room=tool_cap - executed,
+            ):
+                return draft, Revision((*messages, reply), context.fit)
+            held.append(
+                (draft, Revision((*messages, reply), context.fit), list(execution.tools.evidence))
+            )
+            messages += [reply, HumanMessage(READ_FIRST_NOTE)]
+            continue
         if decision == decisions:
             # Only if the provider ignores the answer-only tool choice.
             raise LimitReached("main_decisions")
