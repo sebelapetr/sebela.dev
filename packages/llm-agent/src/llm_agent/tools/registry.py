@@ -13,12 +13,18 @@ and a project list leaves out problem, work done and result, which the detail re
 case study), checked against the record and token caps (rejected, never truncated; only a project or
 exploration detail with a large case study is fitted instead, by whole case-study blocks with a
 `more` note and, if still over, its largest optional fields named in `left_out`, #579), admitted
-only while the next Main input stays within its cap (`context_full` otherwise) and recorded as
-evidence with a turn-local ref before it reaches the model. In a Czech turn the model reads an
-exploration's status as its Czech word (`CZECH_STATUS`); the evidence, the cards and every check
-keep the stored value (#474). A detail read supersedes the list summary of the same record in the
-evidence; a list read after the detail or the approved facts shows its own summary under that ref
-and never repeats the case study (#579).
+only while the next Main input stays within its cap (a detail read is fitted the same way to the
+room left; a list, or a record that cannot be shortened to the room, is withheld as
+`context_full`) and recorded as evidence with a turn-local ref before it reaches the model. In a
+Czech turn the model reads an exploration's status as its Czech word (`CZECH_STATUS`); the
+evidence, the cards and every check keep the stored value (#474). The evidence of a ref holds
+everything the turn showed under it (decision 0033): a detail read supersedes the list summary of
+the same record, and a list read after the detail shows its own summary under that ref; either way
+a field the detail left out to fit is held as the summary showed it (#579). A detail read of a
+record an earlier detail read (or the approved facts) already gave the model returns only a short
+ok note naming that ref, never the record again, and never replaces its evidence (C17, C32); the
+approved facts after a plain read of the case study return only the facts, which the ref's evidence
+gains beside the record.
 
 Each read runs at most once per execution; at most `MAX_CONCURRENT_READS` independent reads run at
 once. Results, evidence refs and trace spans follow the order of the model's requests, not the order
@@ -615,9 +621,11 @@ class Tools:
 
         Arguments are validated before any read; the reads run concurrently within the cap; the
         results are admitted (size, context, evidence) and traced in request order. `room` is the
-        tokens the results may still add to the model input: a result that does not fit beside
-        the reserve for the requests after it is withheld as `context_full`, so the results never
-        push the input over its cap. None admits by the per-result caps only.
+        tokens the results may still add to the model input: a project or exploration detail that
+        does not fit beside the reserve for the requests after it is shortened to that room by
+        whole case-study blocks; any other result that does not fit, or a record that cannot be
+        shortened enough, is withheld as `context_full`, so the results never push the input over
+        its cap. None admits by the per-result caps only.
         """
         started = self._tracer.start()
         planned: list[tuple[str, ToolName | None, str | None, _Rejected | None]] = []
@@ -741,20 +749,86 @@ class Tools:
             if isinstance(read, BaseException):
                 raise read
             if tool in _PERSON_KIND:
-                payload = self._person(tool, read)
+                text = _compact(self._person(tool, read))
             else:
-                payload = self._records(tool, _records(tool, read, self._result_tokens))
-            text = _compact(payload)
+                text = self._fitted(tool, read, ledger, fits if model else None)
             if model and fits is not None and text_tokens(text) + MESSAGE_OVERHEAD > fits:
-                raise _Rejected(
-                    "context_full",
-                    "context_full",
-                    "No more published data fits this answer; answer with what you have.",
-                )
+                raise _context_full()
         except _Rejected as rejected:
             self.evidence = ledger
             return _Outcome(rejected.status, _error(rejected.code, rejected.message))
         return _Outcome("ok", text)
+
+    def _fitted(self, tool: ToolName, read: Any, ledger: list[Evidence], fits: int | None) -> str:
+        """The result text of a records read, a detail read fitted to the room `fits` leaves.
+
+        A detail read of a record an earlier detail read of this turn already gave the model is
+        only a short reference to it (`_again`). Otherwise a detail read over the room is read
+        again with its record budget lowered to the size it was shown at less the excess, so
+        `_fit` shortens it by whole case-study blocks (then its optional fields) until the result
+        fits; each round starts from `ledger`, so the evidence keeps exactly what the model is
+        shown under its ref. A detail read whose record cannot be shortened to the room is
+        withheld as `context_full`; a list is never shortened (decision 0031) and is left to the
+        caller's room check.
+        """
+        if tool in _DETAIL_READS:
+            earlier = self._earlier_detail(tool, read)
+            if earlier is not None:
+                return _compact(self._again(tool, earlier))
+        budget = self._result_tokens
+        while True:
+            self.evidence = list(ledger)
+            records = _records(tool, read, budget)
+            shown = json_tokens([r.data for r in records])
+            if budget < self._result_tokens and shown > budget:
+                raise _context_full()  # not even the bare record fits the room
+            try:
+                text = _compact(self._records(tool, records))
+            except _Rejected as rejected:
+                if budget < self._result_tokens and rejected.code == "too_large":
+                    raise _context_full() from None
+                raise
+            if fits is None or tool not in _DETAIL_READS:
+                return text
+            excess = text_tokens(text) + MESSAGE_OVERHEAD - fits
+            if excess <= 0:
+                return text
+            budget = min(budget, shown) - excess
+            if budget <= 0:
+                raise _context_full()
+
+    def _earlier_detail(self, tool: ToolName, read: Any) -> Evidence | None:
+        """The evidence of an earlier detail read (or the approved facts) of this record."""
+        kind = "project" if tool == "get_project" else "exploration"
+        for item in self.evidence:
+            if item.kind == kind and item.record_id == read.slug and item.tool in _DETAIL_READS:
+                return item
+        return None
+
+    def _again(self, tool: ToolName, earlier: Evidence) -> dict[str, Any]:
+        """The result of a detail read whose record the model already read under `earlier.ref`.
+
+        It is a short ok reference to that ref, never the record again (C17, C32), and it never
+        replaces the evidence, which keeps everything shown under the ref. The approved facts
+        after a plain read of the case study are the one part that read did not show: the result
+        gives only them, and the evidence of the ref gains them beside the record (#579 review).
+        """
+        record: dict[str, Any] = {"ref": earlier.ref, "kind": earlier.kind}
+        if tool == "get_assistant_facts" and earlier.tool != "get_assistant_facts":
+            record["note"] = (
+                f"Already read in this answer as {earlier.ref};"
+                " these are the approved facts it did not include."
+            )
+            record["data"] = {"assistant": FACTS}
+            index = self.evidence.index(earlier)
+            self.evidence[index] = earlier.model_copy(
+                update={"tool": tool, "data": {**earlier.data, "assistant": FACTS}}
+            )
+        else:
+            record["note"] = (
+                f"Already read in this answer as {earlier.ref}; use that earlier result."
+            )
+        return {"ok": True, "records": [record]}
 
     def _person(self, tool: ToolName, person: PublicPerson) -> dict[str, Any]:
         kind = _PERSON_KIND[tool]
@@ -776,24 +850,33 @@ class Tools:
         items: list[dict[str, Any]] = []
         for record in records:
             evidence = self._evidence(tool, record)
-            # A list read shows its own summary under the existing ref rather than repeating a
-            # detail or the approved facts recorded before it; the evidence keeps the fuller data.
-            data = evidence.data if tool in _DETAIL_READS else record.data
+            data = record.data
             if self._language == "cs":
                 data = _czech_statuses(record.kind, data)
             items.append({"ref": evidence.ref, "kind": record.kind, "data": data})
         return {"ok": True, "records": items}
 
     def _evidence(self, tool: ToolName, record: _Record) -> Evidence:
+        """The evidence of `record` under its ref, holding everything this turn showed of it.
+
+        A detail read supersedes the list summary of the same record, and a list read after a
+        detail keeps the detail; either way a field the detail left out to fit (`left_out`) is
+        held as the summary showed it (#579 review). An earlier detail read never reaches here
+        (`_again`).
+        """
         for index, item in enumerate(self.evidence):
-            if item.kind == record.kind and item.record_id == record.slug:
-                # A detail read supersedes its list summary under the same ref; the approved facts
-                # are never superseded by a plain read of the same exploration.
-                facts_kept = item.tool == "get_assistant_facts"
-                if tool in _DETAIL_READS and item.data != record.data and not facts_kept:
-                    item = item.model_copy(update={"tool": tool, "data": record.data})
-                    self.evidence[index] = item
-                return item
+            if item.kind != record.kind or item.record_id != record.slug:
+                continue
+            if tool in _DETAIL_READS:
+                item = item.model_copy(
+                    update={"tool": tool, "data": _union(record.data, item.data)}
+                )
+            elif item.tool in _DETAIL_READS:
+                item = item.model_copy(update={"data": _union(item.data, record.data)})
+            else:
+                return item  # a list summary shown again
+            self.evidence[index] = item
+            return item
         return self._record(tool, record.kind, record.slug, record.title, record.href, record.data)
 
     def _record(
@@ -897,6 +980,13 @@ _DROPPABLE: Final = (
 )
 
 
+#: The note beside `left_out`, so the model does not read a field left out as unpublished.
+LEFT_OUT_NOTE: Final = (
+    "The fields named in left_out are published but not shown here to fit this answer; do not"
+    " say they are not published."
+)
+
+
 def _fit(record: _Record, read: PublicProject | PublicExploration, budget: int) -> _Record:
     """The record within `budget` tokens, shortened rather than refused (#579).
 
@@ -931,6 +1021,7 @@ def _fit(record: _Record, read: PublicProject | PublicExploration, budget: int) 
             }
         if dropped:
             fitted["left_out"] = list(dropped)
+            fitted["left_out_note"] = LEFT_OUT_NOTE
         return fitted
 
     def fits(fitted: dict[str, Any]) -> bool:
@@ -948,6 +1039,29 @@ def _fit(record: _Record, read: PublicProject | PublicExploration, budget: int) 
         elif fits(shortened([index], dropped)):
             break
     return _Record(record.kind, record.slug, record.title, record.href, shortened(shown, dropped))
+
+
+def _union(detail: dict[str, Any], summary: dict[str, Any]) -> dict[str, Any]:
+    """`detail` with the fields it left out to fit restored as the list `summary` showed them."""
+    left_out = detail.get("left_out", [])
+    restored = {key: summary[key] for key in left_out if key in summary}
+    if not restored:
+        return detail
+    data = {key: value for key, value in detail.items() if key not in ("left_out", "left_out_note")}
+    data.update(restored)
+    still = [key for key in left_out if key not in restored]
+    if still:
+        data["left_out"] = still
+        data["left_out_note"] = detail["left_out_note"]
+    return data
+
+
+def _context_full() -> _Rejected:
+    return _Rejected(
+        "context_full",
+        "context_full",
+        "No more published data fits this answer; answer with what you have.",
+    )
 
 
 def _block(item: Evidence) -> Block | None:
