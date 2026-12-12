@@ -19,6 +19,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langsmith.run_helpers import get_tracing_context
 
 from llm_agent import (
+    ChatResult,
     ContentNotFoundError,
     ContentUnavailableError,
     ModelCall,
@@ -141,6 +142,32 @@ class ScriptedModels:
 
     def stage_calls(self, stage: str) -> list[tuple[ModelCall, list[BaseMessage]]]:
         return [entry for entry in self.calls if entry[0].stage == stage]
+
+
+def assert_evidence_holds_what_was_shown(result: ChatResult, models: ScriptedModels) -> None:
+    """Every record the model was shown under a ref is inside that ref's evidence (#579).
+
+    `Evidence` is the allowlisted read as the model saw it, so a later read of the same record
+    never takes away what an earlier one showed. A list's `has_case_study` stands for the case
+    study the detail holds; a field a result names in `left_out` is shown under that ref by
+    another read or still left out.
+    """
+    evidence = {item.ref: item.data for item in result.evidence}
+    _, messages = models.stage_calls("main")[-1]
+    for message in messages:
+        if message.type != "tool":
+            continue
+        for record in json.loads(str(message.content)).get("records", []):
+            held = evidence[record["ref"]]
+            for key, value in record.get("data", {}).items():
+                if key == "left_out":
+                    assert all(name in held or name in held.get("left_out", ()) for name in value)
+                elif key == "left_out_note":
+                    continue
+                elif key == "has_case_study" and key not in held:
+                    assert bool(held.get("case_study")) == value
+                else:
+                    assert held.get(key) == value, (record["ref"], key)
 
 
 def _uuid(number: int) -> str:
