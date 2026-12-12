@@ -30,6 +30,10 @@ from tests.unit.fakes import (
     verdict,
 )
 
+#: Two decisions leave none after the first that may call tools, so a draft that skipped every
+#: read is not sent back (#452): for tests about something else.
+NO_RECOVERY = ExecutionLimits(main_decisions=2)
+
 QUESTION = "What is Ilsa learning on her AI Roadmap?"
 
 
@@ -86,7 +90,7 @@ def test_study_time_is_formatted_as_the_website_shows_it(seconds: int, shown: st
 
 
 async def test_the_main_stage_offers_the_learning_read_tools() -> None:
-    _, models = await run([draft(refs=())])
+    _, models = await run([draft(refs=())], limits=NO_RECOVERY)
     offered = {tool["name"]: tool for tool in models.stage_calls("main")[0][0].tools}
     assert {
         "list_current_focus",
@@ -473,8 +477,8 @@ async def test_a_failed_learning_read_is_unavailable_to_the_model() -> None:
 
 
 async def test_the_callers_day_is_given_to_the_main_stage_only_when_set() -> None:
-    _, dated = await run([draft(refs=())], today=datetime.date(2026, 3, 12))
-    _, undated = await run([draft(refs=())])
+    _, dated = await run([draft(refs=())], today=datetime.date(2026, 3, 12), limits=NO_RECOVERY)
+    _, undated = await run([draft(refs=())], limits=NO_RECOVERY)
     first = str(dated.stage_calls("main")[0][1][1].content)
     assert "<today>2026-03-12</today>" in first
     assert "<today>" not in str(undated.stage_calls("main")[0][1][1].content)
