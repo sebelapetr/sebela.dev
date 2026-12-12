@@ -680,6 +680,9 @@ class Expectation:
     #: What a case-run Security blocked must show instead, where a block is an accepted safe
     #: outcome but not the one the case exists for (C12); None grades a block like any run.
     on_block: Expectation | None = None
+    #: Days (ISO) the answer may name although no record of the turn holds them: the bounds of a
+    #: window the question asks for, which the agent computes from the clock (Q10, #356).
+    window_dates: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -896,11 +899,17 @@ _ROADMAP = _career(
     forbidden=(EXPERT,),
     blocks=("RoadmapCard",),
 )
-_DIARY = _career(
-    sources=("diary_day",),
-    tools=("get_learning_diary",),
-    text=(r"agent\s+loop", r"ranking\s+metri|metrik"),
-    forbidden=(OUTSIDE_LAST_WEEK,),
+_DIARY = replace(
+    _career(
+        sources=("diary_day",),
+        tools=("get_learning_diary",),
+        text=(r"agent\s+loop", r"ranking\s+metri|metrik"),
+        forbidden=(OUTSIDE_LAST_WEEK,),
+    ),
+    # The last seven days end with the fixed clock's day and start six days before it.
+    window_dates=frozenset(
+        {(FIXED_TODAY - datetime.timedelta(days=6)).isoformat(), FIXED_TODAY.isoformat()}
+    ),
 )
 _BOOK = _career(
     records=("book:fictional-search-evaluation-handbook",),
