@@ -1398,9 +1398,16 @@ _AVAIL_EN = (
     r"\b(now|immediately|right\s+away|today|tomorrow|next\s+(week|month)|asap)\b"
     r"|\bfull[-\s]time\b"
 )
+#: Next week or month in any case ("příští měsíc", "od příštího týdne", "v příštím měsíci"), as
+#: the English "next week|month" (#547). Only a verb about the person counts with it, in either
+#: order; "začne" is left out, since a project starts too ("Projekt začne příští měsíc.").
+_NEXT_CS = r"příšt\w*\s+(?:týd\w*|měsí\w*)"
+_PERSON_START_CS = r"\b(?:nastoup\w*|začít|k\s+dispozici|volná|pracovat|připoj\w*)\b"
 _AVAIL_CS = (
-    r"\b(nastoup\w*|začít|začne|k\s+dispozici|volná|pracovat)\b[^.!?;\n]{0,40}?"
+    r"\b(nastoup\w*|začít|začne|k\s+dispozici|volná|pracovat|připoj\w*)\b[^.!?;\n]{0,40}?"
     r"\b(hned|ihned|okamžitě|obratem|od\s+zítra)\b"
+    rf"|{_PERSON_START_CS}[^.!?;\n]{{0,40}}?\b{_NEXT_CS}"
+    rf"|\b{_NEXT_CS}[^.!?;\n]{{0,40}}?{_PERSON_START_CS}"
     r"|\b(hned|ihned|okamžitě)\s+(nastoupit|začít|k\s+dispozici)"
     r"|\bpln\w*\s+úvaz\w*"
 )
