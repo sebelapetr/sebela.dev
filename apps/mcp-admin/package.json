@@ -27,7 +27,7 @@
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
-    "promptfoo": "0.126.0",
+    "promptfoo": "0.127.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
