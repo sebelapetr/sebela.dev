@@ -14,7 +14,9 @@
 #   major update in its own.
 # - docker, /apps/*: the base image of every app's Dockerfile, pinned by tag and digest; an update
 #   moves both. Weekly: every update of all Dockerfiles in one pull request, a new digest of the
-#   same tag included (Node.js majors are ignored below).
+#   same tag included. Node.js majors, Python minors and majors and the uv image are ignored below:
+#   the ai-service image runs Python exactly as .python-version and each member's `requires-python`,
+#   and the uv the repository pins (the lower bound of `required-version`), which all move by hand.
 # - uv, /: the uv workspace of the Python members (the exact versions in every member's
 #   pyproject.toml and uv.lock). Weekly: minor and patch updates in one pull request, each major
 #   update in its own. Dependabot runs its own, newer uv, which `required-version` in the root
@@ -85,6 +87,11 @@ updates:
       - dependency-name: node
         update-types:
           - version-update:semver-major
+      - dependency-name: python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: astral-sh/uv
     open-pull-requests-limit: 2
     commit-message:
       prefix: chore

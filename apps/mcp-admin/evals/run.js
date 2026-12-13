@@ -64,7 +64,7 @@ import { captureState } from "./state.js";
  * The pinned Promptfoo version: an exact dev dependency of this app (`package.json`, locked in
  * `pnpm-lock.yaml`), so a case-run starts the installed CLI instead of fetching it again.
  */
-export const PROMPTFOO_VERSION = "0.126.0";
+export const PROMPTFOO_VERSION = "0.127.0";
 const PROMPTFOO = `promptfoo@${PROMPTFOO_VERSION}`;
 /**
  * How many case-runs run at once. Each has its own fixture database, API, MCP server, client
