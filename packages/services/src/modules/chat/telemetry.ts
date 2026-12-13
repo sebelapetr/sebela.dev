@@ -202,3 +202,15 @@ export async function runTelemetryDeletion(
   report.pending = await persistence.telemetryDeletionBacklog();
   return report;
 }
+
+/** Stub for the red tests of #617; implemented in the next commit. */
+export function createLangSmithTraceDeleter(options: {
+  readonly apiUrl: string;
+  readonly apiKey: string;
+  readonly project: string;
+  readonly fetch?: typeof fetch;
+  readonly timeoutMs?: number;
+  readonly now?: () => Date;
+}): ChatTraceDeleter {
+  throw new Error(`Not implemented yet (${options.project}).`);
+}
