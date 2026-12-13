@@ -9,7 +9,7 @@ import type { PrivacyContent } from "../../profile";
 // review is one edit. The controller's name and email always come from the published profile.
 
 /** The day the text below last changed; update it with every change of the text. */
-const LAST_UPDATED = "2026-12-01";
+const LAST_UPDATED = "2026-12-13";
 
 const UOOU_URL = "https://uoou.gov.cz";
 const TURNSTILE_PRIVACY_URL = "https://www.cloudflare.com/turnstile-privacy-policy/";
@@ -241,11 +241,11 @@ export function PrivacyTemplate({
             <Section id="privacy-transfers" title="Transfers outside the EU">
               <p>
                 Some providers are in the USA. Transfers to Anthropic
-                {analytics ? " and Umami" : ""} rely on the EU standard contractual clauses in their
-                data processing terms; Cloudflare is certified under the EU-U.S. Data Privacy
-                Framework, with standard contractual clauses as well. LangSmith stores the
-                chat&apos;s technical metadata in its EU region. Write to {contact} for a copy of
-                the safeguards.
+                {analytics ? ", LangChain and Umami" : " and LangChain"} rely on the EU standard
+                contractual clauses in their data processing terms; Cloudflare is certified under
+                the EU-U.S. Data Privacy Framework, with standard contractual clauses as well.
+                LangSmith stores the chat&apos;s technical metadata in its EU region. Write to{" "}
+                {contact} for a copy of the safeguards.
               </p>
             </Section>
 
