@@ -16,9 +16,10 @@ on:
   push:
     branches:
       - master
-  # Started by the release workflow on the changelog pull request it opens, which, opened with
-  # GITHUB_TOKEN, starts no pull_request run of its own; `base` is the master commit the branch was
-  # cut from, the comparison a pull_request run would use (docs/release-workflow.md, Changelog).
+  # Started by the release workflow on the changelog pull request it opens or updates, which,
+  # pushed with GITHUB_TOKEN, starts no pull_request run of its own; `base` is the master commit the
+  # push was made on, the comparison a pull_request run would use (docs/release-workflow.md,
+  # Changelog).
   workflow_dispatch:
     inputs:
       base:
