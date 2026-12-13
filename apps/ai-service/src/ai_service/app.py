@@ -1,11 +1,11 @@
 """The service application: the composition of settings, the agent, the API clients and routes.
 
-`create_app(settings)` builds the FastAPI app; its lifespan opens the public content reader and
-the control client, starts the trace exporter when LangSmith is configured, starts admitting
-generations and, on exit, shuts down bounded (`Generations.shutdown`, then the exporter). The
-model is the fictional one unless the settings choose the paid `anthropic` one, which also brings
-the daily ceiling. `openapi_document()` is the service's published interface and needs no
-environment.
+`create_app(settings)` builds the FastAPI app; its lifespan refuses to start while the LangSmith
+SDK's own tracing is on, opens the public content reader and the control client, starts the trace
+exporter when LangSmith is configured, starts admitting generations and, on exit, shuts down
+bounded (`Generations.shutdown`, then the exporter). The model is the fictional one unless the
+settings choose the paid `anthropic` one, which also brings the daily ceiling.
+`openapi_document()` is the service's published interface and needs no environment.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from typing import Any
 import httpx2
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
+from langsmith.utils import tracing_is_enabled
 from llm_agent import ApiContentReader, ChatAgent, ModelFactory, anthropic_model_factory
 
 from ai_service.clients.control_api import ControlApi
@@ -67,6 +68,10 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Threat 15: the settings refuse LangChain's tracing variables; this also catches tracing
+        # switched on any other way, so only the metadata-only export can reach LangSmith.
+        if tracing_is_enabled():
+            raise RuntimeError("LangSmith SDK tracing is on; the service sends metadata only")
         async with ApiContentReader(settings.api_url, transport=transport) as content:
             control = ControlApi(
                 settings.api_url, settings.control_token.get_secret_value(), transport=transport
