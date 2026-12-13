@@ -94,7 +94,7 @@ Read the [architecture](docs/architecture.md), [package boundaries](docs/reposit
 | Data & retrieval | PostgreSQL, Drizzle, pgvector, vector similarity + full-text search              | Delivered, with private retrieval behind an authenticated route (phase 9); public search follows in phase 9.1 |
 | AI service       | Python, FastAPI, LangGraph, LangChain model integrations, Pydantic               | Planned (phase 7)                                                                                             |
 | Verification     | Node's test runner, Vitest with fast-check property tests, Playwright, Promptfoo | Deterministic checks and MCP Admin model evals available. pytest is planned for phase 6.                      |
-| Observability    | Langfuse for AI traces, cost and scoring                                         | Planned                                                                                                       |
+| Observability    | LangSmith for metadata-only AI traces and cost                                   | Planned                                                                                                       |
 | Delivery         | Docker Compose, GitHub Actions, deployment to a VPS                              | Delivered: merges into `master` deploy automatically, with rollback and backups, then a release (phase 10).   |
 
 The visual direction is editorial and monochrome: strong typography, generous whitespace, light and dark themes. See [design](docs/design.md).
@@ -115,7 +115,7 @@ The browser reaches the assistant through the website and API. The API owns conv
 
 Answers include typed blocks such as experience, services, roadmap items and sources. Missing evidence leads to an explicit “I don't know” and a contact option. Built, tested and designed work must retain its recorded status.
 
-The approved phase 6 design defines three stages (Security Gateway, Main Agent and deterministic Output Guard), along with the initial models, spending limits and evaluation thresholds. Phase 7 connects runtime tracing to Langfuse. [LLM agent specification](.plan/done/06-llm-agent/prd.md)
+The approved phase 6 design defines three stages (Security Gateway, Main Agent and deterministic Output Guard), along with the initial models, spending limits and evaluation thresholds. Phase 7 exports metadata-only runtime traces, now to LangSmith ([decision 0034](docs/decisions/0034-langsmith-trace-store.md)). [LLM agent specification](.plan/done/06-llm-agent/prd.md)
 
 What the phase 6 evals measured, what failed on the way and what they do not test: [phase 06 evaluation report](docs/evals/06-llm-agent.md).
 
