@@ -218,8 +218,13 @@ def folded_view(text: str) -> str:
     return folded.replace("\\", "/")
 
 
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
 def normalized_site_origin(value: str) -> str:
-    """The website's own origin as `scheme://host[:port]`, lowercased, from a configured value.
+    """The website's own origin as `scheme://host[:port]` from a configured value.
+
+    The result is lowercased, without a trailing dot and without the scheme's default port.
 
     Raises ValueError unless the value is an `http`/`https` URL with a host, no user information,
     a path of at most `/` and no query or fragment."""
@@ -232,10 +237,16 @@ def normalized_site_origin(value: str) -> str:
         raise ValueError("the site origin must be an http or https URL with a host")
     if "@" in parts.netloc or parts.path not in {"", "/"} or parts.query or parts.fragment:
         raise ValueError("the site origin must have no user, path, query or fragment")
-    host = parts.hostname.casefold()
+    scheme = parts.scheme.casefold()
+    host = parts.hostname.casefold().rstrip(".")
+    if not host:
+        raise ValueError("the site origin must be an http or https URL with a host")
     if ":" in host:
         host = f"[{host}]"
-    return f"{parts.scheme.casefold()}://{host}" + (f":{port}" if port is not None else "")
+    # A link to the site names no default port and loses its trailing dot, so the origin does too.
+    if port == _DEFAULT_PORTS[scheme]:
+        port = None
+    return f"{scheme}://{host}" + (f":{port}" if port is not None else "")
 
 
 def _trusted(
