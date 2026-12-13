@@ -2,6 +2,24 @@
 
 All notable changes to sebela.dev, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are counted from the Conventional Commits since the previous version (docs/release-workflow.md, Versions). From v0.3.0 on, each section is byte for byte the notes of its GitHub release, added by the release workflow after a healthy deployment; the sections of v0.1.0 to v0.2.1 were rendered again in this format from the same commits, so they differ from the older notes of their releases. There is no Unreleased section, because every merge into master that builds an image is deployed.
 
+## [v0.20.0] - 2026-12-13
+
+### Features
+
+- **ai-service**
+  - switch the trace store from Langfuse to LangSmith ([#637](https://github.com/sebelapetr/sebela.dev/pull/637))
+
+**Full Changelog**: [v0.19.1...v0.20.0](https://github.com/sebelapetr/sebela.dev/compare/v0.19.1...v0.20.0)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:01d0dfc62f527a0c463cfaa2764607facede259f`, built for this release: `sebela-api-v0.20.0.spdx.json` and `sebela-api-v0.20.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-web:01d0dfc62f527a0c463cfaa2764607facede259f`, built for this release: `sebela-web-v0.20.0.spdx.json` and `sebela-web-v0.20.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:64959e56b61aa4ef25115028a379edc4b9d183f5`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-ai-service:01d0dfc62f527a0c463cfaa2764607facede259f`, built for this release: `sebela-ai-service-v0.20.0.spdx.json` and `sebela-ai-service-v0.20.0.intoto.jsonl` are attached.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
 ## [v0.19.1] - 2026-12-13
 
 ### Fixes
@@ -992,6 +1010,7 @@ No changes since v0.2.0; re-release of the same commit.
 - `ghcr.io/sebelapetr/sebela-web:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 - `ghcr.io/sebelapetr/sebela-mcp-admin:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 
+[v0.20.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.20.0
 [v0.19.1]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.19.1
 [v0.19.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.19.0
 [v0.18.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.18.0
