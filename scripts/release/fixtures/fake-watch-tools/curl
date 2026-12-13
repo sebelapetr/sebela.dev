@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# A stand-in for curl, put first on PATH by watch.test.mjs: a Better Stack heartbeat that takes
+# pings. It reads the address from the configuration on standard input (`--config -`), records the
+# call (record.sh) with the address and the body sent with `--data-raw`, and prints the HTTP status
+# in the `ping-status` file the sandbox renders into FAKE_TOOLS_SCENARIO, or exits like a failed
+# connection when it is 0.
+
+ARGS=("$@")
+source "$(dirname "${BASH_SOURCE[0]}")/record.sh"
+url="$(sed -n 's/^url = "\(.*\)"$/\1/p')"
+body=null
+for ((index = 1; index <= $#; index++)); do
+  if [[ "${!index}" == --data-raw ]]; then
+    next=$((index + 1))
+    json body "${!next}"
+  fi
+done
+json quoted_url "$url"
+record curl url "$quoted_url" body "$body"
+
+status="$(cat "$FAKE_TOOLS_SCENARIO/ping-status")"
+[[ "$status" != 0 ]] || exit 7
+printf '%s' "$status"

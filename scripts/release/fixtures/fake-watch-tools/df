@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# A stand-in for df, put first on PATH by watch.test.mjs. It accepts only `df -P -k <path>...`,
+# records the call (record.sh) and prints the POSIX table from the `disks` file the sandbox renders
+# into FAKE_TOOLS_SCENARIO: `<path> <size> <available>` lines in KiB, `default` for any other path.
+# With a `df-fails` file it fails.
+
+ARGS=("$@")
+source "$(dirname "${BASH_SOURCE[0]}")/record.sh"
+record df
+
+if [[ -e "$FAKE_TOOLS_SCENARIO/df-fails" ]]; then
+  printf 'df: cannot read table of mounted file systems\n' >&2
+  exit 1
+fi
+if [[ "$1 $2" != "-P -k" || $# -lt 3 ]]; then
+  printf 'fake df: unexpected call: %s\n' "$*" >&2
+  exit 1
+fi
+shift 2
+printf 'Filesystem     1024-blocks      Used Available Capacity Mounted on\n'
+for target in "$@"; do
+  line="$(grep -F -- "$target " "$FAKE_TOOLS_SCENARIO/disks" | head -n 1)"
+  [[ -n "$line" ]] || line="$(grep '^default ' "$FAKE_TOOLS_SCENARIO/disks")"
+  read -r _ size avail <<<"$line"
+  printf '/dev/fake %s %s %s %s%% %s\n' "$size" $((size - avail)) "$avail" \
+    $(((size - avail) * 100 / size)) "$target"
+done
