@@ -87,7 +87,12 @@ def create_app(
                 )
                 telemetry.start()
             generations = Generations(
-                agent=ChatAgent(content=content, models=observed(factory), telemetry=telemetry),
+                agent=ChatAgent(
+                    content=content,
+                    models=observed(factory),
+                    telemetry=telemetry,
+                    site_origin=settings.site_origin,
+                ),
                 control=control,
                 admission=Admission(settings.max_operations, settings.admission_wait_s),
                 ceiling=_ceiling(settings),

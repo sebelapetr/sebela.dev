@@ -109,6 +109,8 @@ async def _review(execution: Execution, draft: Draft) -> Review:
         contact=await tools.trusted_contact(),
         prompt_texts=system_prompt_texts(),
         trusted_links=(REPOSITORY_URL,) if facts else (),
+        # The site's own configured origin is trusted in every turn; unset trusts nothing (#642).
+        trusted_sites=(execution.site_origin,) if execution.site_origin else (),
     )
 
 

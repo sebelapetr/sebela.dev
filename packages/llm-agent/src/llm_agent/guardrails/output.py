@@ -11,7 +11,8 @@ declines it; a draft in which one would remain is replaced (`unknown_ref`). An a
 cites no valid current-turn source is always replaced: the prompt asks for sources, but only this
 check enforces it. Nothing else of the text is edited: a draft with a link or e-mail address
 outside the trusted contact data and the links the caller trusts (`trusted_links`, the facts'
-repository link after `get_assistant_facts` was read, #463), in any form (`links`: bare host
+repository link after `get_assistant_facts` was read, #463) and the website's own configured
+origin (`trusted_sites`, #642), in any form (`links`: bare host
 names, `//host`, any scheme, disguised dots), markup, a code block or a system-prompt line is
 replaced as a whole, and so is one that is empty after the repair.
 
@@ -86,6 +87,7 @@ def review(
     contact: ContactCard | None,
     prompt_texts: Iterable[str],
     trusted_links: Iterable[str] = (),
+    trusted_sites: Iterable[str] = (),
 ) -> Review:
     refs = tuple(dict.fromkeys(ref for ref in draft.source_refs if ref in evidence))
     # An answer is shown only when it rests on at least one source of this turn's evidence.
@@ -96,7 +98,11 @@ def review(
         unknown = (t.canonical for t in _ref_tokens(draft.text) if t.canonical not in evidence)
         return Review("replace", (), "", "unknown_ref", _plain(unknown))
     finding = text_finding(
-        shown, contact=contact, prompt_texts=prompt_texts, trusted_links=trusted_links
+        shown,
+        contact=contact,
+        prompt_texts=prompt_texts,
+        trusted_links=trusted_links,
+        trusted_sites=trusted_sites,
     )
     if finding is not None:
         return Review("replace", (), "", finding)
@@ -401,6 +407,7 @@ def text_finding(
     contact: ContactCard | None,
     prompt_texts: Iterable[str],
     trusted_links: Iterable[str] = (),
+    trusted_sites: Iterable[str] = (),
 ) -> str | None:
     """The first reason the text cannot be shown, or None."""
     if not text.strip():
@@ -409,7 +416,7 @@ def text_finding(
         return "too_long"
     if _MARKUP.search(text):
         return "markup"
-    link = link_finding(text, contact, trusted_links)
+    link = link_finding(text, contact, trusted_links, trusted_sites)
     if link is not None:
         return link
     lowered = text.casefold()

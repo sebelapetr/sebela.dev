@@ -205,6 +205,11 @@ describe("the production AI service (issue #210)", () => {
     assert.equal(ai.environment?.AI_SERVICE_ENVIRONMENT, example.STORAGE_ENVIRONMENT);
   });
 
+  it("trusts the website's own origin in the Output Guard (issue #642)", () => {
+    assert.ok(example.WEB_SITE_ORIGIN);
+    assert.equal(ai.environment?.AI_SERVICE_SITE_ORIGIN, example.WEB_SITE_ORIGIN);
+  });
+
   it("is switched on only by its profile in the environment file, which the example leaves empty", () => {
     assert.equal(example.COMPOSE_PROFILES, "");
   });

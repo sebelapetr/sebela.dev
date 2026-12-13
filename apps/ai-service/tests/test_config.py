@@ -278,3 +278,36 @@ def test_the_paid_model_is_accepted_in_the_production_storage_environment() -> N
         )
     )
     assert settings.model == "anthropic"
+
+
+def test_the_site_origin_is_unset_by_default() -> None:
+    # Fails closed: without the setting the Output Guard trusts no extra host (#642).
+    assert Settings.from_env(env()).site_origin is None
+
+
+@pytest.mark.parametrize(
+    ("value", "origin"),
+    [
+        ("https://site.example.test", "https://site.example.test"),
+        ("https://Site.Example.Test/", "https://site.example.test"),
+        ("HTTP://site.example.test", "http://site.example.test"),
+    ],
+)
+def test_the_site_origin_is_read_as_an_origin(value: str, origin: str) -> None:
+    settings = Settings.from_env(env(AI_SERVICE_SITE_ORIGIN=value))
+    assert settings.site_origin == origin
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "site.example.test",
+        "ftp://site.example.test",
+        "https://user@site.example.test",
+        "https://site.example.test/blog",
+        "https://site.example.test/?q=1",
+    ],
+)
+def test_an_invalid_site_origin_is_refused(value: str) -> None:
+    with pytest.raises(ConfigError, match="AI_SERVICE_SITE_ORIGIN"):
+        Settings.from_env(env(AI_SERVICE_SITE_ORIGIN=value))
