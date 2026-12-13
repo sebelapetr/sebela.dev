@@ -195,6 +195,13 @@ async def test_spans_carry_langsmith_kinds_models_usage_and_the_outcome() -> Non
     assert model["gen_ai.usage.input_tokens"] == "1000"
     assert model["gen_ai.usage.output_tokens"] == "200"
     assert model["gen_ai.usage.total_tokens"] == "1200"
+    # LangSmith prices an llm run from its tokens, provider (`gen_ai.system` -> ls_provider) and
+    # model name (ls_model_name), so both identify the model spans.
+    assert model["gen_ai.system"] == "anthropic"
+    assert model["langsmith.metadata.ls_model_name"] == versions().main_model
+    tool = attributes(named["tool.get_profile"])
+    assert "gen_ai.system" not in tool
+    assert "langsmith.metadata.ls_model_name" not in tool
     assert attributes(named["tool.get_profile"])["langsmith.span.kind"] == "tool"
     for guard in ("stage.security", "stage.output"):
         assert attributes(named[guard])["langsmith.span.kind"] == "chain"
