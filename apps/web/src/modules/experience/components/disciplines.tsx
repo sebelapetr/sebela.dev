@@ -14,7 +14,7 @@ import { TechnologyLogo } from "./technology-logo";
 export function DisciplineSection({ discipline }: { readonly discipline: Discipline }) {
   const headingId = `discipline-${discipline.key}-heading`;
   return (
-    <section aria-labelledby={headingId} className="flex max-w-3xl flex-col gap-10">
+    <section aria-labelledby={headingId} className="flex flex-col gap-10">
       <h2 id={headingId} className="type-heading">
         {discipline.heading}
       </h2>

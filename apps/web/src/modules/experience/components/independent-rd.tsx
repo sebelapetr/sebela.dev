@@ -19,7 +19,7 @@ export function IndependentRd({
       id={anchorId({ kind: "independent-rd" })}
       tabIndex={-1}
       aria-labelledby="independent-rd-heading"
-      className="anchor-target flex max-w-3xl flex-col gap-10"
+      className="anchor-target flex flex-col gap-10"
     >
       <div className="flex flex-col gap-3">
         <h2 id="independent-rd-heading" className="type-heading">

@@ -51,7 +51,7 @@ export function ExperienceTemplate({ content }: { readonly content: ExperienceCo
         id={mainContentId}
         className="layout-page flex flex-1 flex-col gap-24 py-12 sm:py-20 md:gap-32"
       >
-        <header className="flex max-w-3xl flex-col gap-6">
+        <header className="flex flex-col gap-6">
           <h1 className="flex flex-col gap-3">
             <span className="type-label">{content.name}</span>
             <span className="type-title">Experience</span>
@@ -74,7 +74,7 @@ export function ExperienceTemplate({ content }: { readonly content: ExperienceCo
           {entries.length === 0 ? (
             <p className="text-muted-foreground">No experience is published yet.</p>
           ) : (
-            <Timeline aria-label="Career timeline" className="max-w-3xl">
+            <Timeline aria-label="Career timeline">
               {entries.map((entry) => (
                 <ExperienceEntry key={entry.slug} entry={entry} />
               ))}

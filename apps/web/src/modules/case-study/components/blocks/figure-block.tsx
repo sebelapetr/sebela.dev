@@ -3,10 +3,11 @@ import type { CaseStudyFigureBlock } from "../../../profile";
 import { BlockFrame } from "./block-frame";
 
 /**
- * The figure's image is shown at its own size and narrows with the text's measure; it is never
- * enlarged, so a small image does not blur. It is served at the high quality, like a cover.
+ * The figure is wide: its image is shown at its own size up to the page frame's 960 px and narrows
+ * with the screen; it is never enlarged, so a small image does not blur. It is served at the high
+ * quality, like a cover. The caption keeps the reading measure.
  */
-const SIZES = "(min-width: 768px) 768px, 100vw";
+const SIZES = "(min-width: 1024px) 960px, 100vw";
 const IMAGE_BOX = "h-auto max-w-full self-start rounded-md border border-border";
 const IN_LIGHT_THEME = `dark:hidden print:block ${IMAGE_BOX}`;
 const IN_DARK_THEME = `hidden dark:block print:hidden ${IMAGE_BOX}`;
@@ -20,8 +21,8 @@ export function FigureBlock({ props }: { readonly props: CaseStudyFigureBlock["p
   const image = { ...props.image, altText: props.alt };
   const imageDark = props.imageDark === null ? null : { ...props.imageDark, altText: props.alt };
   return (
-    <BlockFrame common={props} flow slot="case-study-figure-block">
-      <figure className="flex flex-col gap-2">
+    <BlockFrame common={props} wide flow slot="case-study-figure-block">
+      <figure data-wide="" className="flex flex-col gap-2">
         {imageDark === null ? (
           <MediaImage
             image={image}
@@ -57,7 +58,7 @@ export function FigureBlock({ props }: { readonly props: CaseStudyFigureBlock["p
             />
           </>
         )}
-        <figcaption className="text-sm text-pretty text-muted-foreground">
+        <figcaption className="max-w-prose text-sm text-pretty text-muted-foreground">
           {props.caption}
         </figcaption>
       </figure>
