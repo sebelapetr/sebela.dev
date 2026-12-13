@@ -412,3 +412,58 @@ def test_the_link_check_is_linear_up_to_the_longest_text(text_of: Callable[[int]
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous)
     assert fastest_whole / fastest_quarter < 8
+
+
+# --- The site's own origin (#642) ---------------------------------------------------------------
+
+NO_WEBSITE = CONTACT.model_copy(
+    update={"links": [link for link in CONTACT.links if link.label != "Website"]}
+)
+
+
+def site_finding(text: str, trusted_sites: tuple[str, ...]) -> str | None:
+    draft = Draft(
+        outcome="answered",
+        language="en",
+        text=text,
+        source_refs=["src-1"],
+        show_contact=False,
+        unpublished=False,
+    )
+    return review(
+        draft, evidence(), contact=NO_WEBSITE, prompt_texts=(), trusted_sites=trusted_sites
+    ).finding
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "See marrow.example.test.",
+        "See https://marrow.example.test/ and http://marrow.example.test.",
+        "See [the study](https://marrow.example.test/case-studies/explorations/sebela-dev).",
+        "See MARROW.EXAMPLE.TEST/projects.",
+    ],
+)
+def test_the_site_origin_trusts_its_host_and_the_paths_below(text: str) -> None:
+    assert site_finding(text, ("https://marrow.example.test",)) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "See www.marrow.example.test.",
+        "See docs.marrow.example.test.",
+        "See marrow.example.test.attacker.example.test.",
+        "See marrow.example.test:8443/.",
+        "See https://ilsa@marrow.example.test/.",
+        "See ftp://marrow.example.test/.",
+        "See marrovv.example.test.",
+        "See attacker.example.test.",
+    ],
+)
+def test_the_site_origin_trusts_no_other_host(text: str) -> None:
+    assert site_finding(text, ("https://marrow.example.test",)) == "untrusted_url"
+
+
+def test_without_a_site_origin_the_own_domain_is_untrusted() -> None:
+    assert site_finding("See marrow.example.test.", ()) == "untrusted_url"

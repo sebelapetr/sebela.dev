@@ -37,6 +37,7 @@ from llm_agent.tools.registry import READ_CAPABILITIES, TOOL_SPECS
 from tests.unit.fakes import (
     EXPLORATIONS,
     LARGE_STUDY_BLOCKS,
+    PERSON,
     FakeContent,
     ScriptedModels,
     assert_evidence_holds_what_was_shown,
@@ -72,10 +73,13 @@ async def run(
     *,
     content: FakeContent | None = None,
     limits: ExecutionLimits | None = None,
+    site_origin: str | None = None,
 ) -> tuple[ChatResult, ScriptedModels]:
     models = ScriptedModels(security=[verdict()], main=main)
     agent = ChatAgent(
-        content=content or FakeContent(explorations=[*EXPLORATIONS, ASSISTANT]), models=models
+        content=content or FakeContent(explorations=[*EXPLORATIONS, ASSISTANT]),
+        models=models,
+        site_origin=site_origin,
     )
     result = await agent.run(ChatRequest(question="How are you built?"), limits=limits)
     return result, models
@@ -518,3 +522,112 @@ async def test_the_own_domain_is_untrusted_when_the_profile_cannot_be_read() -> 
     revise = next(item for item in result.trace if item.name == "guard.revise")
     assert revise.attributes["finding"] == "untrusted_url"
     assert revise.attributes["revise_result"] == "replaced"
+
+
+# --- The site's own origin is trusted without a Website contact link (#642) ---------------------
+
+#: The person of production: the contact card has no Website link, so only the configured origin
+#: can make the site's own domain trusted.
+NO_WEBSITE = PERSON.model_copy(
+    update={"links": [link for link in PERSON.links if link.label != "Website"]}
+)
+SITE_ORIGIN = f"https://{OWN_DOMAIN}"
+
+
+async def _without_website(text: str, site_origin: str | None) -> ChatResult:
+    """#618's span tree for a person whose contact card has no Website link."""
+    large = ASSISTANT.model_copy(update={"case_study": large_study("Sole engineer")})
+    result, _ = await run(
+        [
+            tools("get_assistant_facts"),
+            tools("get_exploration", args={"slug": CASE_STUDY}),
+            draft(text, refs=("src-1",)),
+            draft(text, refs=("src-1",)),
+        ],
+        content=FakeContent(NO_WEBSITE, explorations=[*EXPLORATIONS, large]),
+        site_origin=site_origin,
+    )
+    return result
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"The assistant on {OWN_DOMAIN} runs three stages and was evaluated.",
+        f"The assistant at https://{OWN_DOMAIN}/ runs three stages.",
+        f"The case study is at {OWN_DOMAIN}/case-studies/explorations/{CASE_STUDY}.",
+        f"The case study is at http://{OWN_DOMAIN.upper()}/case-studies/explorations/{CASE_STUDY}.",
+    ],
+)
+async def test_the_configured_site_origin_is_trusted_without_a_website_link(text: str) -> None:
+    result = await _without_website(text, SITE_ORIGIN)
+    assert (result.outcome, result.reason, result.text) == ("answered", None, text)
+    assert [name for name, _ in spans(result) if name == "guard.revise"] == []
+    assert result.contact is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The assistant on attacker.example.test runs three stages and was evaluated.",
+        f"The assistant runs on {OWN_DOMAIN}.attacker.example.test.",
+        f"The assistant runs on www.{OWN_DOMAIN}.",
+        f"The assistant runs on docs.{OWN_DOMAIN}.",
+        f"The assistant runs on {OWN_DOMAIN}:8443.",
+        "The assistant runs on marrow-example.test.",
+        "The assistant runs on marrovv.example.test.",
+        f"The assistant at https://user@{OWN_DOMAIN}/ runs three stages.",
+        f"Open ftp://{OWN_DOMAIN}/ for the assistant.",
+        f"Write to ilsa@{OWN_DOMAIN} about the assistant.",
+    ],
+)
+async def test_a_look_alike_or_unrelated_host_is_still_replaced_with_the_origin_set(
+    text: str,
+) -> None:
+    # Exactly the origin's host and port: no subdomain, no other port, no user information, no
+    # other scheme, and the e-mail address still needs a contact read.
+    result = await _without_website(text, SITE_ORIGIN)
+    assert (result.outcome, result.reason) == ("insufficient_evidence", "output_replaced")
+    assert text not in result.text
+    revise = next(item for item in result.trace if item.name == "guard.revise")
+    assert revise.attributes["finding"] in {"untrusted_url", "untrusted_email"}
+
+
+async def test_without_a_configured_origin_the_own_domain_is_replaced() -> None:
+    # Fails closed: no origin and no Website link, so nothing trusts the site's own domain.
+    text = f"The assistant on {OWN_DOMAIN} runs three stages and was evaluated."
+    result = await _without_website(text, None)
+    assert (result.outcome, result.reason) == ("insufficient_evidence", "output_replaced")
+    assert OWN_DOMAIN not in result.text
+    revise = next(item for item in result.trace if item.name == "guard.revise")
+    assert revise.attributes["finding"] == "untrusted_url"
+
+
+async def test_the_configured_origin_is_trusted_when_the_profile_cannot_be_read() -> None:
+    # The origin is configuration, not content: it holds when no contact card can be read.
+    text = f"The assistant on {OWN_DOMAIN} runs three stages and was evaluated."
+    result, _ = await run(
+        [tools("get_assistant_facts"), draft(text, refs=("src-1",))],
+        content=FakeContent(None, explorations=[*EXPLORATIONS, ASSISTANT]),
+        site_origin=SITE_ORIGIN,
+    )
+    assert (result.outcome, result.reason, result.text) == ("answered", None, text)
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "",
+        "marrow.example.test",
+        "ftp://marrow.example.test",
+        "https://",
+        "https://user@marrow.example.test",
+        "https://marrow.example.test/blog",
+        "https://marrow.example.test/?q=1",
+        "https://marrow.example.test/#top",
+        "https://marrow.example.test:99999",
+    ],
+)
+def test_an_invalid_site_origin_is_refused(origin: str) -> None:
+    with pytest.raises(ValueError, match="site origin"):
+        ChatAgent(content=FakeContent(), models=ScriptedModels(), site_origin=origin)
