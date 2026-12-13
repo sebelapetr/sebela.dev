@@ -302,6 +302,7 @@ Owner decision of 2026-12-11 on #473: C03-en r1 and r2 of the joint run were fai
 An answer naming the site's own domain was replaced as `untrusted_url` when the turn had not read `get_contact`. The Output Guard now trusts the contact card's published links in every turn, and only those; the contact e-mail address still needs a `get_contact` read (`packages/llm-agent/AGENTS.md`, The site named by its own domain).
 
 - **Evals first.** C36 (ordinary, EN and CS): the assistant's website named by its own domain, from the Website assistant exploration that now names it; 146 cases, 58 critical. Dataset `profile-v1-81759f9078a7`, expectations `expectations-1194ed1a5952`.
+- **Targeted paid check (2026-12-13, campaign `post-07-chat`, stage `issue`, owner-approved cap USD 0.50, 3 repeats).** Only chunk 1 ran: C36-en 3/3 and C36-cs 2/3; every run answered without a replacement and read `get_assistant_facts` and `get_exploration`. C36-cs repeat 1 answered without naming the domain ("na webu osobního profilu"), so the required domain text was missing; the expectation is kept. C33, C34 and C17 did not run: the next chunk could reserve up to USD 0.4589 with USD 0.4133 of the allowance left, so their coverage is pending. `spend: expected 0.1423 USD, actual 0.0867 USD (uncertain 0.0000); 39.9133 USD of the post-07-chat ceiling (40.00 USD) remain`.
 
 ## How the final run starts
 
