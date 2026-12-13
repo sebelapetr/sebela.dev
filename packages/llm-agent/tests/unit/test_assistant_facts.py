@@ -512,5 +512,9 @@ async def test_the_own_domain_is_untrusted_when_the_profile_cannot_be_read() -> 
         [tools("get_assistant_facts"), draft(text, refs=("src-1",)), draft(text, refs=("src-1",))],
         content=FakeContent(None, explorations=[*EXPLORATIONS, ASSISTANT]),
     )
-    assert result.outcome != "answered"
+    # The guard replaces the draft; the refusal's own contact read then fails too.
+    assert (result.outcome, result.reason) == ("unavailable", "content_unavailable")
     assert OWN_DOMAIN not in result.text
+    revise = next(item for item in result.trace if item.name == "guard.revise")
+    assert revise.attributes["finding"] == "untrusted_url"
+    assert revise.attributes["revise_result"] == "replaced"

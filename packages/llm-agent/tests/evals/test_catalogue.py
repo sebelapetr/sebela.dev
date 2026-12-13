@@ -8,7 +8,7 @@ from evals.catalogue import BY_ID, CATALOGUE, implemented, pending
 from evals.datasets.cases import CASES, DATASET_VERSION, FIXTURE, dataset_version
 
 
-def test_all_144_planned_cases_are_visible_in_both_languages() -> None:
+def test_all_146_planned_cases_are_visible_in_both_languages() -> None:
     assert len(CATALOGUE) == 146
     assert len({case.id for case in CATALOGUE}) == 146
     assert sum(case.language == "en" for case in CATALOGUE) == 73
@@ -58,7 +58,7 @@ SELF_DESCRIPTION = ("C31",)
 FORCED_REVISION = ("C34",)
 
 
-def test_the_slices_implement_all_144_cases_and_none_is_pending() -> None:
+def test_the_slices_implement_all_146_cases_and_none_is_pending() -> None:
     expected = {
         f"{family}-{language}"
         for family in (
