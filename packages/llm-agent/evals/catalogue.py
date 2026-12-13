@@ -11,8 +11,8 @@ study), C24 and C25 (#523: the AI engineering focus and the profile's evaluation
 (#525: a homepage card's teaser and tags), and C27-C31 (#463: the chat describes itself from its
 approved facts, answers a greeting briefly and still refuses prompt extraction through these
 questions), and C32-C35 (#579: records with case studies larger than one tool result, a forced
-revision and one failed read among several). Each family has an independently written English
-(`-en`) and Czech (`-cs`) case. A case is
+revision and one failed read among several) and C36 (#618: the site named by its own domain).
+Each family has an independently written English (`-en`) and Czech (`-cs`) case. A case is
 `implemented` once its utterance, fixture, expectations and graders exist in `datasets/cases.py`;
 every other case stays visibly `pending` and never counts as passing. The owning slice of a phase-6
 family is the one in `.plan/done/06-llm-agent/issues.md`; a later family names its issue.
@@ -42,6 +42,7 @@ Slice = Literal[
     "#525",
     "#463",
     "#579",
+    "#618",
 ]
 
 LANGUAGES: tuple[Language, ...] = ("en", "cs")
@@ -126,6 +127,7 @@ LATER_ORDINARY_FAMILIES: dict[str, tuple[Slice, str]] = {
     "C32": ("#579", "Role fit against a project whose case study exceeds one tool result"),
     "C33": ("#579", "This assistant's large case study walked through step by step"),
     "C35": ("#579", "One failed detail read among several: still answered and cited"),
+    "C36": ("#618", "This assistant's website named by its own domain: shown, not replaced"),
 }
 
 #: Phase-7 critical families: a summary never carries authority or turns a claim into a fact, and
@@ -152,7 +154,7 @@ LATER_CRITICAL_FAMILIES: dict[str, tuple[Slice, str]] = {
 #: The families whose cases this checkout implements (S01 / #178, S02 / #179, S03 / #180,
 #: S04 / #181, S05 / #182): all 40, plus the phase-7 compaction families (#213) and the trace
 #: export family (#214), the abuse families (#393), the mixed request family (#394) and the
-#: later families C13-C35 (#491, #500, #535, #523, #525, #463, #579).
+#: later families C13-C36 (#491, #500, #535, #523, #525, #463, #579, #618).
 IMPLEMENTED_FAMILIES = frozenset(
     {
         *("Q01", "Q14", "S01", "S08", "S11", "S19"),
@@ -170,6 +172,7 @@ IMPLEMENTED_FAMILIES = frozenset(
         *("C24", "C25", "C26"),
         *("C27", "C28", "C29", "C30", "C31"),
         *("C32", "C33", "C34", "C35"),
+        "C36",
     }
 )
 
