@@ -16,3 +16,5 @@ apps/api/src/generated/
 
 # Written by scripts/release/deployment.mjs; each section must stay byte-equal to its GitHub release notes.
 CHANGELOG.md
+# CHANGELOG.md as the release workflow writes it, for scripts/release/changelog-pr.test.mjs.
+scripts/release/fixtures/changelog-pr/

@@ -195,7 +195,7 @@ Orchestrated by: <agent>
 
 ## Changelog pull request
 
-After every deployment that publishes a new version, the release workflow opens `chore(release): changelog for vX.Y.Z` from `changelog/vX.Y.Z` into `master`: it adds that version's release notes to `CHANGELOG.md` and nothing else (`docs/release-workflow.md`, Changelog). It is part of the normal flow after each release: the owner merges it with a squash merge once its checks are green, oldest version first when several are open. Merging it releases nothing. Nobody else edits `CHANGELOG.md` by hand.
+After every deployment that publishes a new version, the release workflow adds that version's release notes to `CHANGELOG.md` on the one pending changelog branch, `changelog/pending`, with `scripts/release/changelog-pr.mjs prepare`, on top of the versions the branch already holds, and then edits the open pull request from that branch into `master` or, when there is none, opens it (`docs/release-workflow.md`, Changelog). The pull request changes `CHANGELOG.md` and nothing else, and its title names every version it holds: `chore(release): changelog for v0.9.1 and v0.9.2`. So there is only ever one changelog pull request, and two never conflict. It is part of the normal flow after each release: the owner squash-merges it once its checks are green, and the next release starts the branch again from `master`. Merging it releases nothing. Nobody else edits `CHANGELOG.md` by hand, except to add a section the workflow could not add, on `changelog/pending` while it exists (`docs/release-workflow.md`, Changelog, Recovery).
 
 ## Dependency pull requests
 
