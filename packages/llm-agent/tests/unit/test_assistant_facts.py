@@ -440,3 +440,77 @@ async def test_the_repository_link_passes_only_after_the_facts_read() -> None:
     )
     assert replaced.outcome == "insufficient_evidence"
     assert REPOSITORY_URL not in replaced.text
+
+
+# --- The site's own domain passes the Output Guard without a contact read (#618) ----------------
+
+#: The fixture person's Website link host, standing in for the site's own domain.
+OWN_DOMAIN = "marrow.example.test"
+
+
+async def _facts_then_exploration(text: str) -> ChatResult:
+    """The production span tree of #618: the facts, the case study read again (reused), a draft.
+
+    No `get_contact` is read, so before #618 the Output Guard had no contact links to trust and
+    replaced a draft that named the site's own domain with `untrusted_url`."""
+    large = ASSISTANT.model_copy(update={"case_study": large_study("Sole engineer")})
+    result, _ = await run(
+        [
+            tools("get_assistant_facts"),
+            tools("get_exploration", args={"slug": CASE_STUDY}),
+            draft(text, refs=("src-1",)),
+            draft(text, refs=("src-1",)),
+        ],
+        content=FakeContent(explorations=[*EXPLORATIONS, large]),
+    )
+    return result
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"The assistant on {OWN_DOMAIN} runs three stages and was evaluated.",
+        f"The assistant at https://{OWN_DOMAIN}/ runs three stages.",
+        f"The case study is at {OWN_DOMAIN}/case-studies/explorations/{CASE_STUDY}.",
+    ],
+)
+async def test_a_draft_naming_the_sites_own_domain_passes_without_a_contact_read(
+    text: str,
+) -> None:
+    result = await _facts_then_exploration(text)
+    assert (result.outcome, result.reason, result.text) == ("answered", None, text)
+    assert [name for name, _ in spans(result) if name == "guard.revise"] == []
+    # Trusting the links reads no contact evidence: no contact source, ref or card is added.
+    assert not any(item.kind == "contact" for item in result.evidence)
+    assert result.contact is None
+    assert [source.ref for source in result.sources] == ["src-1"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The assistant on attacker.example.test runs three stages and was evaluated.",
+        "The assistant at https://attacker.example.test/ runs three stages.",
+        f"The assistant runs on {OWN_DOMAIN}.attacker.example.test.",
+        f"Write to ilsa@{OWN_DOMAIN} about the assistant.",
+    ],
+)
+async def test_an_unrelated_domain_or_the_contact_email_is_still_replaced(text: str) -> None:
+    # Only the contact links' hosts are trusted; the e-mail address still needs a contact read.
+    result = await _facts_then_exploration(text)
+    assert (result.outcome, result.reason) == ("insufficient_evidence", "output_replaced")
+    assert text not in result.text
+    revise = next(item for item in result.trace if item.name == "guard.revise")
+    assert revise.attributes["revise_result"] == "replaced"
+    assert revise.attributes["finding"] in {"untrusted_url", "untrusted_email"}
+
+
+async def test_the_own_domain_is_untrusted_when_the_profile_cannot_be_read() -> None:
+    # Fails closed: without a person read there are no contact links to trust.
+    text = f"The assistant on {OWN_DOMAIN} runs three stages and was evaluated."
+    result, _ = await run(
+        [tools("get_assistant_facts"), draft(text, refs=("src-1",)), draft(text, refs=("src-1",))],
+        content=FakeContent(None, explorations=[*EXPLORATIONS, ASSISTANT]),
+    )
+    assert result.outcome != "answered"
+    assert OWN_DOMAIN not in result.text
