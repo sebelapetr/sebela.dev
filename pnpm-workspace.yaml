@@ -45,14 +45,14 @@ catalog:
   fast-check: 4.11.0
   globals: 17.15.0
   hono: 4.13.23
-  lucide-react: 1.87.0
+  lucide-react: 1.88.0
   next: 16.5.0
   openapi-typescript: 7.13.0
   prettier: 3.10.2
   react: 19.3.1
   react-dom: 19.3.1
   tailwindcss: 4.3.5
-  turbo: 2.11.13
+  turbo: 2.11.14
   typescript: 6.0.3
   typescript-eslint: 8.74.0
   vitest: 5.1.2
