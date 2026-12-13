@@ -204,6 +204,22 @@ export interface ChatTelemetryDeletionRun {
   maxRequests: number;
 }
 
+/**
+ * The chat's health for an operator, counts only: the committed spend of the current UTC day and
+ * month against the policy's limits, and how the operations of the last `windowMinutes` ended.
+ */
+export interface ChatHealthReport {
+  spend: { dayMicroUsd: number; monthMicroUsd: number };
+  limits: { dayMicroUsd: number; monthMicroUsd: number };
+  operations: {
+    windowMinutes: number;
+    completed: number;
+    failed: number;
+    interrupted: number;
+    cancelled: number;
+  };
+}
+
 export interface ChatTelemetryDeletionReport {
   configured: boolean;
   /** Expired references handed over for deletion. */
@@ -299,6 +315,8 @@ export interface ChatService {
    * in bounded requests: failures back off, a rate limit stops the run.
    */
   deleteTelemetry(run: ChatTelemetryDeletionRun): Promise<ChatTelemetryDeletionReport>;
+  /** The chat's spend against its limits and the last hour's outcomes, counts only. */
+  healthReport(): Promise<ChatHealthReport>;
   /**
    * The caller's own usage and policy snapshot; never another visitor's or the global spend. A
    * caller without an identity (`null`) has empty meters, though its network and the spend may

@@ -932,6 +932,8 @@ export function createChatService(
       return runTelemetryDeletion(persistence, run, now());
     },
 
+    healthReport: () => Promise.reject(new Error("not implemented")),
+
     async usage(caller, context) {
       const at = now();
       const rules = namedQuotaRules(at);
@@ -1044,5 +1046,6 @@ export const unconfiguredChat: ChatService = {
   deleteExpired: chatOff,
   registerTelemetry: chatOff,
   deleteTelemetry: chatOff,
+  healthReport: chatOff,
   usage: chatOff,
 };

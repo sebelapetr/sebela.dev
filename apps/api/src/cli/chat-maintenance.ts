@@ -89,10 +89,11 @@ const telemetrySummary = (report: ChatTelemetryDeletionReport) =>
  */
 export async function runChatMaintenanceCommand(
   args: readonly string[],
-  chat: Pick<ChatService, "deleteExpired" | "deleteTelemetry">,
+  chat: Pick<ChatService, "deleteExpired" | "deleteTelemetry" | "healthReport"> | null,
   output: CommandOutput,
   deleter: ChatTraceDeleter | null = null,
 ): Promise<number> {
+  if (chat === null) throw new Error("not implemented");
   const [command, ...flags] = args;
   if (command === "delete-telemetry") {
     const values = parseFlags(flags, {

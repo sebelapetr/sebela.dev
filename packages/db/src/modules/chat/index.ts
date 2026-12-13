@@ -443,6 +443,14 @@ export type ChatTelemetrySettlement =
     };
 
 /** One stored stage of a claimed answer, in report order. */
+/** How many operations ended with each terminal status; 0 for a status none ended with. */
+export interface ChatFinishedOperationCounts {
+  completed: number;
+  failed: number;
+  interrupted: number;
+  cancelled: number;
+}
+
 export interface ChatStatusRecord {
   code: string;
   /** The read tool's name of a `reading` stage; `null` for every other code. */
@@ -651,6 +659,11 @@ export interface ChatPersistence {
   usage(input: ChatUsageInput): Promise<ChatUsageRecord>;
   /** The committed spend of one window in millionths of a US dollar; 0 when it has none. */
   committedSpend(kind: ChatSpendKind, startsOn: string): Promise<number>;
+  /**
+   * How many operations finished after `since` and at or before `until`, by how they ended.
+   * Counts only: no identifier or content leaves it. Active operations are not counted.
+   */
+  countFinishedOperations(since: Date, until: Date): Promise<ChatFinishedOperationCounts>;
 }
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -2401,5 +2414,7 @@ export function createChatPersistence(db: Database): ChatPersistence {
         .where(and(eq(spendWindows.kind, kind), eq(spendWindows.startsOn, startsOn)));
       return row?.committed ?? 0;
     },
+
+    countFinishedOperations: () => Promise.reject(new Error("not implemented")),
   };
 }

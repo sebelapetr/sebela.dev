@@ -846,6 +846,57 @@ describe("visitor chat service", () => {
     });
   });
 
+  describe("health report", () => {
+    const minuteMs = 60_000;
+
+    it("reports the day's and the month's committed spend against the limits and the last hour's outcomes", async () => {
+      // A month of its own: no other test commits spend or finishes an operation in July 2033.
+      now = new Date("2033-07-01T09:00:00.000Z");
+      await answer(await admitted(await newCaller()));
+      now = new Date("2033-07-02T10:58:00.000Z");
+      await answer(await admitted(await newCaller()));
+      now = new Date("2033-07-02T11:30:00.000Z");
+      await answer(await admitted(await newCaller()));
+      now = new Date("2033-07-02T11:40:00.000Z");
+      const stopping = await newCaller();
+      const stopped = await admitted(stopping);
+      await chat.stop(stopping, stopped.operationId);
+      now = new Date("2033-07-02T11:50:00.000Z");
+      await admitted(await newCaller());
+
+      now = new Date("2033-07-02T12:00:00.000Z");
+      const report = await chat.healthReport();
+
+      expect(report).toEqual({
+        spend: { dayMicroUsd: 8_000, monthMicroUsd: 12_000 },
+        limits: {
+          dayMicroUsd: chatPolicy.dailySpendLimitMicroUsd,
+          monthMicroUsd: chatPolicy.monthlySpendLimitMicroUsd,
+        },
+        operations: { windowMinutes: 60, completed: 1, failed: 0, interrupted: 0, cancelled: 1 },
+      });
+
+      // An hour on, the window has moved past every outcome; the spend stays in its windows.
+      now = new Date(now.getTime() + 60 * minuteMs);
+      expect((await chat.healthReport()).operations).toEqual({
+        windowMinutes: 60,
+        completed: 0,
+        failed: 0,
+        interrupted: 0,
+        cancelled: 0,
+      });
+      expect((await chat.healthReport()).spend).toEqual({
+        dayMicroUsd: 8_000,
+        monthMicroUsd: 12_000,
+      });
+    });
+
+    it("starts the next month's spend from zero", async () => {
+      now = new Date("2033-08-01T00:30:00.000Z");
+
+      expect((await chat.healthReport()).spend).toEqual({ dayMicroUsd: 0, monthMicroUsd: 0 });
+    });
+  });
   describe("retention", () => {
     it("deletes a conversation once its retention has passed since the last activity", async () => {
       const opened = await chat.open(null);
