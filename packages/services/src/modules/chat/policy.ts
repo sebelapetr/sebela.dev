@@ -39,6 +39,15 @@ export const nextUtcDay = (at: Date) =>
   new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate() + 1));
 const isoDay = (at: Date) => at.toISOString().slice(0, 10);
 
+/** The operations the health report counts ended within this many minutes before it. */
+export const healthWindowMinutes = 60;
+
+/** The `startsOn` keys of the UTC day and the UTC month `at` falls in. */
+export function spendWindowStarts(at: Date): { day: string; month: string } {
+  const day = isoDay(at);
+  return { day, month: `${day.slice(0, 7)}-01` };
+}
+
 /**
  * The quotas one admission at `at` must fit: an identity 5 per rolling minute, 10 per rolling two
  * hours and 30 per UTC day; a client-address fingerprint 20 per rolling minute and 100 per UTC day.

@@ -1,6 +1,6 @@
 # Shared by backup.sh, restore.sh and clear-demo.sh (docs/release-workflow.md, "Backups"): reads
 # and checks the settings of the production environment file, and talks to the Bunny Storage zone
-# of the backups. Sourced, never run. The sourcing script defines PREFIX (its name in messages)
+# of the backups. watch.sh uses its settings and request helpers. Sourced, never run. The sourcing script defines PREFIX (its name in messages)
 # first and runs with `set -euo pipefail` and `set -f`.
 #
 # The environment file is read line by line, never sourced, so nothing in it runs. No secret is

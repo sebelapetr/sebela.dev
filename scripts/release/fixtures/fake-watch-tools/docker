@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# A stand-in for the docker command line, put first on PATH by watch.test.mjs to exercise
+# infra/scripts/watch.sh without a Docker daemon. It records each call (record.sh) and answers from
+# the files fixtures/watch-sandbox.mjs renders from its scenario into FAKE_TOOLS_SCENARIO:
+#
+#   down                    present: every call fails, as when the daemon cannot be reached
+#   root                    what `docker info --format {{.DockerRootDir}}` prints
+#   services                what `compose config --services` prints
+#   ps                      what `compose ps --all --format '{{.Service}} {{.ID}}'` prints (short
+#                           IDs, as Compose lists them)
+#   inspect/<full ID>       the `<status> <health> <restarts>` of a container; `docker inspect`
+#                           and `docker logs` take a short ID, and `{{.Id}}` is the full one
+#   logs/<full ID>.out, .err  what `docker logs` of a container writes to standard output and
+#                           error, of which it keeps the lines not older than `--since 15m` by the
+#                           fake clock (FAKE_CLOCK_OFFSET)
+#
+# Any other call fails, so the script under test cannot do anything the tests do not expect.
+
+ARGS=("$@")
+export TZ=UTC
+source "$(dirname "${BASH_SOURCE[0]}")/record.sh"
+record docker
+answers="$FAKE_TOOLS_SCENARIO"
+
+# full <ID>: the full ID of the container a short or full ID names, or nothing.
+full() {
+  local match
+  for match in "$answers/inspect/$1"*; do
+    [[ -f "$match" ]] && printf '%s' "${match##*/}"
+    return
+  done
+}
+
+fail() {
+  printf 'fake docker: %s\n' "$*" >&2
+  exit 1
+}
+
+[[ ! -e "$answers/down" ]] || fail "cannot connect to the Docker daemon"
+
+if [[ "$*" == "info --format {{.DockerRootDir}}" ]]; then
+  cat "$answers/root"
+elif [[ "$1 $2" == "compose --env-file" ]]; then
+  shift 3
+  case "$*" in
+    "config --services") cat "$answers/services" ;;
+    "ps --all --format {{.Service}} {{.ID}}") cat "$answers/ps" ;;
+    *) fail "unexpected compose call: $*" ;;
+  esac
+elif [[ "$1" == inspect && "$2" == --format ]]; then
+  format="$3"
+  shift 3
+  status=0
+  for id in "$@"; do
+    long="$(full "$id")"
+    if [[ -n "$long" ]]; then
+      [[ "$format" != "{{.Id}} "* ]] || printf '%s ' "$long"
+      cat "$answers/inspect/$long"
+    else
+      printf 'Error: No such object: %s\n' "$id" >&2
+      status=1
+    fi
+  done
+  exit "$status"
+elif [[ "$1 $2 $3 $4" == "logs --timestamps --since 15m" && $# == 5 ]]; then
+  long="$(full "$5")"
+  [[ -n "$long" ]] || fail "no such container: $5"
+  printf -v seconds '%(%s)T' -1
+  printf -v since '%(%Y-%m-%dT%H:%M:%S)T' $((seconds + ${FAKE_CLOCK_OFFSET:-0} - 900))
+  awk -v since="$since" 'substr($0, 1, 19) >= since' "$answers/logs/$long.out"
+  awk -v since="$since" 'substr($0, 1, 19) >= since' "$answers/logs/$long.err" >&2
+  exit 0
+else
+  fail "unexpected call: $*"
+fi
