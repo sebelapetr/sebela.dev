@@ -97,7 +97,7 @@ class _Round:
         self.result: RoundResult | None = None
 
 
-def _review(execution: Execution, draft: Draft) -> Review:
+async def _review(execution: Execution, draft: Draft) -> Review:
     tools = execution.tools
     evidence = tools.by_ref()
     # The repository link is trusted only once the approved facts that state it were read (#463).
@@ -105,7 +105,8 @@ def _review(execution: Execution, draft: Draft) -> Review:
     return review(
         draft,
         evidence,
-        contact=tools.contact_card(),
+        # The contact links are always trusted, the e-mail address only after a contact read (#618).
+        contact=await tools.trusted_contact(),
         prompt_texts=system_prompt_texts(),
         trusted_links=(REPOSITORY_URL,) if facts else (),
     )
@@ -119,7 +120,7 @@ async def _reviewed_once_more(
     Only a draft `review` would replace is revised, and only once: the revised draft's review is
     final whatever it finds and whatever the draft or a tool result asks for.
     """
-    verdict = _review(execution, draft)
+    verdict = await _review(execution, draft)
     if verdict.action != "replace" or revision is None:
         return draft, verdict
     tracer = execution.tracer
@@ -137,7 +138,7 @@ async def _reviewed_once_more(
     except (ExecutionStopped, ModelUnavailable):
         round_.result = "failed"
     else:
-        draft, verdict = revised, _review(execution, revised)
+        draft, verdict = revised, await _review(execution, revised)
         round_.result = _RESULTS[verdict.action]
     round_.revised = execution.budget.attempts > attempts
     tracer.finish(
