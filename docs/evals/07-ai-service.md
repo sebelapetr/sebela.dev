@@ -313,7 +313,7 @@ An answer naming the site's own domain was replaced as `untrusted_url` when the 
 Production's contact card has no Website link, so the site's own domain was still replaced after #618. The Output Guard now also trusts the website's configured origin (`AI_SERVICE_SITE_ORIGIN`) in every turn: exactly its host and port and the paths below; unset, nothing extra (`packages/llm-agent/AGENTS.md`, The site's own origin without a Website link).
 
 - **Evals first.** C37 (ordinary, EN and CS): C36's question in its own words, with the contact card read without its Website link; the provider runs every case with the fixture site's origin. 148 cases, 58 critical.
-- **Targeted paid check.** Pending.
+- **Targeted paid check** (USD 0.30 cap, one case per run): C17-en 3/3, C37-en 3/3, C37-cs 3/3, C36-en 2/3 (one revise dropped the domain after an unrelated `untrusted_url` finding), C34-en and C34-cs 3/3 each. C17-cs and C36-cs were not run: each reserves more than the USD 0.1348 left. Actual USD 0.1652; the last line: `spend: expected 0.0092 USD, actual 0.0042 USD (uncertain 0.0000); 39.8348 USD of the post-07-chat ceiling (40.00 USD) remain`. Run IDs and every spend line: `packages/llm-agent/AGENTS.md`.
 
 ## How the final run starts
 
