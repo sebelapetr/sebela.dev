@@ -7,6 +7,9 @@ import { BackLink } from "../components/back-link";
 import { ContentBlocks } from "../components/blocks/content-blocks";
 import { toCaseStudyPage } from "../data/case-study-page";
 
+/** The cover spans the page frame: 960 px from `lg`, the screen's width below it. */
+const COVER_SIZES = "(min-width: 1024px) 960px, 100vw";
+
 const TEXT_LINK =
   "inline-flex min-h-11 items-center gap-1 rounded-sm font-medium underline-offset-4 hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
 
@@ -24,7 +27,7 @@ export function CaseStudyTemplate({ content }: { readonly content: CaseStudyCont
     <>
       <SiteHeader name={content.name} />
       <main id={mainContentId} className="layout-page flex flex-1 flex-col py-12 sm:py-20">
-        <article className="flex max-w-3xl flex-col gap-12">
+        <article className="flex flex-col gap-12">
           <header className="flex flex-col gap-6">
             <div className="-mt-3 -mb-3">
               <BackLink workHref={page.backHref} variant="top" />
@@ -48,7 +51,7 @@ export function CaseStudyTemplate({ content }: { readonly content: CaseStudyCont
             <dl>
               <div className="flex flex-col gap-1">
                 <dt className="type-label">My role</dt>
-                <dd className="text-pretty">{page.role}</dd>
+                <dd className="max-w-prose text-pretty">{page.role}</dd>
               </div>
             </dl>
             <div className="type-lead text-pretty [&>*+*]:mt-3">
@@ -60,7 +63,7 @@ export function CaseStudyTemplate({ content }: { readonly content: CaseStudyCont
               slot="case-study-cover"
               image={page.cover.image}
               imageDark={page.cover.imageDark}
-              sizes="(min-width: 768px) 768px, 100vw"
+              sizes={COVER_SIZES}
               preload
             />
           )}

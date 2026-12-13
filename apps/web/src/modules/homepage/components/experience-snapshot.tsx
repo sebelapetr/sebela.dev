@@ -19,10 +19,7 @@ export function ExperienceSnapshot({
   readonly cvPdf: HomepageProfile["cvPdf"];
 }) {
   return (
-    <section
-      aria-labelledby="experience-snapshot-heading"
-      className="flex max-w-3xl flex-col gap-6"
-    >
+    <section aria-labelledby="experience-snapshot-heading" className="flex flex-col gap-6">
       <h2 id="experience-snapshot-heading" className="type-heading">
         Experience
       </h2>

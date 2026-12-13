@@ -12,8 +12,8 @@ import { startApi, startWebsite, type Started } from "./stack";
 // from the fictional demo seed gets wide generated covers (a light and a dark one, 2880 px, as
 // covers are stored) and a figure made of them, so the optimizer has enough pixels to serve the
 // rendered width times the display's density. A homepage cover is 520 CSS px wide on a desktop and
-// the full width on a phone; a case-study cover or figure is at most 768, so a 3x desktop needs
-// 2304 device pixels. The browser picks by that width, not the largest file. Covers and figures
+// the full width on a phone; a case-study cover or figure is at most 960 (the page frame's
+// content), so a 3x desktop needs 2880 device pixels. The browser picks by that width, not the largest file. Covers and figures
 // use the higher quality (90); every other image keeps the standard one (75), and no image is
 // enlarged beyond its stored width.
 const demoSeed = fileURLToPath(new URL("../../../packages/db/seed/demo", import.meta.url));

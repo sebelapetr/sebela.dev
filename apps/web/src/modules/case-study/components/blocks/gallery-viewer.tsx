@@ -12,12 +12,14 @@ import { galleryColumns, galleryStep } from "./gallery-layout";
 
 /**
  * Thumbnails are served at their rendered width (the image optimizer adds the display's density):
- * a third or a half of the 768 px article from `md`, the screen's width in one column on a phone,
- * or most of it in a row.
+ * a third or a half of the page frame's 960 px content from `lg`, of the screen less its 32 px
+ * gutters from `md`, the screen's width in one column on a phone, or most of it in a row.
  */
+const HALF = "(min-width: 1024px) 472px, (min-width: 768px) calc((100vw - 80px) / 2)";
+const THIRD = "(min-width: 1024px) 310px, (min-width: 768px) calc((100vw - 96px) / 3)";
 const THUMBNAIL_SIZES = {
-  2: { grid: "(min-width: 768px) 376px, 100vw", row: "(min-width: 768px) 376px, 85vw" },
-  3: { grid: "(min-width: 768px) 246px, 100vw", row: "(min-width: 768px) 246px, 85vw" },
+  2: { grid: `${HALF}, 100vw`, row: `${HALF}, 85vw` },
+  3: { grid: `${THIRD}, 100vw`, row: `${THIRD}, 85vw` },
 } as const;
 const COLUMNS = { 2: "md:grid-cols-2", 3: "md:grid-cols-3" } as const;
 const LIST = {

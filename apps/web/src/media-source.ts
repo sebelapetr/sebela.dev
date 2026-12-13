@@ -143,10 +143,11 @@ export function imageSettings(): ImageConfig {
     // The portrait is at most 360 CSS px wide, a logo 160 and an author photo 48, so two device
     // pixels per CSS pixel need no source wider than 750 for them. A homepage cover is 520 CSS px
     // wide on a desktop and the full width (about 360 to 430) on a phone; a case-study cover or
-    // figure is at most 768. A 2x display needs 828, 1080 and 1560, a 3x display 1290, 1560 and
-    // 2304; 2048 fills the gap. The optimizer never enlarges an image, so a request wider than the
-    // stored file (covers are stored 2880 wide) gets the file's own width.
-    deviceSizes: [360, 480, 640, 750, 828, 1080, 1290, 1560, 2048, 2304],
+    // figure is at most 960, the page frame's content. A 2x display needs 828, 1080 and 2048
+    // (for 1920), a 3x display 1290, 1560 and 2880; 2304 fills the gap. The optimizer never
+    // enlarges an image, so a request wider than the stored file (covers are stored 2880 wide)
+    // gets the file's own width.
+    deviceSizes: [360, 480, 640, 750, 828, 1080, 1290, 1560, 2048, 2304, 2880],
     imageSizes: [48, 64, 96, 128, 160, 256, 320],
     // Each image, width and quality is a cached file; the least recently used go first once the
     // cache reaches this size. Next's default, half the free disk, could fill the server's disk.

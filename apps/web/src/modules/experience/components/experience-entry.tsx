@@ -42,7 +42,7 @@ export function ExperienceEntry({ entry }: { readonly entry: TimelineEntry }) {
           {entry.organization.description === null ? null : (
             <span
               data-slot="organization-description"
-              className="block text-sm text-pretty text-muted-foreground"
+              className="block max-w-prose text-sm text-pretty text-muted-foreground"
             >
               {entry.organization.description}
             </span>

@@ -15,7 +15,7 @@ export function EducationSectionList({ section }: { readonly section: EducationS
       id={section.anchor}
       tabIndex={-1}
       aria-labelledby={headingId}
-      className="anchor-target flex max-w-3xl flex-col gap-10"
+      className="anchor-target flex flex-col gap-10"
     >
       <h2 id={headingId} className="type-heading">
         {section.heading}
