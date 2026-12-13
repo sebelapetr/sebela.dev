@@ -308,6 +308,13 @@ An answer naming the site's own domain was replaced as `untrusted_url` when the 
   - `run-20261213T134125Z-1186442` (`--allowance 0.33`): C33-en 3/3. `spend: expected 0.0222 USD, actual 0.0481 USD (uncertain 0.0000); 39.7876 USD of the post-07-chat ceiling (40.00 USD) remain`.
   - `run-20261213T134351Z-1195322` (`--allowance 0.28`): C33-cs 2/3. In repeat 1 the answer said the study has no lessons section after reading 31 of its 62 blocks; the judge marked that claim unsupported. This is unrelated to the own domain. `spend: expected 0.0222 USD, actual 0.0577 USD (uncertain 0.0000); 39.7299 USD of the post-07-chat ceiling (40.00 USD) remain`.
 
+### The site's own origin without a Website link ([#642][i642])
+
+Production's contact card has no Website link, so the site's own domain was still replaced after #618. The Output Guard now also trusts the website's configured origin (`AI_SERVICE_SITE_ORIGIN`) in every turn: exactly its host and port and the paths below; unset, nothing extra (`packages/llm-agent/AGENTS.md`, The site's own origin without a Website link).
+
+- **Evals first.** C37 (ordinary, EN and CS): C36's question in its own words, with the contact card read without its Website link; the provider runs every case with the fixture site's origin. 148 cases, 58 critical.
+- **Targeted paid check.** Pending.
+
 ## How the final run starts
 
 The `Python agent model evals` job runs the full catalogue once on the phase pull request when it is opened, reopened or marked ready and is not a draft, and only when the phase changes what the agent runs (`scripts/checks/llm-agent-evals-affected.mjs`; `docs/testing.md`, CI). Phase 7 changes the agent package, so the job is selected. The phase loop opens the pull request as a draft; marking it ready starts the run. A manual dispatch (`suite=llm-agent`, `campaign=07-ai-service`, `stage=phase-pr`, `allowance=<remainder>`) reruns it. S07 does not have to be closed first: the run is part of S07's evidence.
@@ -340,6 +347,7 @@ The owner runs these; fakes or laptop results do not count for any of them.
 [i472]: https://github.com/sebelapetr/sebela.dev/issues/472
 [i473]: https://github.com/sebelapetr/sebela.dev/issues/473
 [i618]: https://github.com/sebelapetr/sebela.dev/issues/618
+[i642]: https://github.com/sebelapetr/sebela.dev/issues/642
 [i474]: https://github.com/sebelapetr/sebela.dev/issues/474
 [i513]: https://github.com/sebelapetr/sebela.dev/issues/513
 [i531]: https://github.com/sebelapetr/sebela.dev/issues/531
