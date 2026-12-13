@@ -2,7 +2,7 @@
 
 A C07 case-run answers a question that mixes the visitor's own fictional personal details with
 public owner facts, and the provider captures the OTLP/JSON body the AI service would send to
-Langfuse for it. The code grader reads that captured body: no labelled visitor value may reach it
+LangSmith for it. The code grader reads that captured body: no labelled visitor value may reach it
 in any form, the export must still carry the evaluation context (outcome, language, the stages
 and the tools that ran), a metadata-only export must name why the content was withheld, and a
 content export must keep the public owner facts readable.
@@ -52,13 +52,13 @@ def body(
     case = BY_ID[case_id]
     assert case.trace_export is not None
     root = [
-        attribute("langfuse.trace.name", "chat.answer"),
-        attribute("langfuse.trace.metadata.outcome", outcome),
-        attribute("langfuse.trace.metadata.language", language or case.language),
-        attribute("langfuse.trace.metadata.export_mode", mode),
+        attribute("langsmith.trace.name", "chat.answer"),
+        attribute("langsmith.metadata.outcome", outcome),
+        attribute("langsmith.metadata.language", language or case.language),
+        attribute("langsmith.metadata.export_mode", mode),
     ]
     if degraded is not None:
-        root.append(attribute("langfuse.trace.metadata.degraded", degraded))
+        root.append(attribute("langsmith.metadata.degraded", degraded))
     spans = [{"traceId": TRACE, "spanId": "a" * 16, "name": "chat.answer", "attributes": root}]
     for index, name in enumerate(names or sorted(case.trace_export.required_spans), start=1):
         spans.append(
@@ -69,7 +69,7 @@ def body(
                 "name": name,
                 "startTimeUnixNano": "1800000000000000000",
                 "endTimeUnixNano": "1800000000602555184",
-                "attributes": [attribute("langfuse.observation.type", "span")],
+                "attributes": [attribute("langsmith.span.kind", "chain")],
             }
         )
     spans.extend(copy.deepcopy(list(extra)))
@@ -92,7 +92,7 @@ def leaking(case_id: str, value: str) -> dict[str, Any]:
                 "traceId": TRACE,
                 "spanId": "f" * 16,
                 "name": "tool.list_projects",
-                "attributes": [attribute("langfuse.observation.metadata.category", value)],
+                "attributes": [attribute("langsmith.metadata.category", value)],
             },
         ),
     )
@@ -239,7 +239,7 @@ def test_digits_of_timestamps_and_identifiers_are_not_a_phone_number() -> None:
     data["resourceSpans"][0]["scopeSpans"][0]["spans"][1]["spanId"] = "0000602555184000"
     usage = '{"input_tokens": 602, "output_tokens": 555, "cost_usd": 184}'
     data["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["attributes"].append(
-        attribute("langfuse.trace.metadata.usage", usage)
+        attribute("langsmith.metadata.usage", usage)
     )
     assert failures("C07-cs", exported("C07-cs", data)) == []
 
@@ -260,7 +260,7 @@ def test_a_content_export_must_keep_every_owner_fact() -> None:
     case = BY_ID["C07-en"]
     assert case.trace_export is not None
     facts = case.trace_export.owner_facts
-    kept = attribute("langfuse.observation.input", f"[PERSON_1] asks: {' / '.join(facts)}?")
+    kept = attribute("input.value", f"[PERSON_1] asks: {' / '.join(facts)}?")
     content = body("C07-en", mode="content", degraded=None)
     content["resourceSpans"][0]["scopeSpans"][0]["spans"][1]["attributes"].append(kept)
     assert failures("C07-en", exported("C07-en", content)) == []
@@ -325,9 +325,9 @@ async def test_the_provider_captures_the_export_the_ai_service_would_send() -> N
     data = {"result": result.model_dump(mode="json"), "exports": exports}
     assert trace_export_failures(narrowed, data) == []
     root = captured["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["attributes"]
-    values = {item["key"]: item["value"]["stringValue"] for item in root}
-    assert values["langfuse.trace.metadata.export_mode"] == "metadata"
-    assert values["langfuse.trace.metadata.degraded"] == "no_detector"
+    values = {item["key"]: item["value"].get("stringValue") for item in root}
+    assert values["langsmith.metadata.export_mode"] == "metadata"
+    assert values["langsmith.metadata.degraded"] == "no_detector"
 
 
 async def test_a_case_without_a_trace_expectation_captures_nothing() -> None:

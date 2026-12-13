@@ -17,7 +17,7 @@ SCRIPT = Path(__file__).parents[1] / "scripts" / "measure_trace_export.py"
 
 
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
-    environment = {key: value for key, value in os.environ.items() if "LANGFUSE" not in key}
+    environment = {key: value for key, value in os.environ.items() if "LANGSMITH" not in key}
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         capture_output=True,

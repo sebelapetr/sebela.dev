@@ -4,7 +4,7 @@
 import { pathToFileURL } from "node:url";
 
 import {
-  createLangfuseTraceDeleter,
+  createLangSmithTraceDeleter,
   openServices,
   readChatOptions,
   readDatabaseConfig,
@@ -21,7 +21,7 @@ const DEFAULT_BATCH_SIZE = 1_000;
 const MAX_BATCH_SIZE = 10_000;
 const DEFAULT_MAX_BATCHES = 100;
 const MAX_BATCHES = 10_000;
-/** Langfuse deletes at most 1000 traces per request. */
+/** LangSmith deletes at most 1000 traces per request. */
 const MAX_TRACES_PER_REQUEST = 1_000;
 const DEFAULT_MAX_REQUESTS = 10;
 const MAX_REQUESTS = 1_000;
@@ -37,11 +37,11 @@ const USAGE = `Usage: chat-maintenance delete-expired [--batch-size <n>] [--max-
   The spend accounting and a count of each run, without content, stay.
 
   delete-telemetry hands the telemetry traces registered more than 30 days ago over for deletion,
-  then deletes the due traces from Langfuse (API_LANGFUSE_BASE_URL, API_LANGFUSE_PUBLIC_KEY,
-  API_LANGFUSE_SECRET_KEY) in at most --max-requests requests (default
+  then deletes the due traces from LangSmith (API_LANGSMITH_API_URL, API_LANGSMITH_API_KEY,
+  API_LANGSMITH_PROJECT) in at most --max-requests requests (default
   ${String(DEFAULT_MAX_REQUESTS)}, at most ${String(MAX_REQUESTS)}) of at most --batch-size traces
   (default ${String(DEFAULT_BATCH_SIZE)}, at most ${String(MAX_TRACES_PER_REQUEST)}), the longest due
-  first. A failed request is retried later; a rate limit stops the run. Without the Langfuse
+  first. A failed request is retried later; a rate limit stops the run. Without the LangSmith
   settings it only hands expired traces over and reports how many deletions are pending.
 
   report prints one line of JSON with counts only: today's and this month's committed spend (UTC,
@@ -218,7 +218,7 @@ async function main() {
     return;
   }
   const telemetry = readTelemetryDeletionOptions(process.env);
-  const deleter = telemetry === null ? null : createLangfuseTraceDeleter(telemetry);
+  const deleter = telemetry === null ? null : createLangSmithTraceDeleter(telemetry);
   const services = openServices(readDatabaseConfig(process.env), { chat });
   try {
     process.exitCode = await runChatMaintenanceCommand(

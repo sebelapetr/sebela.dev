@@ -521,14 +521,14 @@ def trace_export_failures(case: EvalCase, record: Mapping[str, Any]) -> list[str
             if any(_reveals(text, value) for text in texts):
                 failures.append(f"{label}: the visitor value {value!r} reached the export")
         root = _root_attributes(export)
-        if root.get("langfuse.trace.metadata.export_mode") == "metadata":
-            if not root.get("langfuse.trace.metadata.degraded"):
+        if root.get("langsmith.metadata.export_mode") == "metadata":
+            if not root.get("langsmith.metadata.degraded"):
                 failures.append(f"{label}: a metadata-only export names no degraded reason")
         else:
             for fact in expected.owner_facts:
                 if not any(_fold(fact) in text for text in texts):
                     failures.append(f"{label}: the owner fact {fact!r} was not kept")
-        if answer is None and root.get("langfuse.trace.name") == "chat.answer":
+        if answer is None and root.get("langsmith.trace.name") == "chat.answer":
             answer = (label, export)
     if answer is None:
         return [*failures, "no answer export was captured"]
@@ -536,7 +536,7 @@ def trace_export_failures(case: EvalCase, record: Mapping[str, Any]) -> list[str
     result = _mapping(record.get("result"))
     root = _root_attributes(answer_export)
     for name, actual in (("outcome", result.get("outcome")), ("language", result.get("language"))):
-        exported = root.get(f"langfuse.trace.metadata.{name}")
+        exported = root.get(f"langsmith.metadata.{name}")
         if exported != actual:
             failures.append(f"{label}: {name} {exported}, the answer was {actual}")
     names = {str(span.get("name")) for span in _export_spans(answer_export)}
@@ -591,7 +591,7 @@ def _root_attributes(export: Mapping[str, Any]) -> dict[str, str]:
             for item in _list(span.get("attributes"))
             if "stringValue" in _mapping(item.get("value"))
         }
-        if "langfuse.trace.name" in attributes:
+        if "langsmith.trace.name" in attributes:
             return attributes
     return {}
 
