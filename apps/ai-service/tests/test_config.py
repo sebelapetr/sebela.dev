@@ -171,9 +171,15 @@ def test_the_trace_export_is_off_by_default() -> None:
     assert Settings.from_env(env()).langsmith is None
 
 
+@pytest.mark.parametrize("how", ["unset", "blank"])
 @pytest.mark.parametrize("missing", sorted(LANGSMITH))
-def test_the_trace_export_is_off_unless_every_langsmith_setting_is_set(missing: str) -> None:
-    assert Settings.from_env(env(**{**LANGSMITH, missing: ""})).langsmith is None
+def test_the_trace_export_is_off_unless_every_langsmith_setting_is_set(
+    missing: str, how: str
+) -> None:
+    settings = {name: value for name, value in LANGSMITH.items() if name != missing}
+    if how == "blank":
+        settings[missing] = "  "
+    assert Settings.from_env(env(**settings)).langsmith is None
 
 
 def test_the_trace_export_reads_the_langsmith_settings_and_never_prints_the_key() -> None:
@@ -198,9 +204,13 @@ def test_an_invalid_langsmith_environment_is_refused(value: str) -> None:
         Settings.from_env(env(**LANGSMITH, AI_SERVICE_LANGSMITH_ENVIRONMENT=value))
 
 
-def test_the_langsmith_api_url_must_be_http() -> None:
-    with pytest.raises(ConfigError, match="AI_SERVICE_LANGSMITH_API_URL"):
-        Settings.from_env(env(**{**LANGSMITH, "AI_SERVICE_LANGSMITH_API_URL": "ftp://x.test"}))
+@pytest.mark.parametrize(
+    "url", ["ftp://x.test", "http://langsmith.example.test", "http://127.0.0.1:1"]
+)
+def test_the_langsmith_api_url_must_be_https(url: str) -> None:
+    # The API key travels in a header; it never leaves over plain http.
+    with pytest.raises(ConfigError, match="AI_SERVICE_LANGSMITH_API_URL must be an https URL"):
+        Settings.from_env(env(**{**LANGSMITH, "AI_SERVICE_LANGSMITH_API_URL": url}))
 
 
 @pytest.mark.parametrize("value", ["chat\r\nx-api-key: stolen", "chat/../other", "x" * 101])

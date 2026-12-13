@@ -411,8 +411,13 @@ describe("readTelemetryDeletionOptions", () => {
     }
   });
 
-  it("refuses an invalid API address without echoing the key", () => {
-    for (const url of ["not a url", "ftp://langsmith.example.test"]) {
+  it("refuses an API address that is not https without echoing the key", () => {
+    for (const url of [
+      "not a url",
+      "ftp://langsmith.example.test",
+      "http://langsmith.example.test",
+      "http://127.0.0.1:1",
+    ]) {
       expect(() =>
         readTelemetryDeletionOptions({ ...settings, API_LANGSMITH_API_URL: url }),
       ).toThrow(/API_LANGSMITH_API_URL/);
