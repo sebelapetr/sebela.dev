@@ -11,6 +11,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+from langsmith.run_helpers import tracing_context
+from langsmith.utils import tracing_is_enabled
+
 from ai_service.models.fake import FakeModels
 from tests.fakes import (
     CONTROL_TOKEN,
@@ -181,3 +185,16 @@ async def test_a_configured_but_unaccepted_detector_keeps_the_export_metadata_on
     assert root["langsmith.metadata.export_mode"] == "metadata"
     assert root["langsmith.metadata.degraded"] == "detector_unavailable"
     assert "Daniel Okafor" not in request.content.decode()
+
+
+async def test_langsmith_sdk_tracing_is_off_in_the_running_service() -> None:
+    # Threat 15: only the hand-built, metadata-only export may reach LangSmith.
+    async with running(FakeApi(), FakeModels(), settings(**LANGSMITH_ENV)):
+        assert tracing_is_enabled() is False
+
+
+async def test_the_service_refuses_to_start_while_langsmith_sdk_tracing_is_on() -> None:
+    # The settings guard reads the environment; this catches tracing switched on any other way.
+    with tracing_context(enabled=True), pytest.raises(RuntimeError, match="LangSmith SDK tracing"):
+        async with running(FakeApi(), FakeModels(), settings(**LANGSMITH_ENV)):
+            pass

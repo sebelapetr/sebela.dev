@@ -10,6 +10,7 @@ dependencies = [
   "fastapi==0.165.0",
   "httpx2==2.16.2",
   "langchain-core==1.8.4",
+  "langsmith==0.15.1",
   "llm-agent",
   "pydantic==2.14.4",
   "sebela-api-client",
