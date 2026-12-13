@@ -2,19 +2,20 @@
 
 The production definition of sebela.dev (`docs/release-workflow.md`, `.plan/done/10-delivery/prd.md`). Development never uses these files; its stack is the root `compose.yaml` alone.
 
-| Path                              | What it is                                                                                                                                                         |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `production/compose.yaml`         | Production overrides of the root `compose.yaml`: published images, ports, restarts and logs                                                                        |
-| `production/.env.example`         | Every production setting, as a documented placeholder; the real file lives only on the server                                                                      |
-| `nginx/sebela.dev.conf`           | Reference configuration of the nginx managed by the server's hosting panel site that proxies sebela.dev to the website                                             |
-| `scripts/deploy.sh`               | The deployment and rollback, run only as the `deploy` user's forced SSH command or by the owner                                                                    |
-| `scripts/backup.sh`               | The encrypted backup of the production database to the `sebela-backups` zone, with retention                                                                       |
-| `scripts/restore.sh`              | Lists and fetches backups and restores a decrypted dump into a chosen database, comparing rows                                                                     |
-| `scripts/clear-demo.sh`           | Backs up, then clears the fictional demo content, leaving an empty, migrated database                                                                              |
-| `scripts/bunny-edge-addresses.sh` | Writes the Bunny CDN edge addresses nginx trusts for the visitor's address, then tests and reloads nginx (root, daily)                                             |
-| `scripts/backup-common.sh`        | The settings and storage helpers the three scripts above share (sourced, never run)                                                                                |
-| `crons.txt`                       | The server's scheduled jobs, entered once in the hosting panel: the nightly backup and, once the chat is on, the daily chat deletion and the hourly trace deletion |
-| `pnpm/`                           | pnpm for the API, website and MCP Admin images: a manifest and npm lockfile installed with `npm ci` (below)                                                        |
+| Path                              | What it is                                                                                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `production/compose.yaml`         | Production overrides of the root `compose.yaml`: published images, ports, restarts and logs                                                                                                |
+| `production/.env.example`         | Every production setting, as a documented placeholder; the real file lives only on the server                                                                                              |
+| `nginx/sebela.dev.conf`           | Reference configuration of the nginx managed by the server's hosting panel site that proxies sebela.dev to the website                                                                     |
+| `scripts/deploy.sh`               | The deployment and rollback, run only as the `deploy` user's forced SSH command or by the owner                                                                                            |
+| `scripts/backup.sh`               | The encrypted backup of the production database to the `sebela-backups` zone, with retention                                                                                               |
+| `scripts/restore.sh`              | Lists and fetches backups and restores a decrypted dump into a chosen database, comparing rows                                                                                             |
+| `scripts/clear-demo.sh`           | Backs up, then clears the fictional demo content, leaving an empty, migrated database                                                                                                      |
+| `scripts/bunny-edge-addresses.sh` | Writes the Bunny CDN edge addresses nginx trusts for the visitor's address, then tests and reloads nginx (root, daily)                                                                     |
+| `scripts/watch.sh`                | The production checker: 5xx rates, exceptions, containers and free disk, reported to Better Stack heartbeats every 5 minutes                                                               |
+| `scripts/backup-common.sh`        | The settings and storage helpers the three scripts above share (sourced, never run)                                                                                                        |
+| `crons.txt`                       | The server's scheduled jobs, entered once in the hosting panel: the nightly backup, the production checker and, once the chat is on, the daily chat deletion and the hourly trace deletion |
+| `pnpm/`                           | pnpm for the API, website and MCP Admin images: a manifest and npm lockfile installed with `npm ci` (below)                                                                                |
 
 ## The production stack
 
@@ -112,6 +113,24 @@ rollback
 - **Heartbeat.** Only after the upload and the retention succeeded is the Better Stack heartbeat `BACKUP_HEARTBEAT_URL` requested, so a failed or missing backup alerts by its missing ping. Any earlier failure exits non-zero without the ping; a refused ping is reported, and the backup still counts.
 - **Nightly** from `crons.txt` at 02:30 UTC, entered once in the hosting panel's cron jobs for the `deploy` user; the output goes to the system log under the tag `sebela-backup`.
 - **No secret is printed**: curl reads the addresses and the zone's password from its standard input, and a failed request reports only its HTTP status. Every setting is checked before anything runs.
+
+## Watching production
+
+`scripts/watch.sh` alerts the owner when production fails while it is still up (issue #410). It runs every 5 minutes from `crons.txt` as `deploy`, takes no arguments, and reports each group of conditions to its own Better Stack heartbeat. Its output goes to the system log under the tag `sebela-watch`.
+
+| Group   | Condition                                                                                                                                | Alert when                                                                                                                                |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `app`   | API 5xx, from the API container's request log, without the chat's 503 answers and the container's health checks                          | at least 5 in 5 minutes, or at least 2 % of at least 50 requests in 15 minutes                                                            |
+| `app`   | Website 5xx, from the site's nginx access log (`WATCH_NGINX_ACCESS_LOG`, nginx's `combined` format), without `/internal/`                | the same                                                                                                                                  |
+| `app`   | Unhandled exceptions: the API's `error ...` lines, errors on the website's standard error, the AI service's `ERROR` lines and tracebacks | at least 3 in 15 minutes across the services, or 1 of an error name not seen in the 24 hours before                                       |
+| `stack` | Containers: postgres, api, web, mcp-admin, and ai-service when its profile is on                                                         | missing, not running or not healthy; or any `RestartCount` increase of the same container ID (a deployment's new containers do not count) |
+| `disk`  | Free space on the filesystems of Docker's data and of the state folder                                                                   | below 15 % or 5 GiB (warning); below 5 % (critical)                                                                                       |
+
+- **De-duplication.** A condition opens a failure only when it holds in 2 runs in a row; critical disk opens at once. The run then requests `<heartbeat>/fail` with fixed condition codes and counts, such as `api_5xx=7/5m` or `disk_low=12%/40G`, and nothing else: never a log line, path, address, key or visitor text. While the failure lasts nothing is sent but a reminder every 6 hours (every hour for critical disk), and a new failure when another condition of the group opens. A run without an open condition pings the heartbeat healthy, which resolves the failure. A new error name and a restart keep their condition for 15 minutes.
+- **State.** `watch-state` in `DEPLOY_STATE_DIR` holds the conditions' runs, the containers' IDs and restart counts, and when each error name was last seen; `watch.lock` keeps runs from overlapping. No log text is kept.
+- **During a deployment.** While `deploy.sh` holds its lock, the container and 5xx checks are skipped: their conditions keep their state, and the skipped run does not count toward the 2-run rule. The check tries the lock without waiting and lets go at once.
+- **Settings.** `DEPLOY_ENV_FILE` and `DEPLOY_STATE_DIR` from the cron line; `WATCH_APP_HEARTBEAT_URL`, `WATCH_STACK_HEARTBEAT_URL`, `WATCH_DISK_HEARTBEAT_URL` and `WATCH_NGINX_ACCESS_LOG` from the production environment file. All are checked before anything runs, and a missing one stops the run with its name. No heartbeat address is printed. If the checker stops running, its heartbeats go missing and alert.
+- **Owner's setup.** In Better Stack, the heartbeats `app`, `stack` and `disk` with a 5-minute period and a 10-minute grace period, notifying once. Their addresses and the location of the site's access log go into the production environment file; `deploy` must be able to read that log (for example through group membership). Then the checker's line of `crons.txt` as a cron job for `deploy`.
 
 ## Restore
 

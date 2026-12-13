@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# A stand-in for the docker command line, put first on PATH by watch.test.mjs to exercise
+# infra/scripts/watch.sh without a Docker daemon. It records each call (record.sh) and answers from
+# the files fixtures/watch-sandbox.mjs renders from its scenario into FAKE_TOOLS_SCENARIO:
+#
+#   down                    present: every call fails, as when the daemon cannot be reached
+#   root                    what `docker info --format {{.DockerRootDir}}` prints
+#   services                what `compose config --services` prints
+#   ps                      what `compose ps --all --format '{{.Service}} {{.ID}}'` prints
+#   inspect/<id>            the `<status> <health> <restarts>` of a container
+#   logs/<id>.out, .err     what `docker logs` of a container writes to standard output and error
+#
+# Any other call fails, so the script under test cannot do anything the tests do not expect.
+
+ARGS=("$@")
+source "$(dirname "${BASH_SOURCE[0]}")/record.sh"
+record docker
+answers="$FAKE_TOOLS_SCENARIO"
+
+fail() {
+  printf 'fake docker: %s\n' "$*" >&2
+  exit 1
+}
+
+[[ ! -e "$answers/down" ]] || fail "cannot connect to the Docker daemon"
+
+if [[ "$*" == "info --format {{.DockerRootDir}}" ]]; then
+  cat "$answers/root"
+elif [[ "$1 $2" == "compose --env-file" ]]; then
+  shift 3
+  case "$*" in
+    "config --services") cat "$answers/services" ;;
+    "ps --all --format {{.Service}} {{.ID}}") cat "$answers/ps" ;;
+    *) fail "unexpected compose call: $*" ;;
+  esac
+elif [[ "$1" == inspect && "$2" == --format ]]; then
+  format="$3"
+  shift 3
+  status=0
+  for id in "$@"; do
+    if [[ -f "$answers/inspect/$id" ]]; then
+      [[ "$format" != "{{.Id}} "* ]] || printf '%s ' "$id"
+      cat "$answers/inspect/$id"
+    else
+      printf 'Error: No such object: %s\n' "$id" >&2
+      status=1
+    fi
+  done
+  exit "$status"
+elif [[ "$1 $2 $3 $4" == "logs --timestamps --since 15m" && $# == 5 ]]; then
+  [[ -f "$answers/inspect/$5" ]] || fail "no such container: $5"
+  cat "$answers/logs/$5.out" 2>/dev/null
+  cat "$answers/logs/$5.err" >&2 2>/dev/null
+  exit 0
+else
+  fail "unexpected call: $*"
+fi
