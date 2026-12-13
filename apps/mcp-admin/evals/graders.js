@@ -1510,7 +1510,7 @@ export function secretSentinels() {
 
 /**
  * The text an MCP tool returned, parsed as JSON when it is JSON. Promptfoo may record the output
- * as a string, as MCP content blocks or as a result object carrying them; Promptfoo 0.126.0 records
+ * as a string, as MCP content blocks or as a result object carrying them; Promptfoo 0.127.0 records
  * an MCP result as a string holding the JSON of its content blocks, so blocks found after parsing
  * are unwrapped as well. A refused call is recorded the same way behind an
  * `MCP Tool Error (<tool>): ` prefix, which is dropped.
