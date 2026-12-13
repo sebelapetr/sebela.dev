@@ -58,10 +58,10 @@ export function readTelemetryDeletionOptions(
   try {
     parsed = new URL(apiUrl);
   } catch {
-    throw new Error("API_LANGSMITH_API_URL is not an absolute http(s) address.");
+    throw new Error("API_LANGSMITH_API_URL is not an absolute https address.");
   }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("API_LANGSMITH_API_URL is not an absolute http(s) address.");
+  if (parsed.protocol !== "https:") {
+    throw new Error("API_LANGSMITH_API_URL is not an absolute https address.");
   }
   if (!projectName.test(project)) {
     throw new Error("API_LANGSMITH_PROJECT must be at most 100 letters, digits, `.`, `-` or `_`.");

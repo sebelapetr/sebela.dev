@@ -62,8 +62,8 @@ class LangSmith(BaseModel):
 
     @model_validator(mode="after")
     def _valid(self) -> Self:
-        if urlsplit(self.api_url).scheme not in ("http", "https"):
-            raise ValueError("AI_SERVICE_LANGSMITH_API_URL must be an http or https URL")
+        if urlsplit(self.api_url).scheme != "https":
+            raise ValueError("AI_SERVICE_LANGSMITH_API_URL must be an https URL")
         if not _LANGSMITH_PROJECT.fullmatch(self.project):
             raise ValueError(
                 "AI_SERVICE_LANGSMITH_PROJECT must be at most 100 letters, digits, `.`, `-` or `_`"
