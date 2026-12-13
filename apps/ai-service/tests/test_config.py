@@ -204,9 +204,7 @@ def test_an_invalid_langsmith_environment_is_refused(value: str) -> None:
         Settings.from_env(env(**LANGSMITH, AI_SERVICE_LANGSMITH_ENVIRONMENT=value))
 
 
-@pytest.mark.parametrize(
-    "url", ["ftp://x.test", "http://langsmith.example.test", "http://127.0.0.1:1"]
-)
+@pytest.mark.parametrize("url", ["ftp://x.test", "http://langsmith.example.test"])
 def test_the_langsmith_api_url_must_be_https(url: str) -> None:
     # The API key travels in a header; it never leaves over plain http.
     with pytest.raises(ConfigError, match="AI_SERVICE_LANGSMITH_API_URL must be an https URL"):

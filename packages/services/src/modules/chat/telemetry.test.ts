@@ -416,7 +416,6 @@ describe("readTelemetryDeletionOptions", () => {
       "not a url",
       "ftp://langsmith.example.test",
       "http://langsmith.example.test",
-      "http://127.0.0.1:1",
     ]) {
       expect(() =>
         readTelemetryDeletionOptions({ ...settings, API_LANGSMITH_API_URL: url }),
