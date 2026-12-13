@@ -3,8 +3,9 @@
 Nothing about the environment is hard-coded: the host, the port and the API URL always come from
 the environment. The model defaults to the fictional `fake` one, which is refused when
 `AI_SERVICE_ENVIRONMENT` is `production`; the paid `anthropic` one needs an explicit opt-in, a
-daily ceiling and a provider key the secret wrapper provides. The trace export (`langfuse`) is on
-only when its base address and both keys are set; with any of them empty it is off, never an error.
+daily ceiling and a provider key the secret wrapper provides. The trace export (`langsmith`) is on
+only when its API address, API key and project are set; with any of them empty it is off, never an
+error. LangChain's own LangSmith tracing (`LANGSMITH_TRACING` and its aliases) is refused.
 `AI_SERVICE_TRACE_DETECTOR_DIR` optionally names a pinned local detector folder for it;
 a folder that is not an accepted detector keeps the export metadata-only.
 """
@@ -30,48 +31,52 @@ MIN_TOKEN_CHARS = 32
 PRODUCTION = "production"
 
 
-_LANGFUSE_ENVIRONMENT = re.compile(r"(?!langfuse)[a-z0-9_-]{1,40}")
+_LANGSMITH_ENVIRONMENT = re.compile(r"[a-z0-9_-]{1,40}")
+_LANGSMITH_PROJECT = re.compile(r"[A-Za-z0-9._-]{1,100}")
+#: LangChain's own LangSmith tracing switches. Its tracer sends every prompt, answer and tool
+#: result, visitor text the metadata-only export never carries, so the service refuses to start
+#: with any of them on (`docs/threat-model.md`, threat 15).
+_LANGCHAIN_TRACING = (
+    "LANGSMITH_TRACING",
+    "LANGSMITH_TRACING_V2",
+    "LANGCHAIN_TRACING",
+    "LANGCHAIN_TRACING_V2",
+)
 
 
 class ConfigError(Exception):
     """The environment does not describe a valid service; the message names the setting."""
 
 
-class Langfuse(BaseModel):
-    """Where the metadata-only traces go (`AI_SERVICE_LANGFUSE_*`); the secret key never prints."""
+class LangSmith(BaseModel):
+    """Where the metadata-only traces go (`AI_SERVICE_LANGSMITH_*`); the API key never prints."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    base_url: str = Field(min_length=1)
-    public_key: str = Field(min_length=1)
-    secret_key: SecretStr
-    #: Langfuse's environment of every trace: lowercase, at most 40 characters.
+    api_url: str = Field(min_length=1)
+    api_key: SecretStr
+    #: The tracing project every trace lands in; it travels as the `Langsmith-Project` header.
+    project: str
+    #: The environment of every trace (`langsmith.metadata.environment`).
     environment: str = "development"
 
     @model_validator(mode="after")
     def _valid(self) -> Self:
-        if urlsplit(self.base_url).scheme not in ("http", "https"):
-            raise ValueError("AI_SERVICE_LANGFUSE_BASE_URL must be an http or https URL")
-        if not _LANGFUSE_ENVIRONMENT.fullmatch(self.environment):
+        if urlsplit(self.api_url).scheme not in ("http", "https"):
+            raise ValueError("AI_SERVICE_LANGSMITH_API_URL must be an http or https URL")
+        if not _LANGSMITH_PROJECT.fullmatch(self.project):
             raise ValueError(
-                "AI_SERVICE_LANGFUSE_ENVIRONMENT must be at most 40 lowercase letters, digits, "
-                "`-` or `_` and not start with `langfuse`"
+                "AI_SERVICE_LANGSMITH_PROJECT must be at most 100 letters, digits, `.`, `-` or `_`"
             )
-        if not self.secret_key.get_secret_value():
-            raise ValueError("AI_SERVICE_LANGFUSE_SECRET_KEY is empty")
-        object.__setattr__(self, "base_url", self.base_url.rstrip("/"))
+        if not _LANGSMITH_ENVIRONMENT.fullmatch(self.environment):
+            raise ValueError(
+                "AI_SERVICE_LANGSMITH_ENVIRONMENT must be at most 40 lowercase letters, digits, "
+                "`-` or `_`"
+            )
+        if not self.api_key.get_secret_value():
+            raise ValueError("AI_SERVICE_LANGSMITH_API_KEY is empty")
+        object.__setattr__(self, "api_url", self.api_url.rstrip("/"))
         return self
-
-
-class LangSmith(BaseModel):
-    """Stub for the red tests of #617; implemented in the next commit."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    api_url: str
-    api_key: SecretStr
-    project: str
-    environment: str = "development"
 
 
 class Settings(BaseModel):
@@ -109,8 +114,8 @@ class Settings(BaseModel):
     admission_wait_s: float = Field(default=2.0, gt=0, le=2.0)
     #: How long a shutdown waits for running generations before it interrupts them.
     shutdown_grace_s: float = Field(default=25.0, gt=0, le=65.0)
-    #: The trace export; None (any `AI_SERVICE_LANGFUSE_*` key unset) exports nothing.
-    langfuse: Langfuse | None = None
+    #: The trace export; None (its URL, key or project unset) exports nothing.
+    langsmith: LangSmith | None = None
     #: A pinned local detector folder for the trace export (absolute); None means no detector.
     trace_detector_dir: Path | None = None
 
@@ -185,9 +190,14 @@ class Settings(BaseModel):
                 raise ConfigError(f"{name} is not set")
         if raw.get("allow_paid") not in (None, "true", "false"):
             raise ConfigError("AI_SERVICE_ALLOW_PAID must be true or false")
+        for name in _LANGCHAIN_TRACING:
+            if env.get(name, "").strip().lower() not in ("", "false"):
+                raise ConfigError(
+                    f"{name} must be unset or false: LangChain's tracing would send visitor text"
+                )
         raw["provider_key_present"] = bool(env.get("ANTHROPIC_API_KEY", "").strip())
         try:
-            raw["langfuse"] = _langfuse(env)
+            raw["langsmith"] = _langsmith(env)
             return cls.model_validate(raw)
         except ValidationError as error:
             first = error.errors()[0]
@@ -196,15 +206,15 @@ class Settings(BaseModel):
             raise ConfigError(f"{setting}: {first['msg']}") from None
 
 
-def _langfuse(env: Mapping[str, str]) -> Langfuse | None:
-    """The trace export `env` describes, or None unless its URL and both keys are all set."""
-    base_url = env.get("AI_SERVICE_LANGFUSE_BASE_URL", "").strip()
-    public_key = env.get("AI_SERVICE_LANGFUSE_PUBLIC_KEY", "").strip()
-    secret_key = env.get("AI_SERVICE_LANGFUSE_SECRET_KEY", "").strip()
-    if not (base_url and public_key and secret_key):
+def _langsmith(env: Mapping[str, str]) -> LangSmith | None:
+    """The trace export `env` describes, or None unless its URL, key and project are all set."""
+    api_url = env.get("AI_SERVICE_LANGSMITH_API_URL", "").strip()
+    api_key = env.get("AI_SERVICE_LANGSMITH_API_KEY", "").strip()
+    project = env.get("AI_SERVICE_LANGSMITH_PROJECT", "").strip()
+    if not (api_url and api_key and project):
         return None
-    values = {"base_url": base_url, "public_key": public_key, "secret_key": secret_key}
-    environment = env.get("AI_SERVICE_LANGFUSE_ENVIRONMENT", "").strip()
+    values = {"api_url": api_url, "api_key": api_key, "project": project}
+    environment = env.get("AI_SERVICE_LANGSMITH_ENVIRONMENT", "").strip()
     if environment:
         values["environment"] = environment
-    return Langfuse.model_validate(values)
+    return LangSmith.model_validate(values)

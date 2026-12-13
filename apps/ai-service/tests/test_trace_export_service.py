@@ -70,7 +70,11 @@ async def test_an_answer_is_registered_and_exported_without_any_visitor_or_secre
     assert registration["grant"] == body["grant"]
     (request,) = store.requests
     payload = request.content.decode()
-    headers = json.dumps(dict(request.headers))
+    # The API key authenticates in its own header, as LangSmith requires, and nowhere else.
+    assert request.headers["x-api-key"] == LANGSMITH_KEY
+    headers = json.dumps(
+        {name: value for name, value in request.headers.items() if name != "x-api-key"}
+    )
     forbidden = [
         QUESTION,
         "Daniel Okafor",

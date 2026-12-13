@@ -1,4 +1,4 @@
-"""The trace export to Langfuse: registered with the API first, bounded, never in an answer's way.
+"""The trace export to LangSmith: registered with the API first, bounded, never in an answer's way.
 
 `TraceExporter` is the agent's `TelemetrySink`. `Generations` binds an operation's grant once the
 grant is claimed (`bind`) and releases it when the operation ends (`release`); the agent hands
@@ -7,11 +7,13 @@ serves one record. The exporter then, on its own worker task:
 
 1. builds the metadata-only OTLP body (`llm_agent.otlp_trace`) in a single-thread executor, so at
    most one masking job runs at a time and never on the event loop, within `build_timeout_s`;
-2. registers a fresh random trace identifier with the API (`register`); only `allowed` lets the
-   trace go, so a conversation deleted meanwhile (a tombstone) is never exported late;
-3. posts it to `{base}/api/public/otel/v1/traces` within the API's export window, once, under
-   Basic authentication with the project keys, redirects never followed, the whole request
-   bounded by `send_timeout_s`.
+2. registers a fresh trace identifier, a UUIDv7 as 32 hex digits, with the API (`register`); only
+   `allowed` lets the trace go, so a conversation deleted meanwhile (a tombstone) is never exported
+   late. LangSmith knows the trace by the same UUID (its root run), so the API deletes it by what
+   it registered;
+3. posts it to `{api}/otel/v1/traces` within the API's export window, once, with the API key
+   (`x-api-key`) and the project (`Langsmith-Project`), redirects never followed, the whole
+   request bounded by `send_timeout_s`.
 
 Every degraded path drops the trace and counts it under a fixed name (`counts`), never retries and
 never raises into the agent: a record without a bound grant (`unbound`) or spans (`empty`), a full
@@ -35,6 +37,7 @@ import contextlib
 import logging
 import secrets
 import time
+import uuid
 from collections import Counter, OrderedDict
 from collections.abc import Awaitable, Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -46,7 +49,7 @@ from typing import Any, Final, Protocol
 import httpx2
 from llm_agent import DetectorUnavailableError, ExecutionRecord, open_detector, otlp_trace
 
-from ai_service.config import Langfuse
+from ai_service.config import LangSmith
 
 #: How long after its registration the API lets a trace be exported.
 EXPORT_WINDOW_S: Final = 600.0
@@ -54,7 +57,7 @@ EXPORT_WINDOW_S: Final = 600.0
 SERVICE: Final = "sebela-ai-service"
 #: Why every trace is metadata only when no detector folder is configured.
 DEGRADED: Final = "no_detector"
-_INGESTION_PATH: Final = "/api/public/otel/v1/traces"
+_INGESTION_PATH: Final = "/otel/v1/traces"
 #: How many operations may hold a bound grant at once (four run at most).
 _MAX_BOUND: Final = 64
 _REGISTER_TIMEOUT_S: Final = 5.0
@@ -103,7 +106,7 @@ def trace_masking(folder: Path | None) -> str:
 class TraceExporter:
     def __init__(
         self,
-        target: Langfuse,
+        target: LangSmith,
         *,
         register: Register,
         transport: httpx2.AsyncBaseTransport | None = None,
@@ -128,10 +131,12 @@ class TraceExporter:
         self._worker: asyncio.Task[None] | None = None
         self._closed = False
         self._http = httpx2.AsyncClient(
-            base_url=target.base_url,
+            base_url=target.api_url,
             transport=transport,
-            auth=httpx2.BasicAuth(target.public_key, target.secret_key.get_secret_value()),
-            headers={"x-langfuse-ingestion-version": "4"},
+            headers={
+                "x-api-key": target.api_key.get_secret_value(),
+                "Langsmith-Project": target.project,
+            },
             timeout=send_timeout_s,
             follow_redirects=False,
         )
@@ -255,6 +260,8 @@ class TraceExporter:
 
 
 def _trace_id() -> str:
-    while (value := secrets.token_hex(16)) == "0" * 32:
-        pass
-    return value
+    """A fresh UUIDv7 as 32 hex digits: time-ordered, as LangSmith's run identifiers are."""
+    value = (time.time_ns() // 1_000_000 & (1 << 48) - 1) << 80
+    value |= 0x7 << 76 | secrets.randbits(12) << 64
+    value |= 0b10 << 62 | secrets.randbits(62)
+    return uuid.UUID(int=value).hex

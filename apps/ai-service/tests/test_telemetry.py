@@ -140,12 +140,16 @@ async def test_the_whole_outbound_request_carries_no_secret_grant_operation_or_p
     await settle(item)
     (request,) = store.requests
     body = request.content.decode()
-    headers = json.dumps(dict(request.headers))
+    # The API key authenticates in its own header, as LangSmith requires, and nowhere else.
+    assert request.headers["x-api-key"] == LANGSMITH_KEY
+    headers = json.dumps(
+        {name: value for name, value in request.headers.items() if name != "x-api-key"}
+    )
     for value in FORBIDDEN:
         assert value not in body
     for value in FORBIDDEN:
         assert value not in headers
-    assert '"degraded"' in body or "langsmith.metadata.degraded" in body
+    assert "langsmith.metadata.degraded" in body
     attributes = {
         attribute["key"]: attribute["value"].get("stringValue")
         for attribute in json.loads(body)["resourceSpans"][0]["scopeSpans"][0]["spans"][0][

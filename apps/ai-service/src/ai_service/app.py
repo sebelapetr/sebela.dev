@@ -1,7 +1,7 @@
 """The service application: the composition of settings, the agent, the API clients and routes.
 
 `create_app(settings)` builds the FastAPI app; its lifespan opens the public content reader and
-the control client, starts the trace exporter when Langfuse is configured, starts admitting
+the control client, starts the trace exporter when LangSmith is configured, starts admitting
 generations and, on exit, shuts down bounded (`Generations.shutdown`, then the exporter). The
 model is the fictional one unless the settings choose the paid `anthropic` one, which also brings
 the daily ceiling. `openapi_document()` is the service's published interface and needs no
@@ -72,10 +72,10 @@ def create_app(
                 settings.api_url, settings.control_token.get_secret_value(), transport=transport
             )
             telemetry = None
-            if settings.langfuse is not None:
+            if settings.langsmith is not None:
                 degraded = await asyncio.to_thread(trace_masking, settings.trace_detector_dir)
                 telemetry = TraceExporter(
-                    settings.langfuse,
+                    settings.langsmith,
                     register=control.register_telemetry,
                     transport=telemetry_transport,
                     degraded=degraded,
