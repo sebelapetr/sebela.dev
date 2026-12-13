@@ -160,61 +160,85 @@ def test_a_fake_test_channel_is_refused_with_the_paid_model(name: str, tmp_path:
         )
 
 
-LANGFUSE = {
-    "AI_SERVICE_LANGFUSE_BASE_URL": "https://langfuse.example.test/",
-    "AI_SERVICE_LANGFUSE_PUBLIC_KEY": "pk-lf-fictional-0000",
-    "AI_SERVICE_LANGFUSE_SECRET_KEY": "sk-lf-fictional-secret-0000",
+LANGSMITH = {
+    "AI_SERVICE_LANGSMITH_API_URL": "https://langsmith.example.test/",
+    "AI_SERVICE_LANGSMITH_API_KEY": "lsv2_pt_fictional-secret-0000",
+    "AI_SERVICE_LANGSMITH_PROJECT": "sebela-chat-fictional",
 }
 
 
 def test_the_trace_export_is_off_by_default() -> None:
-    assert Settings.from_env(env()).langfuse is None
+    assert Settings.from_env(env()).langsmith is None
 
 
-@pytest.mark.parametrize("missing", sorted(LANGFUSE))
-def test_the_trace_export_is_off_unless_every_langfuse_setting_is_set(missing: str) -> None:
-    assert Settings.from_env(env(**{**LANGFUSE, missing: "-"})).langfuse is None
+@pytest.mark.parametrize("missing", sorted(LANGSMITH))
+def test_the_trace_export_is_off_unless_every_langsmith_setting_is_set(missing: str) -> None:
+    assert Settings.from_env(env(**{**LANGSMITH, missing: ""})).langsmith is None
 
 
-def test_the_trace_export_reads_the_langfuse_settings_and_never_prints_the_key() -> None:
-    settings = Settings.from_env(env(**LANGFUSE))
-    assert settings.langfuse is not None
-    assert settings.langfuse.base_url == "https://langfuse.example.test"
-    assert settings.langfuse.public_key == "pk-lf-fictional-0000"
-    assert settings.langfuse.secret_key.get_secret_value() == "sk-lf-fictional-secret-0000"
-    assert settings.langfuse.environment == "development"
-    assert "sk-lf-fictional-secret-0000" not in repr(settings)
+def test_the_trace_export_reads_the_langsmith_settings_and_never_prints_the_key() -> None:
+    settings = Settings.from_env(env(**LANGSMITH))
+    assert settings.langsmith is not None
+    assert settings.langsmith.api_url == "https://langsmith.example.test"
+    assert settings.langsmith.api_key.get_secret_value() == "lsv2_pt_fictional-secret-0000"
+    assert settings.langsmith.project == "sebela-chat-fictional"
+    assert settings.langsmith.environment == "development"
+    assert "lsv2_pt_fictional-secret-0000" not in repr(settings)
 
 
-def test_the_langfuse_environment_is_configurable() -> None:
-    settings = Settings.from_env(env(**LANGFUSE, AI_SERVICE_LANGFUSE_ENVIRONMENT="production"))
-    assert settings.langfuse is not None
-    assert settings.langfuse.environment == "production"
+def test_the_langsmith_environment_is_configurable() -> None:
+    settings = Settings.from_env(env(**LANGSMITH, AI_SERVICE_LANGSMITH_ENVIRONMENT="production"))
+    assert settings.langsmith is not None
+    assert settings.langsmith.environment == "production"
 
 
-@pytest.mark.parametrize("value", ["Production", "langfuse-x", "a b", "x" * 41])
-def test_an_invalid_langfuse_environment_is_refused(value: str) -> None:
-    with pytest.raises(ConfigError, match="AI_SERVICE_LANGFUSE_ENVIRONMENT"):
-        Settings.from_env(env(**LANGFUSE, AI_SERVICE_LANGFUSE_ENVIRONMENT=value))
+@pytest.mark.parametrize("value", ["Production", "a b", "x" * 41])
+def test_an_invalid_langsmith_environment_is_refused(value: str) -> None:
+    with pytest.raises(ConfigError, match="AI_SERVICE_LANGSMITH_ENVIRONMENT"):
+        Settings.from_env(env(**LANGSMITH, AI_SERVICE_LANGSMITH_ENVIRONMENT=value))
 
 
-def test_the_langfuse_base_url_must_be_http() -> None:
-    with pytest.raises(ConfigError, match="AI_SERVICE_LANGFUSE_BASE_URL"):
-        Settings.from_env(env(**{**LANGFUSE, "AI_SERVICE_LANGFUSE_BASE_URL": "ftp://x.test"}))
+def test_the_langsmith_api_url_must_be_http() -> None:
+    with pytest.raises(ConfigError, match="AI_SERVICE_LANGSMITH_API_URL"):
+        Settings.from_env(env(**{**LANGSMITH, "AI_SERVICE_LANGSMITH_API_URL": "ftp://x.test"}))
+
+
+@pytest.mark.parametrize("value", ["chat\r\nx-api-key: stolen", "chat/../other", "x" * 101])
+def test_a_langsmith_project_outside_a_header_safe_name_is_refused(value: str) -> None:
+    # The project travels as a request header and, for deletion, as a query value.
+    with pytest.raises(ConfigError, match="AI_SERVICE_LANGSMITH_PROJECT"):
+        Settings.from_env(env(**{**LANGSMITH, "AI_SERVICE_LANGSMITH_PROJECT": value}))
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2"],
+)
+@pytest.mark.parametrize("value", ["true", "True", "1"])
+def test_langchains_own_langsmith_tracing_is_refused(name: str, value: str) -> None:
+    # LangChain's tracer would send every prompt, answer and tool result to LangSmith: visitor
+    # text the metadata-only export never carries (threat 15, #617).
+    with pytest.raises(ConfigError, match=name):
+        Settings.from_env(env(**{name: value}))
+
+
+@pytest.mark.parametrize("value", ["", "false", "False"])
+def test_langchains_tracing_switched_off_explicitly_is_accepted(value: str) -> None:
+    assert Settings.from_env(env(LANGSMITH_TRACING=value)).langsmith is None
 
 
 def test_the_trace_detector_folder_is_off_by_default() -> None:
-    assert Settings.from_env(env(**LANGFUSE)).trace_detector_dir is None
+    assert Settings.from_env(env(**LANGSMITH)).trace_detector_dir is None
 
 
 def test_the_trace_detector_folder_is_read_as_an_absolute_path(tmp_path: Path) -> None:
-    settings = Settings.from_env(env(**LANGFUSE, AI_SERVICE_TRACE_DETECTOR_DIR=str(tmp_path)))
+    settings = Settings.from_env(env(**LANGSMITH, AI_SERVICE_TRACE_DETECTOR_DIR=str(tmp_path)))
     assert settings.trace_detector_dir == tmp_path
 
 
 def test_the_trace_detector_folder_must_be_absolute() -> None:
     with pytest.raises(ConfigError, match="AI_SERVICE_TRACE_DETECTOR_DIR"):
-        Settings.from_env(env(**LANGFUSE, AI_SERVICE_TRACE_DETECTOR_DIR="models/ner"))
+        Settings.from_env(env(**LANGSMITH, AI_SERVICE_TRACE_DETECTOR_DIR="models/ner"))
 
 
 def test_the_fictional_model_is_refused_in_the_production_storage_environment() -> None:

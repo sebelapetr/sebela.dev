@@ -7,7 +7,6 @@ payload that would leave, not a masking helper. All keys, hosts and values are f
 from __future__ import annotations
 
 import asyncio
-import base64
 import contextlib
 import hashlib
 import importlib.util
@@ -15,6 +14,7 @@ import json
 import sys
 import threading
 import time
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,22 +23,22 @@ from typing import Any
 import pytest
 from llm_agent import ExecutionRecord, Finding, Span, Usage, otlp_trace, versions
 
-from ai_service.config import Langfuse
+from ai_service.config import LangSmith
 from ai_service.runtime import telemetry
 from ai_service.runtime.telemetry import EXPORT_WINDOW_S, TraceExporter, trace_masking
-from tests.fakes import LANGFUSE_PUBLIC, LANGFUSE_SECRET, LANGFUSE_URL, FakeLangfuse
+from tests.fakes import LANGSMITH_KEY, LANGSMITH_PROJECT, LANGSMITH_URL, FakeLangSmith
 
 OPERATION = "00000000-0000-4000-8000-0000000000a1"
 GRANT = "grant-fictional-0000-1111"
-TARGET = Langfuse.model_validate(
-    {"base_url": LANGFUSE_URL, "public_key": LANGFUSE_PUBLIC, "secret_key": LANGFUSE_SECRET}
+TARGET = LangSmith.model_validate(
+    {"api_url": LANGSMITH_URL, "api_key": LANGSMITH_KEY, "project": LANGSMITH_PROJECT}
 )
 
 #: Values no export may ever carry: the grant, the operation, keys, a cookie, an IP, an email.
 FORBIDDEN = (
     GRANT,
     OPERATION,
-    LANGFUSE_SECRET,
+    LANGSMITH_KEY,
     "session=fictional-cookie",
     "203.0.113.42",
     "daniel.okafor@northwind.example.com",
@@ -95,7 +95,7 @@ class Registrar:
         return self.allowed
 
 
-def exporter(store: FakeLangfuse, registrar: Registrar, **options: Any) -> TraceExporter:
+def exporter(store: FakeLangSmith, registrar: Registrar, **options: Any) -> TraceExporter:
     return TraceExporter(TARGET, register=registrar, transport=store.transport(), **options)
 
 
@@ -103,8 +103,8 @@ async def settle(item: TraceExporter, timeout_s: float = 5.0) -> None:
     await item.shutdown(timeout_s)
 
 
-async def test_an_allowed_trace_is_registered_first_and_then_posted_to_langfuse() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+async def test_an_allowed_trace_is_registered_first_and_then_posted_to_langsmith() -> None:
+    store, registrar = FakeLangSmith(), Registrar()
     item = exporter(store, registrar)
     item.start()
     item.bind(OPERATION, GRANT)
@@ -114,19 +114,25 @@ async def test_an_allowed_trace_is_registered_first_and_then_posted_to_langfuse(
     assert (operation, grant) == (OPERATION, GRANT)
     (request,) = store.requests
     assert request.method == "POST"
-    assert str(request.url) == f"{LANGFUSE_URL}/api/public/otel/v1/traces"
-    credentials = base64.b64encode(f"{LANGFUSE_PUBLIC}:{LANGFUSE_SECRET}".encode()).decode()
-    assert request.headers["authorization"] == f"Basic {credentials}"
-    assert request.headers["x-langfuse-ingestion-version"] == "4"
+    assert str(request.url) == f"{LANGSMITH_URL}/otel/v1/traces"
+    assert request.headers["x-api-key"] == LANGSMITH_KEY
+    assert request.headers["langsmith-project"] == LANGSMITH_PROJECT
+    assert "authorization" not in request.headers
     assert request.headers["content-type"] == "application/json"
     body = json.loads(request.content)
     spans = body["resourceSpans"][0]["scopeSpans"][0]["spans"]
     assert {span["traceId"] for span in spans} == {trace_id}
+    # The API registered `trace_id`; LangSmith knows the trace by its root run's UUID, the same
+    # 128 bits, so the API deletes it by what it registered (#617).
+    root = next(span for span in spans if "parentSpanId" not in span)
+    run = {item["key"]: item["value"] for item in root["attributes"]}
+    assert run["langsmith.trace.id"] == {"stringValue": str(uuid.UUID(hex=trace_id))}
+    assert uuid.UUID(hex=trace_id).version == 7
     assert item.counts["exported"] == 1
 
 
 async def test_the_whole_outbound_request_carries_no_secret_grant_operation_or_pii() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+    store, registrar = FakeLangSmith(), Registrar()
     item = exporter(store, registrar)
     item.start()
     item.bind(OPERATION, GRANT)
@@ -139,20 +145,20 @@ async def test_the_whole_outbound_request_carries_no_secret_grant_operation_or_p
         assert value not in body
     for value in FORBIDDEN:
         assert value not in headers
-    assert '"degraded"' in body or "langfuse.trace.metadata.degraded" in body
+    assert '"degraded"' in body or "langsmith.metadata.degraded" in body
     attributes = {
-        attribute["key"]: attribute["value"]["stringValue"]
+        attribute["key"]: attribute["value"].get("stringValue")
         for attribute in json.loads(body)["resourceSpans"][0]["scopeSpans"][0]["spans"][0][
             "attributes"
         ]
     }
-    assert attributes["langfuse.trace.metadata.export_mode"] == "metadata"
-    assert attributes["langfuse.trace.metadata.degraded"] == "no_detector"
-    assert attributes["langfuse.environment"] == "development"
+    assert attributes["langsmith.metadata.export_mode"] == "metadata"
+    assert attributes["langsmith.metadata.degraded"] == "no_detector"
+    assert attributes["langsmith.metadata.environment"] == "development"
 
 
 async def test_no_tracing_sdk_is_loaded_so_no_alternate_export_path_exists() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+    store, registrar = FakeLangSmith(), Registrar()
     item = exporter(store, registrar)
     item.start()
     item.bind(OPERATION, GRANT)
@@ -160,9 +166,10 @@ async def test_no_tracing_sdk_is_loaded_so_no_alternate_export_path_exists() -> 
     await settle(item)
     assert len(store.requests) == 1
     # The anthropic SDK and FastAPI bring the no-op `opentelemetry-api`; it cannot export
-    # without an SDK, so no SDK, exporter or Langfuse package may be installed or loaded, and the
-    # global tracer provider stays the API's no-op proxy.
-    for name in ("langfuse", "opentelemetry.sdk", "opentelemetry.exporter"):
+    # without an SDK, so no SDK or exporter package may be installed or loaded, and the global
+    # tracer provider stays the API's no-op proxy. LangChain brings the `langsmith` client, whose
+    # own tracing the configuration refuses (`test_config.py`); no LangSmith SDK exporter runs.
+    for name in ("opentelemetry.sdk", "opentelemetry.exporter"):
         assert not any(module == name or module.startswith(f"{name}.") for module in sys.modules)
         with contextlib.suppress(ModuleNotFoundError):
             assert importlib.util.find_spec(name) is None, name
@@ -172,7 +179,7 @@ async def test_no_tracing_sdk_is_loaded_so_no_alternate_export_path_exists() -> 
 
 
 async def test_a_refused_registration_exports_nothing() -> None:
-    store, registrar = FakeLangfuse(), Registrar(allowed=False)
+    store, registrar = FakeLangSmith(), Registrar(allowed=False)
     item = exporter(store, registrar)
     item.start()
     item.bind(OPERATION, GRANT)
@@ -184,7 +191,7 @@ async def test_a_refused_registration_exports_nothing() -> None:
 
 
 async def test_a_record_without_a_bound_grant_is_dropped_unregistered() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+    store, registrar = FakeLangSmith(), Registrar()
     item = exporter(store, registrar)
     item.start()
     item.export(record())
@@ -199,7 +206,7 @@ async def test_a_record_without_a_bound_grant_is_dropped_unregistered() -> None:
 
 
 async def test_a_grant_is_used_for_one_record_only() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+    store, registrar = FakeLangSmith(), Registrar()
     item = exporter(store, registrar)
     item.start()
     item.bind(OPERATION, GRANT)
@@ -211,7 +218,7 @@ async def test_a_grant_is_used_for_one_record_only() -> None:
 
 
 async def test_a_record_without_spans_is_not_exported() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+    store, registrar = FakeLangSmith(), Registrar()
     item = exporter(store, registrar)
     item.start()
     item.bind(OPERATION, GRANT)
@@ -228,7 +235,7 @@ async def test_a_record_without_spans_is_not_exported() -> None:
 async def test_a_failing_trace_store_drops_the_trace_and_the_next_one_still_goes(
     failure: int, count: str
 ) -> None:
-    store, registrar = FakeLangfuse(failures=[failure]), Registrar()
+    store, registrar = FakeLangSmith(failures=[failure]), Registrar()
     item = exporter(store, registrar)
     item.start()
     second = "00000000-0000-4000-8000-0000000000a2"
@@ -244,7 +251,7 @@ async def test_a_failing_trace_store_drops_the_trace_and_the_next_one_still_goes
 
 
 async def test_export_never_blocks_and_a_full_queue_drops_and_counts() -> None:
-    store, registrar = FakeLangfuse(), Registrar(delay_s=0.3)
+    store, registrar = FakeLangSmith(), Registrar(delay_s=0.3)
     item = exporter(store, registrar, queue_size=2)
     item.start()
     operations = [f"00000000-0000-4000-8000-0000000001{index:02d}" for index in range(6)]
@@ -260,7 +267,7 @@ async def test_export_never_blocks_and_a_full_queue_drops_and_counts() -> None:
 
 
 async def test_a_build_that_overruns_its_bound_is_dropped() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+    store, registrar = FakeLangSmith(), Registrar()
 
     def slow(*args: Any, **kwargs: Any) -> dict[str, Any]:
         time.sleep(0.5)
@@ -276,7 +283,7 @@ async def test_a_build_that_overruns_its_bound_is_dropped() -> None:
 
 
 async def test_a_build_that_raises_is_dropped_without_registration() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+    store, registrar = FakeLangSmith(), Registrar()
 
     def broken(*args: Any, **kwargs: Any) -> dict[str, Any]:
         raise RuntimeError("fictional detector crash")
@@ -292,7 +299,7 @@ async def test_a_build_that_raises_is_dropped_without_registration() -> None:
 
 
 async def test_masking_runs_off_the_event_loop_one_job_at_a_time() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+    store, registrar = FakeLangSmith(), Registrar()
     threads: set[int] = set()
     running: list[int] = []
     overlap: list[bool] = []
@@ -320,7 +327,7 @@ async def test_masking_runs_off_the_event_loop_one_job_at_a_time() -> None:
 
 
 async def test_a_registration_older_than_the_export_window_is_not_posted() -> None:
-    store = FakeLangfuse()
+    store = FakeLangSmith()
     now = [1000.0]
     registrar = Registrar()
 
@@ -345,7 +352,7 @@ async def test_a_registration_older_than_the_export_window_is_not_posted() -> No
 async def test_a_post_that_overruns_its_send_bound_is_dropped_as_a_whole() -> None:
     # A store that accepts the connection and then stalls: the client's own timeouts bound each
     # read and write, not the whole request, so the exporter bounds the request itself.
-    store, registrar = FakeLangfuse(delay_s=30.0), Registrar()
+    store, registrar = FakeLangSmith(delay_s=30.0), Registrar()
     item = exporter(store, registrar, send_timeout_s=0.1)
     item.start()
     item.bind(OPERATION, GRANT)
@@ -358,7 +365,7 @@ async def test_a_post_that_overruns_its_send_bound_is_dropped_as_a_whole() -> No
 
 
 async def test_shutdown_is_bounded_while_the_trace_store_hangs() -> None:
-    store, registrar = FakeLangfuse(delay_s=30.0), Registrar()
+    store, registrar = FakeLangSmith(delay_s=30.0), Registrar()
     item = exporter(store, registrar)
     item.start()
     for index in range(3):
@@ -375,7 +382,7 @@ async def test_shutdown_is_bounded_while_the_trace_store_hangs() -> None:
 
 
 async def test_the_bound_grants_cannot_grow_without_limit() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+    store, registrar = FakeLangSmith(), Registrar()
     item = exporter(store, registrar)
     for index in range(1000):
         item.bind(f"operation-{index}", f"grant-{index}")
@@ -434,7 +441,7 @@ def test_only_an_accepted_detector_is_opened_never_a_candidate(
 
 
 async def test_the_exporter_records_the_masking_state_it_was_given() -> None:
-    store, registrar = FakeLangfuse(), Registrar()
+    store, registrar = FakeLangSmith(), Registrar()
     item = exporter(store, registrar, degraded="detector_unavailable")
     item.start()
     item.bind(OPERATION, GRANT)
@@ -443,8 +450,8 @@ async def test_the_exporter_records_the_masking_state_it_was_given() -> None:
     (request,) = store.requests
     body = json.loads(request.content)
     attributes = {
-        attribute["key"]: attribute["value"]["stringValue"]
+        attribute["key"]: attribute["value"].get("stringValue")
         for attribute in body["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["attributes"]
     }
-    assert attributes["langfuse.trace.metadata.degraded"] == "detector_unavailable"
-    assert attributes["langfuse.trace.metadata.export_mode"] == "metadata"
+    assert attributes["langsmith.metadata.degraded"] == "detector_unavailable"
+    assert attributes["langsmith.metadata.export_mode"] == "metadata"

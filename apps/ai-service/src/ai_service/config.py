@@ -63,6 +63,17 @@ class Langfuse(BaseModel):
         return self
 
 
+class LangSmith(BaseModel):
+    """Stub for the red tests of #617; implemented in the next commit."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    api_url: str
+    api_key: SecretStr
+    project: str
+    environment: str = "development"
+
+
 class Settings(BaseModel):
     """The validated configuration. Secrets are `SecretStr` so they never print."""
 

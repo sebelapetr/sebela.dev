@@ -14,12 +14,12 @@ from typing import Any
 from ai_service.models.fake import FakeModels
 from tests.fakes import (
     CONTROL_TOKEN,
-    LANGFUSE_ENV,
-    LANGFUSE_SECRET,
+    LANGSMITH_ENV,
+    LANGSMITH_KEY,
     PERSON,
     TOKEN,
     FakeApi,
-    FakeLangfuse,
+    FakeLangSmith,
     bearer,
     running,
     settings,
@@ -42,11 +42,11 @@ def _spans(body: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _root(body: dict[str, Any]) -> dict[str, str]:
     (root,) = [span for span in _spans(body) if "parentSpanId" not in span]
-    return {item["key"]: item["value"]["stringValue"] for item in root["attributes"]}
+    return {item["key"]: item["value"].get("stringValue") for item in root["attributes"]}
 
 
 async def _answered(
-    api: FakeApi, store: FakeLangfuse | None, body: dict[str, Any], **env: str
+    api: FakeApi, store: FakeLangSmith | None, body: dict[str, Any], **env: str
 ) -> dict[str, Any]:
     create: dict[str, Any] = {}
     if store is not None:
@@ -62,9 +62,9 @@ async def _answered(
 
 
 async def test_an_answer_is_registered_and_exported_without_any_visitor_or_secret_value() -> None:
-    api, store = FakeApi(), FakeLangfuse()
+    api, store = FakeApi(), FakeLangSmith()
     body = {**api.issue(), "question": QUESTION}
-    stored = await _answered(api, store, body, **LANGFUSE_ENV)
+    stored = await _answered(api, store, body, **LANGSMITH_ENV)
     ((operation, registration),) = api.registrations
     assert operation == body["operationId"]
     assert registration["grant"] == body["grant"]
@@ -83,7 +83,7 @@ async def test_an_answer_is_registered_and_exported_without_any_visitor_or_secre
         body["operationId"],
         TOKEN,
         CONTROL_TOKEN,
-        LANGFUSE_SECRET,
+        LANGSMITH_KEY,
         PERSON["email"],
         stored["text"],
     ]
@@ -93,22 +93,22 @@ async def test_an_answer_is_registered_and_exported_without_any_visitor_or_secre
     exported = json.loads(payload)
     assert {span["traceId"] for span in _spans(exported)} == {registration["traceId"]}
     root = _root(exported)
-    assert root["langfuse.trace.name"] == "chat.answer"
-    assert root["langfuse.trace.metadata.outcome"] == stored["outcome"]
-    assert root["langfuse.trace.metadata.export_mode"] == "metadata"
+    assert root["langsmith.trace.name"] == "chat.answer"
+    assert root["langsmith.metadata.outcome"] == stored["outcome"]
+    assert root["langsmith.metadata.export_mode"] == "metadata"
 
 
 async def test_a_compaction_is_exported_as_its_own_trace() -> None:
-    api, store = FakeApi(), FakeLangfuse()
+    api, store = FakeApi(), FakeLangSmith()
     body = api.issue_compaction()
     async with running(
-        api, FakeModels(), settings(**LANGFUSE_ENV), telemetry_transport=store.transport()
+        api, FakeModels(), settings(**LANGSMITH_ENV), telemetry_transport=store.transport()
     ) as (_, client):
         response = await client.post(COMPACTIONS, json=body, headers=bearer())
         assert response.status_code == 202, response.text
         await api.wait_reported()
         await store.wait()
-    assert _root(store.bodies[0])["langfuse.trace.name"] == "chat.compact"
+    assert _root(store.bodies[0])["langsmith.trace.name"] == "chat.compact"
     for exchange in body["exchanges"]:
         assert exchange["question"] not in store.requests[0].content.decode()
 
@@ -116,22 +116,22 @@ async def test_a_compaction_is_exported_as_its_own_trace() -> None:
 async def test_a_failing_trace_store_never_changes_the_answer() -> None:
     plain_api = FakeApi()
     plain = await _answered(plain_api, None, plain_api.issue())
-    api, store = FakeApi(), FakeLangfuse(failures=[503, 503, 503])
-    failing = await _answered(api, store, api.issue(), **LANGFUSE_ENV)
+    api, store = FakeApi(), FakeLangSmith(failures=[503, 503, 503])
+    failing = await _answered(api, store, api.issue(), **LANGSMITH_ENV)
     for key in ("outcome", "reason", "language", "text", "usage"):
         assert failing[key] == plain[key]
 
 
 async def test_a_refused_registration_exports_nothing_and_the_answer_stands() -> None:
-    api, store = FakeApi(telemetry_export="refused"), FakeLangfuse()
-    stored = await _answered(api, store, api.issue(), **LANGFUSE_ENV)
+    api, store = FakeApi(telemetry_export="refused"), FakeLangSmith()
+    stored = await _answered(api, store, api.issue(), **LANGSMITH_ENV)
     assert stored["outcome"] == "answered"
     assert len(api.registrations) == 1
     assert store.requests == []
 
 
-async def test_without_langfuse_settings_nothing_is_registered_or_exported() -> None:
-    api, store = FakeApi(), FakeLangfuse()
+async def test_without_langsmith_settings_nothing_is_registered_or_exported() -> None:
+    api, store = FakeApi(), FakeLangSmith()
     stored = await _answered(api, store, api.issue())
     assert stored["outcome"] == "answered"
     assert api.registrations == []
@@ -139,10 +139,10 @@ async def test_without_langfuse_settings_nothing_is_registered_or_exported() -> 
 
 
 async def test_a_refused_claim_registers_no_trace() -> None:
-    api, store = FakeApi(), FakeLangfuse()
+    api, store = FakeApi(), FakeLangSmith()
     body = {**api.issue(), "grant": "grant-not-issued"}
     async with running(
-        api, FakeModels(), settings(**LANGFUSE_ENV), telemetry_transport=store.transport()
+        api, FakeModels(), settings(**LANGSMITH_ENV), telemetry_transport=store.transport()
     ) as (_, client):
         response = await client.post(GENERATIONS, json=body, headers=bearer())
         assert response.status_code == 202
@@ -166,14 +166,14 @@ async def test_a_configured_but_unaccepted_detector_keeps_the_export_metadata_on
         "files": {"model.onnx": hashlib.sha256(weights).hexdigest()},
     }
     (tmp_path / "detector.json").write_text(json.dumps(manifest), encoding="utf-8")
-    api, store = FakeApi(), FakeLangfuse()
+    api, store = FakeApi(), FakeLangSmith()
     body = {**api.issue(), "question": QUESTION}
     stored = await _answered(
-        api, store, body, **LANGFUSE_ENV, AI_SERVICE_TRACE_DETECTOR_DIR=str(tmp_path)
+        api, store, body, **LANGSMITH_ENV, AI_SERVICE_TRACE_DETECTOR_DIR=str(tmp_path)
     )
     assert stored["outcome"] == "answered"
     (request,) = store.requests
     root = _root(json.loads(request.content))
-    assert root["langfuse.trace.metadata.export_mode"] == "metadata"
-    assert root["langfuse.trace.metadata.degraded"] == "detector_unavailable"
+    assert root["langsmith.metadata.export_mode"] == "metadata"
+    assert root["langsmith.metadata.degraded"] == "detector_unavailable"
     assert "Daniel Okafor" not in request.content.decode()
