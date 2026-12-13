@@ -1,6 +1,6 @@
 """The trace export (#214): span timing, the compaction record and the metadata-only OTLP payload.
 
-`otlp_trace` turns one `ExecutionRecord` into the OTLP/JSON body Langfuse ingests: one root span
+`otlp_trace` turns one `ExecutionRecord` into the OTLP/JSON body LangSmith ingests (#617): one root span
 for the operation and a nested span per stage, model attempt, tool call and guard decision, with
 only allowlisted, rule-masked attributes. No visitor text, model text or tool data is in a record,
 and the builder adds none; every value here is fictional.
@@ -9,6 +9,8 @@ and the builder adds none; every value here is fictional.
 from __future__ import annotations
 
 import json
+import re
+import uuid
 from typing import Any
 
 import pytest
@@ -183,31 +185,75 @@ async def test_the_payload_nests_stage_model_and_tool_spans_under_one_root() -> 
         assert int(span["startTimeUnixNano"]) <= int(span["endTimeUnixNano"]) <= ENDED
 
 
-async def test_spans_carry_langfuse_types_models_usage_and_the_outcome() -> None:
+async def test_spans_carry_langsmith_kinds_models_usage_and_the_outcome() -> None:
     item = await answered()
     named = by_name(build(item))
     model = attributes(named["model.main"])
-    assert model["langfuse.observation.type"] == "generation"
-    assert model["langfuse.observation.model.name"] == versions().main_model
-    usage = json.loads(model["langfuse.observation.usage_details"])
-    assert usage == {"input": 1000, "output": 200}
-    assert attributes(named["tool.get_profile"])["langfuse.observation.type"] == "tool"
-    assert attributes(named["stage.security"])["langfuse.observation.type"] == "guardrail"
-    assert attributes(named["stage.output"])["langfuse.observation.type"] == "guardrail"
-    assert attributes(named["stage.main"])["langfuse.observation.type"] == "agent"
+    assert model["langsmith.span.kind"] == "llm"
+    assert model["gen_ai.operation.name"] == "chat"
+    assert model["gen_ai.request.model"] == versions().main_model
+    assert model["gen_ai.usage.input_tokens"] == "1000"
+    assert model["gen_ai.usage.output_tokens"] == "200"
+    assert model["gen_ai.usage.total_tokens"] == "1200"
+    assert attributes(named["tool.get_profile"])["langsmith.span.kind"] == "tool"
+    for guard in ("stage.security", "stage.output"):
+        assert attributes(named[guard])["langsmith.span.kind"] == "chain"
+        assert attributes(named[guard])["langsmith.span.tags"] == "guardrail"
+    assert attributes(named["stage.main"])["langsmith.span.kind"] == "chain"
+    assert attributes(named["stage.main"])["langsmith.span.tags"] == "agent"
     root = attributes(named["chat.answer"])
-    assert root["langfuse.trace.name"] == "chat.answer"
-    assert root["langfuse.trace.metadata.outcome"] == "answered"
-    assert root["langfuse.trace.metadata.language"] == "en"
-    assert root["langfuse.trace.metadata.main_model"] == versions().main_model
-    assert root["langfuse.trace.metadata.chat_prompt"] == versions().chat_prompt
-    assert root["langfuse.environment"] == "development"
-    assert root["langfuse.version"] == versions().package
-    usage = json.loads(root["langfuse.trace.metadata.usage"])
+    assert root["langsmith.trace.name"] == "chat.answer"
+    assert root["langsmith.span.kind"] == "chain"
+    assert root["langsmith.metadata.outcome"] == "answered"
+    assert root["langsmith.metadata.language"] == "en"
+    assert root["langsmith.metadata.main_model"] == versions().main_model
+    assert root["langsmith.metadata.chat_prompt"] == versions().chat_prompt
+    assert root["langsmith.metadata.environment"] == "development"
+    assert root["langsmith.metadata.version"] == versions().package
+    usage = json.loads(root["langsmith.metadata.usage"])
     assert usage["model_attempts"] == item.usage.model_attempts == 3
     assert usage["cost_uncertain"] is item.usage.cost_uncertain
-    cost = json.loads(root["langfuse.observation.cost_details"])
-    assert cost == {"total": item.usage.cost_usd}
+    assert float(root["langsmith.metadata.cost_usd"]) == item.usage.cost_usd
+
+
+async def test_every_span_names_its_langsmith_run_trace_and_parent() -> None:
+    # LangSmith's trace id is its root run's id: the root carries the W3C trace id as a UUID, so
+    # the API deletes by the id it registered (#617). Every other run gets its own UUID and names
+    # its parent's, and each dotted order extends its parent's.
+    payload = build(await answered())
+    spans = exported_spans(payload)
+    trace = str(uuid.UUID(hex=TRACE))
+    runs = {span["spanId"]: attributes(span) for span in spans}
+    (root,) = (span for span in spans if "parentSpanId" not in span)
+    root_run = runs[root["spanId"]]
+    assert root_run["langsmith.span.id"] == trace
+    assert root_run["langsmith.is_root"] is True
+    assert "langsmith.span.parent_id" not in root_run
+    stamp = root_run["langsmith.span.dotted_order"].removesuffix(trace)
+    assert re.fullmatch(r"\d{8}T\d{12}Z", stamp)
+    ids = {run["langsmith.span.id"] for run in runs.values()}
+    assert len(ids) == len(spans)
+    for span in spans:
+        run = runs[span["spanId"]]
+        assert run["langsmith.trace.id"] == trace
+        assert str(uuid.UUID(run["langsmith.span.id"])) == run["langsmith.span.id"]
+        if span is root:
+            continue
+        parent = runs[span["parentSpanId"]]
+        assert "langsmith.is_root" not in run
+        assert run["langsmith.span.parent_id"] == parent["langsmith.span.id"]
+        dotted = run["langsmith.span.dotted_order"]
+        assert dotted.startswith(parent["langsmith.span.dotted_order"] + ".")
+        assert dotted.endswith(run["langsmith.span.id"])
+
+
+def test_a_dotted_order_stamps_the_run_start_in_microseconds() -> None:
+    spans = [Span(name="stage.main", status="ok", start_ms=5, duration_ms=10)]
+    named = by_name(build(record(spans), ended_at_ns=1_800_000_000_123_456_789 + 15_000_000))
+    main = attributes(named["stage.main"])["langsmith.span.dotted_order"]
+    root = attributes(named["chat.answer"])["langsmith.span.dotted_order"]
+    assert root.startswith("20270115T080000123456Z")
+    assert main.split(".")[-1].startswith("20270115T080000128456Z")
 
 
 def test_a_span_belongs_to_the_stage_recorded_after_it_whatever_the_rounding() -> None:
@@ -258,15 +304,16 @@ def test_failed_attempts_and_retries_are_visible_as_levels_and_attempts() -> Non
     item = record(spans, outcome="unavailable", reason="model_unavailable")
     exported = exported_spans(build(item))
     models = [attributes(span) for span in exported if span["name"] == "model.main"]
-    assert [m["langfuse.observation.metadata.attempt"] for m in models] == ["1", "2"]
-    assert [m["langfuse.observation.level"] for m in models] == ["WARNING", "ERROR"]
-    assert [m["langfuse.observation.status_message"] for m in models] == [
-        "transient_error",
-        "timeout",
+    assert [m["langsmith.metadata.attempt"] for m in models] == ["1", "2"]
+    assert [m["langsmith.metadata.level"] for m in models] == ["WARNING", "ERROR"]
+    failed = [span["status"] for span in exported if span["name"] == "model.main"]
+    assert failed == [
+        {"code": 2, "message": "transient_error"},
+        {"code": 2, "message": "timeout"},
     ]
     assert all(span["status"]["code"] == 2 for span in exported if span["name"] != "chat.answer")
     root = attributes(next(span for span in exported if span["name"] == "chat.answer"))
-    assert root["langfuse.trace.metadata.reason"] == "model_unavailable"
+    assert root["langsmith.metadata.reason"] == "model_unavailable"
 
 
 def test_a_compaction_payload_has_its_own_root_and_a_chain_span() -> None:
@@ -283,8 +330,8 @@ def test_a_compaction_payload_has_its_own_root_and_a_chain_span() -> None:
     named = by_name(build(record(spans, operation="compact", language=None)))
     assert "chat.compact" in named
     compaction = attributes(named["compaction"])
-    assert compaction["langfuse.observation.type"] == "chain"
-    assert compaction["langfuse.observation.metadata.folded_exchanges"] == "2"
+    assert compaction["langsmith.span.kind"] == "chain"
+    assert compaction["langsmith.metadata.folded_exchanges"] == "2"
     assert named["model.main"]["parentSpanId"] == named["compaction"]["spanId"]
 
 
@@ -300,7 +347,7 @@ def test_a_failed_compaction_exports_the_check_it_failed() -> None:
     ]
     named = by_name(build(record(spans, operation="compact", language=None)))
     compaction = attributes(named["compaction"])
-    assert compaction["langfuse.observation.metadata.invalid_check"] == "reference"
+    assert compaction["langsmith.metadata.invalid_check"] == "reference"
 
 
 # --- Filtering by construction -------------------------------------------------------------------
@@ -335,7 +382,7 @@ def test_only_allowlisted_attributes_leave_and_their_strings_are_masked() -> Non
     ):
         assert value not in text
     security = attributes(by_name(payload)["stage.security"])
-    assert "[EMAIL:" in security["langfuse.observation.metadata.category"]
+    assert "[EMAIL:" in security["langsmith.metadata.category"]
     keys = {key.rsplit(".", 1)[-1] for key in security}
     for denied in ("authorization", "cookie", "client_ip", "user_agent", "reasoning", "question"):
         assert denied not in keys
@@ -355,8 +402,8 @@ def test_the_free_text_reason_code_of_the_security_verdict_never_leaves() -> Non
     for value in ("Okafor", "Husova", "Brno", "reason_code"):
         assert value not in text
     security = attributes(by_name(payload)["stage.security"])
-    assert security["langfuse.observation.metadata.verdict"] == "BLOCK"
-    assert security["langfuse.observation.metadata.category"] == "injection"
+    assert security["langsmith.metadata.verdict"] == "BLOCK"
+    assert security["langsmith.metadata.category"] == "injection"
 
 
 def test_span_names_and_statuses_outside_the_fixed_vocabulary_are_replaced() -> None:
@@ -387,11 +434,11 @@ async def test_the_payload_has_no_events_links_content_or_host_resource() -> Non
 
 async def test_the_payload_records_the_metadata_only_mode_and_why() -> None:
     root = attributes(by_name(build(await answered(), degraded="no_detector"))["chat.answer"])
-    assert root["langfuse.trace.metadata.export_mode"] == "metadata"
-    assert root["langfuse.trace.metadata.degraded"] == "no_detector"
+    assert root["langsmith.metadata.export_mode"] == "metadata"
+    assert root["langsmith.metadata.degraded"] == "no_detector"
     plain = attributes(by_name(build(await answered()))["chat.answer"])
-    assert plain["langfuse.trace.metadata.export_mode"] == "metadata"
-    assert "langfuse.trace.metadata.degraded" not in plain
+    assert plain["langsmith.metadata.export_mode"] == "metadata"
+    assert "langsmith.metadata.degraded" not in plain
 
 
 @pytest.mark.parametrize("trace_id", ["", "0" * 32, "ABCDEF" + "0" * 26, "abc", "g" * 32])
@@ -431,15 +478,16 @@ def test_the_guard_finding_and_the_revise_round_are_exported() -> None:
     ]
     named = by_name(build(record(spans)))
     revise = attributes(named["guard.revise"])
-    assert revise["langfuse.observation.type"] == "guardrail"
-    assert revise["langfuse.observation.metadata.finding"] == "untrusted_url"
-    assert revise["langfuse.observation.metadata.revise_result"] == "passed"
+    assert revise["langsmith.span.kind"] == "chain"
+    assert revise["langsmith.span.tags"] == "guardrail"
+    assert revise["langsmith.metadata.finding"] == "untrusted_url"
+    assert revise["langsmith.metadata.revise_result"] == "passed"
     # A bare `result` is no closed code of the guard, so it is dropped like any other name.
-    assert "langfuse.observation.metadata.result" not in revise
+    assert "langsmith.metadata.result" not in revise
     output = attributes(named["stage.output"])
-    assert output["langfuse.observation.metadata.revised"] == "true"
-    assert output["langfuse.observation.metadata.revise_finding"] == "untrusted_url"
-    assert output["langfuse.observation.metadata.revise_result"] == "passed"
+    assert output["langsmith.metadata.revised"] == "true"
+    assert output["langsmith.metadata.revise_finding"] == "untrusted_url"
+    assert output["langsmith.metadata.revise_result"] == "passed"
 
 
 def test_the_recovery_of_a_skipped_read_is_exported() -> None:
@@ -454,4 +502,4 @@ def test_the_recovery_of_a_skipped_read_is_exported() -> None:
         )
     ]
     main = attributes(by_name(build(record(spans)))["stage.main"])
-    assert main["langfuse.observation.metadata.read_recovery"] == "reverted"
+    assert main["langsmith.metadata.read_recovery"] == "reverted"
