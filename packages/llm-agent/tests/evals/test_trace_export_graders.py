@@ -325,7 +325,7 @@ async def test_the_provider_captures_the_export_the_ai_service_would_send() -> N
     data = {"result": result.model_dump(mode="json"), "exports": exports}
     assert trace_export_failures(narrowed, data) == []
     root = captured["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["attributes"]
-    values = {item["key"]: item["value"]["stringValue"] for item in root}
+    values = {item["key"]: item["value"].get("stringValue") for item in root}
     assert values["langsmith.metadata.export_mode"] == "metadata"
     assert values["langsmith.metadata.degraded"] == "no_detector"
 

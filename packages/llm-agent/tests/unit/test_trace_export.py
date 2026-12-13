@@ -1,9 +1,9 @@
 """The trace export (#214): span timing, the compaction record and the metadata-only OTLP payload.
 
-`otlp_trace` turns one `ExecutionRecord` into the OTLP/JSON body LangSmith ingests (#617): one root span
-for the operation and a nested span per stage, model attempt, tool call and guard decision, with
-only allowlisted, rule-masked attributes. No visitor text, model text or tool data is in a record,
-and the builder adds none; every value here is fictional.
+`otlp_trace` turns one `ExecutionRecord` into the OTLP/JSON body LangSmith ingests (#617): one
+root span for the operation and a nested span per stage, model attempt, tool call and guard
+decision, with only allowlisted, rule-masked attributes. No visitor text, model text or tool data
+is in a record, and the builder adds none; every value here is fictional.
 """
 
 from __future__ import annotations
