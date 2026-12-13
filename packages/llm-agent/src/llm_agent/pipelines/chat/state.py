@@ -81,6 +81,8 @@ class Execution:
     gateway: Gateway
     tools: Tools
     tracer: Tracer
+    #: The website's own origin the Output Guard trusts (#642); None trusts nothing extra.
+    site_origin: str | None = None
 
 
 @dataclass(frozen=True)

@@ -17,7 +17,16 @@ from pathlib import Path
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
+from llm_agent import normalized_site_origin
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 ModelMode = Literal["fake", "anthropic"]
 FakeScenario = Literal["answer", "slow", "refuse", "fail"]
@@ -102,6 +111,15 @@ class Settings(BaseModel):
     langfuse: Langfuse | None = None
     #: A pinned local detector folder for the trace export (absolute); None means no detector.
     trace_detector_dir: Path | None = None
+    #: The website's own origin (`AI_SERVICE_SITE_ORIGIN`, which the Compose files take from the
+    #: website's `WEB_SITE_ORIGIN`), normalised to `scheme://host[:port]`. The Output Guard trusts
+    #: its host in every chat turn (#642); None trusts nothing extra.
+    site_origin: str | None = None
+
+    @field_validator("site_origin")
+    @classmethod
+    def _origin(cls, value: str | None) -> str | None:
+        return None if value is None else normalized_site_origin(value)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -164,6 +182,7 @@ class Settings(BaseModel):
             "shutdown_grace_s": "AI_SERVICE_SHUTDOWN_GRACE_S",
             "trace_detector_dir": "AI_SERVICE_TRACE_DETECTOR_DIR",
             "environment": "AI_SERVICE_ENVIRONMENT",
+            "site_origin": "AI_SERVICE_SITE_ORIGIN",
         }
         required = ("host", "port", "api_url", "token", "control_token")
         for field, name in names.items():

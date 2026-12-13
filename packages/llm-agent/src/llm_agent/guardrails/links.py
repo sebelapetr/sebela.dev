@@ -22,13 +22,16 @@ A link with a host is trusted when its host and port equal those of an `http`/`h
 link and its path, percent-decoded with dot segments resolved, is that link's path or below it;
 its scheme, if it has one, is `http` or `https`, and it has no user information. The Website
 contact link so admits the site's own record links with or without a scheme, and a relative path
-has no host and is not a link. A link the caller trusts besides the contact (`trusted_links`, an
-`http`/`https` URL from trusted tool evidence, never from model text) is trusted only as exactly
-that link: the same host and port, the same percent-decoded path with no dot segment (a trailing
-slash aside), no query, no fragment and no user information, with or without an `http`/`https`
-scheme. No page below it is trusted, so a link to a code repository admits none of its issues,
-files or downloads (#463). Any other link is trusted only as an exact contact link (case and a
-trailing slash aside). An address is trusted only as the contact e-mail address, also as `mailto:`.
+has no host and is not a link. The website's own configured origin (`trusted_sites`, #642) is
+trusted the same way, whatever the contact card holds: exactly its host and port and every path
+below, never a subdomain, a longer host ending in it or another port. A link the caller trusts
+besides the contact (`trusted_links`, an `http`/`https` URL from trusted tool evidence, never
+from model text) is trusted only as exactly that link: the same host and port, the same
+percent-decoded path with no dot segment (a trailing slash aside), no query, no fragment and no
+user information, with or without an `http`/`https` scheme. No page below it is trusted, so a
+link to a code repository admits none of its issues, files or downloads (#463). Any other link
+is trusted only as an exact contact link (case and a trailing slash aside). An address is
+trusted only as the contact e-mail address, also as `mailto:`.
 
 Ordinary text with dots is not a link: versions and numbers end in a number, abbreviations
 (`e.g.`, `Ph.D.`, `s.r.o.`) have one-letter labels, and a name whose last label is a common file
@@ -182,15 +185,19 @@ class _Link:
 
 
 def link_finding(
-    text: str, contact: ContactCard | None, trusted_links: Iterable[str] = ()
+    text: str,
+    contact: ContactCard | None,
+    trusted_links: Iterable[str] = (),
+    trusted_sites: Iterable[str] = (),
 ) -> LinkFinding | None:
     """The first reason a link or address of the text is untrusted, or None.
 
     `trusted_links` are `http`/`https` URLs trusted besides the contact links, each only exactly
     as given (no path below it); the caller takes them from trusted tool evidence, never from
-    model text."""
+    model text. `trusted_sites` are origins from the configuration (`site_origin`), each trusted
+    as an `http`/`https` contact link is: its host and port and every path below."""
     folded = folded_view(text)
-    trusted = _trusted(contact, tuple(trusted_links))
+    trusted = _trusted(contact, tuple(trusted_links), tuple(trusted_sites))
     for link in _links(folded):
         if not _is_trusted(link, trusted):
             return "untrusted_url"
@@ -211,9 +218,35 @@ def folded_view(text: str) -> str:
     return folded.replace("\\", "/")
 
 
-def _trusted(contact: ContactCard | None, trusted_links: tuple[str, ...]) -> _Trusted:
+def normalized_site_origin(value: str) -> str:
+    """The website's own origin as `scheme://host[:port]`, lowercased, from a configured value.
+
+    Raises ValueError unless the value is an `http`/`https` URL with a host, no user information,
+    a path of at most `/` and no query or fragment."""
+    try:
+        parts = urlsplit(value.strip())
+        port = parts.port
+    except ValueError:
+        raise ValueError("the site origin is not a valid URL") from None
+    if parts.scheme.casefold() not in {"http", "https"} or not parts.hostname:
+        raise ValueError("the site origin must be an http or https URL with a host")
+    if "@" in parts.netloc or parts.path not in {"", "/"} or parts.query or parts.fragment:
+        raise ValueError("the site origin must have no user, path, query or fragment")
+    host = parts.hostname.casefold()
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{parts.scheme.casefold()}://{host}" + (f":{port}" if port is not None else "")
+
+
+def _trusted(
+    contact: ContactCard | None, trusted_links: tuple[str, ...], trusted_sites: tuple[str, ...]
+) -> _Trusted:
     contact_urls = [link.url for link in contact.links] if contact else []
     hosts: list[tuple[str, int | None, str]] = []
+    for raw in trusted_sites:
+        parsed = _http_link(raw.strip())
+        if parsed is not None:
+            hosts.append((parsed[0], parsed[1], _resolved(parsed[2])))
     exact: set[str] = set()
     for raw in contact_urls:
         url = raw.strip()

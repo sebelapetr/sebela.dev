@@ -323,6 +323,9 @@ services:
       # The label of the environment, the API's: with `production` the service refuses the fictional
       # model, so an empty provider setting can never look like a working chat.
       AI_SERVICE_ENVIRONMENT: ${STORAGE_ENVIRONMENT:-}
+      # The website's own origin, the website's: the Output Guard trusts its host in every chat turn
+      # (packages/llm-agent/AGENTS.md); empty trusts nothing extra.
+      AI_SERVICE_SITE_ORIGIN: ${WEB_SITE_ORIGIN:-}
       AI_SERVICE_MODEL: ${AI_SERVICE_MODEL:-}
       AI_SERVICE_FAKE_SCENARIO: ${AI_SERVICE_FAKE_SCENARIO:-}
       AI_SERVICE_ALLOW_PAID: ${AI_SERVICE_ALLOW_PAID:-}

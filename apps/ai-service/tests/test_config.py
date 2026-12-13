@@ -258,7 +258,7 @@ def test_the_site_origin_is_unset_by_default() -> None:
     [
         ("https://site.example.test", "https://site.example.test"),
         ("https://Site.Example.Test/", "https://site.example.test"),
-        ("http://site.example.test:8080", "http://site.example.test:8080"),
+        ("HTTP://site.example.test", "http://site.example.test"),
     ],
 )
 def test_the_site_origin_is_read_as_an_origin(value: str, origin: str) -> None:

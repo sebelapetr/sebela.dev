@@ -625,7 +625,7 @@ async def test_the_configured_origin_is_trusted_when_the_profile_cannot_be_read(
         "https://marrow.example.test/blog",
         "https://marrow.example.test/?q=1",
         "https://marrow.example.test/#top",
-        "https://marrow.example.test:99999",
+        "https://marrow.example.test:port",
     ],
 )
 def test_an_invalid_site_origin_is_refused(origin: str) -> None:

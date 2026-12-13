@@ -8,6 +8,7 @@ fakes in tests).
 """
 
 from llm_agent.guardrails.input import select_language
+from llm_agent.guardrails.links import normalized_site_origin
 from llm_agent.models.gateway import ChatModel, ModelCall, ModelFactory, anthropic_model_factory
 from llm_agent.observability.export import otlp_trace
 from llm_agent.observability.pseudonymization import (
@@ -193,6 +194,7 @@ __all__ = [
     "Usage",
     "Versions",
     "anthropic_model_factory",
+    "normalized_site_origin",
     "open_detector",
     "otlp_trace",
     "profile_view",

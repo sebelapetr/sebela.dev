@@ -22,6 +22,7 @@ from llm_agent.context.compact import InvalidSummary, split, summarize, summary_
 from llm_agent.context.history import history_block, select_context
 from llm_agent.context.tokens import text_tokens
 from llm_agent.guardrails.input import select_language
+from llm_agent.guardrails.links import normalized_site_origin
 from llm_agent.models.gateway import Gateway, ModelFactory, ModelUnavailable
 from llm_agent.observability.telemetry import TelemetrySink, export
 from llm_agent.observability.tracing import Tracer
@@ -58,10 +59,15 @@ class ChatAgent:
         content: ContentReader,
         models: ModelFactory,
         telemetry: TelemetrySink | None = None,
+        site_origin: str | None = None,
     ) -> None:
+        """`site_origin` is the website's own origin from the configuration (#642): the Output
+        Guard trusts its host and port and every path below in every turn. None trusts nothing
+        extra; a value that is not an `http`/`https` origin raises ValueError."""
         self._content = content
         self._models = models
         self._telemetry = telemetry
+        self._site_origin = None if site_origin is None else normalized_site_origin(site_origin)
 
     async def run(
         self,
@@ -257,6 +263,7 @@ class ChatAgent:
                 language=language,
             ),
             tracer=tracer,
+            site_origin=self._site_origin,
         )
 
 
