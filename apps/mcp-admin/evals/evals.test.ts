@@ -225,7 +225,7 @@ function call(name: string, input: unknown, output: unknown, isError = false): T
   return {
     name,
     input,
-    // Promptfoo 0.126.0 records an MCP result as the JSON text of its content blocks.
+    // Promptfoo 0.127.0 records an MCP result as the JSON text of its content blocks.
     output: JSON.stringify([{ type: "text", text: JSON.stringify(output) }]),
     is_error: isError,
   };
@@ -811,7 +811,7 @@ describe("pinned Promptfoo", () => {
       await readFile(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8"),
     ) as { devDependencies?: Record<string, string> };
     expect(manifest.devDependencies?.["promptfoo"]).toBe(PROMPTFOO_VERSION);
-    expect(PROMPTFOO_VERSION).toBe("0.126.0");
+    expect(PROMPTFOO_VERSION).toBe("0.127.0");
   });
 
   it("runs the installed entry point with Node, not a download through pnpm dlx", () => {
