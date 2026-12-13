@@ -7,7 +7,7 @@ import type {
   ChatTraceDeletionResult,
 } from "./types.js";
 
-/** Langfuse accepts at most this many trace ids in one deletion request. */
+/** LangSmith accepts at most this many trace ids in one deletion request. */
 const maxTracesPerRequest = 1000;
 
 /** The first wait after a failed deletion; it doubles with each further failure. */
@@ -25,40 +25,48 @@ const leaseMs = 15 * 60 * 1000;
 /** How long one deletion request may take. */
 const defaultTimeoutMs = 30_000;
 
-export interface LangfuseDeletionOptions {
-  readonly baseUrl: string;
-  readonly publicKey: string;
-  readonly secretKey: string;
+/** The tracing project names the AI service accepts (`AI_SERVICE_LANGSMITH_PROJECT`). */
+const projectName = /^[A-Za-z0-9._-]{1,100}$/;
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface LangSmithDeletionOptions {
+  readonly apiUrl: string;
+  readonly apiKey: string;
+  readonly project: string;
 }
 
-export interface LangfuseTraceDeleterOptions extends LangfuseDeletionOptions {
+export interface LangSmithTraceDeleterOptions extends LangSmithDeletionOptions {
   readonly fetch?: typeof fetch;
   readonly timeoutMs?: number;
   readonly now?: () => Date;
 }
 
 /**
- * Reads remote telemetry deletion settings: `API_LANGFUSE_BASE_URL`, `API_LANGFUSE_PUBLIC_KEY`
- * and `API_LANGFUSE_SECRET_KEY`. Any of them missing or blank turns remote deletion off (`null`).
- * An unusable base address throws; the error never contains a key.
+ * Reads remote telemetry deletion settings: `API_LANGSMITH_API_URL`, `API_LANGSMITH_API_KEY`
+ * and `API_LANGSMITH_PROJECT`. Any of them missing or blank turns remote deletion off (`null`).
+ * An unusable API address or project name throws; the error never contains the key.
  */
 export function readTelemetryDeletionOptions(
   env: Readonly<Record<string, string | undefined>>,
-): LangfuseDeletionOptions | null {
-  const baseUrl = env["API_LANGFUSE_BASE_URL"]?.trim() ?? "";
-  const publicKey = env["API_LANGFUSE_PUBLIC_KEY"]?.trim() ?? "";
-  const secretKey = env["API_LANGFUSE_SECRET_KEY"]?.trim() ?? "";
-  if (baseUrl === "" || publicKey === "" || secretKey === "") return null;
+): LangSmithDeletionOptions | null {
+  const apiUrl = env["API_LANGSMITH_API_URL"]?.trim() ?? "";
+  const apiKey = env["API_LANGSMITH_API_KEY"]?.trim() ?? "";
+  const project = env["API_LANGSMITH_PROJECT"]?.trim() ?? "";
+  if (apiUrl === "" || apiKey === "" || project === "") return null;
   let parsed: URL;
   try {
-    parsed = new URL(baseUrl);
+    parsed = new URL(apiUrl);
   } catch {
-    throw new Error("API_LANGFUSE_BASE_URL is not an absolute http(s) address.");
+    throw new Error("API_LANGSMITH_API_URL is not an absolute http(s) address.");
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("API_LANGFUSE_BASE_URL is not an absolute http(s) address.");
+    throw new Error("API_LANGSMITH_API_URL is not an absolute http(s) address.");
   }
-  return { baseUrl: withoutTrailingSlashes(baseUrl), publicKey, secretKey };
+  if (!projectName.test(project)) {
+    throw new Error("API_LANGSMITH_PROJECT must be at most 100 letters, digits, `.`, `-` or `_`.");
+  }
+  return { apiUrl: withoutTrailingSlashes(apiUrl), apiKey, project };
 }
 
 /** `value` without its trailing slashes, in linear time (a regular expression here backtracks). */
@@ -78,51 +86,109 @@ function retryAfterMs(value: string | null, now: Date): number | null {
   return Math.max(0, date - now.getTime());
 }
 
+/** The registered trace id (32 hexadecimal digits) as LangSmith's UUID of the trace's root run. */
+function runId(traceId: string): string {
+  if (!/^[0-9a-f]{32}$/i.test(traceId)) {
+    throw new Error("A trace id is not 32 hexadecimal digits.");
+  }
+  const hex = traceId.toLowerCase();
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join("-");
+}
+
+/** The id of the project named exactly `project` in a sessions answer, or `null`. */
+function projectIdIn(body: unknown, project: string): string | null {
+  if (typeof body !== "object" || body === null || !("items" in body)) return null;
+  if (!Array.isArray(body.items)) return null;
+  for (const item of body.items as unknown[]) {
+    if (typeof item !== "object" || item === null) continue;
+    if (!("name" in item) || item.name !== project || !("id" in item)) continue;
+    return typeof item.id === "string" && uuidPattern.test(item.id) ? item.id : null;
+  }
+  return null;
+}
+
+type Answer = { readonly response: Response } | { readonly result: ChatTraceDeletionResult };
+
 /**
- * Deletes traces from Langfuse with one `DELETE /api/public/traces` request per call, under the
- * project's keys. A 429 reports the wait `Retry-After` asks for; any other non-success answer,
- * an answer without Langfuse's confirmation message, a timeout or a network error is `failed`.
- * Neither the keys nor the trace ids are logged.
+ * Deletes traces from LangSmith. The tracing project's id is looked up once by its exact name
+ * (`GET /api/v2/sessions?name=`) and kept; each call then sends one `POST /api/v1/runs/delete`
+ * with the traces' root run ids, which are the registered trace ids as UUIDs. Both requests carry
+ * the API key in `x-api-key`. A 2xx answer is `accepted`: LangSmith deletes asynchronously. A 429
+ * on either request reports the wait `Retry-After` asks for; any other non-success answer, a
+ * lookup without a project of that name, a timeout or a network error is `failed`, and a failed
+ * lookup is tried again on the next call. Neither the key nor the trace ids are logged.
  */
-export function createLangfuseTraceDeleter(options: LangfuseTraceDeleterOptions): ChatTraceDeleter {
+export function createLangSmithTraceDeleter(
+  options: LangSmithTraceDeleterOptions,
+): ChatTraceDeleter {
   const send = options.fetch ?? fetch;
   const now = options.now ?? (() => new Date());
-  const url = `${withoutTrailingSlashes(options.baseUrl)}/api/public/traces`;
-  const authorization = `Basic ${Buffer.from(`${options.publicKey}:${options.secretKey}`).toString("base64")}`;
+  const apiUrl = withoutTrailingSlashes(options.apiUrl);
+  const sessionsUrl = `${apiUrl}/api/v2/sessions?${new URLSearchParams({ name: options.project }).toString()}`;
+  const deleteUrl = `${apiUrl}/api/v1/runs/delete`;
+  const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;
+  let projectId: string | null = null;
+
+  async function request(url: string, init: RequestInit): Promise<Answer> {
+    let response: Response;
+    try {
+      response = await send(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    } catch {
+      return { result: { status: "failed" } };
+    }
+    if (response.status === 429) {
+      return {
+        result: {
+          status: "rate_limited",
+          retryAfterMs: retryAfterMs(response.headers.get("retry-after"), now()),
+        },
+      };
+    }
+    if (!response.ok) return { result: { status: "failed" } };
+    return { response };
+  }
+
+  async function project(): Promise<string | ChatTraceDeletionResult> {
+    if (projectId !== null) return projectId;
+    const answer = await request(sessionsUrl, {
+      method: "GET",
+      headers: { "x-api-key": options.apiKey, accept: "application/json" },
+    });
+    if ("result" in answer) return answer.result;
+    let body: unknown;
+    try {
+      body = await answer.response.json();
+    } catch {
+      return { status: "failed" };
+    }
+    const id = projectIdIn(body, options.project);
+    if (id === null) return { status: "failed" };
+    projectId = id;
+    return id;
+  }
+
   return {
     async deleteTraces(traceIds): Promise<ChatTraceDeletionResult> {
       if (traceIds.length > maxTracesPerRequest) {
         throw new Error(`At most ${String(maxTracesPerRequest)} traces are deleted per request.`);
       }
-      let response: Response;
-      try {
-        response = await send(url, {
-          method: "DELETE",
-          headers: { authorization, "content-type": "application/json" },
-          body: JSON.stringify({ traceIds }),
-          signal: AbortSignal.timeout(options.timeoutMs ?? defaultTimeoutMs),
-        });
-      } catch {
-        return { status: "failed" };
-      }
-      if (response.status === 429) {
-        return {
-          status: "rate_limited",
-          retryAfterMs: retryAfterMs(response.headers.get("retry-after"), now()),
-        };
-      }
-      if (!response.ok) return { status: "failed" };
-      try {
-        const body: unknown = await response.json();
-        const confirmed =
-          typeof body === "object" &&
-          body !== null &&
-          "message" in body &&
-          typeof body.message === "string";
-        return confirmed ? { status: "accepted" } : { status: "failed" };
-      } catch {
-        return { status: "failed" };
-      }
+      const runIds = traceIds.map(runId);
+      const session = await project();
+      if (typeof session !== "string") return session;
+      const answer = await request(deleteUrl, {
+        method: "POST",
+        headers: { "x-api-key": options.apiKey, "content-type": "application/json" },
+        body: JSON.stringify({ trace_ids: runIds, session_id: session }),
+      });
+      if ("result" in answer) return answer.result;
+      await answer.response.body?.cancel();
+      return { status: "accepted" };
     },
   };
 }
@@ -201,16 +267,4 @@ export async function runTelemetryDeletion(
 
   report.pending = await persistence.telemetryDeletionBacklog();
   return report;
-}
-
-/** Stub for the red tests of #617; implemented in the next commit. */
-export function createLangSmithTraceDeleter(options: {
-  readonly apiUrl: string;
-  readonly apiKey: string;
-  readonly project: string;
-  readonly fetch?: typeof fetch;
-  readonly timeoutMs?: number;
-  readonly now?: () => Date;
-}): ChatTraceDeleter {
-  throw new Error(`Not implemented yet (${options.project}).`);
 }

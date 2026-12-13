@@ -9,12 +9,8 @@ export type { ChatPolicy } from "./policy.js";
 export { createChatService, unconfiguredChat } from "./service.js";
 export { createSiteverifyVerifier, readChatOptions, siteverifyUrl } from "./siteverify.js";
 export type { SiteverifyOptions } from "./siteverify.js";
-export {
-  createLangfuseTraceDeleter,
-  createLangSmithTraceDeleter,
-  readTelemetryDeletionOptions,
-} from "./telemetry.js";
-export type { LangfuseDeletionOptions, LangfuseTraceDeleterOptions } from "./telemetry.js";
+export { createLangSmithTraceDeleter, readTelemetryDeletionOptions } from "./telemetry.js";
+export type { LangSmithDeletionOptions, LangSmithTraceDeleterOptions } from "./telemetry.js";
 export type {
   ChallengeVerifier,
   ChatCaller,

@@ -71,7 +71,7 @@ export type {
 export { readRetrievalOptions } from "./modules/retrieval/index.js";
 export {
   chatPolicy,
-  createLangfuseTraceDeleter,
+  createLangSmithTraceDeleter,
   createSiteverifyVerifier,
   readChatOptions,
   readTelemetryDeletionOptions,
@@ -100,8 +100,8 @@ export type {
   ChatTelemetryOutcome,
   ChatTraceDeleter,
   ChatTraceDeletionResult,
-  LangfuseDeletionOptions,
-  LangfuseTraceDeleterOptions,
+  LangSmithDeletionOptions,
+  LangSmithTraceDeleterOptions,
   SiteverifyOptions,
 } from "./modules/chat/index.js";
 export type {
