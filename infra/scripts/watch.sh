@@ -35,8 +35,8 @@
 #
 # While deploy.sh holds its lock (seen in /proc/locks, never taken), the container and 5xx checks
 # are skipped: their conditions keep their state, and a skipped run does not count toward the 2-run
-# rule. After it, 5xx lines from the deployment's start to 2 minutes after its end and a restart
-# seen in the first run after it are left out. The state, the conditions' runs, the containers'
+# rule. After it, 5xx lines from the deployment's start to 2 minutes after its end are left out; a
+# restart of a container it kept still counts. The state, the conditions' runs, the containers'
 # restart counts, the times error names were last seen and the last deployment, is the file
 # `watch-state` in the state folder; `watch.lock` keeps runs from overlapping.
 #
@@ -163,9 +163,9 @@ fi
 # device and inode, so the check never takes the lock itself and cannot get in a deployment's way.
 # The deployment opens the lock with truncation, so the file's modification time is when it
 # started. Its end is the first run that finds the lock free again (a run before the checker ever
-# ran assumes it ended when it started). A deployment's own 5xx answers and restarts are expected,
-# so 5xx lines from its start to GRACE seconds after its end are left out, and so is a restart
-# seen in the first run after it.
+# ran assumes it ended when it started). A deployment's own 5xx answers are expected, so 5xx lines
+# from its start to GRACE seconds after its end are left out. Its restarts need no window: the
+# containers it recreates have new IDs.
 
 GRACE=120
 DEPLOY_LOCK="$DEPLOY_STATE_DIR/lock"
@@ -271,15 +271,11 @@ else
       failing "${code}_down" "${code}_down=$((${runs[${code}_down]:-0} + 1))"
     fi
     [[ "$restarts" =~ ^[0-9]+$ ]] || continue
-    # An increase since the last run is the deployment's when one ran in between.
+    # A deployment's recreated containers have new IDs, so only a restart of the same one counts.
     if [[ "${container_id[$service]:-}" == "$container" ]] &&
       ((restarts > ${container_count[$service]:-0})); then
-      if ((quiet_to > last_run && quiet_from <= now)); then
-        say "$service restarted during a deployment"
-      else
-        container_at[$service]="$now"
-        container_increase[$service]=$((restarts - ${container_count[$service]:-0}))
-      fi
+      container_at[$service]="$now"
+      container_increase[$service]=$((restarts - ${container_count[$service]:-0}))
     elif [[ "${container_id[$service]:-}" != "$container" ]]; then
       container_at[$service]=0
       container_increase[$service]=0
