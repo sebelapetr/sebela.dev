@@ -846,6 +846,102 @@ describe("visitor chat service", () => {
     });
   });
 
+  describe("health report", () => {
+    const minuteMs = 60_000;
+
+    it("reports the day's and the month's committed spend against the limits and the last hour's outcomes", async () => {
+      // A month of its own: no other test commits spend or finishes an operation in July 2033.
+      now = new Date("2033-07-01T09:00:00.000Z");
+      await answer(await admitted(await newCaller()));
+      now = new Date("2033-07-02T10:58:00.000Z");
+      await answer(await admitted(await newCaller()));
+      now = new Date("2033-07-02T11:30:00.000Z");
+      await answer(await admitted(await newCaller()));
+      now = new Date("2033-07-02T11:40:00.000Z");
+      const stopping = await newCaller();
+      const stopped = await admitted(stopping);
+      await chat.stop(stopping, stopped.operationId);
+      // Still active: its allowance stays reserved, so committed, until it settles.
+      now = new Date("2033-07-02T11:50:00.000Z");
+      await admitted(await newCaller());
+      const reserved = chatPolicy.allowanceMicroUsd;
+
+      now = new Date("2033-07-02T12:00:00.000Z");
+      const report = await chat.healthReport();
+
+      expect(report).toEqual({
+        spend: { dayMicroUsd: 8_000 + reserved, monthMicroUsd: 12_000 + reserved },
+        limits: {
+          dayMicroUsd: chatPolicy.dailySpendLimitMicroUsd,
+          monthMicroUsd: chatPolicy.monthlySpendLimitMicroUsd,
+        },
+        operations: { windowMinutes: 60, completed: 1, failed: 0, interrupted: 0, cancelled: 1 },
+      });
+
+      // An hour on, the window has moved past every outcome; the spend stays in its windows.
+      now = new Date(now.getTime() + 60 * minuteMs);
+      expect((await chat.healthReport()).operations).toEqual({
+        windowMinutes: 60,
+        completed: 0,
+        failed: 0,
+        interrupted: 0,
+        cancelled: 0,
+      });
+      expect((await chat.healthReport()).spend).toEqual({
+        dayMicroUsd: 8_000 + reserved,
+        monthMicroUsd: 12_000 + reserved,
+      });
+    });
+
+    /**
+     * The report's spend in time zones behind and ahead of UTC. The machine and CI run in UTC, where
+     * local time and UTC agree; a report keyed by local time reads the wrong day or month in one of
+     * these zones near midnight UTC.
+     */
+    async function spendInZones() {
+      const zoneBefore = process.env["TZ"];
+      try {
+        const spends = [];
+        for (const zone of ["America/Los_Angeles", "Pacific/Kiritimati"]) {
+          process.env["TZ"] = zone;
+          spends.push((await chat.healthReport()).spend);
+        }
+        return spends;
+      } finally {
+        if (zoneBefore === undefined) delete process.env["TZ"];
+        else process.env["TZ"] = zoneBefore;
+      }
+    }
+
+    it("keeps spend committed late on the month's last UTC day out of the next UTC month", async () => {
+      // July 2033 already holds the first test's spend: 12 000 settled plus one reservation.
+      const julyBefore = 12_000 + chatPolicy.allowanceMicroUsd;
+      now = new Date("2033-07-31T23:30:00.000Z");
+      await answer(await admitted(await newCaller()));
+
+      now = new Date("2033-07-31T23:45:00.000Z");
+      const late = { dayMicroUsd: 4_000, monthMicroUsd: julyBefore + 4_000 };
+      expect(await spendInZones()).toEqual([late, late]);
+
+      now = new Date("2033-08-01T00:30:00.000Z");
+      const next = { dayMicroUsd: 0, monthMicroUsd: 0 };
+      expect(await spendInZones()).toEqual([next, next]);
+    });
+
+    it("keeps spend committed late on one UTC day out of the next UTC day of the same month", async () => {
+      // A month of its own: no other test commits spend in September 2033.
+      now = new Date("2033-09-14T23:30:00.000Z");
+      await answer(await admitted(await newCaller()));
+
+      now = new Date("2033-09-14T23:45:00.000Z");
+      const late = { dayMicroUsd: 4_000, monthMicroUsd: 4_000 };
+      expect(await spendInZones()).toEqual([late, late]);
+
+      now = new Date("2033-09-15T00:30:00.000Z");
+      const next = { dayMicroUsd: 0, monthMicroUsd: 4_000 };
+      expect(await spendInZones()).toEqual([next, next]);
+    });
+  });
   describe("retention", () => {
     it("deletes a conversation once its retention has passed since the last activity", async () => {
       const opened = await chat.open(null);
