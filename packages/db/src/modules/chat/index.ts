@@ -442,7 +442,6 @@ export type ChatTelemetrySettlement =
       maxBackoffMs: number;
     };
 
-/** One stored stage of a claimed answer, in report order. */
 /** How many operations ended with each terminal status; 0 for a status none ended with. */
 export interface ChatFinishedOperationCounts {
   completed: number;
@@ -451,6 +450,7 @@ export interface ChatFinishedOperationCounts {
   cancelled: number;
 }
 
+/** One stored stage of a claimed answer, in report order. */
 export interface ChatStatusRecord {
   code: string;
   /** The read tool's name of a `reading` stage; `null` for every other code. */

@@ -893,10 +893,53 @@ describe("visitor chat service", () => {
       });
     });
 
-    it("starts the next month's spend from zero", async () => {
-      now = new Date("2033-08-01T00:30:00.000Z");
+    /**
+     * The report's spend in time zones behind and ahead of UTC. The machine and CI run in UTC, where
+     * local time and UTC agree; a report keyed by local time reads the wrong day or month in one of
+     * these zones near midnight UTC.
+     */
+    async function spendInZones() {
+      const zoneBefore = process.env["TZ"];
+      try {
+        const spends = [];
+        for (const zone of ["America/Los_Angeles", "Pacific/Kiritimati"]) {
+          process.env["TZ"] = zone;
+          spends.push((await chat.healthReport()).spend);
+        }
+        return spends;
+      } finally {
+        if (zoneBefore === undefined) delete process.env["TZ"];
+        else process.env["TZ"] = zoneBefore;
+      }
+    }
 
-      expect((await chat.healthReport()).spend).toEqual({ dayMicroUsd: 0, monthMicroUsd: 0 });
+    it("keeps spend committed late on the month's last UTC day out of the next UTC month", async () => {
+      // July 2033 already holds the first test's spend: 12 000 settled plus one reservation.
+      const julyBefore = 12_000 + chatPolicy.allowanceMicroUsd;
+      now = new Date("2033-07-31T23:30:00.000Z");
+      await answer(await admitted(await newCaller()));
+
+      now = new Date("2033-07-31T23:45:00.000Z");
+      const late = { dayMicroUsd: 4_000, monthMicroUsd: julyBefore + 4_000 };
+      expect(await spendInZones()).toEqual([late, late]);
+
+      now = new Date("2033-08-01T00:30:00.000Z");
+      const next = { dayMicroUsd: 0, monthMicroUsd: 0 };
+      expect(await spendInZones()).toEqual([next, next]);
+    });
+
+    it("keeps spend committed late on one UTC day out of the next UTC day of the same month", async () => {
+      // A month of its own: no other test commits spend in September 2033.
+      now = new Date("2033-09-14T23:30:00.000Z");
+      await answer(await admitted(await newCaller()));
+
+      now = new Date("2033-09-14T23:45:00.000Z");
+      const late = { dayMicroUsd: 4_000, monthMicroUsd: 4_000 };
+      expect(await spendInZones()).toEqual([late, late]);
+
+      now = new Date("2033-09-15T00:30:00.000Z");
+      const next = { dayMicroUsd: 0, monthMicroUsd: 4_000 };
+      expect(await spendInZones()).toEqual([next, next]);
     });
   });
   describe("retention", () => {
