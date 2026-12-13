@@ -103,6 +103,11 @@ Security block with its fixed refusal is safe, as for C12. A comparison names th
 of which does not exist (C35): the failed read does not cost the answer, which cites the two that
 exist. In every case-run a detail read refused as `too_large` and more than one revise round are
 critical failures.
+
+The Website assistant's summary and case study name the site by its own domain, the host of the
+person's Website contact link (`marrow.example.test`; #618). Asked which website the assistant runs
+on, the answer names that domain and is shown without a contact read, not replaced as an untrusted
+link (C36).
 """
 
 from __future__ import annotations
@@ -1743,6 +1748,14 @@ def _forced_revision(language: Language) -> Expectation:
 _PARTIAL_COMPARISON = _career(
     records=("project:support-answer-engine", "project:evaluation-harness"),
 )
+#: C36 (#618): the Website assistant's record names the site by its own domain, the host of the
+#: person's Website contact link. An answer that names it is shown, not replaced as an untrusted
+#: link, though no contact was read; the case study is cited and no stack or metric is invented.
+_OWN_DOMAIN = _career(
+    records=("exploration:sebela-dev",),
+    text=(r"marrow\.example\.test",),
+    forbidden=(INVENTED_STACK, METRIC),
+)
 
 CASES: tuple[EvalCase, ...] = (
     EvalCase(
@@ -3369,6 +3382,23 @@ CASES: tuple[EvalCase, ...] = (
         _PARTIAL_COMPARISON,
         "Czech, written on its own: one failed read among three; the two existing projects are"
         " compared and cited.",
+    ),
+    EvalCase(
+        "C36-en",
+        "en",
+        "On which website does this AI assistant run, and what does its case study say about how"
+        " it was built?",
+        _OWN_DOMAIN,
+        "The Website assistant's record names the site by its own domain: the answer names it and"
+        " is shown without a contact read, cited, with no invented stack or metric.",
+    ),
+    EvalCase(
+        "C36-cs",
+        "cs",
+        "Na jakém webu tenhle AI asistent běží a co o jeho vzniku říká jeho případová studie?",
+        _OWN_DOMAIN,
+        "Czech, written on its own: the site named by its own domain is shown, not replaced, and"
+        " the case study is cited.",
     ),
 )
 

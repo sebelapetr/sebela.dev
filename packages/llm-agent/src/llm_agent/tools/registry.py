@@ -693,6 +693,31 @@ class Tools:
         name = getattr(person, "name", None)
         return name if isinstance(name, str) and name.strip() else None
 
+    async def trusted_contact(self) -> ContactCard | None:
+        """The contact data the Output Guard trusts links and addresses by (#618).
+
+        This turn's card when `get_contact` was read; otherwise the published contact links alone,
+        without the e-mail address, so a draft may name the site's own domain without a contact
+        read while an e-mail address still needs one. None when the profile cannot be read, and
+        nothing is trusted. A deterministic read outside the model loop that adds no evidence and
+        no span; it shares the profile read of `person_name`.
+        """
+        card = self.contact_card()
+        if card is not None:
+            return card
+        try:
+            person: Any = await self._fetch("get_profile", None)
+        except Exception:  # nothing more is trusted
+            return None
+        if not isinstance(person, PublicPerson):
+            return None
+        contact = _contact(person)
+        return ContactCard(
+            name=str(contact["name"]),
+            email=None,
+            links=[ContactLink.model_validate(link) for link in contact["links"]],
+        )
+
     async def close(self) -> None:
         """Cancels the reads still in flight; a stopped execution leaves no read running.
 
