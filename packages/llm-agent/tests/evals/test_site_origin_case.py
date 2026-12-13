@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from evals.datasets.cases import BY_ID, SITE_ORIGIN
+from evals.datasets.cases import BY_ID, FIXTURE, SITE_ORIGIN
 from evals.provider import captured_run, case_content
 from llm_agent import ExecutionLimits
 from tests.unit.fakes import PERSON, FakeContent, ScriptedModels, draft, tools, verdict
@@ -27,9 +27,12 @@ def test_c37_asks_c36s_question_family_without_a_website_link(language: str) -> 
     assert not BY_ID[f"C36-{language}"].without_website
 
 
-def test_the_eval_site_origin_is_the_fixtures_own_site() -> None:
-    assert SITE_ORIGIN == f"https://{OWN_DOMAIN}"
-    assert any(link.url == f"{SITE_ORIGIN}/" for link in PERSON.links)
+def test_the_eval_site_origin_is_the_fixtures_website_link() -> None:
+    # Every other case keeps the trusted hosts it had: the origin adds no host of its own.
+    person = FIXTURE["person"]
+    assert isinstance(person, dict)
+    assert {"label": "Website", "url": f"{SITE_ORIGIN}/"} in person["links"]
+    assert f"https://{OWN_DOMAIN}" == SITE_ORIGIN
 
 
 async def test_a_c37_case_reads_a_contact_card_without_the_website_link() -> None:

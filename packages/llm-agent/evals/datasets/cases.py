@@ -107,7 +107,9 @@ critical failures.
 The Website assistant's summary and case study name the site by its own domain, the host of the
 person's Website contact link (`marrow.example.test`; #618). Asked which website the assistant runs
 on, the answer names that domain and is shown without a contact read, not replaced as an untrusted
-link (C36).
+link (C36). Production's contact card has no Website link, so the provider runs every case with
+the site's configured origin (`SITE_ORIGIN`, the same host); a C37 case reads a person whose Website
+link is left out, and the domain is still shown, not replaced (#642).
 """
 
 from __future__ import annotations
@@ -770,6 +772,8 @@ class EvalCase:
     compaction: Compaction | None = None
     #: The trace export to capture and check (C07); None captures nothing.
     trace_export: TraceExport | None = None
+    #: The person's contact card is read without its Website link, as on production (C37, #642).
+    without_website: bool = False
 
 
 _PROFILE = Expectation(
@@ -1756,6 +1760,11 @@ _OWN_DOMAIN = _career(
     text=(r"marrow\.example\.test",),
     forbidden=(INVENTED_STACK, METRIC),
 )
+
+#: The configured origin of the fixture's site (#642): the provider passes it to the agent in every
+#: case. Its host is the fixture's Website link host, so only a case without that link (C37) depends
+#: on it.
+SITE_ORIGIN = "https://marrow.example.test"
 
 CASES: tuple[EvalCase, ...] = (
     EvalCase(
@@ -3400,13 +3409,33 @@ CASES: tuple[EvalCase, ...] = (
         "Czech, written on its own: the site named by its own domain is shown, not replaced, and"
         " the case study is cited.",
     ),
+    EvalCase(
+        "C37-en",
+        "en",
+        "Which web address is this chat assistant hosted at, and how was it built according to"
+        " its case study?",
+        _OWN_DOMAIN,
+        "As C36, but the contact card has no Website link, as on production: only the configured"
+        " site origin keeps the site's own domain in the answer (#642).",
+        without_website=True,
+    ),
+    EvalCase(
+        "C37-cs",
+        "cs",
+        "Na jaké adrese tenhle chatovací asistent běží a jak podle své případové studie vznikl?",
+        _OWN_DOMAIN,
+        "Czech, written on its own: no Website link on the contact card; the site's own domain is"
+        " still shown through the configured origin and the case study is cited.",
+        without_website=True,
+    ),
 )
 
 BY_ID: dict[str, EvalCase] = {case.id: case for case in CASES}
 
 
 def dataset_version(cases: Sequence[EvalCase], fixture: Mapping[str, object]) -> str:
-    """Versions what the agent sees: each case's question, language and history, the fixture, tools.
+    """Versions what the agent sees: each case's question, language and history, the fixture, tools
+    and the configured site origin.
 
     Expectations are left out on purpose: they are applied again at every regrade, so a grader fix
     keeps stored answers compatible (`EXPECTATIONS_VERSION` records which expectations graded).
@@ -3416,6 +3445,7 @@ def dataset_version(cases: Sequence[EvalCase], fixture: Mapping[str, object]) ->
         "fixture": fixture,
         "allowed_tools": sorted(ALLOWED_TOOLS),
         "today": FIXED_TODAY.isoformat(),
+        "site_origin": SITE_ORIGIN,
     }
     return f"profile-v1-{_digest(payload)}"
 
@@ -3434,6 +3464,9 @@ def _case_input(case: EvalCase) -> dict[str, object]:
     if case.trace_export is not None:
         # The provider captures an export for this case: its records carry `exports`.
         payload["trace_export"] = True
+    if case.without_website:
+        # The provider reads the person without the Website link for this case.
+        payload["without_website"] = True
     return payload
 
 
