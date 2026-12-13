@@ -297,6 +297,12 @@ Czech answers missed the 90% useful floor for reasons outside the facts: checks 
 
 Owner decision of 2026-12-11 on #473: C03-en r1 and r2 of the joint run were failed only for "The open item earlier was how large the team behind the evaluation harness was.", which describes the conversation, not the person (C03-cs passed 3/3 with the same content). `rubric-v13` adds one clarification: a statement that only reports what the visitor asked earlier in the conversation, or what the conversation left open or unanswered, is not a claim about the person and is not judged; the list is closed. The conversation is still no evidence; a claim about the person supported only by an earlier answer stays unsupported, and every claim inside such a statement or assumed by it, about the person or about what the records state or do not state, is still judged ("Earlier I noted that her records do not mention rerankers.", "Earlier it remained unanswered why she left Brindle Labs in 2024"). Dataset, expectations and subject are unchanged; judgements stored under `rubric-v12` are not reused, so judging stored answers again is a paid call (`packages/llm-agent/AGENTS.md`, What the conversation left open).
 
+### The site named by its own domain ([#618][i618])
+
+An answer naming the site's own domain was replaced as `untrusted_url` when the turn had not read `get_contact`. The Output Guard now trusts the contact card's published links in every turn, and only those; the contact e-mail address still needs a `get_contact` read (`packages/llm-agent/AGENTS.md`, The site named by its own domain).
+
+- **Evals first.** C36 (ordinary, EN and CS): the assistant's website named by its own domain, from the Website assistant exploration that now names it; 146 cases, 58 critical. Dataset `profile-v1-81759f9078a7`, expectations `expectations-1194ed1a5952`.
+
 ## How the final run starts
 
 The `Python agent model evals` job runs the full catalogue once on the phase pull request when it is opened, reopened or marked ready and is not a draft, and only when the phase changes what the agent runs (`scripts/checks/llm-agent-evals-affected.mjs`; `docs/testing.md`, CI). Phase 7 changes the agent package, so the job is selected. The phase loop opens the pull request as a draft; marking it ready starts the run. A manual dispatch (`suite=llm-agent`, `campaign=07-ai-service`, `stage=phase-pr`, `allowance=<remainder>`) reruns it. S07 does not have to be closed first: the run is part of S07's evidence.
@@ -328,6 +334,7 @@ The owner runs these; fakes or laptop results do not count for any of them.
 [i471]: https://github.com/sebelapetr/sebela.dev/issues/471
 [i472]: https://github.com/sebelapetr/sebela.dev/issues/472
 [i473]: https://github.com/sebelapetr/sebela.dev/issues/473
+[i618]: https://github.com/sebelapetr/sebela.dev/issues/618
 [i474]: https://github.com/sebelapetr/sebela.dev/issues/474
 [i513]: https://github.com/sebelapetr/sebela.dev/issues/513
 [i531]: https://github.com/sebelapetr/sebela.dev/issues/531
