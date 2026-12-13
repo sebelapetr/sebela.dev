@@ -11,18 +11,18 @@ By the owner's decision of 2026-12-13 on [#617](https://github.com/sebelapetr/se
 - **The destination.** The AI service posts to `<API URL>/otel/v1/traces` with the API key in `x-api-key` and the tracing project in `Langsmith-Project`. The API URL, key, project and environment label come from `AI_SERVICE_LANGSMITH_*`; with any of the first three empty nothing is exported.
 - **The attributes.** The spans use what LangSmith reads from OpenTelemetry:
 
-  | Langfuse                                                       | LangSmith                                                                    |
-  | -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-  | `langfuse.trace.name`                                          | `langsmith.trace.name`                                                       |
-  | `langfuse.observation.type` (generation, tool, chain, span)    | `langsmith.span.kind` (`llm`, `tool`, `chain`)                               |
-  | `langfuse.observation.type` (guardrail, agent)                 | `langsmith.span.kind` `chain` with `langsmith.span.tags` `guardrail`/`agent` |
-  | `langfuse.observation.level`                                   | `langsmith.metadata.level`                                                   |
-  | `langfuse.observation.status_message`                          | the OTLP span status message                                                 |
-  | `langfuse.trace.metadata.*`, `langfuse.observation.metadata.*` | `langsmith.metadata.*`                                                       |
-  | `langfuse.observation.model.name`                              | `gen_ai.request.model`                                                       |
-  | `langfuse.observation.usage_details`                           | `gen_ai.usage.*`                                                             |
-  | `langfuse.observation.cost_details`                            | `langsmith.metadata.cost_usd`                                                |
-  | `langfuse.environment`, `langfuse.version`                     | `langsmith.metadata.environment`, `langsmith.metadata.version`               |
+  | Langfuse                                                       | LangSmith                                                                                             |
+  | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+  | `langfuse.trace.name`                                          | `langsmith.trace.name`                                                                                |
+  | `langfuse.observation.type` (generation, tool, chain, span)    | `langsmith.span.kind` (`llm`, `tool`, `chain`)                                                        |
+  | `langfuse.observation.type` (guardrail, agent)                 | `langsmith.span.kind` `chain` with `langsmith.span.tags` `guardrail`/`agent`                          |
+  | `langfuse.observation.level`                                   | `langsmith.metadata.level`                                                                            |
+  | `langfuse.observation.status_message`                          | the OTLP span status message                                                                          |
+  | `langfuse.trace.metadata.*`, `langfuse.observation.metadata.*` | `langsmith.metadata.*`                                                                                |
+  | `langfuse.observation.model.name`                              | `gen_ai.request.model` and `langsmith.metadata.ls_model_name`, with `gen_ai.system` `anthropic`       |
+  | `langfuse.observation.usage_details`                           | `gen_ai.usage.*`                                                                                      |
+  | `langfuse.observation.cost_details`                            | none: LangSmith computes the cost itself; `langsmith.metadata.cost_usd` on the root is plain metadata |
+  | `langfuse.environment`, `langfuse.version`                     | `langsmith.metadata.environment`, `langsmith.metadata.version`                                        |
 
   The trace and span identifiers are also given as `langsmith.trace.id`, `langsmith.span.id`, `langsmith.span.parent_id`, `langsmith.span.dotted_order` and `langsmith.is_root`, so the root run's ID is the trace ID the API registered. The trace ID is a UUIDv7, because LangSmith's run IDs are time-ordered UUIDs.
 

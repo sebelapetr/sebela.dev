@@ -11,6 +11,9 @@ callback, exporter default or resource detector can add a value this module did 
   the compaction is a child of the root; every other span is a child of the first stage recorded
   after it that holds it in time (the tracer records a span when it finishes, and whole-ms
   rounding blurs the boundaries), else of the shortest stage that holds it, else of the root;
+- on every model span the provider (`gen_ai.system`), the model (`gen_ai.request.model` and
+  `ls_model_name`) and the tokens, from which LangSmith prices the run with its own price table;
+  the root's `cost_usd` is the service's own figure, kept as plain metadata;
 - names and statuses only from a fixed vocabulary (anything else becomes `<kind>.unnamed` or
   `unknown`), and span attributes only from `ATTRIBUTES`, filtered and rule-masked recursively
   through `filter_fields`;
@@ -81,6 +84,8 @@ _GUARDS: Final = frozenset({"stage.security", "stage.output"})
 _DOTTED_STAMP: Final = "%Y%m%dT%H%M%S%fZ"
 _NS_PER_MS: Final = 1_000_000
 _SPAN_ERROR: Final = 2
+#: The one model provider; LangSmith prices an llm run by provider, model name and tokens.
+_PROVIDER: Final = "anthropic"
 
 #: An OTLP attribute value: text, a whole number or a flag.
 type Value = str | int | bool
@@ -275,9 +280,11 @@ def _span_attributes(name: str, status: str, filtered: dict[str, Any]) -> dict[s
             values[f"langsmith.metadata.{key}"] = _text(value)
     if name.startswith("model."):
         values["gen_ai.operation.name"] = "chat"
+        values["gen_ai.system"] = _PROVIDER
         model = filtered.get("model")
         if isinstance(model, str):
             values["gen_ai.request.model"] = model
+            values["langsmith.metadata.ls_model_name"] = model
         given, produced = (
             _count(filtered.get("input_tokens")),
             _count(filtered.get("output_tokens")),
