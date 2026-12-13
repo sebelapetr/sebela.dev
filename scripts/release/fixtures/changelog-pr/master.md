@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes, newest first.
+
+## [v0.9.0] - 2026-12-01
+
+### Fixes
+
+- **api**
+  - a fix in v0.9.0 ([#10](https://github.com/example/site/pull/10))
+
+**Full Changelog**: [v0.8.0...v0.9.0](https://github.com/example/site/compare/v0.8.0...v0.9.0)
+
+## [v0.8.0] - 2026-11-30
+
+### Fixes
+
+- **api**
+  - a fix in v0.8.0 ([#9](https://github.com/example/site/pull/9))
+
+**Full Changelog**: [v0.7.0...v0.8.0](https://github.com/example/site/compare/v0.7.0...v0.8.0)
+
+[v0.9.0]: https://github.com/example/site/releases/tag/v0.9.0
+[v0.8.0]: https://github.com/example/site/releases/tag/v0.8.0

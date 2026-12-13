@@ -440,27 +440,49 @@ jobs:
             "${files[@]}"
           gh release view "$VERSION" --json assets --jq '.assets[].name' \
             | node scripts/release/release-files.mjs check
-      # The section is the release notes themselves, on a branch from the current master. A pull
-      # request opened with GITHUB_TOKEN starts no workflow, so CI is started on the branch by hand
-      # (workflow_dispatch is the exception GitHub allows), compared with the master it was cut from;
-      # its required check then reports on the pull request's head commit.
+      # The section is the release notes themselves. There is one pending changelog branch,
+      # changelog/pending, and one pull request from it (docs/release-workflow.md, Changelog):
+      # `prepare` puts the sections that branch holds and master lacks, and this release's on top,
+      # into master's CHANGELOG.md and commits it on the branch (on master as well when master's
+      # CHANGELOG.md changed since the branch was cut), so the push is a fast-forward (never a
+      # force-push) and the pull request changes CHANGELOG.md alone. An open pull request gets the
+      # new title and body, naming every version it holds; otherwise one is opened. A pull request
+      # opened or updated with GITHUB_TOKEN starts no workflow, so CI is started on the branch by
+      # hand (workflow_dispatch is the exception GitHub allows), compared with the current master.
+      # `git ls-remote --exit-code` exits 2 only when the branch does not exist; any other failure
+      # fails the step.
       - name: Changelog pull request
         if: steps.notes.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.notes.outputs.version }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
-          branch="changelog/$VERSION"
+          branch="changelog/pending"
           git fetch --quiet origin master
           base="$(git rev-parse origin/master)"
-          git switch --quiet --create "$branch" "$base"
-          node scripts/release/deployment.mjs changelog-entry
-          git add CHANGELOG.md
-          git -c user.name="github-actions[bot]" \
-            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet --message "chore(release): changelog for $VERSION"
-          git push --quiet origin "$branch"
-          gh pr create --base master --head "$branch" \
-            --title "chore(release): changelog for $VERSION" \
-            --body "The section of $VERSION in CHANGELOG.md: the notes of its GitHub release, $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$VERSION. It changes no image, so merging it releases nothing (docs/release-workflow.md, Changelog)."
+          pending=""
+          status=0
+          git ls-remote --exit-code --heads origin "$branch" > /dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
+            git fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+            pending="origin/$branch"
+          elif [ "$status" -ne 2 ]; then
+            exit "$status"
+          fi
+          BODY_FILE="$RUNNER_TEMP/changelog-pr-body.md"
+          BASE="$base" PENDING="$pending" BODY_FILE="$BODY_FILE" \
+            node scripts/release/changelog-pr.mjs prepare > "$RUNNER_TEMP/changelog-pr.env"
+          commit="$(sed -n 's/^commit=//p' "$RUNNER_TEMP/changelog-pr.env")"
+          title="$(sed -n 's/^title=//p' "$RUNNER_TEMP/changelog-pr.env")"
+          git push --quiet origin "$commit:refs/heads/$branch"
+          number="$(gh pr list --head "$branch" --base master --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body-file "$BODY_FILE"
+          else
+            gh pr create --base master --head "$branch" --title "$title" --body-file "$BODY_FILE"
+          fi
           gh workflow run ci.yml --ref "$branch" --field base="$base"
