@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from llm_agent import ChatAgent, ChatRequest, ChatResult, ExecutionLimits
+from llm_agent import ChatAgent, ChatRequest, ChatResult, ExecutionLimits, normalized_site_origin
 from llm_agent.context.tokens import json_tokens, request_tokens
 from llm_agent.guardrails.output import GUARD_VERSION
 from llm_agent.models.config import STAGES
@@ -631,3 +631,26 @@ async def test_the_configured_origin_is_trusted_when_the_profile_cannot_be_read(
 def test_an_invalid_site_origin_is_refused(origin: str) -> None:
     with pytest.raises(ValueError, match="site origin"):
         ChatAgent(content=FakeContent(), models=ScriptedModels(), site_origin=origin)
+
+
+HTTPS_DEFAULT, HTTP_DEFAULT = 443, 80
+
+
+@pytest.mark.parametrize(
+    ("origin", "normalized"),
+    [
+        ("https://Marrow.Example.Test/", "https://marrow.example.test"),
+        (f"https://marrow.example.test:{HTTPS_DEFAULT}", "https://marrow.example.test"),
+        (f"http://marrow.example.test:{HTTP_DEFAULT}/", "http://marrow.example.test"),
+        ("https://marrow.example.test.", "https://marrow.example.test"),
+        (
+            f"http://marrow.example.test:{HTTPS_DEFAULT}",
+            f"http://marrow.example.test:{HTTPS_DEFAULT}",
+        ),
+    ],
+)
+def test_a_site_origin_drops_the_default_port_and_the_trailing_dot(
+    origin: str, normalized: str
+) -> None:
+    # Link hosts lose their trailing dot and a link names no default port, so the origin must too.
+    assert normalized_site_origin(origin) == normalized

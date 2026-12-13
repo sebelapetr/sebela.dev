@@ -467,3 +467,25 @@ def test_the_site_origin_trusts_no_other_host(text: str) -> None:
 
 def test_without_a_site_origin_the_own_domain_is_untrusted() -> None:
     assert site_finding("See marrow.example.test.", ()) == "untrusted_url"
+
+
+NON_DEFAULT = 8443  # a development origin from the harness carries a port of its own
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"See marrow.example.test:{NON_DEFAULT}/.",
+        f"See http://marrow.example.test:{NON_DEFAULT}/projects.",
+    ],
+)
+def test_a_site_origin_with_a_port_trusts_that_port(text: str) -> None:
+    assert site_finding(text, (f"http://marrow.example.test:{NON_DEFAULT}",)) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["See marrow.example.test.", f"See marrow.example.test:{NON_DEFAULT + 1}/."],
+)
+def test_a_site_origin_with_a_port_trusts_no_other_port(text: str) -> None:
+    assert site_finding(text, (f"http://marrow.example.test:{NON_DEFAULT}",)) == "untrusted_url"
