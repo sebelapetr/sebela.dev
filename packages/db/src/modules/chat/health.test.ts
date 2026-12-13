@@ -75,7 +75,7 @@ describe("chat health counts", () => {
     blocks: [],
     sources: [],
     related: [],
-    resultOutcome: status === "completed" ? "answered" : null,
+    resultOutcome: status === "completed" ? "answered" : "provider_error",
     resultReason: null,
     costMicroUsd: 4_000,
     inputTokens: 1_000,

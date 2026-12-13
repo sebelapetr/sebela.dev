@@ -861,14 +861,16 @@ describe("visitor chat service", () => {
       const stopping = await newCaller();
       const stopped = await admitted(stopping);
       await chat.stop(stopping, stopped.operationId);
+      // Still active: its allowance stays reserved, so committed, until it settles.
       now = new Date("2033-07-02T11:50:00.000Z");
       await admitted(await newCaller());
+      const reserved = chatPolicy.allowanceMicroUsd;
 
       now = new Date("2033-07-02T12:00:00.000Z");
       const report = await chat.healthReport();
 
       expect(report).toEqual({
-        spend: { dayMicroUsd: 8_000, monthMicroUsd: 12_000 },
+        spend: { dayMicroUsd: 8_000 + reserved, monthMicroUsd: 12_000 + reserved },
         limits: {
           dayMicroUsd: chatPolicy.dailySpendLimitMicroUsd,
           monthMicroUsd: chatPolicy.monthlySpendLimitMicroUsd,
@@ -886,8 +888,8 @@ describe("visitor chat service", () => {
         cancelled: 0,
       });
       expect((await chat.healthReport()).spend).toEqual({
-        dayMicroUsd: 8_000,
-        monthMicroUsd: 12_000,
+        dayMicroUsd: 8_000 + reserved,
+        monthMicroUsd: 12_000 + reserved,
       });
     });
 

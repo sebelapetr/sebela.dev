@@ -2415,6 +2415,29 @@ export function createChatPersistence(db: Database): ChatPersistence {
       return row?.committed ?? 0;
     },
 
-    countFinishedOperations: () => Promise.reject(new Error("not implemented")),
+    async countFinishedOperations(since, until) {
+      const rows = await db
+        .select({ status: operations.status, count: sql<number>`count(*)::int` })
+        .from(operations)
+        .where(and(gt(operations.finishedAt, since), lte(operations.finishedAt, until)))
+        .groupBy(operations.status);
+      const counts: ChatFinishedOperationCounts = {
+        completed: 0,
+        failed: 0,
+        interrupted: 0,
+        cancelled: 0,
+      };
+      for (const { status, count } of rows) {
+        if (
+          status === "completed" ||
+          status === "failed" ||
+          status === "interrupted" ||
+          status === "cancelled"
+        ) {
+          counts[status] = count;
+        }
+      }
+      return counts;
+    },
   };
 }

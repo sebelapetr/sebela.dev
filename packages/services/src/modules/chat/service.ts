@@ -46,10 +46,12 @@ import type {
 import {
   admissionExpiry,
   chatPolicy,
+  healthWindowMinutes,
   namedQuotaRules,
   nextUtcDay,
   pragueDate,
   quotaRules,
+  spendWindowStarts,
   spendWindows,
   windowEnd,
 } from "./policy.js";
@@ -932,7 +934,24 @@ export function createChatService(
       return runTelemetryDeletion(persistence, run, now());
     },
 
-    healthReport: () => Promise.reject(new Error("not implemented")),
+    async healthReport() {
+      const at = now();
+      const starts = spendWindowStarts(at);
+      const since = new Date(at.getTime() - healthWindowMinutes * 60_000);
+      const [dayMicroUsd, monthMicroUsd, counts] = await Promise.all([
+        persistence.committedSpend("day", starts.day),
+        persistence.committedSpend("month", starts.month),
+        persistence.countFinishedOperations(since, at),
+      ]);
+      return {
+        spend: { dayMicroUsd, monthMicroUsd },
+        limits: {
+          dayMicroUsd: policy.dailySpendLimitMicroUsd,
+          monthMicroUsd: policy.monthlySpendLimitMicroUsd,
+        },
+        operations: { windowMinutes: healthWindowMinutes, ...counts },
+      };
+    },
 
     async usage(caller, context) {
       const at = now();
