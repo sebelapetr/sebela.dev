@@ -14,7 +14,7 @@ it into the summary and keeps the newest exchanges verbatim, and the final quest
 last summary and the exchanges kept since. Every `CompactionResult` is stored under `compactions`
 and its cost counts towards the case-run.
 
-A trace export case (C07, #214) also captures what the AI service would send to Langfuse: a
+A trace export case (C07, #214) also captures what the AI service would send to LangSmith: a
 telemetry sink on the agent collects the `ExecutionRecord` of every execution (compactions first,
 the answer last) and the provider builds each OTLP/JSON body with the library's `otlp_trace`, the
 same masking the service applies. The body is metadata-only for want of an accepted local

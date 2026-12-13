@@ -43,7 +43,7 @@ from llm_agent import (
     versions,
 )
 
-from ai_service.config import Langfuse
+from ai_service.config import LangSmith
 from ai_service.runtime.telemetry import TraceExporter
 
 CORPUS = Path(__file__).parents[3] / "packages" / "llm-agent" / "evals" / "pii" / "corpus.json"
@@ -52,11 +52,11 @@ CHATS = 4
 TEXTS_PER_TRACE = 2
 _MARK = re.compile(r"\[\[[a-z_]+:(.*?)\]\]")
 _TICK_S = 0.005
-_TARGET = Langfuse.model_validate(
+_TARGET = LangSmith.model_validate(
     {
-        "base_url": "https://trace-store.invalid",
-        "public_key": "pk-lf-fictional-measure",
-        "secret_key": "sk-lf-fictional-measure",
+        "api_url": "https://trace-store.invalid",
+        "api_key": "lsv2_pt_fictional-measure",
+        "project": "fictional-measure",
     }
 )
 

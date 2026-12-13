@@ -321,20 +321,20 @@ class FakeApi:
                 await self.reported.wait()
 
 
-LANGFUSE_URL = "https://langfuse.example.test"
-LANGFUSE_PUBLIC = "pk-lf-fictional-0000"
-LANGFUSE_SECRET = "sk-lf-fictional-secret-0000"
+LANGSMITH_URL = "https://langsmith.example.test"
+LANGSMITH_KEY = "lsv2_pt_fictional-secret-0000"
+LANGSMITH_PROJECT = "sebela-chat-fictional"
 
-#: The service settings that turn the trace export on, with fictional keys and host.
-LANGFUSE_ENV: dict[str, str] = {
-    "AI_SERVICE_LANGFUSE_BASE_URL": LANGFUSE_URL,
-    "AI_SERVICE_LANGFUSE_PUBLIC_KEY": LANGFUSE_PUBLIC,
-    "AI_SERVICE_LANGFUSE_SECRET_KEY": LANGFUSE_SECRET,
+#: The service settings that turn the trace export on, with a fictional key, project and host.
+LANGSMITH_ENV: dict[str, str] = {
+    "AI_SERVICE_LANGSMITH_API_URL": LANGSMITH_URL,
+    "AI_SERVICE_LANGSMITH_API_KEY": LANGSMITH_KEY,
+    "AI_SERVICE_LANGSMITH_PROJECT": LANGSMITH_PROJECT,
 }
 
 
 @dataclass
-class FakeLangfuse:
+class FakeLangSmith:
     """The fictional trace store: it records every outbound request whole, headers and body."""
 
     requests: list[httpx2.Request] = field(default_factory=list)

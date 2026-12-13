@@ -7,7 +7,7 @@ import { createTemporaryDatabase, type TemporaryDatabase } from "@sebela/db/test
 
 import {
   createChatService,
-  createLangfuseTraceDeleter,
+  createLangSmithTraceDeleter,
   readTelemetryDeletionOptions,
   type ChallengeVerifier,
   type ChatCaller,
@@ -390,16 +390,16 @@ describe("visitor chat telemetry", () => {
 
 describe("readTelemetryDeletionOptions", () => {
   const settings = {
-    API_LANGFUSE_BASE_URL: "https://langfuse.example.test",
-    API_LANGFUSE_PUBLIC_KEY: "pk-lf-fictional",
-    API_LANGFUSE_SECRET_KEY: "sk-lf-fictional",
+    API_LANGSMITH_API_URL: "https://langsmith.example.test/",
+    API_LANGSMITH_API_KEY: "lsv2_pt_fictional-secret-0000",
+    API_LANGSMITH_PROJECT: "sebela-chat-fictional",
   };
 
-  it("reads the base address and keys", () => {
+  it("reads the API address, key and project", () => {
     expect(readTelemetryDeletionOptions(settings)).toEqual({
-      baseUrl: "https://langfuse.example.test",
-      publicKey: "pk-lf-fictional",
-      secretKey: "sk-lf-fictional",
+      apiUrl: "https://langsmith.example.test",
+      apiKey: "lsv2_pt_fictional-secret-0000",
+      project: "sebela-chat-fictional",
     });
   });
 
@@ -411,63 +411,91 @@ describe("readTelemetryDeletionOptions", () => {
     }
   });
 
-  it("refuses an invalid base address without echoing the keys", () => {
-    for (const url of ["not a url", "ftp://langfuse.example.test"]) {
+  it("refuses an API address that is not https without echoing the key", () => {
+    for (const url of [
+      "not a url",
+      "ftp://langsmith.example.test",
+      "http://langsmith.example.test",
+    ]) {
       expect(() =>
-        readTelemetryDeletionOptions({ ...settings, API_LANGFUSE_BASE_URL: url }),
-      ).toThrow(/API_LANGFUSE_BASE_URL/);
+        readTelemetryDeletionOptions({ ...settings, API_LANGSMITH_API_URL: url }),
+      ).toThrow(/API_LANGSMITH_API_URL/);
       try {
-        readTelemetryDeletionOptions({ ...settings, API_LANGFUSE_BASE_URL: url });
+        readTelemetryDeletionOptions({ ...settings, API_LANGSMITH_API_URL: url });
       } catch (error) {
-        expect(String(error)).not.toContain("sk-lf-fictional");
+        expect(String(error)).not.toContain("lsv2_pt_fictional-secret-0000");
       }
+    }
+  });
+
+  it("refuses a project name the AI service would refuse", () => {
+    for (const project of ["chat\r\nx-api-key: stolen", "chat/../other", "x".repeat(101)]) {
+      expect(() =>
+        readTelemetryDeletionOptions({ ...settings, API_LANGSMITH_PROJECT: project }),
+      ).toThrow(/API_LANGSMITH_PROJECT/);
     }
   });
 });
 
-describe("createLangfuseTraceDeleter", () => {
-  const traceIds = ["4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7a3ce929d0e0e4736"];
+describe("createLangSmithTraceDeleter", () => {
+  const traceIds = ["0193a5f2c4e07d3a8b1c2d3e4f506172", "0193a5f2c4e17e4b9c2d3e4f50617283"];
+  const runIds = ["0193a5f2-c4e0-7d3a-8b1c-2d3e4f506172", "0193a5f2-c4e1-7e4b-9c2d-3e4f50617283"];
+  const projectId = "7c1e0f4a-2b3d-4e5f-8a9b-0c1d2e3f4a5b";
+  const sessions = "https://langsmith.example.test/api/v2/sessions?name=sebela-chat-fictional";
+  const deletion = "https://langsmith.example.test/api/v1/runs/delete";
   const requests: { url: string; init: RequestInit | undefined }[] = [];
+  let lookup: () => Promise<Response>;
   let answer: () => Promise<Response>;
 
   const fakeFetch: typeof fetch = (input, init) => {
-    requests.push({
-      url: typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
-      init,
-    });
-    return answer();
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    requests.push({ url, init });
+    return url.includes("/api/v2/sessions") ? lookup() : answer();
   };
 
   const deleter = () =>
-    createLangfuseTraceDeleter({
-      baseUrl: "https://langfuse.example.test/",
-      publicKey: "pk-lf-fictional",
-      secretKey: "sk-lf-fictional",
+    createLangSmithTraceDeleter({
+      apiUrl: "https://langsmith.example.test/",
+      apiKey: "lsv2_pt_fictional-secret-0000",
+      project: "sebela-chat-fictional",
       fetch: fakeFetch,
       now: () => new Date("2031-03-10T12:00:00.000Z"),
     });
 
   beforeEach(() => {
     requests.length = 0;
-    answer = () => Promise.resolve(Response.json({ message: "Traces deleted" }));
+    lookup = () =>
+      Promise.resolve(
+        Response.json({
+          items: [
+            { id: "11111111-2222-4333-8444-555555555555", name: "sebela-chat-fictional-old" },
+            { id: projectId, name: "sebela-chat-fictional" },
+          ],
+          next_cursor: null,
+        }),
+      );
+    answer = () => Promise.resolve(Response.json({}));
   });
 
-  it("deletes the traces with one authenticated request", async () => {
-    expect(await deleter().deleteTraces(traceIds)).toEqual({ status: "accepted" });
+  it("finds the project once and deletes the traces' runs with one authenticated request", async () => {
+    const remote = deleter();
+    expect(await remote.deleteTraces(traceIds)).toEqual({ status: "accepted" });
+    expect(await remote.deleteTraces(traceIds.slice(0, 1))).toEqual({ status: "accepted" });
 
-    expect(requests).toHaveLength(1);
-    const [request] = requests;
-    expect(request?.url).toBe("https://langfuse.example.test/api/public/traces");
-    expect(request?.init?.method).toBe("DELETE");
-    const headers = new Headers(request?.init?.headers);
-    expect(headers.get("authorization")).toBe(
-      `Basic ${Buffer.from("pk-lf-fictional:sk-lf-fictional").toString("base64")}`,
-    );
+    expect(requests.map((request) => request.url)).toEqual([sessions, deletion, deletion]);
+    const [find, remove] = requests;
+    expect(find?.init?.method ?? "GET").toBe("GET");
+    expect(new Headers(find?.init?.headers).get("x-api-key")).toBe("lsv2_pt_fictional-secret-0000");
+    expect(remove?.init?.method).toBe("POST");
+    const headers = new Headers(remove?.init?.headers);
+    expect(headers.get("x-api-key")).toBe("lsv2_pt_fictional-secret-0000");
+    expect(headers.get("authorization")).toBeNull();
     expect(headers.get("content-type")).toBe("application/json");
-    expect(JSON.parse(typeof request?.init?.body === "string" ? request.init.body : "")).toEqual({
-      traceIds,
+    expect(JSON.parse(typeof remove?.init?.body === "string" ? remove.init.body : "")).toEqual({
+      trace_ids: runIds,
+      session_id: projectId,
     });
-    expect(request?.init?.signal).toBeInstanceOf(AbortSignal);
+    for (const request of requests) expect(request.init?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it.each([
@@ -494,21 +522,68 @@ describe("createLangfuseTraceDeleter", () => {
     });
   });
 
+  it("reads a rate-limited project lookup as a rate limit and sends no deletion", async () => {
+    lookup = () =>
+      Promise.resolve(new Response("{}", { status: 429, headers: { "retry-after": "30" } }));
+
+    expect(await deleter().deleteTraces(traceIds)).toEqual({
+      status: "rate_limited",
+      retryAfterMs: 30_000,
+    });
+    expect(requests.map((request) => request.url)).toEqual([sessions]);
+  });
+
   it.each([
     ["a server error", () => Promise.resolve(new Response("{}", { status: 500 }))],
-    ["an answer without a message", () => Promise.resolve(Response.json({ deleted: true }))],
-    ["an answer that is not JSON", () => Promise.resolve(new Response("ok", { status: 200 }))],
+    ["a validation error", () => Promise.resolve(new Response("{}", { status: 422 }))],
     ["a network error", () => Promise.reject(new TypeError("fetch failed"))],
-  ])("reports %s as failed", async (_name, failing) => {
+  ])("reports %s of the deletion as failed", async (_name, failing) => {
     answer = failing;
 
     expect(await deleter().deleteTraces(traceIds)).toEqual({ status: "failed" });
   });
 
+  it.each([
+    ["a server error", () => Promise.resolve(new Response("{}", { status: 500 }))],
+    ["an unknown key", () => Promise.resolve(new Response("{}", { status: 401 }))],
+    ["a network error", () => Promise.reject(new TypeError("fetch failed"))],
+    ["an answer that is not JSON", () => Promise.resolve(new Response("ok", { status: 200 }))],
+    [
+      "no project of exactly that name",
+      () =>
+        Promise.resolve(
+          Response.json({ items: [{ id: projectId, name: "sebela-chat" }], next_cursor: null }),
+        ),
+    ],
+    [
+      "a project without a UUID",
+      () =>
+        Promise.resolve(
+          Response.json({ items: [{ id: "x", name: "sebela-chat-fictional" }], next_cursor: null }),
+        ),
+    ],
+  ])(
+    "reports %s of the project lookup as failed and looks again next time",
+    async (_n, failing) => {
+      lookup = failing;
+      const remote = deleter();
+
+      expect(await remote.deleteTraces(traceIds)).toEqual({ status: "failed" });
+      expect(requests.map((request) => request.url)).toEqual([sessions]);
+      expect(await remote.deleteTraces(traceIds)).toEqual({ status: "failed" });
+      expect(requests.map((request) => request.url)).toEqual([sessions, sessions]);
+    },
+  );
+
   it("refuses more than 1000 traces in one request", async () => {
     const many = Array.from({ length: 1001 }, () => newTraceId());
 
     await expect(deleter().deleteTraces(many)).rejects.toThrow(/1000/);
+    expect(requests).toEqual([]);
+  });
+
+  it("refuses a trace id that is not 32 hexadecimal digits", async () => {
+    await expect(deleter().deleteTraces(["not-a-trace-id"])).rejects.toThrow(/trace id/);
     expect(requests).toEqual([]);
   });
 });

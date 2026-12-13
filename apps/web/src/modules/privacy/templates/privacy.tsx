@@ -9,7 +9,7 @@ import type { PrivacyContent } from "../../profile";
 // review is one edit. The controller's name and email always come from the published profile.
 
 /** The day the text below last changed; update it with every change of the text. */
-const LAST_UPDATED = "2026-12-01";
+const LAST_UPDATED = "2026-12-13";
 
 const UOOU_URL = "https://uoou.gov.cz";
 const TURNSTILE_PRIVACY_URL = "https://www.cloudflare.com/turnstile-privacy-policy/";
@@ -186,7 +186,7 @@ export function PrivacyTemplate({
                     fingerprints derived from your IP address, never the address itself.
                   </li>
                   <li>
-                    If enabled, Langfuse (EU region) receives technical metadata about each answer,
+                    If enabled, LangSmith (EU region) receives technical metadata about each answer,
                     such as timings, token counts and outcome, but no question or answer text.
                   </li>
                 </List>
@@ -229,7 +229,10 @@ export function PrivacyTemplate({
                   </ExternalLink>
                   .
                 </li>
-                <li>Langfuse (EU region), if enabled: the chat&apos;s technical metadata.</li>
+                <li>
+                  LangChain, Inc. (USA): LangSmith in its EU region, if enabled: the chat&apos;s
+                  technical metadata.
+                </li>
                 {analytics ? <li>Umami Software, Inc. (USA): page-view statistics.</li> : null}
               </List>
               <p>Data is not sold and not used for advertising.</p>
@@ -238,10 +241,11 @@ export function PrivacyTemplate({
             <Section id="privacy-transfers" title="Transfers outside the EU">
               <p>
                 Some providers are in the USA. Transfers to Anthropic
-                {analytics ? " and Umami" : ""} rely on the EU standard contractual clauses in their
-                data processing terms; Cloudflare is certified under the EU-U.S. Data Privacy
-                Framework, with standard contractual clauses as well. Langfuse stores data in the
-                EU. Write to {contact} for a copy of the safeguards.
+                {analytics ? ", LangChain and Umami" : " and LangChain"} rely on the EU standard
+                contractual clauses in their data processing terms; Cloudflare is certified under
+                the EU-U.S. Data Privacy Framework, with standard contractual clauses as well.
+                LangSmith stores the chat&apos;s technical metadata in its EU region. Write to{" "}
+                {contact} for a copy of the safeguards.
               </p>
             </Section>
 
@@ -258,7 +262,7 @@ export function PrivacyTemplate({
                   in them until they expire.
                 </li>
                 <li>Anthropic: deleted within 30 days, longer only if flagged for abuse.</li>
-                <li>Langfuse metadata: 30 days.</li>
+                <li>LangSmith metadata: 30 days.</li>
                 <li>Fingerprints for usage limits: at most a day.</li>
               </List>
             </Section>

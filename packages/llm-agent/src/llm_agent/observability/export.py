@@ -1,7 +1,7 @@
-"""The metadata-only OTLP/JSON trace of one execution, in the shape Langfuse ingests.
+"""The metadata-only OTLP/JSON trace of one execution, in the shape LangSmith ingests (#617).
 
 `otlp_trace(record, ...)` is the one way a record leaves for an external trace store. It builds
-the body by hand rather than through an OpenTelemetry or Langfuse SDK, so no instrumentation,
+the body by hand rather than through an OpenTelemetry or LangSmith SDK, so no instrumentation,
 callback, exporter default or resource detector can add a value this module did not choose:
 
 - one root span (`chat.answer` or `chat.compact`) carrying the trace's name, outcome, reason,
@@ -11,9 +11,15 @@ callback, exporter default or resource detector can add a value this module did 
   the compaction is a child of the root; every other span is a child of the first stage recorded
   after it that holds it in time (the tracer records a span when it finishes, and whole-ms
   rounding blurs the boundaries), else of the shortest stage that holds it, else of the root;
+- on every model span the provider (`gen_ai.system`), the model (`gen_ai.request.model` and
+  `ls_model_name`) and the tokens, from which LangSmith prices the run with its own price table;
+  the root's `cost_usd` is the service's own figure, kept as plain metadata;
 - names and statuses only from a fixed vocabulary (anything else becomes `<kind>.unnamed` or
   `unknown`), and span attributes only from `ATTRIBUTES`, filtered and rule-masked recursively
   through `filter_fields`;
+- LangSmith's run tree spelled out: every span names its run (`langsmith.span.id`), the trace
+  (`langsmith.trace.id`), its parent run and its dotted order. The root run's id is the W3C trace
+  identifier written as a UUID, so the trace the API registered is the trace LangSmith deletes;
 - no input, output, events, links, exception records, host, process or network attributes, and
   the resource is `service.name` only. The execution (operation) identifier is not exported: the
   API maps the trace identifier to its operation.
@@ -28,6 +34,8 @@ from __future__ import annotations
 import json
 import re
 import secrets
+import uuid
+from datetime import UTC, datetime
 from typing import Any, Final
 
 from llm_agent.observability.pseudonymization import Pseudonymizer, Scope, filter_fields
@@ -73,8 +81,14 @@ _WORD = re.compile(r"[a-z_]{1,40}")
 _WARNING: Final = frozenset({"transient_error", "invalid", "rejected"})
 _TROUBLED: Final = frozenset({"unavailable", "failed", "limit_reached", "cancelled"})
 _GUARDS: Final = frozenset({"stage.security", "stage.output"})
+_DOTTED_STAMP: Final = "%Y%m%dT%H%M%S%fZ"
 _NS_PER_MS: Final = 1_000_000
 _SPAN_ERROR: Final = 2
+#: The one model provider; LangSmith prices an llm run by provider, model name and tokens.
+_PROVIDER: Final = "anthropic"
+
+#: An OTLP attribute value: text, a whole number or a flag.
+type Value = str | int | bool
 
 
 def otlp_trace(
@@ -96,14 +110,31 @@ def otlp_trace(
     pseudonymizer = Pseudonymizer()
     total_ms = max((span.start_ms + span.duration_ms for span in record.spans), default=0)
     origin = ended_at_ns - total_ms * _NS_PER_MS
-    root_id = _span_id()
+    trace = str(uuid.UUID(hex=trace_id))
+    root = _Run(span_id=_span_id(), run_id=trace, dotted=_dotted(origin, trace))
     name = f"chat.{record.operation}"
-    ids = [_span_id() for _ in record.spans]
     containers = [index for index, span in enumerate(record.spans) if _container(span)]
+    starts = [origin + span.start_ms * _NS_PER_MS for span in record.spans]
+    parents: list[int | None] = [
+        None if index in containers else _holder(index, record.spans, containers)
+        for index in range(len(record.spans))
+    ]
+    runs: dict[int, _Run] = {}
+
+    def run(index: int) -> _Run:
+        if index not in runs:
+            holder = parents[index]
+            parent = root if holder is None else run(holder)
+            run_id = _run_id(starts[index])
+            dotted = f"{parent.dotted}.{_dotted(starts[index], run_id)}"
+            runs[index] = _Run(span_id=_span_id(), run_id=run_id, dotted=dotted, parent=parent)
+        return runs[index]
+
     spans = [
         _otlp_span(
             trace_id,
-            root_id,
+            trace,
+            root,
             name,
             origin,
             ended_at_ns,
@@ -112,25 +143,20 @@ def otlp_trace(
         )
     ]
     for index, span in enumerate(record.spans):
-        parent = root_id
-        if index not in containers:
-            holder = _holder(index, record.spans, containers)
-            if holder is not None:
-                parent = ids[holder]
-        start = origin + span.start_ms * _NS_PER_MS
+        start = starts[index]
         end = min(start + span.duration_ms * _NS_PER_MS, ended_at_ns)
         status = span.status if _WORD.fullmatch(span.status) else "unknown"
         filtered = filter_fields(span.attributes, ATTRIBUTES, pseudonymizer, (), scope)
         spans.append(
             _otlp_span(
                 trace_id,
-                ids[index],
+                trace,
+                run(index),
                 _name(span.name),
                 start,
                 end,
                 _span_attributes(_name(span.name), status, filtered),
-                parent=parent,
-                failed=status != "ok",
+                failure=None if status == "ok" else status,
             )
         )
     return {
@@ -148,10 +174,39 @@ def otlp_trace(
     }
 
 
+class _Run:
+    """One span as a LangSmith run: its OTLP span id, run UUID, dotted order and parent run."""
+
+    __slots__ = ("dotted", "parent", "run_id", "span_id")
+
+    def __init__(
+        self, *, span_id: str, run_id: str, dotted: str, parent: _Run | None = None
+    ) -> None:
+        self.span_id = span_id
+        self.run_id = run_id
+        self.dotted = dotted
+        self.parent = parent
+
+
 def _span_id() -> str:
     while (value := secrets.token_hex(8)) == "0" * 16:
         pass
     return value
+
+
+def _run_id(start_ns: int) -> str:
+    """A random UUIDv7 stamped with the run's start, so run ids sort by time as LangSmith's do."""
+    value = (start_ns // _NS_PER_MS & (1 << 48) - 1) << 80
+    value |= 0x7 << 76 | secrets.randbits(12) << 64
+    value |= 0b10 << 62 | secrets.randbits(62)
+    return str(uuid.UUID(int=value))
+
+
+def _dotted(start_ns: int, run_id: str) -> str:
+    """One segment of a LangSmith dotted order: the run's start in microseconds, then its id."""
+    seconds, nanos = divmod(start_ns, 1_000_000_000)
+    stamp = datetime.fromtimestamp(seconds, UTC).replace(microsecond=nanos // 1000)
+    return f"{stamp.strftime(_DOTTED_STAMP)}{run_id}"
 
 
 def _name(name: str) -> str:
@@ -192,47 +247,62 @@ def _holds(container: Span, span: Span, slack_ms: int) -> bool:
     return container.start_ms <= span.start_ms and span.start_ms + span.duration_ms <= end
 
 
-def _type(name: str) -> str:
+def _kind(name: str) -> str:
     if name.startswith("model."):
-        return "generation"
+        return "llm"
     if name.startswith("tool."):
         return "tool"
+    return "chain"
+
+
+def _tag(name: str) -> str | None:
     if name.startswith("guard.") or name in _GUARDS:
         return "guardrail"
     if name == "stage.main":
         return "agent"
-    if name == "compaction":
-        return "chain"
-    return "span"
+    return None
 
 
-def _span_attributes(name: str, status: str, filtered: dict[str, Any]) -> dict[str, str]:
-    values = {
-        "langfuse.observation.type": _type(name),
-        "langfuse.observation.level": (
-            "DEFAULT" if status == "ok" else "WARNING" if status in _WARNING else "ERROR"
-        ),
+def _level(status: str) -> str:
+    return "DEFAULT" if status == "ok" else "WARNING" if status in _WARNING else "ERROR"
+
+
+def _span_attributes(name: str, status: str, filtered: dict[str, Any]) -> dict[str, Value]:
+    values: dict[str, Value] = {
+        "langsmith.span.kind": _kind(name),
+        "langsmith.metadata.level": _level(status),
     }
-    if status != "ok":
-        values["langfuse.observation.status_message"] = status
+    tag = _tag(name)
+    if tag is not None:
+        values["langsmith.span.tags"] = tag
     for key, value in filtered.items():
         if value is not None:
-            values[f"langfuse.observation.metadata.{key}"] = _text(value)
+            values[f"langsmith.metadata.{key}"] = _text(value)
     if name.startswith("model."):
+        values["gen_ai.operation.name"] = "chat"
+        values["gen_ai.system"] = _PROVIDER
         model = filtered.get("model")
         if isinstance(model, str):
-            values["langfuse.observation.model.name"] = model
-        tokens = (filtered.get("input_tokens"), filtered.get("output_tokens"))
-        if all(isinstance(count, int) and not isinstance(count, bool) for count in tokens):
-            values["langfuse.observation.usage_details"] = json.dumps(
-                {"input": tokens[0], "output": tokens[1]}
-            )
+            values["gen_ai.request.model"] = model
+            values["langsmith.metadata.ls_model_name"] = model
+        given, produced = (
+            _count(filtered.get("input_tokens")),
+            _count(filtered.get("output_tokens")),
+        )
+        if given is not None and produced is not None:
+            values["gen_ai.usage.input_tokens"] = given
+            values["gen_ai.usage.output_tokens"] = produced
+            values["gen_ai.usage.total_tokens"] = given + produced
     return values
+
+
+def _count(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def _root_attributes(
     record: ExecutionRecord, name: str, environment: str, degraded: str | None
-) -> dict[str, str]:
+) -> dict[str, Value]:
     metadata: dict[str, Any] = {
         "operation": record.operation,
         "outcome": record.outcome,
@@ -241,19 +311,19 @@ def _root_attributes(
         "export_mode": "metadata",
         "usage": json.dumps(record.usage.model_dump(mode="json"), sort_keys=True),
         **record.versions.model_dump(mode="json"),
+        "environment": environment,
+        "version": record.versions.package,
+        "cost_usd": record.usage.cost_usd,
     }
     if degraded is not None:
         metadata["degraded"] = degraded if _WORD.fullmatch(degraded) else "unknown"
-    values = {
-        "langfuse.trace.name": name,
-        "langfuse.observation.type": "span",
-        "langfuse.environment": environment,
-        "langfuse.version": record.versions.package,
-        "langfuse.observation.cost_details": json.dumps({"total": record.usage.cost_usd}),
+    values: dict[str, Value] = {
+        "langsmith.trace.name": name,
+        "langsmith.span.kind": "chain",
     }
     for key, value in metadata.items():
         if value is not None:
-            values[f"langfuse.trace.metadata.{key}"] = _text(value)
+            values[f"langsmith.metadata.{key}"] = _text(value)
     return values
 
 
@@ -271,34 +341,53 @@ def _text(value: object) -> str:
     return json.dumps(value, sort_keys=True)
 
 
-def _attributes(values: dict[str, str]) -> list[dict[str, Any]]:
-    return [{"key": key, "value": {"stringValue": value}} for key, value in values.items()]
+def _attributes(values: dict[str, Value]) -> list[dict[str, Any]]:
+    """OTLP/JSON key-values: a flag as `boolValue`, a whole number as a decimal `intValue`."""
+    return [{"key": key, "value": _value(value)} for key, value in values.items()]
+
+
+def _value(value: Value) -> dict[str, Any]:
+    if isinstance(value, bool):
+        return {"boolValue": value}
+    if isinstance(value, int):
+        return {"intValue": str(value)}
+    return {"stringValue": value}
 
 
 def _otlp_span(
     trace_id: str,
-    span_id: str,
+    trace: str,
+    run: _Run,
     name: str,
     start: int,
     end: int,
-    values: dict[str, str],
+    values: dict[str, Value],
     *,
-    parent: str | None = None,
-    failed: bool = False,
+    failure: str | None = None,
     level: str | None = None,
 ) -> dict[str, Any]:
+    tree: dict[str, Value] = {
+        "langsmith.trace.id": trace,
+        "langsmith.span.id": run.run_id,
+        "langsmith.span.dotted_order": run.dotted,
+    }
+    if run.parent is None:
+        tree["langsmith.is_root"] = True
+    else:
+        tree["langsmith.span.parent_id"] = run.parent.run_id
+    values = {**values, **tree}
     if level is not None:
-        values = {**values, "langfuse.observation.level": level}
+        values["langsmith.metadata.level"] = level
     span: dict[str, Any] = {
         "traceId": trace_id,
-        "spanId": span_id,
+        "spanId": run.span_id,
         "name": name,
         "kind": 1,
         "startTimeUnixNano": str(start),
         "endTimeUnixNano": str(max(end, start)),
         "attributes": _attributes(values),
-        "status": {"code": _SPAN_ERROR} if failed else {},
+        "status": {} if failure is None else {"code": _SPAN_ERROR, "message": failure},
     }
-    if parent is not None:
-        span["parentSpanId"] = parent
+    if run.parent is not None:
+        span["parentSpanId"] = run.parent.span_id
     return span
