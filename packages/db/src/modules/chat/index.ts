@@ -442,6 +442,14 @@ export type ChatTelemetrySettlement =
       maxBackoffMs: number;
     };
 
+/** How many operations ended with each terminal status; 0 for a status none ended with. */
+export interface ChatFinishedOperationCounts {
+  completed: number;
+  failed: number;
+  interrupted: number;
+  cancelled: number;
+}
+
 /** One stored stage of a claimed answer, in report order. */
 export interface ChatStatusRecord {
   code: string;
@@ -651,6 +659,11 @@ export interface ChatPersistence {
   usage(input: ChatUsageInput): Promise<ChatUsageRecord>;
   /** The committed spend of one window in millionths of a US dollar; 0 when it has none. */
   committedSpend(kind: ChatSpendKind, startsOn: string): Promise<number>;
+  /**
+   * How many operations finished after `since` and at or before `until`, by how they ended.
+   * Counts only: no identifier or content leaves it. Active operations are not counted.
+   */
+  countFinishedOperations(since: Date, until: Date): Promise<ChatFinishedOperationCounts>;
 }
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -2400,6 +2413,31 @@ export function createChatPersistence(db: Database): ChatPersistence {
         .from(spendWindows)
         .where(and(eq(spendWindows.kind, kind), eq(spendWindows.startsOn, startsOn)));
       return row?.committed ?? 0;
+    },
+
+    async countFinishedOperations(since, until) {
+      const rows = await db
+        .select({ status: operations.status, count: sql<number>`count(*)::int` })
+        .from(operations)
+        .where(and(gt(operations.finishedAt, since), lte(operations.finishedAt, until)))
+        .groupBy(operations.status);
+      const counts: ChatFinishedOperationCounts = {
+        completed: 0,
+        failed: 0,
+        interrupted: 0,
+        cancelled: 0,
+      };
+      for (const { status, count } of rows) {
+        if (
+          status === "completed" ||
+          status === "failed" ||
+          status === "interrupted" ||
+          status === "cancelled"
+        ) {
+          counts[status] = count;
+        }
+      }
+      return counts;
     },
   };
 }

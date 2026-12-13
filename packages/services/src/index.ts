@@ -85,6 +85,7 @@ export type {
   ChatCompactResult,
   ChatConfig,
   ChatDispatch,
+  ChatHealthReport,
   ChatHistoryExchange,
   ChatObservation,
   ChatOpened,

@@ -47,6 +47,7 @@ export type {
   ChatContextMeasurement,
   ChatConversationRecord,
   ChatExchangeRecord,
+  ChatFinishedOperationCounts,
   ChatIdentityRecord,
   ChatMessageRecord,
   ChatMessageState,

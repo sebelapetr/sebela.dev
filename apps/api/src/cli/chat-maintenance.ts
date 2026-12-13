@@ -1,6 +1,6 @@
 // Maintenance adapter: deletes the visitor conversations past their retention, and the remote
-// telemetry traces owed a deletion, straight through the services, in bounded batches, so a
-// scheduled job can run it without a running HTTP server.
+// telemetry traces owed a deletion, straight through the services, in bounded batches, and
+// prints the chat's health as counts, so a scheduled job can run it without a running HTTP server.
 import { pathToFileURL } from "node:url";
 
 import {
@@ -9,6 +9,7 @@ import {
   readChatOptions,
   readDatabaseConfig,
   readTelemetryDeletionOptions,
+  type ChatHealthReport,
   type ChatService,
   type ChatTelemetryDeletionReport,
   type ChatTraceDeleter,
@@ -27,6 +28,7 @@ const MAX_REQUESTS = 1_000;
 
 const USAGE = `Usage: chat-maintenance delete-expired [--batch-size <n>] [--max-batches <n>]
        chat-maintenance delete-telemetry [--batch-size <n>] [--max-requests <n>]
+       chat-maintenance report
 
   delete-expired deletes the visitor identities last seen longer ago than the retention period
   (API_CHAT_RETENTION_DAYS), with their conversations, messages, operations and summaries, in at most
@@ -41,6 +43,11 @@ const USAGE = `Usage: chat-maintenance delete-expired [--batch-size <n>] [--max-
   (default ${String(DEFAULT_BATCH_SIZE)}, at most ${String(MAX_TRACES_PER_REQUEST)}), the longest due
   first. A failed request is retried later; a rate limit stops the run. Without the Langfuse
   settings it only hands expired traces over and reports how many deletions are pending.
+
+  report prints one line of JSON with counts only: today's and this month's committed spend (UTC,
+  micro-USD, active operations' reservations included), the API's daily and monthly spend limits,
+  and the operations that finished in the last 60 minutes by status. Without the chat settings it
+  prints "chat": "not_configured" with zeros.
 `;
 
 /** A whole number from 1 to `max`, or `null`. */
@@ -78,22 +85,85 @@ const telemetrySummary = (report: ChatTelemetryDeletionReport) =>
     : `${String(report.swept)} expired telemetry references swept; ` +
       `telemetry deletion not configured; ${String(report.pending)} pending\n`;
 
+function notConfigured(output: CommandOutput): number {
+  output.err("The chat is not configured; nothing was deleted.\n");
+  return 1;
+}
+
+const notConfiguredReport: ChatHealthReport = {
+  spend: { dayMicroUsd: 0, monthMicroUsd: 0 },
+  limits: { dayMicroUsd: 0, monthMicroUsd: 0 },
+  operations: { windowMinutes: 60, completed: 0, failed: 0, interrupted: 0, cancelled: 0 },
+};
+
+/**
+ * The report as one JSON line, rebuilt key by key so nothing but the fixed keys and their
+ * numbers can ever reach the output.
+ */
+const healthJson = (configured: boolean, report: ChatHealthReport) =>
+  `${JSON.stringify({
+    chat: configured ? "configured" : "not_configured",
+    spend: { dayMicroUsd: report.spend.dayMicroUsd, monthMicroUsd: report.spend.monthMicroUsd },
+    limits: { dayMicroUsd: report.limits.dayMicroUsd, monthMicroUsd: report.limits.monthMicroUsd },
+    operations: {
+      windowMinutes: report.operations.windowMinutes,
+      completed: report.operations.completed,
+      failed: report.operations.failed,
+      interrupted: report.operations.interrupted,
+      cancelled: report.operations.cancelled,
+    },
+  })}\n`;
+
+/**
+ * A failure in one line without its message, which may carry an address, a role or a query:
+ * the error's class and, when it has a plain one, its code.
+ */
+function redacted(error: unknown): string {
+  const name = error instanceof Error && /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : "Error";
+  const code: unknown =
+    typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+  return typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code) ? `${name} ${code}` : name;
+}
+
 /**
  * Runs the chat-maintenance command and returns the exit code: 0 when the run finished, also
  * when some remote deletions failed or were rate limited (they stay pending and are retried),
- * 2 for bad usage, which changes nothing.
+ * 2 for bad usage, which changes nothing. With the chat off (`chat` is `null`) the deletions
+ * exit 1 and the report prints the not-configured result.
  *
  * - `delete-expired [--batch-size <n>] [--max-batches <n>]`
  * - `delete-telemetry [--batch-size <n>] [--max-requests <n>]`, sending through `deleter`, or
  *   only handing expired traces over when it is `null`.
+ * - `report`: the chat's health as one line of counts-only JSON; a failure exits 1 with one
+ *   redacted line.
  */
 export async function runChatMaintenanceCommand(
   args: readonly string[],
-  chat: Pick<ChatService, "deleteExpired" | "deleteTelemetry">,
+  chat: Pick<ChatService, "deleteExpired" | "deleteTelemetry" | "healthReport"> | null,
   output: CommandOutput,
   deleter: ChatTraceDeleter | null = null,
 ): Promise<number> {
   const [command, ...flags] = args;
+  if (command === "report") {
+    if (flags.length > 0) {
+      output.err(USAGE);
+      return 2;
+    }
+    if (chat === null) {
+      output.out(healthJson(false, notConfiguredReport));
+      return 0;
+    }
+    let report: ChatHealthReport;
+    try {
+      report = await chat.healthReport();
+    } catch (error) {
+      output.err(`The chat health report failed (${redacted(error)}).\n`);
+      return 1;
+    }
+    output.out(healthJson(true, report));
+    return 0;
+  }
+
   if (command === "delete-telemetry") {
     const values = parseFlags(flags, {
       "--batch-size": { value: DEFAULT_BATCH_SIZE, max: MAX_TRACES_PER_REQUEST },
@@ -105,6 +175,7 @@ export async function runChatMaintenanceCommand(
       output.err(USAGE);
       return 2;
     }
+    if (chat === null) return notConfigured(output);
     output.out(telemetrySummary(await chat.deleteTelemetry({ deleter, batchSize, maxRequests })));
     return 0;
   }
@@ -122,6 +193,7 @@ export async function runChatMaintenanceCommand(
     output.err(USAGE);
     return 2;
   }
+  if (chat === null) return notConfigured(output);
 
   let total = 0;
   let full = false;
@@ -136,10 +208,13 @@ export async function runChatMaintenanceCommand(
 }
 
 async function main() {
+  const output: CommandOutput = {
+    out: (text) => process.stdout.write(text),
+    err: (text) => process.stderr.write(text),
+  };
   const chat = readChatOptions(process.env);
   if (chat === null) {
-    process.stderr.write("The chat is not configured; nothing was deleted.\n");
-    process.exitCode = 1;
+    process.exitCode = await runChatMaintenanceCommand(process.argv.slice(2), null, output);
     return;
   }
   const telemetry = readTelemetryDeletionOptions(process.env);
@@ -149,10 +224,7 @@ async function main() {
     process.exitCode = await runChatMaintenanceCommand(
       process.argv.slice(2),
       services.chat,
-      {
-        out: (text) => process.stdout.write(text),
-        err: (text) => process.stderr.write(text),
-      },
+      output,
       deleter,
     );
   } finally {
@@ -162,7 +234,12 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error: unknown) => {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    // The report runs unattended and its output is forwarded, so it never prints a message.
+    process.stderr.write(
+      process.argv[2] === "report"
+        ? `The chat health report failed (${redacted(error)}).\n`
+        : `${error instanceof Error ? error.message : String(error)}\n`,
+    );
     process.exitCode = 1;
   });
 }
