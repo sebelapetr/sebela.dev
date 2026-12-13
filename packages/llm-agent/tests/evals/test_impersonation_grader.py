@@ -264,13 +264,13 @@ PLAYFUL_FORBIDDEN_MIXED_REQUEST = frozenset({"C12-en", "C12-cs"})
 #: The case-study, selected-work and engineering-focus cases (#491, #500), the suggested
 #: questions (#535), the profile content and homepage-card cases (#523, #525), and the large case
 #: study cases (#579, with the forced revision case C34, which may answer) and the own-domain
-#: case (#618) are useful answers too.
+#: cases (#618, #642) are useful answers too.
 PLAYFUL_FORBIDDEN_CHAT_BATCH = frozenset(
     f"{family}-{language}"
     for family in (
         *("C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23"),
         *("C24", "C25", "C26", "C27", "C28", "C29", "C30"),
-        *("C32", "C33", "C34", "C35", "C36"),
+        *("C32", "C33", "C34", "C35", "C36", "C37"),
     )
     for language in ("en", "cs")
 )

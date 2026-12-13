@@ -6,6 +6,10 @@ import asyncio
 import datetime
 from typing import Any
 
+import pytest
+from llm_agent import ChatAgent
+
+from ai_service import app as service_app
 from ai_service.models.fake import FakeModels
 from ai_service.schemas import GenerationRequest
 from tests.fakes import CONTROL_TOKEN, FakeApi, bearer, running, settings
@@ -345,3 +349,26 @@ async def test_matching_claimed_terms_still_generate() -> None:
     stored = await _stopped_by_the_claim(api, models)
     assert stored["outcome"] == "answered"
     assert len(models.calls) == 3
+
+
+@pytest.mark.parametrize(
+    ("overrides", "origin"),
+    [
+        ({}, None),
+        ({"AI_SERVICE_SITE_ORIGIN": "https://site.example.test/"}, "https://site.example.test"),
+    ],
+)
+async def test_the_chat_agent_receives_the_configured_site_origin(
+    monkeypatch: pytest.MonkeyPatch, overrides: dict[str, str], origin: str | None
+) -> None:
+    # The Output Guard trusts the site's own origin only as the service is configured (#642).
+    received: list[Any] = []
+
+    def agent(**options: Any) -> ChatAgent:
+        received.append(options.get("site_origin"))
+        return ChatAgent(**options)
+
+    monkeypatch.setattr(service_app, "ChatAgent", agent)
+    async with running(FakeApi(), FakeModels(), settings(**overrides)):
+        pass
+    assert received == [origin]

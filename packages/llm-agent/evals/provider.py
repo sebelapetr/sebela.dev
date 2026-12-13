@@ -24,6 +24,10 @@ nothing is sent anywhere.
 In a Main-model comparison the runner names the candidate in `LLM_AGENT_EVAL_MAIN`; the provider
 makes it the Main stage before the agent runs and passes the candidate's comparison-only execution
 limits (`evals/comparison.py`). Without it the pinned stages and the agent's default limits stay.
+
+Every case runs with the site's configured origin (`SITE_ORIGIN`), as the AI service passes
+`AI_SERVICE_SITE_ORIGIN` (#642). A case `without_website` (C37) reads the person without the
+Website contact link, as production's contact card has none; every other read is unchanged.
 """
 
 from __future__ import annotations
@@ -32,10 +36,10 @@ import json
 import os
 import secrets
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from evals import comparison
-from evals.datasets.cases import BY_ID, DATASET_VERSION, FIXED_TODAY, EvalCase
+from evals.datasets.cases import BY_ID, DATASET_VERSION, FIXED_TODAY, SITE_ORIGIN, EvalCase
 
 if TYPE_CHECKING:
     from llm_agent import (
@@ -48,6 +52,7 @@ if TYPE_CHECKING:
         ExecutionLimits,
         ExecutionRecord,
         ModelFactory,
+        PublicPerson,
     )
 
 #: The schema of one stored case-run record (`evals/run.py`, regrade compatibility).
@@ -125,6 +130,28 @@ class _CapturingSink:
         self.records.append(record)
 
 
+class _WithoutWebsite:
+    """The content reader with the person's Website contact link left out (C37, #642)."""
+
+    def __init__(self, content: ContentReader) -> None:
+        self._content = content
+
+    async def read_person(self) -> PublicPerson:
+        person = await self._content.read_person()
+        links = [link for link in person.links if link.label != "Website"]
+        return person.model_copy(update={"links": links})
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._content, name)
+
+
+def case_content(case: EvalCase, content: ContentReader) -> ContentReader:
+    """The content reader a case-run reads: without the Website link for a C37 case."""
+    if case.without_website:
+        return cast("ContentReader", _WithoutWebsite(content))
+    return content
+
+
 async def captured_run(
     case: EvalCase,
     content: ContentReader,
@@ -136,7 +163,12 @@ async def captured_run(
     from llm_agent import ChatAgent, otlp_trace
 
     sink = _CapturingSink()
-    agent = ChatAgent(content=content, models=models, telemetry=sink if case.trace_export else None)
+    agent = ChatAgent(
+        content=case_content(case, content),
+        models=models,
+        telemetry=sink if case.trace_export else None,
+        site_origin=SITE_ORIGIN,
+    )
     compactions: list[CompactionResult] = []
     if case.compaction is None:
         request = chat_request(case)
