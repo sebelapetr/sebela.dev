@@ -738,10 +738,33 @@ describe("after a deployment", () => {
     await staysHealthy("app", { setUp: () => errors(30) });
   });
 
-  it("leaves out a restart seen in the first run after a deployment", async () => {
+  it("counts a restart of a container the deployment kept, even in the run after it", async () => {
     assert.equal((await watch()).status, 0);
     sandbox.deployedAgo(100);
-    await staysHealthy("stack", { setUp: () => sandbox.containers({ web: { restarts: 2 } }) });
+    const pings = await opensAfterTwoRuns("stack", {
+      setUp: () => sandbox.containers({ web: { restarts: 2 } }),
+    });
+    assert.deepEqual(pings, [{ group: "stack", fail: true, body: "web_restarts=2" }]);
+  });
+
+  it("counts a crash first seen in the run after the one that found the deployment over", async () => {
+    const lock = path.join(sandbox.stateDir, "lock");
+    assert.equal((await watch()).status, 0);
+    const holder = holdLock(lock);
+    try {
+      await waitForLock(lock);
+      assert.equal((await watch()).status, 0);
+    } finally {
+      holder.kill();
+    }
+    await waitForRelease(lock);
+    sandbox.advance(300);
+    assert.equal((await watch()).status, 0, "this run finds the deployment over");
+    sandbox.advance(300);
+    const pings = await opensAfterTwoRuns("stack", {
+      setUp: () => sandbox.containers({ web: { restarts: 1 } }),
+    });
+    assert.deepEqual(pings, [{ group: "stack", fail: true, body: "web_restarts=1" }]);
   });
 
   it("counts a restart once the deployment and its grace are over", async () => {
