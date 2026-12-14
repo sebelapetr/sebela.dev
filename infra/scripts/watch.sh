@@ -4,7 +4,7 @@
 # each group of conditions to its own Better Stack heartbeat:
 #
 #   app    the API's and the website's 5xx rate, and unhandled exceptions
-#   stack  the containers' health and restarts
+#   stack  the containers' health and restarts, and the outcome of the last deployment
 #   disk   free space on the filesystems of Docker's data and of the state folder
 #
 # Thresholds:
@@ -22,10 +22,15 @@
 #               running or not healthy; or a higher RestartCount of the same container ID (a
 #               container recreated by a deployment has a new ID), which keeps its condition 15
 #               minutes
+#   deployment  the last outcome deploy.sh left in `deploy-outcome` in the state folder is
+#               failed, fallback (the previous release is running again) or rollback; it holds
+#               until the next deployed one. Without the file there is nothing to report; a file
+#               not of its form keeps the conditions' state.
 #   disk        below 15 % or 5 GiB (5 x 1024^3 bytes) free is low; below 5 % is critical; no
 #               answer from df is unknown
 #
-# A condition opens a failure only when it holds in 2 runs in a row; critical disk opens at once.
+# A condition opens a failure only when it holds in 2 runs in a row; critical disk and the last
+# deployment's outcome open at once.
 # A run then requests <heartbeat>/fail with a body of fixed condition codes and counts only, for
 # example `api_5xx=7/5m`: never a log line, path, address, key or visitor text. While a failure
 # lasts nothing is sent, except a reminder every 6 hours (every hour for critical disk) and a new
@@ -34,9 +39,9 @@
 # by the next run, and the run exits non-zero.
 #
 # While deploy.sh holds its lock (seen in /proc/locks, never taken), the container and 5xx checks
-# are skipped: their conditions keep their state, and a skipped run does not count toward the 2-run
-# rule. After it, 5xx lines from the deployment's start to 2 minutes after its end are left out; a
-# restart of a container it kept still counts. The state, the conditions' runs, the containers'
+# are skipped (the deployment's outcome is still read): their conditions keep their state, and a
+# skipped run does not count toward the 2-run rule. After it, 5xx lines from the deployment's start
+# to 2 minutes after its end are left out; a restart of a container it kept still counts. The state, the conditions' runs, the containers'
 # restart counts, the times error names were last seen and the last deployment, is the file
 # `watch-state` in the state folder; `watch.lock` keeps runs from overlapping.
 #
@@ -66,6 +71,8 @@ STACK_CODES=()
 for service in "${SERVICES[@]}"; do
   STACK_CODES+=("${service//-/_}_down" "${service//-/_}_restarts")
 done
+DEPLOY_OUTCOMES=(failed fallback rollback)
+for outcome in "${DEPLOY_OUTCOMES[@]}"; do STACK_CODES+=("deploy_$outcome"); done
 DISK_CODES=(disk_low disk_critical disk_unknown)
 
 (($# == 0)) || fail "usage: watch.sh (no arguments; the settings come from the environment file)"
@@ -288,6 +295,24 @@ else
   done
 fi
 
+# --- The last deployment -------------------------------------------------------------------------
+
+# deploy.sh writes `<outcome> <UTC time>` whole when it exits (infra/scripts/deploy.sh). Only the
+# fixed words are taken, and the file's text is never printed or sent.
+OUTCOME_FILE="$DEPLOY_STATE_DIR/deploy-outcome"
+for outcome in "${DEPLOY_OUTCOMES[@]}"; do pass "deploy_$outcome"; done
+if [[ -e "$OUTCOME_FILE" || -L "$OUTCOME_FILE" ]]; then
+  last="" stamp="" extra=""
+  { read -r last stamp extra <"$OUTCOME_FILE"; } 2>/dev/null || true
+  if [[ "$last" =~ ^(deployed|failed|fallback|rollback)$ && -z "$extra" &&
+    "$stamp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+    [[ "$last" == deployed ]] || failing "deploy_$last" "deploy_$last=1"
+  else
+    say "the outcome of the last deployment cannot be read: its conditions keep their state"
+    for outcome in "${DEPLOY_OUTCOMES[@]}"; do skip "deploy_$outcome"; done
+  fi
+fi
+
 # --- Logs ----------------------------------------------------------------------------------------
 
 # logs <service> <stdout|stderr|both>: the service's log of the last 15 minutes, with timestamps.
@@ -473,8 +498,11 @@ fi
 
 # --- Decide and report ---------------------------------------------------------------------------
 
-# Codes that open a failure at their first failing run.
-declare -A immediate=([disk_critical]=1)
+# Codes that open a failure at their first failing run: critical disk, and the last deployment's
+# outcome, which is an event that has happened rather than a reading that may flap. Critical disk
+# alone reminds every hour.
+declare -A immediate=([disk_critical]=1 [deploy_failed]=1 [deploy_fallback]=1 [deploy_rollback]=1)
+declare -A hourly=([disk_critical]=1)
 
 # ping <group> [<body>]: a healthy ping, or a /fail with the body. Status 0 when it was accepted.
 ping() {
@@ -512,7 +540,7 @@ for group in "${GROUPS_IN_ORDER[@]}"; do
     if ((${runs[$code]} >= 2)) || [[ -n "${immediate[$code]:-}" ]]; then
       open=yes
       [[ "${alerted[$code]:-0}" == 1 ]] || opened=yes
-      [[ -z "${immediate[$code]:-}" ]] || interval="$CRITICAL_REMINDER"
+      [[ -z "${hourly[$code]:-}" ]] || interval="$CRITICAL_REMINDER"
       [[ "${result[$code]:-}" != fail ]] || body+="${body:+ }${detail[$code]}"
     fi
   done
@@ -536,7 +564,13 @@ for group in "${GROUPS_IN_ORDER[@]}"; do
   if ping "$group" "$body"; then
     last_fail[$group]="$now"
     for code in "${codes[@]}"; do
-      ((${runs[$code]:-0} == 0)) || alerted[$code]=1
+      # The conditions this failure reported, and low disk under critical disk, which says all it
+      # does. Another one still short of its 2 runs opens a new failure when it gets there.
+      ((${runs[$code]:-0} > 0)) || continue
+      if ((${runs[$code]} >= 2)) || [[ -n "${immediate[$code]:-}" ]] ||
+        [[ "$code" == disk_low && "$body" == *disk_critical=* ]]; then
+        alerted[$code]=1
+      fi
     done
   else
     refused=1

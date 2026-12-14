@@ -7,23 +7,32 @@
 //   GET    /<zone>/<path>   the stored file, or 404
 //   DELETE /<zone>/<path>   removes the file (200), or 404 when there is none
 //   GET    /heartbeat/<id>  a heartbeat ping (200)
+//   GET    /heartbeat/<id>/fail  a failure ping (200)
 //
 // Every request without the right `AccessKey` is refused with 401 (the heartbeat needs none).
-// `failures` makes chosen requests answer 500: `upload`, `list`, `download`, `heartbeat`, or
-// `delete` with the names whose deletion fails.
+// `failures` makes chosen requests answer 500: `upload`, `list`, `download`, `heartbeat`,
+// `failPing` (the failure ping), or `delete` with the names whose deletion fails.
 
 import http from "node:http";
 
 /**
  * Starts the server on a free port. Returns its base address, the zone's files (name -> Buffer,
- * the name relative to the zone), every request it answered, the heartbeat pings, the failures
- * to simulate (mutable) and `close()`.
+ * the name relative to the zone), every request it answered, the heartbeat pings, the failure
+ * pings it took (`failPings`), the failures to simulate (mutable) and `close()`.
  */
 export async function startFakeStorage({ zone, password }) {
   const files = new Map();
   const requests = [];
-  const failures = { upload: false, list: false, download: false, heartbeat: false, delete: [] };
+  const failures = {
+    upload: false,
+    list: false,
+    download: false,
+    heartbeat: false,
+    failPing: false,
+    delete: [],
+  };
   let heartbeats = 0;
+  let failPings = 0;
 
   const server = http.createServer((request, response) => {
     const chunks = [];
@@ -37,7 +46,12 @@ export async function startFakeStorage({ zone, password }) {
         response.end(body);
       };
 
-      if (pathname.startsWith("/heartbeat/") && request.method === "GET") {
+      if (/^\/heartbeat\/[^/]+\/fail$/.test(pathname) && request.method === "GET") {
+        if (failures.failPing) return answer(500);
+        failPings += 1;
+        return answer(200, "OK");
+      }
+      if (/^\/heartbeat\/[^/]+$/.test(pathname) && request.method === "GET") {
         if (failures.heartbeat) return answer(500);
         heartbeats += 1;
         return answer(200, "OK");
@@ -92,6 +106,7 @@ export async function startFakeStorage({ zone, password }) {
     requests,
     failures,
     heartbeats: () => heartbeats,
+    failPings: () => failPings,
     close: () => new Promise((resolve) => server.close(resolve)),
   };
 }

@@ -1,11 +1,13 @@
 // Behaviour of the backup script infra/scripts/backup.sh (docs/release-workflow.md, "Backups"):
 // what it dumps and encrypts, where it uploads, which old backups the retention removes, that a
-// failure at any step exits non-zero without the heartbeat, and that no secret reaches its output.
+// failure at any step exits non-zero without the heartbeat and requests the heartbeat's /fail
+// address once, and that no secret reaches its output.
 // The real script runs with a fake docker and a fake age first on PATH
 // (fixtures/fake-backup-tools/) and a fake Bunny Storage zone with a heartbeat endpoint
 // (fixtures/fake-storage.mjs); the round trip with real tools is backup.e2e.mjs.
 
 import assert from "node:assert/strict";
+import net from "node:net";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
@@ -103,6 +105,7 @@ describe("a backup", () => {
     );
     assert.equal(uploads()[0].headers.accesskey, PASSWORD);
     assert.equal(storage.heartbeats(), 1);
+    assert.equal(storage.failPings(), 0, "a successful backup requests only the normal address");
     assertNoSecret(result);
   });
 
@@ -220,45 +223,47 @@ describe("failure handling", () => {
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /backup: /);
     assert.equal(storage.heartbeats(), 0, "no heartbeat after a failure");
+    assert.equal(storage.failPings(), 1, "the failure is reported to the heartbeat once");
+    assert.match(result.stderr, /the failure was reported to the heartbeat/);
     assertNoSecret(result);
   };
 
-  it("uploads nothing and sends no heartbeat when the dump fails", async () => {
+  it("uploads nothing and pings only /fail when the dump fails", async () => {
     scenario({ failDump: true });
     const result = await backup();
     assertFailedWithoutHeartbeat(result);
     assert.deepEqual(uploads(), []);
   });
 
-  it("uploads nothing and sends no heartbeat when the encryption fails", async () => {
+  it("uploads nothing and pings only /fail when the encryption fails", async () => {
     scenario({ failAge: true });
     const result = await backup();
     assertFailedWithoutHeartbeat(result);
     assert.deepEqual(uploads(), []);
   });
 
-  it("sends no heartbeat when the upload fails", async () => {
+  it("pings only /fail when the upload fails", async () => {
     storage.failures.upload = true;
     const result = await backup();
     assertFailedWithoutHeartbeat(result);
     assert.deepEqual(stored(), []);
   });
 
-  it("sends no heartbeat when the zone refuses the password", async () => {
+  it("pings only /fail when the zone refuses the password", async () => {
     settings({ BACKUP_STORAGE_PASSWORD: "fictional-wrong-password" });
     const result = await backup();
     assertFailedWithoutHeartbeat(result);
     assert.equal(result.stderr.includes("fictional-wrong-password"), false);
   });
 
-  it("sends no heartbeat when the old backups cannot be listed", async () => {
+  it("pings only /fail when the old backups cannot be listed", async () => {
     storage.failures.list = true;
     const result = await backup();
     assertFailedWithoutHeartbeat(result);
     assert.equal(stored().length, 1, "the new backup stays");
   });
 
-  it("sends no heartbeat when an expired backup cannot be removed", async () => {
+  it("pings only /fail when an expired backup cannot be removed", async () => {
     const expired = backupName(120);
     storage.files.set(`postgres/${expired}`, Buffer.from("old"));
     storage.failures.delete = [expired];
@@ -272,6 +277,44 @@ describe("failure handling", () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stderr, /heartbeat/);
     assert.equal(stored().length, 1);
+    assert.equal(storage.failPings(), 0, "a backup that succeeded is not reported as failed");
+  });
+
+  it("sends no failure ping when the settings are refused", async () => {
+    settings({ BACKUP_STORAGE_ZONE: "../other-zone" });
+    const result = await backup();
+    assert.notEqual(result.status, 0);
+    assert.equal(storage.failPings(), 0);
+    assert.equal(storage.requests.length, 0);
+  });
+
+  it("reports a refused failure ping by its status only, and still exits non-zero", async () => {
+    scenario({ failDump: true });
+    storage.failures.failPing = true;
+    const result = await backup();
+    assert.notEqual(result.status, 0);
+    assert.equal(storage.failPings(), 0);
+    assert.equal(storage.heartbeats(), 0);
+    assert.match(result.stderr, /the failure was not reported to the heartbeat \(HTTP 500\)/);
+    assertNoSecret(result);
+  });
+
+  it("reports a heartbeat that drops the connection without its address", async () => {
+    scenario({ failDump: true });
+    // A server that closes every connection unanswered: curl itself fails.
+    const dropping = net.createServer((socket) => socket.destroy());
+    await new Promise((resolve) => dropping.listen(0, resolve));
+    const base = storage.base.replace(/:\d+$/, `:${dropping.address().port}`);
+    try {
+      settings({ BACKUP_HEARTBEAT_URL: `${base}/heartbeat/${HEARTBEAT_ID}` });
+      const result = await backup();
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /the failure was not reported to the heartbeat \(HTTP none\)/);
+      assert.equal(result.stderr.includes(base), false, "no address in the log");
+      assertNoSecret(result);
+    } finally {
+      await new Promise((resolve) => dropping.close(resolve));
+    }
   });
 });
 

@@ -669,6 +669,240 @@ describe("the rollback command", () => {
   });
 });
 
+// The last outcome, which the production checker reads (infra/scripts/watch.sh, `stack`): the
+// word and a UTC time, nothing else, written to the state folder by the user that deploys. Writing
+// it needs no network, and a failure to write it never changes the outcome of the deployment.
+describe("the outcome file", () => {
+  const outcomeFile = () => path.join(state, "deploy-outcome");
+  const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+  /** The word of the outcome file, after checking its form, time and owner. */
+  function outcome({ before, after }) {
+    const text = fs.readFileSync(outcomeFile(), "utf8");
+    const match = /^([a-z]+) (\S+)\n$/.exec(text);
+    assert.ok(match, `one word and a time: ${JSON.stringify(text)}`);
+    assert.match(match[2], STAMP, "a UTC time");
+    const time = Date.parse(match[2]);
+    assert.ok(time >= Math.floor(before / 1000) * 1000 && time <= after, "the time of the run");
+    assert.equal(fs.statSync(outcomeFile()).uid, os.userInfo().uid, "owned by the deploying user");
+    assert.deepEqual(
+      fs.readdirSync(state).filter((name) => name.startsWith("deploy-outcome")),
+      ["deploy-outcome"],
+      "no temporary file is left",
+    );
+    return match[1];
+  }
+
+  /** Runs a deployment and returns its result with the word it recorded. */
+  function deployed(input, options) {
+    const before = Date.now();
+    const result = deploy(input, options);
+    const after = Date.now();
+    return { ...result, outcome: outcome({ before, after }) };
+  }
+
+  it("is `deployed` after a healthy deployment", () => {
+    record(line(A));
+    scenario({ migrations: MIGRATIONS });
+    const result = deployed(deployInput(B), { ssh: true });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.outcome, "deployed");
+  });
+
+  it("is `deployed` when the same tag set is deployed again", () => {
+    record(line(A));
+    scenario({ migrations: MIGRATIONS });
+    const result = deployed(deployInput(A));
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.outcome, "deployed");
+  });
+
+  it("is `fallback` when the previous release is running again after a failed deployment", () => {
+    record(line(A), line(B));
+    scenario({ migrations: MIGRATIONS, unhealthy: [C] });
+    const result = deployed(deployInput(C));
+    assert.notEqual(result.status, 0);
+    assert.equal(result.outcome, "fallback");
+  });
+
+  it("is `fallback` when the migration failed and the previous release is running again", () => {
+    record(line(A));
+    scenario({ migrations: MIGRATIONS, failMigrate: [B] });
+    const result = deployed(deployInput(B));
+    assert.notEqual(result.status, 0);
+    assert.equal(result.outcome, "fallback");
+  });
+
+  for (const [name, setUp, options] of [
+    [
+      "there is no previous release to fall back to",
+      () => scenario({ migrations: MIGRATIONS, unhealthy: [A] }),
+      { api: A },
+    ],
+    [
+      "the previous release does not come back either",
+      () => (record(line(A)), scenario({ migrations: MIGRATIONS, unhealthy: [A, B] })),
+      {},
+    ],
+    [
+      "the backup before the migration fails",
+      () => (record(line(A)), scenario({ migrations: MIGRATIONS })),
+      { backup: "failing-backup.sh" },
+    ],
+    [
+      "the release commit is not on origin/master",
+      () => (record(line(A)), scenario({ migrations: MIGRATIONS })),
+      { side: true },
+    ],
+    [
+      "the healthy release cannot be recorded",
+      () => {
+        record(line(A));
+        scenario({ migrations: MIGRATIONS, chmodOnUp: { [path.join(state, "releases")]: "444" } });
+      },
+      {},
+    ],
+  ]) {
+    it(`is \`failed\` when ${name}`, () => {
+      setUp();
+      const input = options.side
+        ? `deploy release=${repo.commits.side} ${line(B)}`
+        : deployInput(options.api ?? (options.backup ? C : B));
+      const result = deployed(input, options);
+      assert.notEqual(result.status, 0);
+      assert.equal(result.outcome, "failed");
+    });
+  }
+
+  it("is `rollback` after a rollback to the previous release", () => {
+    record(line(A), line(B));
+    scenario({ migrations: MIGRATIONS });
+    const result = deployed("rollback", { ssh: true });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.outcome, "rollback");
+  });
+
+  it("is `failed` when a rollback returns to the current release", () => {
+    record(line(A), line(B));
+    scenario({ migrations: MIGRATIONS, unhealthy: [A] });
+    const result = deployed("rollback");
+    assert.notEqual(result.status, 0);
+    assert.equal(result.outcome, "failed");
+  });
+
+  it("is `failed` when there is no previous release to roll back to", () => {
+    record(line(A));
+    const result = deployed("rollback");
+    assert.notEqual(result.status, 0);
+    assert.equal(result.outcome, "failed");
+  });
+
+  it("replaces the outcome of the deployment before", () => {
+    record(line(A), line(B));
+    scenario({ migrations: MIGRATIONS, unhealthy: [C] });
+    assert.equal(deployed(deployInput(C)).outcome, "fallback");
+    scenario({ migrations: { ...MIGRATIONS, [D]: ["0001_a.sql"] } });
+    assert.equal(deployed(deployInput(D)).outcome, "deployed");
+  });
+
+  it("replaces a link at its place instead of writing through it", () => {
+    const elsewhere = path.join(dir, "elsewhere");
+    fs.writeFileSync(elsewhere, "kept\n");
+    fs.symlinkSync(elsewhere, outcomeFile());
+    record(line(A));
+    scenario({ migrations: MIGRATIONS });
+    assert.equal(deployed(deployInput(B)).outcome, "deployed");
+    assert.equal(fs.readFileSync(elsewhere, "utf8"), "kept\n");
+    assert.equal(fs.lstatSync(outcomeFile()).isSymbolicLink(), false);
+  });
+
+  for (const [name, make] of [
+    ["a folder", (place) => fs.mkdirSync(place)],
+    [
+      "a link to a folder",
+      (place) => {
+        fs.mkdirSync(path.join(dir, "elsewhere-folder"));
+        fs.symlinkSync(path.join(dir, "elsewhere-folder"), place);
+      },
+    ],
+  ]) {
+    it(`never moves the outcome into ${name} at its place`, () => {
+      make(outcomeFile());
+      record(line(A));
+      scenario({ migrations: MIGRATIONS });
+      const result = deploy(deployInput(B));
+      assert.equal(result.status, 0, result.stderr);
+      const target = fs.lstatSync(outcomeFile()).isSymbolicLink()
+        ? path.join(dir, "elsewhere-folder")
+        : outcomeFile();
+      if (fs.statSync(outcomeFile()).isDirectory()) {
+        assert.deepEqual(fs.readdirSync(target), [], "nothing was moved into the folder");
+        assert.match(result.stderr, /could not write the outcome of the deployment/);
+      } else {
+        assert.match(fs.readFileSync(outcomeFile(), "utf8"), /^deployed /);
+      }
+      if (fs.existsSync(path.join(dir, "elsewhere-folder"))) {
+        assert.deepEqual(fs.readdirSync(path.join(dir, "elsewhere-folder")), []);
+      }
+      assert.deepEqual(
+        fs.readdirSync(state).filter((entry) => entry.startsWith("deploy-outcome.")),
+        [],
+        "no temporary file is left",
+      );
+    });
+  }
+
+  for (const [name, input] of [
+    ["refused input", () => "deploy --help"],
+    ["a missing environment file setting", () => deployInput(B)],
+  ]) {
+    it(`is not written for ${name}`, () => {
+      fs.writeFileSync(outcomeFile(), "deployed 2026-01-01T00:00:00Z\n");
+      record(line(A));
+      const env = name.includes("setting") ? { DEPLOY_ENV_FILE: "" } : {};
+      assert.notEqual(deploy(input(), { env }).status, 0);
+      assert.equal(fs.readFileSync(outcomeFile(), "utf8"), "deployed 2026-01-01T00:00:00Z\n");
+    });
+  }
+
+  it("is not written by a deployment refused while another one is running", async () => {
+    fs.writeFileSync(outcomeFile(), "deployed 2026-01-01T00:00:00Z\n");
+    record(line(A));
+    scenario({ migrations: MIGRATIONS });
+    const holder = spawn("flock", [path.join(state, "lock"), "sleep", "5"], { stdio: "ignore" });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const result = deploy(deployInput(B));
+      assert.match(result.stderr, /another deployment/);
+      assert.equal(fs.readFileSync(outcomeFile(), "utf8"), "deployed 2026-01-01T00:00:00Z\n");
+    } finally {
+      holder.kill();
+    }
+  });
+
+  it("does not change a healthy deployment's outcome when it cannot be written", () => {
+    record(line(A));
+    // The same tag set again: the record needs no new line, so only the outcome file is refused.
+    scenario({ migrations: MIGRATIONS, chmodOnUp: { [state]: "555" } });
+    const result = deploy(deployInput(A));
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /healthy: /);
+    assert.match(result.stderr, /could not write the outcome of the deployment/);
+    assert.equal(result.stderr.includes(dir), false, "the message names no path");
+    assert.equal(fs.existsSync(outcomeFile()), false);
+  });
+
+  it("does not change a fallback's outcome when it cannot be written", () => {
+    record(line(A), line(B));
+    scenario({ migrations: MIGRATIONS, unhealthy: [C], chmodOnUp: { [state]: "555" } });
+    const result = deploy(deployInput(C));
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /the previous release is running again/);
+    assert.match(result.stderr, /could not write the outcome of the deployment/);
+    assert.equal(fs.existsSync(outcomeFile()), false);
+  });
+});
+
 describe("image retention", () => {
   const image = (service, tag) => `${REGISTRY}/sebela-${service}:${tag}`;
 
