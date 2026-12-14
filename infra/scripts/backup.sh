@@ -13,6 +13,10 @@
 #      alert. A failure at any earlier step exits non-zero without it; a failed ping is reported
 #      but does not undo the backup.
 #
+# A failure after the settings are read requests <BACKUP_HEARTBEAT_URL>/fail once, from the exit
+# trap, so the alert comes at once rather than after the heartbeat's grace period. A refused or
+# failed /fail request is reported by its HTTP status only, and the run still exits non-zero.
+#
 # Settings, from the production environment file (BACKUP_ENV_FILE, otherwise DEPLOY_ENV_FILE):
 # POSTGRES_USER, DATABASE_NAME and the BACKUP_* values of infra/production/.env.example. They are
 # checked before anything runs; no secret is printed.
@@ -37,9 +41,29 @@ load_storage
 load BACKUP_AGE_RECIPIENT '^age1[02-9ac-hj-np-z]{58}$'
 load BACKUP_HEARTBEAT_URL '^https?://[^[:space:]"\\]+$'
 
+# report_failure: requests the heartbeat's /fail address, without a body. Never fails itself.
+report_failure() {
+  local status=""
+  if status="$(request "the failure ping" /dev/null --max-time 30 -- \
+    "$BACKUP_HEARTBEAT_URL/fail")" && [[ "$status" == 2?? ]]; then
+    say "the failure was reported to the heartbeat"
+  else
+    say "the failure was not reported to the heartbeat (HTTP ${status:-none})"
+  fi
+}
+
+# Removes the work folder; after a failure, reports it to the heartbeat. The exit status is kept.
+work=""
+finish() {
+  local status=$?
+  [[ -z "$work" ]] || rm -rf "$work"
+  ((status == 0)) || report_failure || true
+  exit "$status"
+}
+trap finish EXIT
+
 umask 077
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
 
 now="$(date -u +%s)"
 name="$(date -u -d "@$now" +%Y%m%dT%H%M%SZ).dump.age"

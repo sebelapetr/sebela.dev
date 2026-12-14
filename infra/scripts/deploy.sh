@@ -43,9 +43,20 @@
 # record lacks or still holds, and exits non-zero, so the job fails and publishes no version until
 # the record is right.
 #
+# Once it holds the lock, the script leaves the last outcome in the state folder's `deploy-outcome`
+# for the production checker (infra/scripts/watch.sh, `stack`): one word and the UTC time, nothing
+# else, written as the current user (`deploy`) when the script exits. `deployed` is a healthy
+# deployment that is recorded; `fallback` a failed deployment after which the previous release is
+# running again; `rollback` a rollback whose previous release is running and recorded; `failed`
+# anything else (refused after the lock, nothing to fall back to, unhealthy again, or a release
+# that cannot be recorded). Writing it needs no network, and a failure to write it is reported but
+# never changes the exit status. A run refused before the lock, by its input, its settings, the
+# state check or another running deployment, leaves the file as it was.
+#
 # Settings, from the environment (the forced command sets the first two):
 #   DEPLOY_ENV_FILE      the production environment file (infra/production/.env.example)
-#   DEPLOY_STATE_DIR     where the record of verified releases (`releases`) and the lock live
+#   DEPLOY_STATE_DIR     where the record of verified releases (`releases`), the lock and the last
+#                        outcome (`deploy-outcome`) live
 #   DEPLOY_BACKUP        the backup script; default infra/scripts/backup.sh beside this script
 #   DEPLOY_REGISTRY      the image registry; default the one of infra/production/compose.yaml
 #   DEPLOY_WAIT_TIMEOUT  seconds to wait for healthy services; default 300
@@ -154,6 +165,7 @@ WAIT_TIMEOUT="${DEPLOY_WAIT_TIMEOUT:-300}"
 export COMPOSE_FILE="${COMPOSE_FILE:-$CHECKOUT/compose.yaml:$CHECKOUT/infra/production/compose.yaml}"
 RELEASES="$DEPLOY_STATE_DIR/releases"
 LOCK="$DEPLOY_STATE_DIR/lock"
+OUTCOME="$DEPLOY_STATE_DIR/deploy-outcome"
 
 # --- The state ---------------------------------------------------------------------------------
 
@@ -173,6 +185,30 @@ fi
 { exec 9>"$LOCK"; } 2>/dev/null ||
   fail "the lock of the state folder cannot be opened by $WHOAMI; nothing changed"
 flock --nonblock 9 || fail "another deployment is running; nothing changed"
+
+# --- The outcome -------------------------------------------------------------------------------
+
+# Set to deployed, fallback or rollback just before the script exits after one; anything else is
+# failed. The file is written whole beside its place and moved there, so the checker never reads
+# half of it and a link at its place is replaced, not written through. The exec of the release's
+# script below replaces this process without running the trap: that script writes the outcome.
+outcome=failed
+record_outcome() {
+  local temporary
+  temporary="$(mktemp "$OUTCOME.XXXXXX" 2>/dev/null)" &&
+    printf '%s %s\n' "$outcome" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$temporary" 2>/dev/null &&
+    mv -f "$temporary" "$OUTCOME" 2>/dev/null && return 0
+  [[ -z "${temporary:-}" ]] || rm -f "$temporary" 2>/dev/null || true
+  say "$WHOAMI could not write the outcome of the deployment ($outcome) to the state folder;" \
+    "the production checker does not see it"
+  return 1
+}
+finish() {
+  local status=$?
+  record_outcome || true
+  exit "$status"
+}
+trap finish EXIT
 
 # --- The checkout ------------------------------------------------------------------------------
 
@@ -321,6 +357,7 @@ if [[ "$command" == rollback ]]; then
     fi
     say "the previous release is running: $previous_line"
     prune
+    outcome=rollback
     exit 0
   fi
   use_set current
@@ -360,6 +397,7 @@ if compose run --rm --no-TTY migrate && start; then
   fi
   say "healthy: $target_line"
   prune
+  outcome=deployed
   exit 0
 fi
 
@@ -368,6 +406,7 @@ fi
 say "the release did not become healthy; starting the previous release: $current_line"
 use_set current
 if start; then
+  outcome=fallback
   fail "the release failed; the previous release is running again: $current_line"
 fi
 fail "the release failed, and the previous release did not become healthy either: $current_line"

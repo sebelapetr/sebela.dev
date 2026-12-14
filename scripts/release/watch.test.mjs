@@ -1,7 +1,7 @@
 // Behaviour of the production checker infra/scripts/watch.sh (infra/README.md, "Watching
 // production"): its settings, the thresholds of the app, stack and disk groups just over and just
-// under, the two-run rule, the reminders, the skip while a deployment holds its lock, and what a
-// heartbeat ping carries. The real script runs with a fake docker, df, curl and date first on PATH
+// under, the last deployment's outcome, the two-run rule, the reminders, the skip while a
+// deployment holds its lock, and what a heartbeat ping carries. The real script runs with a fake docker, df, curl and date first on PATH
 // (fixtures/fake-watch-tools/) in a sandbox with a state folder and an nginx access log
 // (fixtures/watch-sandbox.mjs).
 
@@ -777,6 +777,90 @@ describe("after a deployment", () => {
       setUp: () => sandbox.containers({ web: { restarts: 2 } }),
     });
     assert.deepEqual(pings, [{ group: "stack", fail: true, body: "web_restarts=2" }]);
+  });
+});
+
+describe("the last deployment", () => {
+  /** Writes the outcome file as deploy.sh leaves it. */
+  const lastDeployment = (text) =>
+    fs.writeFileSync(path.join(sandbox.stateDir, "deploy-outcome"), text);
+  const outcome = (word) => lastDeployment(`${word} 2026-12-14T10:00:00Z\n`);
+
+  for (const word of ["failed", "fallback", "rollback"]) {
+    it(`opens while the last outcome is ${word}, after 2 runs`, async () => {
+      const pings = await opensAfterTwoRuns("stack", { setUp: () => outcome(word) });
+      assert.deepEqual(pings, [{ group: "stack", fail: true, body: `deploy_${word}=1` }]);
+    });
+  }
+
+  it("stays healthy after a successful deployment, and without an outcome file", async () => {
+    await staysHealthy("stack");
+    await staysHealthy("stack", { setUp: () => outcome("deployed") });
+  });
+
+  it("stays open, without a repeat, until the next successful deployment resolves it", async () => {
+    await opensAfterTwoRuns("stack", { setUp: () => outcome("fallback") });
+    for (let run = 0; run < 3; run += 1) {
+      sandbox.advance(300);
+      assert.deepEqual(pingsOf(await watch(), "stack"), []);
+    }
+    outcome("deployed");
+    sandbox.advance(300);
+    assert.deepEqual(pingsOf(await watch(), "stack"), [{ group: "stack", fail: false }]);
+  });
+
+  it("treats a rollback after a failed deployment as a new condition, with its 2 runs", async () => {
+    await opensAfterTwoRuns("stack", { setUp: () => outcome("failed") });
+    outcome("rollback");
+    assert.deepEqual(pingsOf(await watch(), "stack"), [{ group: "stack", fail: false }]);
+    assert.deepEqual(pingsOf(await watch(), "stack"), [
+      { group: "stack", fail: true, body: "deploy_rollback=1" },
+    ]);
+  });
+
+  it("reports it with the containers in one failure", async () => {
+    const pings = await opensAfterTwoRuns("stack", {
+      setUp: () => {
+        outcome("failed");
+        sandbox.containers({ api: null });
+      },
+    });
+    assert.deepEqual(pings, [{ group: "stack", fail: true, body: "api_down=2 deploy_failed=1" }]);
+  });
+
+  it("is still read while a deployment holds its lock", async () => {
+    assert.deepEqual(await opensAfterTwoRuns("stack", { setUp: () => outcome("failed") }), [
+      { group: "stack", fail: true, body: "deploy_failed=1" },
+    ]);
+    const lock = path.join(sandbox.stateDir, "lock");
+    const holder = holdLock(lock);
+    try {
+      await waitForLock(lock);
+      outcome("deployed");
+      assert.deepEqual(pingsOf(await watch(), "stack"), [{ group: "stack", fail: false }]);
+    } finally {
+      holder.kill();
+    }
+  });
+
+  it("keeps its state, and runs nothing, when the file is not of its form", async () => {
+    const marker = path.join(sandbox.dir, "ran");
+    await opensAfterTwoRuns("stack", { setUp: () => outcome("failed") });
+    for (const text of [
+      "",
+      "deployed\n",
+      "succeeded 2026-12-14T10:00:00Z\n",
+      `$(touch \${IFS}${marker}) 2026-12-14T10:00:00Z\n`,
+      "deployed 2026-12-14T10:00:00Z extra\n",
+    ]) {
+      lastDeployment(text);
+      const result = await watch();
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(pingsOf(result, "stack"), [], `still open with ${JSON.stringify(text)}`);
+      assert.match(result.stderr, /the outcome of the last deployment cannot be read/);
+      assert.equal(result.stderr.includes("succeeded"), false, "the file's text is not printed");
+    }
+    assert.equal(fs.existsSync(marker), false, "nothing in the file ran");
   });
 });
 

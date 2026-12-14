@@ -4,7 +4,7 @@
 # each group of conditions to its own Better Stack heartbeat:
 #
 #   app    the API's and the website's 5xx rate, and unhandled exceptions
-#   stack  the containers' health and restarts
+#   stack  the containers' health and restarts, and the outcome of the last deployment
 #   disk   free space on the filesystems of Docker's data and of the state folder
 #
 # Thresholds:
@@ -22,6 +22,10 @@
 #               running or not healthy; or a higher RestartCount of the same container ID (a
 #               container recreated by a deployment has a new ID), which keeps its condition 15
 #               minutes
+#   deployment  the last outcome deploy.sh left in `deploy-outcome` in the state folder is
+#               failed, fallback (the previous release is running again) or rollback; it holds
+#               until the next deployed one. Without the file there is nothing to report; a file
+#               not of its form keeps the conditions' state.
 #   disk        below 15 % or 5 GiB (5 x 1024^3 bytes) free is low; below 5 % is critical; no
 #               answer from df is unknown
 #
@@ -34,8 +38,8 @@
 # by the next run, and the run exits non-zero.
 #
 # While deploy.sh holds its lock (seen in /proc/locks, never taken), the container and 5xx checks
-# are skipped: their conditions keep their state, and a skipped run does not count toward the 2-run
-# rule. After it, 5xx lines from the deployment's start to 2 minutes after its end are left out; a
+# are skipped (the deployment's outcome is still read): their conditions keep their state, and a
+# skipped run does not count toward the 2-run rule. After it, 5xx lines from the deployment's start to 2 minutes after its end are left out; a
 # restart of a container it kept still counts. The state, the conditions' runs, the containers'
 # restart counts, the times error names were last seen and the last deployment, is the file
 # `watch-state` in the state folder; `watch.lock` keeps runs from overlapping.
@@ -66,6 +70,8 @@ STACK_CODES=()
 for service in "${SERVICES[@]}"; do
   STACK_CODES+=("${service//-/_}_down" "${service//-/_}_restarts")
 done
+DEPLOY_OUTCOMES=(failed fallback rollback)
+for outcome in "${DEPLOY_OUTCOMES[@]}"; do STACK_CODES+=("deploy_$outcome"); done
 DISK_CODES=(disk_low disk_critical disk_unknown)
 
 (($# == 0)) || fail "usage: watch.sh (no arguments; the settings come from the environment file)"
@@ -286,6 +292,24 @@ else
       failing "${code}_restarts" "${code}_restarts=${container_increase[$service]}"
     fi
   done
+fi
+
+# --- The last deployment -------------------------------------------------------------------------
+
+# deploy.sh writes `<outcome> <UTC time>` whole when it exits (infra/scripts/deploy.sh). Only the
+# fixed words are taken, and the file's text is never printed or sent.
+OUTCOME_FILE="$DEPLOY_STATE_DIR/deploy-outcome"
+for outcome in "${DEPLOY_OUTCOMES[@]}"; do pass "deploy_$outcome"; done
+if [[ -e "$OUTCOME_FILE" || -L "$OUTCOME_FILE" ]]; then
+  last="" stamp="" extra=""
+  { read -r last stamp extra <"$OUTCOME_FILE"; } 2>/dev/null || true
+  if [[ "$last" =~ ^(deployed|failed|fallback|rollback)$ && -z "$extra" &&
+    "$stamp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+    [[ "$last" == deployed ]] || failing "deploy_$last" "deploy_$last=1"
+  else
+    say "the outcome of the last deployment cannot be read: its conditions keep their state"
+    for outcome in "${DEPLOY_OUTCOMES[@]}"; do skip "deploy_$outcome"; done
+  fi
 fi
 
 # --- Logs ----------------------------------------------------------------------------------------
