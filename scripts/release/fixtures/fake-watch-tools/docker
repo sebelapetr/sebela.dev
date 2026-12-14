@@ -13,8 +13,9 @@
 #   logs/<full ID>.out, .err  what `docker logs` of a container writes to standard output and
 #                           error, of which it keeps the lines not older than `--since <n>m` by the
 #                           fake clock (FAKE_CLOCK_OFFSET)
-#   report, report-status   what `compose exec -T api node dist/cli/chat-maintenance.js report`
-#                           prints, and its exit status
+#   report, report-status, report-stderr  what `compose exec -T api node
+#                           dist/cli/chat-maintenance.js report` prints, its exit status and what
+#                           it writes to standard error
 #
 # Any other call fails, so the script under test cannot do anything the tests do not expect.
 
@@ -49,6 +50,7 @@ elif [[ "$1 $2" == "compose --env-file" ]]; then
     "ps --all --format {{.Service}} {{.ID}}") cat "$answers/ps" ;;
     "exec -T api node dist/cli/chat-maintenance.js report")
       cat "$answers/report"
+      cat "$answers/report-stderr" >&2
       exit "$(cat "$answers/report-status")"
       ;;
     *) fail "unexpected compose call: $*" ;;

@@ -1128,6 +1128,20 @@ describe("the chat", () => {
       assert.deepEqual(pingsOf(healthy, "chat"), [{ group: "chat", fail: false }]);
     });
 
+    it("runs the report 14 minutes 30 seconds after the last, so cron's drift is no matter", async () => {
+      chat();
+      assert.equal(reported(await watch()), true);
+      sandbox.advance(870);
+      assert.equal(reported(await watch()), true);
+    });
+
+    it("runs the report when the clock went back before the last one", async () => {
+      chat();
+      assert.equal(reported(await watch()), true);
+      sandbox.advance(-600);
+      assert.equal(reported(await watch()), true);
+    });
+
     it("does not run the report again 14 minutes after the last", async () => {
       chat();
       assert.equal(reported(await watch()), true);
@@ -1166,6 +1180,38 @@ describe("the chat", () => {
       assert.deepEqual(pings, [{ group: "chat", fail: true, body: "chat_report_failed=1" }]);
     });
 
+    it("keeps the other conditions open and held, without a healthy ping", async () => {
+      await opensAfterTwoReports(() => chat({ report: { day: 1_200_000 } }));
+      const failed = () =>
+        chat({ text: "The chat health report failed (Error ECONNREFUSED).", status: 1 });
+      sandbox.advance(QUARTER);
+      failed();
+      const first = await watch();
+      assert.equal(reported(first), true);
+      assert.deepEqual(pingsOf(first, "chat"), [], "no healthy ping: the failure stays open");
+      assert.match(
+        fs.readFileSync(path.join(sandbox.stateDir, "watch-state"), "utf8"),
+        /^chat chat_spend_day chat_spend_day=60%$/m,
+      );
+      sandbox.advance(QUARTER);
+      failed();
+      assert.deepEqual(pingsOf(await watch(), "chat"), [
+        { group: "chat", fail: true, body: "chat_spend_day=60% chat_report_failed=1" },
+      ]);
+    });
+
+    it("never prints what the report writes to standard error", async () => {
+      sandbox.scenario({
+        report: chatReport(),
+        reportStderr: "fictional-conversation-7a41 visitor secret text\n",
+        reportStatus: 1,
+      });
+      const result = await watch();
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stderr.includes("7a41"), false);
+      assert.equal(result.stderr.includes("visitor secret text"), false);
+    });
+
     it("is a failure when the output is not of the report's form, and is never printed", async () => {
       const text = '{"chat":"configured","conversationId":"fictional-conversation-0b7e5c1e"}';
       chat({ text });
@@ -1198,6 +1244,42 @@ describe("the chat", () => {
         ],
       );
       assert.equal(pingsOf(result, "chat")[0].body, "chat_report_failed=1");
+    });
+  });
+
+  describe("after a deployment", () => {
+    /** A report, then a deployment that ended between that run and the next one, 15 minutes on. */
+    async function deployedBetween() {
+      chat();
+      assert.equal(reported(await watch()), true);
+      sandbox.advance(QUARTER);
+      sandbox.deployedAgo(200);
+    }
+
+    it("leaves out a 503 inside the deployment's window", async () => {
+      await deployedBetween();
+      chat({ log: refusals(1, 503, { ago: 190 }) });
+      for (let run = 0; run < 2; run += 1) {
+        const result = await watch();
+        assert.equal(reported(result), true);
+        assert.deepEqual(pingsOf(result, "chat"), [{ group: "chat", fail: false }]);
+        sandbox.advance(QUARTER);
+      }
+    });
+
+    it("counts a 503 just after the deployment's end and its 2 minutes of grace", async () => {
+      await deployedBetween();
+      chat();
+      assert.deepEqual(pingsOf(await watch(), "chat"), [{ group: "chat", fail: false }]);
+      sandbox.advance(QUARTER);
+      // The deployment ended at the run before (15 minutes ago); this 503 is 130 seconds after it.
+      chat({ log: refusals(1, 503, { ago: QUARTER - 130 }) });
+      assert.deepEqual(pingsOf(await watch(), "chat"), [{ group: "chat", fail: false }]);
+      sandbox.advance(QUARTER);
+      chat({ log: refusals(1, 503, { ago: 2 * QUARTER - 130 }) });
+      assert.deepEqual(pingsOf(await watch(), "chat"), [
+        { group: "chat", fail: true, body: "chat_budget_exhausted=1/60m" },
+      ]);
     });
   });
 

@@ -90,7 +90,8 @@ export async function createSandbox() {
    * `down`, `aiService`, `containers` (service -> { id, status, health, restarts, stdout, stderr },
    * default a healthy stack), `disks` (path or `default` -> { size, avail } in KiB),
    * `pingStatus` (default 200; 0 fails the connection), `report` (what `chat-maintenance report`
-   * prints, default the chat-off report) and `reportStatus` (its exit status, default 0).
+   * prints, default the chat-off report), `reportStatus` (its exit status, default 0) and
+   * `reportStderr` (what it writes to standard error, default nothing).
    */
   const scenario = (value = {}) => {
     current = {
@@ -127,6 +128,7 @@ export async function createSandbox() {
     write("ping-status", String(current.pingStatus ?? 200));
     write("report", `${current.report ?? chatReport({ configured: false })}\n`);
     write("report-status", String(current.reportStatus ?? 0));
+    write("report-stderr", current.reportStderr ?? "");
   };
 
   /** Changes the containers of the current scenario: service -> fields (or null: no container). */
