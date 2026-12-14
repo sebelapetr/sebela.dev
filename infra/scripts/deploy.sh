@@ -190,14 +190,15 @@ flock --nonblock 9 || fail "another deployment is running; nothing changed"
 
 # Set to deployed, fallback or rollback just before the script exits after one; anything else is
 # failed. The file is written whole beside its place and moved there, so the checker never reads
-# half of it and a link at its place is replaced, not written through. The exec of the release's
-# script below replaces this process without running the trap: that script writes the outcome.
+# half of it and a link at its place is replaced, not written through; a folder at its place is
+# refused (`mv -T`), never moved into. The exec of the release's script below replaces this
+# process without running the trap: that script writes the outcome.
 outcome=failed
 record_outcome() {
   local temporary
   temporary="$(mktemp "$OUTCOME.XXXXXX" 2>/dev/null)" &&
     printf '%s %s\n' "$outcome" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$temporary" 2>/dev/null &&
-    mv -f "$temporary" "$OUTCOME" 2>/dev/null && return 0
+    mv -fT "$temporary" "$OUTCOME" 2>/dev/null && return 0
   [[ -z "${temporary:-}" ]] || rm -f "$temporary" 2>/dev/null || true
   say "$WHOAMI could not write the outcome of the deployment ($outcome) to the state folder;" \
     "the production checker does not see it"

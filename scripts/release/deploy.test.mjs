@@ -816,6 +816,42 @@ describe("the outcome file", () => {
     assert.equal(fs.lstatSync(outcomeFile()).isSymbolicLink(), false);
   });
 
+  for (const [name, make] of [
+    ["a folder", (place) => fs.mkdirSync(place)],
+    [
+      "a link to a folder",
+      (place) => {
+        fs.mkdirSync(path.join(dir, "elsewhere-folder"));
+        fs.symlinkSync(path.join(dir, "elsewhere-folder"), place);
+      },
+    ],
+  ]) {
+    it(`never moves the outcome into ${name} at its place`, () => {
+      make(outcomeFile());
+      record(line(A));
+      scenario({ migrations: MIGRATIONS });
+      const result = deploy(deployInput(B));
+      assert.equal(result.status, 0, result.stderr);
+      const target = fs.lstatSync(outcomeFile()).isSymbolicLink()
+        ? path.join(dir, "elsewhere-folder")
+        : outcomeFile();
+      if (fs.statSync(outcomeFile()).isDirectory()) {
+        assert.deepEqual(fs.readdirSync(target), [], "nothing was moved into the folder");
+        assert.match(result.stderr, /could not write the outcome of the deployment/);
+      } else {
+        assert.match(fs.readFileSync(outcomeFile(), "utf8"), /^deployed /);
+      }
+      if (fs.existsSync(path.join(dir, "elsewhere-folder"))) {
+        assert.deepEqual(fs.readdirSync(path.join(dir, "elsewhere-folder")), []);
+      }
+      assert.deepEqual(
+        fs.readdirSync(state).filter((entry) => entry.startsWith("deploy-outcome.")),
+        [],
+        "no temporary file is left",
+      );
+    });
+  }
+
   for (const [name, input] of [
     ["refused input", () => "deploy --help"],
     ["a missing environment file setting", () => deployInput(B)],

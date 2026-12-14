@@ -40,8 +40,8 @@
 #
 # While deploy.sh holds its lock (seen in /proc/locks, never taken), the container and 5xx checks
 # are skipped (the deployment's outcome is still read): their conditions keep their state, and a
-# skipped run does not count toward the 2-run rule. After it, 5xx lines from the deployment's start to 2 minutes after its end are left out; a
-# restart of a container it kept still counts. The state, the conditions' runs, the containers'
+# skipped run does not count toward the 2-run rule. After it, 5xx lines from the deployment's start
+# to 2 minutes after its end are left out; a restart of a container it kept still counts. The state, the conditions' runs, the containers'
 # restart counts, the times error names were last seen and the last deployment, is the file
 # `watch-state` in the state folder; `watch.lock` keeps runs from overlapping.
 #
