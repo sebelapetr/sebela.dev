@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The production checker (infra/README.md, "Watching production"). Run every 5 minutes from
-# infra/crons.txt as `deploy`; it takes no arguments. It looks at the running stack and reports
+# infra/crons.txt as `deploy`; it takes no arguments (`rehearse <group>` is the owner's rehearsal of
+# an alert, below). It looks at the running stack and reports
 # each group of conditions to its own Better Stack heartbeat:
 #
 #   app    the API's and the website's 5xx rate, and unhandled exceptions
@@ -97,7 +98,57 @@ DISK_CODES=(disk_low disk_critical disk_unknown)
 CHAT_CODES=(chat_spend_day chat_spend_month chat_failed chat_budget_exhausted chat_refusals
   chat_report_failed)
 
-(($# == 0)) || fail "usage: watch.sh (no arguments; the settings come from the environment file)"
+# --- Rehearsal -----------------------------------------------------------------------------------
+#
+# `watch.sh rehearse <app|stack|disk|chat|backup>` checks that a group's alert arrives: it requests
+# the group's <heartbeat>/fail with the body `rehearsal=1`, then pings it healthy, which resolves the
+# incident. backup is the heartbeat of backup.sh (BACKUP_HEARTBEAT_URL). Only that address is read
+# from DEPLOY_ENV_FILE; nothing else is checked, run or written: no state folder, lock or state file.
+# The chat group cannot be rehearsed while WATCH_CHAT_HEARTBEAT_URL is empty, since it is not
+# watched. The healthy ping is sent even when the /fail was not taken, so no rehearsal stays open;
+# the run exits non-zero when either was not accepted.
+
+USAGE="usage: watch.sh (no arguments; the settings come from the environment file), or watch.sh rehearse <app|stack|disk|chat|backup>"
+
+# rehearse <group>: the rehearsal of one group.
+rehearse() {
+  local group="$1" name status accepted=0
+  case "$group" in
+    app | stack | disk | chat) name="WATCH_${group^^}_HEARTBEAT_URL" ;;
+    backup) name=BACKUP_HEARTBEAT_URL ;;
+  esac
+  [[ -n "${DEPLOY_ENV_FILE:-}" ]] || fail "set DEPLOY_ENV_FILE to the production environment file"
+  ENV_FILE="$DEPLOY_ENV_FILE"
+  [[ -f "$ENV_FILE" && -r "$ENV_FILE" ]] || fail "DEPLOY_ENV_FILE does not name a readable file"
+  if [[ "$group" == chat && -z "$(setting "$name")" ]]; then
+    fail "$name is empty: the chat group is not watched, so there is nothing to rehearse"
+  fi
+  load "$name" '^https?://[^[:space:]"\\]+$'
+  local url="${!name}"
+  if status="$(request "the $group rehearsal" /dev/null --max-time 30 --data-raw rehearsal=1 -- \
+    "$url/fail" 2>/dev/null)" && [[ "$status" == 2?? ]]; then
+    say "$group: the rehearsal failure was accepted; its alert should arrive now"
+  else
+    say "$group: the rehearsal failure was not accepted (HTTP ${status:-none})"
+    accepted=1
+  fi
+  if status="$(request "the $group healthy ping" /dev/null --max-time 30 -- "$url" 2>/dev/null)" &&
+    [[ "$status" == 2?? ]]; then
+    say "$group: the healthy ping was accepted; the incident should resolve"
+  else
+    say "$group: the healthy ping was not accepted (HTTP ${status:-none})"
+    accepted=1
+  fi
+  return "$accepted"
+}
+
+if [[ "${1:-}" == rehearse ]]; then
+  [[ $# == 2 && "$2" =~ ^(app|stack|disk|chat|backup)$ ]] ||
+    fail "usage: watch.sh rehearse <app|stack|disk|chat|backup>"
+  rehearse "$2" && exit 0
+  exit 1
+fi
+(($# == 0)) || fail "$USAGE"
 
 # --- Settings ------------------------------------------------------------------------------------
 
