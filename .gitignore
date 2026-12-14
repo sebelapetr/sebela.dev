@@ -24,3 +24,12 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 .pytest_cache/
+# Keys, certificates and database dumps never belong in the repository.
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.dump
