@@ -11,8 +11,10 @@
 #   inspect/<full ID>       the `<status> <health> <restarts>` of a container; `docker inspect`
 #                           and `docker logs` take a short ID, and `{{.Id}}` is the full one
 #   logs/<full ID>.out, .err  what `docker logs` of a container writes to standard output and
-#                           error, of which it keeps the lines not older than `--since 15m` by the
+#                           error, of which it keeps the lines not older than `--since <n>m` by the
 #                           fake clock (FAKE_CLOCK_OFFSET)
+#   report, report-status   what `compose exec -T api node dist/cli/chat-maintenance.js report`
+#                           prints, and its exit status
 #
 # Any other call fails, so the script under test cannot do anything the tests do not expect.
 
@@ -45,6 +47,10 @@ elif [[ "$1 $2" == "compose --env-file" ]]; then
   case "$*" in
     "config --services") cat "$answers/services" ;;
     "ps --all --format {{.Service}} {{.ID}}") cat "$answers/ps" ;;
+    "exec -T api node dist/cli/chat-maintenance.js report")
+      cat "$answers/report"
+      exit "$(cat "$answers/report-status")"
+      ;;
     *) fail "unexpected compose call: $*" ;;
   esac
 elif [[ "$1" == inspect && "$2" == --format ]]; then
@@ -62,11 +68,12 @@ elif [[ "$1" == inspect && "$2" == --format ]]; then
     fi
   done
   exit "$status"
-elif [[ "$1 $2 $3 $4" == "logs --timestamps --since 15m" && $# == 5 ]]; then
+elif [[ "$1 $2 $3" == "logs --timestamps --since" && "$4" =~ ^([0-9]+)m$ && $# == 5 ]]; then
+  minutes="${BASH_REMATCH[1]}"
   long="$(full "$5")"
   [[ -n "$long" ]] || fail "no such container: $5"
   printf -v seconds '%(%s)T' -1
-  printf -v since '%(%Y-%m-%dT%H:%M:%S)T' $((seconds + ${FAKE_CLOCK_OFFSET:-0} - 900))
+  printf -v since '%(%Y-%m-%dT%H:%M:%S)T' $((seconds + ${FAKE_CLOCK_OFFSET:-0} - minutes * 60))
   awk -v since="$since" 'substr($0, 1, 19) >= since' "$answers/logs/$long.out"
   awk -v since="$since" 'substr($0, 1, 19) >= since' "$answers/logs/$long.err" >&2
   exit 0

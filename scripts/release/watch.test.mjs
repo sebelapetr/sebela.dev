@@ -1,6 +1,6 @@
 // Behaviour of the production checker infra/scripts/watch.sh (infra/README.md, "Watching
-// production"): its settings, the thresholds of the app, stack and disk groups just over and just
-// under, the last deployment's outcome, the two-run rule, the reminders, the skip while a
+// production"): its settings, the thresholds of the app, stack, disk and chat groups just over and
+// just under, the chat report's 15-minute cadence, the last deployment's outcome, the two-run rule, the reminders, the skip while a
 // deployment holds its lock, and what a heartbeat ping carries. The real script runs with a fake docker, df, curl and date first on PATH
 // (fixtures/fake-watch-tools/) in a sandbox with a state folder and an nginx access log
 // (fixtures/watch-sandbox.mjs).
@@ -12,6 +12,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
 import {
+  chatReport,
   containerId,
   createSandbox,
   HEARTBEAT_IDS,
@@ -35,6 +36,7 @@ const HEALTHY = [
   { group: "app", fail: false },
   { group: "stack", fail: false },
   { group: "disk", fail: false },
+  { group: "chat", fail: false },
 ];
 
 /** The pings of a run without those of the groups not named. */
@@ -105,7 +107,7 @@ describe("settings", () => {
   it("sends a healthy ping without a body, the address only on curl's standard input", async () => {
     const result = await watch();
     const pings = result.calls.filter(({ tool }) => tool === "curl");
-    assert.equal(pings.length, 3);
+    assert.equal(pings.length, 4);
     for (const ping of pings) {
       assert.equal(ping.body, null);
       assert.equal(ping.url.endsWith("/fail"), false);
@@ -117,6 +119,7 @@ describe("settings", () => {
     "WATCH_APP_HEARTBEAT_URL",
     "WATCH_STACK_HEARTBEAT_URL",
     "WATCH_DISK_HEARTBEAT_URL",
+    "WATCH_CHAT_HEARTBEAT_URL",
     "WATCH_NGINX_ACCESS_LOG",
   ]) {
     it(`refuses to run without ${name}, naming it, before anything runs`, async () => {
@@ -616,6 +619,7 @@ describe("de-duplication", () => {
     assert.deepEqual(result.pings, [
       { group: "app", fail: false },
       { group: "disk", fail: false },
+      { group: "chat", fail: false },
     ]);
   });
 
@@ -673,6 +677,7 @@ describe("during a deployment", () => {
     assert.deepEqual(result.pings, [
       { group: "app", fail: true, body: "exception_new=1" },
       { group: "stack", fail: false },
+      { group: "chat", fail: false },
     ]);
   });
 
@@ -866,6 +871,401 @@ describe("the last deployment", () => {
       assert.equal(result.stderr.includes("succeeded"), false, "the file's text is not printed");
     }
     assert.equal(fs.existsSync(marker), false, "nothing in the file ran");
+  });
+});
+
+describe("the chat", () => {
+  const QUARTER = 15 * 60;
+  const CHAT_ROUTE = "/v1/chat/conversation/messages";
+
+  /** Whether a run called `chat-maintenance report` in the API container. */
+  const reported = (result) =>
+    result.calls.some(
+      ({ tool, args }) =>
+        tool === "docker" &&
+        args.includes("exec") &&
+        args.includes("dist/cli/chat-maintenance.js") &&
+        args.at(-1) === "report",
+    );
+
+  /** Whether a run read the API's log of the last hour. */
+  const readHour = (result) =>
+    result.calls.some(
+      ({ tool, args }) => tool === "docker" && args[0] === "logs" && args.includes("60m"),
+    );
+
+  /**
+   * The chat report (chatReport's fields, or `text` as printed) with its exit status, and the
+   * API's request log; the log lines are dated by the clock when it is called.
+   */
+  const chat = ({ report = {}, text, status = 0, log = [] } = {}) => {
+    sandbox.scenario({
+      ...sandbox.current(),
+      report: text ?? chatReport(report),
+      reportStatus: status,
+    });
+    apiLog(log);
+  };
+
+  /** Chat refusals: `count` POSTs to a chat route answered `status`, `ago` seconds ago. */
+  const refusals = (count, status, { ago = 60, route = CHAT_ROUTE } = {}) =>
+    requests(count, status, { ago, route, method: "POST" });
+
+  /**
+   * Two runs 15 minutes apart, each with a report: the first sees the condition once and still
+   * pings healthy; the second opens the failure. Resolves with the second run's chat pings.
+   */
+  async function opensAfterTwoReports(setUp) {
+    setUp();
+    const first = await watch();
+    assert.equal(first.status, 0, first.stderr);
+    assert.equal(reported(first), true, "the first run asks for the report");
+    assert.deepEqual(
+      pingsOf(first, "chat"),
+      [{ group: "chat", fail: false }],
+      "one report is not enough",
+    );
+    sandbox.advance(QUARTER);
+    setUp();
+    const second = await watch();
+    assert.equal(second.status, 0, second.stderr);
+    assert.equal(reported(second), true, "15 minutes later the report runs again");
+    assertNoSecret(second);
+    return pingsOf(second, "chat");
+  }
+
+  /** Two runs 15 minutes apart, each with a report, both pinging the chat healthy. */
+  async function staysHealthyOverReports(setUp) {
+    for (let run = 0; run < 2; run += 1) {
+      setUp();
+      const result = await watch();
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(reported(result), true);
+      assert.deepEqual(pingsOf(result, "chat"), [{ group: "chat", fail: false }]);
+      sandbox.advance(QUARTER);
+    }
+  }
+
+  describe("while the chat is off", () => {
+    const off = () =>
+      chat({
+        report: { configured: false },
+        log: [...refusals(40, 403), ...refusals(5, 503, { route: "/v1/chat/conversation" })],
+      });
+
+    it("sends a healthy ping only, whatever the API's log holds", async () => {
+      await staysHealthyOverReports(off);
+    });
+
+    it("does not read the API's hour of log", async () => {
+      off();
+      const result = await watch();
+      assert.equal(reported(result), true);
+      assert.equal(readHour(result), false);
+    });
+  });
+
+  describe("daily model spend", () => {
+    it("opens at 60 % of the API's daily limit", async () => {
+      const pings = await opensAfterTwoReports(() => chat({ report: { day: 1_200_000 } }));
+      assert.deepEqual(pings, [{ group: "chat", fail: true, body: "chat_spend_day=60%" }]);
+    });
+
+    it("stays healthy just under 60 % of the API's daily limit", async () => {
+      await staysHealthyOverReports(() => chat({ report: { day: 1_199_999 } }));
+    });
+
+    it("takes the AI service's daily ceiling when it is lower", async () => {
+      sandbox.settings({ AI_SERVICE_DAILY_CEILING_USD: "0.25" });
+      const pings = await opensAfterTwoReports(() => chat({ report: { day: 150_000 } }));
+      assert.deepEqual(pings, [{ group: "chat", fail: true, body: "chat_spend_day=60%" }]);
+    });
+
+    it("stays healthy just under 60 % of the AI service's daily ceiling", async () => {
+      sandbox.settings({ AI_SERVICE_DAILY_CEILING_USD: "0.25" });
+      await staysHealthyOverReports(() => chat({ report: { day: 149_999 } }));
+    });
+
+    it("keeps the API's limit when the AI service's ceiling is higher", async () => {
+      sandbox.settings({ AI_SERVICE_DAILY_CEILING_USD: "5" });
+      await staysHealthyOverReports(() => chat({ report: { day: 1_199_999 } }));
+    });
+  });
+
+  describe("monthly model spend", () => {
+    it("opens at 50 % of the monthly limit", async () => {
+      const pings = await opensAfterTwoReports(() => chat({ report: { month: 10_000_000 } }));
+      assert.deepEqual(pings, [{ group: "chat", fail: true, body: "chat_spend_month=50%" }]);
+    });
+
+    it("stays healthy just under 50 % of the monthly limit", async () => {
+      await staysHealthyOverReports(() => chat({ report: { month: 9_999_999 } }));
+    });
+  });
+
+  describe("failed chat turns", () => {
+    it("opens at 3 failed or interrupted turns that are 25 % of those finished", async () => {
+      const pings = await opensAfterTwoReports(() =>
+        chat({ report: { completed: 9, failed: 2, interrupted: 1 } }),
+      );
+      assert.deepEqual(pings, [{ group: "chat", fail: true, body: "chat_failed=3/12/60m" }]);
+    });
+
+    it("stays healthy at 2 failed turns, even when they are all", async () => {
+      await staysHealthyOverReports(() => chat({ report: { failed: 1, interrupted: 1 } }));
+    });
+
+    it("stays healthy just under 25 % of the finished turns", async () => {
+      await staysHealthyOverReports(() =>
+        chat({ report: { completed: 9, failed: 3, cancelled: 1 } }),
+      );
+    });
+  });
+
+  describe("refused chat turns", () => {
+    it("opens at one chat_budget_exhausted answer in 60 minutes", async () => {
+      const pings = await opensAfterTwoReports(() =>
+        chat({ log: [...requests(100, 200), ...refusals(1, 503, { ago: 3000 })] }),
+      );
+      assert.deepEqual(pings, [{ group: "chat", fail: true, body: "chat_budget_exhausted=1/60m" }]);
+    });
+
+    it("stays healthy without one in the last 60 minutes or on the chat's routes", async () => {
+      await staysHealthyOverReports(() =>
+        chat({
+          log: [
+            ...requests(100, 200),
+            ...refusals(1, 503, { ago: 3700 }),
+            ...refusals(1, 503, { route: "/v1/internal/chat/grants/claim" }),
+            ...refusals(1, 503, { route: "/v1/chatter" }),
+          ],
+        }),
+      );
+    });
+
+    it("opens above 30 refusals (403 or 429) in 60 minutes", async () => {
+      const pings = await opensAfterTwoReports(() =>
+        chat({
+          log: [
+            ...refusals(16, 403, { ago: 3000 }),
+            ...refusals(15, 429, { route: "/v1/chat/conversation" }),
+          ],
+        }),
+      );
+      assert.deepEqual(pings, [{ group: "chat", fail: true, body: "chat_refusals=31/60m" }]);
+    });
+
+    it("stays healthy at 30 refusals, not counting older ones or other routes", async () => {
+      await staysHealthyOverReports(() =>
+        chat({
+          log: [
+            ...refusals(15, 403, { ago: 3000 }),
+            ...refusals(15, 429),
+            ...refusals(10, 403, { ago: 3700 }),
+            ...refusals(10, 403, { route: "/v1/profile" }),
+            ...refusals(10, 404),
+          ],
+        }),
+      );
+    });
+  });
+
+  it("resolves when the next report is healthy", async () => {
+    await opensAfterTwoReports(() => chat({ report: { day: 1_200_000 } }));
+    sandbox.advance(QUARTER);
+    chat({ report: { day: 0 } });
+    const result = await watch();
+    assert.equal(reported(result), true);
+    assert.deepEqual(pingsOf(result, "chat"), [{ group: "chat", fail: false }]);
+  });
+
+  describe("the 15-minute cadence", () => {
+    it("runs the report every 15 minutes and reuses its result from the state file in between", async () => {
+      const failing = () => chat({ report: { day: 1_200_000 }, log: refusals(31, 403) });
+      failing();
+      const first = await watch();
+      assert.equal(reported(first), true);
+      assert.equal(readHour(first), true);
+      assert.deepEqual(pingsOf(first, "chat"), [{ group: "chat", fail: false }]);
+
+      for (let run = 0; run < 2; run += 1) {
+        sandbox.advance(300);
+        failing();
+        const between = await watch();
+        assert.equal(reported(between), false, "no report within 15 minutes");
+        assert.equal(readHour(between), false, "no hour of log within 15 minutes");
+        assert.deepEqual(
+          pingsOf(between, "chat"),
+          [{ group: "chat", fail: false }],
+          "a reused result does not count toward the 2-run rule",
+        );
+      }
+
+      sandbox.advance(300);
+      failing();
+      const second = await watch();
+      assert.equal(reported(second), true);
+      assert.deepEqual(pingsOf(second, "chat"), [
+        { group: "chat", fail: true, body: "chat_spend_day=60% chat_refusals=31/60m" },
+      ]);
+
+      sandbox.advance(300);
+      chat({ report: { day: 0 } });
+      const held = await watch();
+      assert.equal(reported(held), false);
+      assert.deepEqual(pingsOf(held, "chat"), [], "the failing result holds until the next report");
+
+      sandbox.advance(600);
+      const healthy = await watch();
+      assert.equal(reported(healthy), true);
+      assert.deepEqual(pingsOf(healthy, "chat"), [{ group: "chat", fail: false }]);
+    });
+
+    it("does not run the report again 14 minutes after the last", async () => {
+      chat();
+      assert.equal(reported(await watch()), true);
+      sandbox.advance(14 * 60);
+      assert.equal(reported(await watch()), false);
+      sandbox.advance(60);
+      assert.equal(reported(await watch()), true);
+    });
+
+    it("sends a reminder after 6 hours, from the reused result between two reports", async () => {
+      const failing = () => chat({ report: { month: 10_000_000 } });
+      await opensAfterTwoReports(failing);
+      sandbox.advance(300);
+      failing();
+      assert.deepEqual(pingsOf(await watch(), "chat"), []);
+      for (let quarter = 0; quarter < 23; quarter += 1) {
+        sandbox.advance(QUARTER);
+        failing();
+        assert.deepEqual(pingsOf(await watch(), "chat"), [], "not before 6 hours");
+      }
+      sandbox.advance(600);
+      failing();
+      const reminder = await watch();
+      assert.equal(reported(reminder), false);
+      assert.deepEqual(pingsOf(reminder, "chat"), [
+        { group: "chat", fail: true, body: "chat_spend_month=50%" },
+      ]);
+    });
+  });
+
+  describe("a failing report", () => {
+    it("is a chat failure with a fixed code, not a crash", async () => {
+      const pings = await opensAfterTwoReports(() =>
+        chat({ text: "The chat health report failed (Error ECONNREFUSED).", status: 1 }),
+      );
+      assert.deepEqual(pings, [{ group: "chat", fail: true, body: "chat_report_failed=1" }]);
+    });
+
+    it("is a failure when the output is not of the report's form, and is never printed", async () => {
+      const text = '{"chat":"configured","conversationId":"fictional-conversation-0b7e5c1e"}';
+      chat({ text });
+      const first = await watch();
+      assert.equal(first.status, 0, first.stderr);
+      sandbox.advance(QUARTER);
+      const second = await watch();
+      assert.deepEqual(pingsOf(second, "chat"), [
+        { group: "chat", fail: true, body: "chat_report_failed=1" },
+      ]);
+      for (const result of [first, second]) {
+        assert.equal(result.stdout.includes("0b7e5c1e"), false);
+        assert.equal(result.stderr.includes("0b7e5c1e"), false);
+      }
+    });
+
+    it("is a failure when Docker cannot be reached, and the other groups still report", async () => {
+      sandbox.scenario({ down: true });
+      await watch();
+      sandbox.advance(QUARTER);
+      const result = await watch();
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(
+        result.pings.map(({ group, fail }) => ({ group, fail })),
+        [
+          { group: "app", fail: false },
+          { group: "stack", fail: true },
+          { group: "disk", fail: false },
+          { group: "chat", fail: true },
+        ],
+      );
+      assert.equal(pingsOf(result, "chat")[0].body, "chat_report_failed=1");
+    });
+  });
+
+  describe("during a deployment", () => {
+    let holder;
+    afterEach(() => holder?.kill());
+
+    it("leaves the report to the first run after it, keeping the chat's state", async () => {
+      chat({ report: { day: 1_200_000 } });
+      assert.equal(reported(await watch()), true);
+      sandbox.advance(QUARTER);
+      const lock = path.join(sandbox.stateDir, "lock");
+      holder = holdLock(lock);
+      await waitForLock(lock);
+      const during = await watch();
+      assert.equal(reported(during), false);
+      assert.deepEqual(pingsOf(during, "chat"), [{ group: "chat", fail: false }]);
+      holder.kill();
+      await waitForRelease(lock);
+      const after = await watch();
+      assert.equal(reported(after), true);
+      assert.deepEqual(pingsOf(after, "chat"), [
+        { group: "chat", fail: true, body: "chat_spend_day=60%" },
+      ]);
+    });
+  });
+
+  it("sends only codes and counts, and keeps no path, ID or visitor text", async () => {
+    const operation = "/v1/chat/operations/fictional-operation-5d1c/events";
+    const pings = await opensAfterTwoReports(() =>
+      chat({
+        report: { day: 1_200_000, month: 10_000_000, failed: 3 },
+        log: [
+          ...refusals(31, 403, { route: operation }),
+          ...refusals(1, 503),
+          [60, "error POST /v1/chat/conversation/messages: TypeError: visitor secret text"],
+        ],
+      }),
+    );
+    assert.deepEqual(pings, [
+      {
+        group: "chat",
+        fail: true,
+        body:
+          "chat_spend_day=60% chat_spend_month=50% chat_failed=3/3/60m " +
+          "chat_budget_exhausted=1/60m chat_refusals=31/60m",
+      },
+    ]);
+    for (const file of fs.readdirSync(sandbox.stateDir)) {
+      const text = fs.readFileSync(path.join(sandbox.stateDir, file), "utf8");
+      for (const secret of ["fictional-operation-5d1c", "/v1/chat", "visitor secret text"]) {
+        assert.equal(text.includes(secret), false, `${secret} is not kept`);
+      }
+    }
+  });
+
+  it("drops a damaged reused result from the state file", async () => {
+    fs.writeFileSync(
+      path.join(sandbox.stateDir, "watch-state"),
+      [
+        `report ${Math.floor(Date.now() / 1000)}`,
+        "chat chat_spend_day $(touch${IFS}x)",
+        "chat chat_spend_month=50%/visitor-text",
+        "chat other_code=1",
+        "",
+      ].join("\n"),
+    );
+    const result = await watch();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(reported(result), false);
+    assert.deepEqual(pingsOf(result, "chat"), [{ group: "chat", fail: false }]);
+    const kept = fs.readFileSync(path.join(sandbox.stateDir, "watch-state"), "utf8");
+    for (const damaged of ["touch", "visitor-text", "other_code"]) {
+      assert.equal(kept.includes(damaged), false, `${damaged} is dropped`);
+    }
   });
 });
 
