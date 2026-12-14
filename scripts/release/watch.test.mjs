@@ -119,7 +119,6 @@ describe("settings", () => {
     "WATCH_APP_HEARTBEAT_URL",
     "WATCH_STACK_HEARTBEAT_URL",
     "WATCH_DISK_HEARTBEAT_URL",
-    "WATCH_CHAT_HEARTBEAT_URL",
     "WATCH_NGINX_ACCESS_LOG",
   ]) {
     it(`refuses to run without ${name}, naming it, before anything runs`, async () => {
@@ -138,6 +137,14 @@ describe("settings", () => {
       assert.deepEqual(result.calls, []);
     });
   }
+
+  it("refuses a placeholder in WATCH_CHAT_HEARTBEAT_URL", async () => {
+    sandbox.settings({ WATCH_CHAT_HEARTBEAT_URL: "replace-with-something" });
+    const result = await watch();
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /WATCH_CHAT_HEARTBEAT_URL/);
+    assert.deepEqual(result.calls, []);
+  });
 
   it("refuses an access log it cannot read, naming the setting", async () => {
     sandbox.settings({ WATCH_NGINX_ACCESS_LOG: path.join(sandbox.dir, "absent.log") });
@@ -1266,6 +1273,63 @@ describe("the chat", () => {
     for (const damaged of ["touch", "visitor-text", "other_code"]) {
       assert.equal(kept.includes(damaged), false, `${damaged} is dropped`);
     }
+  });
+});
+
+describe("the chat group without its heartbeat address", () => {
+  const SKIPPED = "watch: chat group skipped: no heartbeat address";
+  const WITHOUT_CHAT = HEALTHY.filter(({ group }) => group !== "chat");
+  const state = () => fs.readFileSync(path.join(sandbox.stateDir, "watch-state"), "utf8");
+  const chatLines = (text) =>
+    text
+      .split("\n")
+      .filter((line) => /^(?:report |chat |condition chat_)/.test(line))
+      .sort();
+  const touchesChat = (result) =>
+    result.calls.some(
+      ({ tool, args }) =>
+        tool === "docker" &&
+        (args.includes("dist/cli/chat-maintenance.js") ||
+          (args[0] === "logs" && args.includes("60m"))),
+    );
+
+  for (const [label, value] of [
+    ["unset", undefined],
+    ["empty", ""],
+  ]) {
+    it(`skips the chat group when the address is ${label}, the other groups running as before`, async () => {
+      sandbox.settings({ WATCH_CHAT_HEARTBEAT_URL: value });
+      sandbox.scenario({ report: chatReport({ day: 2_000_000 }) });
+      const result = await watch();
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(result.pings, WITHOUT_CHAT);
+      assert.equal(touchesChat(result), false, "no report and no hour of log");
+      const lines = result.stderr.split("\n").filter((line) => line.includes("chat"));
+      assert.deepEqual(lines, [SKIPPED], "one fixed line, without an address or path");
+      assert.deepEqual(chatLines(state()), []);
+    });
+
+    it(`keeps the chat's state unchanged while the address is ${label}`, async () => {
+      sandbox.scenario({ report: chatReport({ day: 1_200_000 }) });
+      await watch();
+      const before = chatLines(state());
+      assert.notDeepEqual(before, [], "the first run left chat state");
+      sandbox.settings({ WATCH_CHAT_HEARTBEAT_URL: value });
+      sandbox.advance(15 * 60);
+      const result = await watch();
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(touchesChat(result), false);
+      assert.deepEqual(chatLines(state()), before);
+    });
+  }
+
+  it("runs the chat group when the address is set", async () => {
+    sandbox.scenario({ report: chatReport({ day: 1_200_000 }) });
+    const result = await watch();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.pings, HEALTHY);
+    assert.equal(touchesChat(result), true);
+    assert.equal(result.stderr.includes("chat group skipped"), false);
   });
 });
 
