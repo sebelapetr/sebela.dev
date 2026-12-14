@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The production checker (infra/README.md, "Watching production"). Run every 5 minutes from
 # infra/crons.txt as `deploy`; it takes no arguments (`rehearse <group>` is the owner's rehearsal of
-# an alert, below). It looks at the running stack and reports
-# each group of conditions to its own Better Stack heartbeat:
+# an alert, below). It looks at the running stack and reports each group of conditions to its own
+# Better Stack heartbeat:
 #
 #   app    the API's and the website's 5xx rate, and unhandled exceptions
 #   stack  the containers' health and restarts, and the outcome of the last deployment
@@ -105,8 +105,11 @@ CHAT_CODES=(chat_spend_day chat_spend_month chat_failed chat_budget_exhausted ch
 # incident. backup is the heartbeat of backup.sh (BACKUP_HEARTBEAT_URL). Only that address is read
 # from DEPLOY_ENV_FILE; nothing else is checked, run or written: no state folder, lock or state file.
 # The chat group cannot be rehearsed while WATCH_CHAT_HEARTBEAT_URL is empty, since it is not
-# watched. The healthy ping is sent even when the /fail was not taken, so no rehearsal stays open;
-# the run exits non-zero when either was not accepted.
+# watched. A group the checker's state shows failing (any of its conditions with a failing run in
+# `watch-state` of DEPLOY_STATE_DIR) is refused, because the healthy ping would resolve its real
+# incident; the state is only read, and without the folder or the file the rehearsal goes ahead. The
+# backup's heartbeat has no state here. The healthy ping is sent even when the /fail was not taken,
+# so no rehearsal stays open; the run exits non-zero when either was not accepted.
 
 USAGE="usage: watch.sh (no arguments; the settings come from the environment file), or watch.sh rehearse <app|stack|disk|chat|backup>"
 
@@ -125,6 +128,23 @@ rehearse() {
   fi
   load "$name" '^https?://[^[:space:]"\\]+$'
   local url="${!name}"
+  if [[ "$group" != backup ]]; then
+    local codes kind code count alerted extra state="${DEPLOY_STATE_DIR:-}/watch-state"
+    case "$group" in
+      app) codes=" ${APP_CODES[*]} " ;;
+      stack) codes=" ${STACK_CODES[*]} " ;;
+      disk) codes=" ${DISK_CODES[*]} " ;;
+      chat) codes=" ${CHAT_CODES[*]} " ;;
+    esac
+    if [[ -n "${DEPLOY_STATE_DIR:-}" && -f "$state" && -r "$state" ]]; then
+      while read -r kind code count alerted extra; do
+        [[ "$kind" == condition && "$codes" == *" $code "* && -z "${extra:-}" &&
+          "$count" =~ ^[0-9]{1,12}$ && "${alerted:-}" =~ ^[01]$ ]] || continue
+        ((10#$count == 0)) ||
+          fail "$group is failing in the checker's state: rehearse it once its heartbeat is healthy"
+      done <"$state"
+    fi
+  fi
   if status="$(request "the $group rehearsal" /dev/null --max-time 30 --data-raw rehearsal=1 -- \
     "$url/fail" 2>/dev/null)" && [[ "$status" == 2?? ]]; then
     say "$group: the rehearsal failure was accepted; its alert should arrive now"
