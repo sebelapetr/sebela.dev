@@ -29,7 +29,8 @@
 #   disk        below 15 % or 5 GiB (5 x 1024^3 bytes) free is low; below 5 % is critical; no
 #               answer from df is unknown
 #
-# A condition opens a failure only when it holds in 2 runs in a row; critical disk opens at once.
+# A condition opens a failure only when it holds in 2 runs in a row; critical disk and the last
+# deployment's outcome open at once.
 # A run then requests <heartbeat>/fail with a body of fixed condition codes and counts only, for
 # example `api_5xx=7/5m`: never a log line, path, address, key or visitor text. While a failure
 # lasts nothing is sent, except a reminder every 6 hours (every hour for critical disk) and a new
@@ -497,8 +498,11 @@ fi
 
 # --- Decide and report ---------------------------------------------------------------------------
 
-# Codes that open a failure at their first failing run.
-declare -A immediate=([disk_critical]=1)
+# Codes that open a failure at their first failing run: critical disk, and the last deployment's
+# outcome, which is an event that has happened rather than a reading that may flap. Critical disk
+# alone reminds every hour.
+declare -A immediate=([disk_critical]=1 [deploy_failed]=1 [deploy_fallback]=1 [deploy_rollback]=1)
+declare -A hourly=([disk_critical]=1)
 
 # ping <group> [<body>]: a healthy ping, or a /fail with the body. Status 0 when it was accepted.
 ping() {
@@ -536,7 +540,7 @@ for group in "${GROUPS_IN_ORDER[@]}"; do
     if ((${runs[$code]} >= 2)) || [[ -n "${immediate[$code]:-}" ]]; then
       open=yes
       [[ "${alerted[$code]:-0}" == 1 ]] || opened=yes
-      [[ -z "${immediate[$code]:-}" ]] || interval="$CRITICAL_REMINDER"
+      [[ -z "${hourly[$code]:-}" ]] || interval="$CRITICAL_REMINDER"
       [[ "${result[$code]:-}" != fail ]] || body+="${body:+ }${detail[$code]}"
     fi
   done
@@ -560,7 +564,13 @@ for group in "${GROUPS_IN_ORDER[@]}"; do
   if ping "$group" "$body"; then
     last_fail[$group]="$now"
     for code in "${codes[@]}"; do
-      ((${runs[$code]:-0} == 0)) || alerted[$code]=1
+      # The conditions this failure reported, and low disk under critical disk, which says all it
+      # does. Another one still short of its 2 runs opens a new failure when it gets there.
+      ((${runs[$code]:-0} > 0)) || continue
+      if ((${runs[$code]} >= 2)) || [[ -n "${immediate[$code]:-}" ]] ||
+        [[ "$code" == disk_low && "$body" == *disk_critical=* ]]; then
+        alerted[$code]=1
+      fi
     done
   else
     refused=1

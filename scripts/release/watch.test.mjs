@@ -786,10 +786,20 @@ describe("the last deployment", () => {
     fs.writeFileSync(path.join(sandbox.stateDir, "deploy-outcome"), text);
   const outcome = (word) => lastDeployment(`${word} 2026-12-14T10:00:00Z\n`);
 
+  /** Runs the checker once with `word` as the last outcome; checks that it opens at once. */
+  async function opensAtOnce(word) {
+    outcome(word);
+    const result = await watch();
+    assert.equal(result.status, 0, result.stderr);
+    assertNoSecret(result);
+    assert.deepEqual(pingsOf(result, "stack"), [
+      { group: "stack", fail: true, body: `deploy_${word}=1` },
+    ]);
+  }
+
   for (const word of ["failed", "fallback", "rollback"]) {
-    it(`opens while the last outcome is ${word}, after 2 runs`, async () => {
-      const pings = await opensAfterTwoRuns("stack", { setUp: () => outcome(word) });
-      assert.deepEqual(pings, [{ group: "stack", fail: true, body: `deploy_${word}=1` }]);
+    it(`opens at once, in the first run, while the last outcome is ${word}`, async () => {
+      await opensAtOnce(word);
     });
   }
 
@@ -799,7 +809,7 @@ describe("the last deployment", () => {
   });
 
   it("stays open, without a repeat, until the next successful deployment resolves it", async () => {
-    await opensAfterTwoRuns("stack", { setUp: () => outcome("fallback") });
+    await opensAtOnce("fallback");
     for (let run = 0; run < 3; run += 1) {
       sandbox.advance(300);
       assert.deepEqual(pingsOf(await watch(), "stack"), []);
@@ -809,29 +819,24 @@ describe("the last deployment", () => {
     assert.deepEqual(pingsOf(await watch(), "stack"), [{ group: "stack", fail: false }]);
   });
 
-  it("treats a rollback after a failed deployment as a new condition, with its 2 runs", async () => {
-    await opensAfterTwoRuns("stack", { setUp: () => outcome("failed") });
+  it("sends a new failure at once when a rollback follows a failed deployment", async () => {
+    await opensAtOnce("failed");
     outcome("rollback");
-    assert.deepEqual(pingsOf(await watch(), "stack"), [{ group: "stack", fail: false }]);
     assert.deepEqual(pingsOf(await watch(), "stack"), [
       { group: "stack", fail: true, body: "deploy_rollback=1" },
     ]);
   });
 
-  it("reports it with the containers in one failure", async () => {
-    const pings = await opensAfterTwoRuns("stack", {
-      setUp: () => {
-        outcome("failed");
-        sandbox.containers({ api: null });
-      },
-    });
-    assert.deepEqual(pings, [{ group: "stack", fail: true, body: "api_down=2 deploy_failed=1" }]);
+  it("opens before a container condition's 2 runs, then reports both together", async () => {
+    sandbox.containers({ api: null });
+    await opensAtOnce("failed");
+    assert.deepEqual(pingsOf(await watch(), "stack"), [
+      { group: "stack", fail: true, body: "api_down=2 deploy_failed=1" },
+    ]);
   });
 
   it("is still read while a deployment holds its lock", async () => {
-    assert.deepEqual(await opensAfterTwoRuns("stack", { setUp: () => outcome("failed") }), [
-      { group: "stack", fail: true, body: "deploy_failed=1" },
-    ]);
+    await opensAtOnce("failed");
     const lock = path.join(sandbox.stateDir, "lock");
     const holder = holdLock(lock);
     try {
@@ -845,7 +850,7 @@ describe("the last deployment", () => {
 
   it("keeps its state, and runs nothing, when the file is not of its form", async () => {
     const marker = path.join(sandbox.dir, "ran");
-    await opensAfterTwoRuns("stack", { setUp: () => outcome("failed") });
+    await opensAtOnce("failed");
     for (const text of [
       "",
       "deployed\n",
