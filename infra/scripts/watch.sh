@@ -62,8 +62,10 @@
 #
 # Settings: DEPLOY_ENV_FILE (the production environment file) and DEPLOY_STATE_DIR (the deployment
 # state folder) from the environment; WATCH_APP_HEARTBEAT_URL, WATCH_STACK_HEARTBEAT_URL,
-# WATCH_DISK_HEARTBEAT_URL, WATCH_CHAT_HEARTBEAT_URL and WATCH_NGINX_ACCESS_LOG from the environment
-# file. All are checked before anything runs; no heartbeat address is printed. The optional
+# WATCH_DISK_HEARTBEAT_URL and WATCH_NGINX_ACCESS_LOG from the environment file, and the optional
+# WATCH_CHAT_HEARTBEAT_URL: unset or empty, the chat group is skipped whole (no report, no log, no
+# state change) with one fixed line. All are checked before anything runs; no heartbeat address is
+# printed. The optional
 # AI_SERVICE_DAILY_CEILING_USD is read from the same file; a value not of its form is left out.
 
 set -euo pipefail
@@ -110,7 +112,12 @@ URL_PATTERN='^https?://[^[:space:]"\\]+$'
 load WATCH_APP_HEARTBEAT_URL "$URL_PATTERN"
 load WATCH_STACK_HEARTBEAT_URL "$URL_PATTERN"
 load WATCH_DISK_HEARTBEAT_URL "$URL_PATTERN"
-load WATCH_CHAT_HEARTBEAT_URL "$URL_PATTERN"
+# The chat group is optional until its heartbeat exists: without the address it is skipped whole.
+chat_watched=no
+if [[ -n "$(setting WATCH_CHAT_HEARTBEAT_URL)" ]]; then
+  load WATCH_CHAT_HEARTBEAT_URL "$URL_PATTERN"
+  chat_watched=yes
+fi
 load WATCH_NGINX_ACCESS_LOG '^/[^[:space:]]*$'
 [[ -f "$WATCH_NGINX_ACCESS_LOG" && -r "$WATCH_NGINX_ACCESS_LOG" ]] ||
   fail "WATCH_NGINX_ACCESS_LOG does not name a readable file"
@@ -118,7 +125,7 @@ declare -A HEARTBEAT=(
   [app]="$WATCH_APP_HEARTBEAT_URL"
   [stack]="$WATCH_STACK_HEARTBEAT_URL"
   [disk]="$WATCH_DISK_HEARTBEAT_URL"
-  [chat]="$WATCH_CHAT_HEARTBEAT_URL"
+  [chat]="${WATCH_CHAT_HEARTBEAT_URL:-}"
 )
 
 # The AI service's daily ceiling in micro-USD, or 0 when it is not set or not a plain amount.
@@ -547,7 +554,10 @@ fi
 
 # The report runs every 15 minutes (a run 30 seconds early still does, so cron's drift never makes
 # it 20) and not during a deployment. Any other run reuses the last report's failing results.
-if [[ "$deploying" != yes ]] && ((last_report == 0 || now < last_report ||
+if [[ "$chat_watched" == no ]]; then
+  say "chat group skipped: no heartbeat address"
+  for code in "${CHAT_CODES[@]}"; do skip "$code"; done
+elif [[ "$deploying" != yes ]] && ((last_report == 0 || now < last_report ||
   now - last_report >= REPORT_INTERVAL)); then
   last_report="$now"
   for code in "${CHAT_CODES[@]}"; do pass "$code"; done
@@ -610,7 +620,7 @@ else
   done
 fi
 for code in "${CHAT_CODES[@]}"; do
-  case "${result[$code]}" in
+  case "${result[$code]:-}" in
     fail) chat_detail[$code]="${detail[$code]}" ;;
     ok) unset "chat_detail[$code]" ;;
   esac
@@ -642,6 +652,7 @@ ping() {
 
 refused=0
 for group in "${GROUPS_IN_ORDER[@]}"; do
+  [[ "$group" != chat || "$chat_watched" == yes ]] || continue
   case "$group" in
     app) codes=("${APP_CODES[@]}") ;;
     stack) codes=("${STACK_CODES[@]}") ;;
