@@ -1006,7 +1006,7 @@ describe("the chat", () => {
         setUp();
         const first = await watch();
         assert.equal(first.status, 0, first.stderr);
-        const lines = first.stderr.split("\n").filter((line) => line.includes("ceiling"));
+        const lines = first.stderr.split("\n").filter((line) => /ceiling/i.test(line));
         assert.deepEqual(lines, [
           "watch: AI_SERVICE_DAILY_CEILING_USD is not a plain amount: the API's daily limit binds",
         ]);

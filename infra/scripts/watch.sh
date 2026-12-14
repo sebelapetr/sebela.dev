@@ -33,9 +33,9 @@
 #               request log of the last 60 minutes, read every 15 minutes; the runs in between
 #               reuse the last result from the state file. Today's committed spend at 60 % of the
 #               binding daily limit (the lower of the API's limit and AI_SERVICE_DAILY_CEILING_USD
-#               when the environment file sets it), or the month's at 50 % of the monthly limit; at
+#               when the environment file sets it as a plain amount such as 0.25 or .25), or the month's at 50 % of the monthly limit; at
 #               least 3 failed or interrupted turns that are at least 25 % of the turns finished in
-#               60 minutes; any 503 answer of /v1/chat/ (with the chat on, only
+#               60 minutes (answers and context compactions alike); any 503 answer of /v1/chat/ (with the chat on, only
 #               chat_budget_exhausted answers 503 there; the log carries no code), or more than 30
 #               403 or 429 answers of /v1/chat/ in 60 minutes. A report that fails or is not of its
 #               form is chat_report_failed. With the chat off the report says it is not configured,
@@ -53,7 +53,7 @@
 #
 # While deploy.sh holds its lock (seen in /proc/locks, never taken), the container and 5xx checks
 # and the chat report are skipped (the deployment's outcome is still read; the chat reuses its last
-# result, and the first run after the deployment reports): their conditions keep their state, and a
+# result, and a report that fell due during it runs in the first run after it): their conditions keep their state, and a
 # skipped run does not count toward the 2-run rule. After it, 5xx lines from the deployment's start
 # to 2 minutes after its end are left out; a restart of a container it kept still counts. The state, the conditions' runs, the containers'
 # restart counts, the times error names were last seen, the last deployment and the last chat
@@ -128,11 +128,15 @@ declare -A HEARTBEAT=(
   [chat]="${WATCH_CHAT_HEARTBEAT_URL:-}"
 )
 
-# The AI service's daily ceiling in micro-USD, or 0 when it is not set or not a plain amount.
+# The AI service's daily ceiling in micro-USD (such as 0.25 or .25), or 0 when it is not set or not
+# a plain amount, which is said in one line without the value.
 ceiling=0
-if [[ "$(setting AI_SERVICE_DAILY_CEILING_USD)" =~ ^([0-9]{1,6})(\.([0-9]{1,6}))?$ ]]; then
+ceiling_text="$(setting AI_SERVICE_DAILY_CEILING_USD)"
+if [[ -n "$ceiling_text" && "$ceiling_text" =~ ^([0-9]{1,6})?(\.([0-9]{1,6}))?$ ]]; then
   fraction="${BASH_REMATCH[3]}000000"
-  ceiling=$((10#${BASH_REMATCH[1]} * 1000000 + 10#${fraction:0:6}))
+  ceiling=$((10#${BASH_REMATCH[1]:-0} * 1000000 + 10#${fraction:0:6}))
+elif [[ -n "$ceiling_text" ]]; then
+  say "AI_SERVICE_DAILY_CEILING_USD is not a plain amount: the API's daily limit binds"
 fi
 
 STATE="$DEPLOY_STATE_DIR/watch-state"
@@ -565,7 +569,7 @@ elif [[ "$deploying" != yes ]] && ((last_report == 0 || now < last_report ||
   # (apps/api/src/cli/chat-maintenance.ts); anything else is a failed report and is never printed.
   N='([0-9]{1,12})'
   REPORT_PATTERN='^\{"chat":"(configured|not_configured)","spend":\{"dayMicroUsd":'$N',"monthMicroUsd":'$N'\},"limits":\{"dayMicroUsd":'$N',"monthMicroUsd":'$N'\},"operations":\{"windowMinutes":60,"completed":'$N',"failed":'$N',"interrupted":'$N',"cancelled":'$N'\}\}$'
-  if report="$(timeout 60 docker compose --env-file "$ENV_FILE" exec -T api \
+  if report="$(timeout -k 10 60 docker compose --env-file "$ENV_FILE" exec -T api \
     node dist/cli/chat-maintenance.js report </dev/null 2>/dev/null)" &&
     [[ "$report" =~ $REPORT_PATTERN ]]; then
     read -r state day month day_limit month_limit completed failed interrupted cancelled \
@@ -588,6 +592,7 @@ elif [[ "$deploying" != yes ]] && ((last_report == 0 || now < last_report ||
       fi
       # The chat's refusals in the API's request log of the last hour: 503 (the budget is spent;
       # a deployment's own are left out) and 403 or 429.
+      exhausted=0 refusals=0
       read -r exhausted refusals < <(if [[ -n "${id[api]:-}" ]]; then
         docker logs --timestamps --since 60m "${id[api]}" 2>/dev/null || true
       fi | awk -v now="$now" -v window="$HOUR" -v quiet_from="$quiet_from" \
@@ -601,7 +606,9 @@ elif [[ "$deploying" != yes ]] && ((last_report == 0 || now < last_report ||
           if (f[3] == "503" && !(t >= quiet_from && t <= quiet_to)) exhausted++
           if (f[3] == "403" || f[3] == "429") refused++
         }
-        END { print exhausted + 0, refused + 0 }')
+        END { print exhausted + 0, refused + 0 }') || true
+      [[ "${exhausted:-}" =~ ^[0-9]{1,12}$ ]] || exhausted=0
+      [[ "${refusals:-}" =~ ^[0-9]{1,12}$ ]] || refusals=0
       if ((exhausted > 0)); then
         failing chat_budget_exhausted "chat_budget_exhausted=$exhausted/60m"
       fi
