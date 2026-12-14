@@ -78,6 +78,11 @@ test.describe("privacy page without analytics", () => {
       "href",
       `mailto:${person.email}`,
     );
+    // Better Stack's role in alerting: counts and codes, no personal data.
+    await expect(main.getByRole("heading", { name: "Monitoring" })).toBeVisible();
+    await expect(main.getByRole("region", { name: "Who else receives data" })).toContainText(
+      "Better Stack: uptime checks and alerts about failures",
+    );
     // Without analytics the page does not describe them.
     await expect(main).not.toContainText("Umami");
     await expect(main.getByRole("heading", { name: "Website statistics" })).toHaveCount(0);

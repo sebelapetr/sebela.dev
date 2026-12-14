@@ -9,7 +9,7 @@ import type { PrivacyContent } from "../../profile";
 // review is one edit. The controller's name and email always come from the published profile.
 
 /** The day the text below last changed; update it with every change of the text. */
-const LAST_UPDATED = "2026-12-13";
+const LAST_UPDATED = "2026-12-14";
 
 const UOOU_URL = "https://uoou.gov.cz";
 const TURNSTILE_PRIVACY_URL = "https://www.cloudflare.com/turnstile-privacy-policy/";
@@ -78,7 +78,8 @@ function ContactWay({ email }: { readonly email: PrivacyContent["email"] }) {
 /**
  * The privacy page: who is responsible for the personal data the website processes and how to
  * reach them (the published name and email), what is processed and why — visiting the site,
- * email, the analytics only while the website loads them (`analytics`), the AI chat and backups —,
+ * email, the analytics only while the website loads them (`analytics`), the AI chat, monitoring
+ * and backups —,
  * the right to object on its own, the recipients, transfers outside the EU, retention, cookies,
  * the visitor's rights with the complaint to the Czech authority, automated decisions and the date
  * of the last change.
@@ -197,6 +198,14 @@ export function PrivacyTemplate({
                   6(1)(f) GDPR).
                 </p>
               </Part>
+              <Part title="Monitoring">
+                <p>
+                  Better Stack checks from outside that the website answers, and alerts {name} when
+                  something on the server fails. The server sends it only fixed condition codes and
+                  counts, such as the number of server errors in five minutes: never a log line, an
+                  IP address, a question to the chat or any other personal data of visitors.
+                </p>
+              </Part>
               <Part title="Backups">
                 <p>
                   The database, including chat conversations, is backed up in encrypted form to
@@ -232,6 +241,10 @@ export function PrivacyTemplate({
                 <li>
                   LangChain, Inc. (USA): LangSmith in its EU region, if enabled: the chat&apos;s
                   technical metadata.
+                </li>
+                <li>
+                  Better Stack: uptime checks and alerts about failures, with operational counts and
+                  condition codes only, no personal data.
                 </li>
                 {analytics ? <li>Umami Software, Inc. (USA): page-view statistics.</li> : null}
               </List>
