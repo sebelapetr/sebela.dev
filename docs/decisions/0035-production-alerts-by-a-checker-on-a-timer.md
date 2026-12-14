@@ -12,7 +12,7 @@ By the owner's approval of 2026-12-13 on [#410](https://github.com/sebelapetr/se
 - **What leaves the server.** A healthy ping, or `<heartbeat>/fail` with fixed condition codes and counts such as `api_5xx=7/5m`: never a log line, path, address, ID, key or visitor text. Log lines and stack traces stay on the server.
 - **De-duplication.** A condition opens only after 2 runs in a row (critical disk and a deployment's outcome at once); while it lasts the checker sends nothing but a reminder every 6 hours (every hour for critical disk). In Better Stack each heartbeat has one open incident at a time, resolved by the next healthy ping, notifying once.
 - **Four heartbeats** (`app`, `stack`, `disk`, `chat`) next to the backup's heartbeat and the two uptime monitors: 7 monitors of the free plan's 10 (from Better Stack's pricing page; the owner checks it on the account). If the checker stops, its heartbeats go missing and alert.
-- **Rehearsal.** `watch.sh rehearse <group>` sends one `/fail` with the body `rehearsal=1` and then a healthy ping to a group's heartbeat, the backup's included, without touching the checker's state, so the owner can see each alert arrive.
+- **Rehearsal.** `watch.sh rehearse <group>` sends one `/fail` with the body `rehearsal=1` and then a healthy ping to a group's heartbeat, the backup's included, without touching the checker's state, so the owner can see each alert arrive. It refuses a group the checker's state shows failing, whose real incident the healthy ping would resolve.
 - **Each alert has a runbook entry** in `infra/README.md` (What to do when an alert arrives): the logs and commands to read over SSH, and when to roll back.
 
 ## Why
