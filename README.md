@@ -24,7 +24,7 @@ The open-source engineering behind Petr Šebela's next professional website.
 </div>
 
 > [!NOTE]
-> **Live at [sebela.dev](https://sebela.dev) with the fictional demo content.** A merge into `master` that changes a service deploys automatically, and each healthy deployment is published as a GitHub release; the site stays `noindex` until the launch with real content. The website serves the profile, CV and AI Engineering Roadmap from the content API, and the owner maintains that content through MCP Admin. A private knowledge base indexes portfolio content and approved documents behind an authenticated search route. Visitors can try prepared answers on the Ask page. The Python library for model-generated answers (phase 06) is in acceptance. [Phase 06 specification](.plan/done/06-llm-agent/prd.md)
+> **Live at [sebela.dev](https://sebela.dev) with the fictional demo content.** A merge into `master` that changes a service deploys automatically, and each healthy deployment is published as a GitHub release; the site stays `noindex` until the launch with real content. The website serves the profile, CV and AI Engineering Roadmap from the content API, and the owner maintains that content through MCP Admin. A private knowledge base indexes portfolio content and approved documents behind an authenticated search route. Visitors can ask the assistant on the Ask page: a paid model answers from the public profile data behind a security gateway, an output guard, spend budgets and a Turnstile person check, and AI traces go to LangSmith (EU) as metadata only. Heartbeats watch production and alert the owner when it fails while still up. [Phase 07 specification](.plan/done/07-ai-service/prd.md)
 
 <details>
 <summary><strong>For the owner: replace the preview image</strong></summary>
@@ -55,13 +55,13 @@ The repository is part of the portfolio too: architecture decisions, testing pol
 
 ## Architecture
 
-**The API is the trust boundary.** The website reads public HTTP routes. MCP Admin sends content changes to private routes using the caller's API key. Only the API accesses PostgreSQL. The diagram also shows the planned AI service, public MCP server and retrieval layer.
+**The API is the trust boundary.** The website reads public HTTP routes. MCP Admin sends content changes to private routes using the caller's API key. Only the API accesses PostgreSQL. The AI service and the retrieval layer run today; the public MCP server (dashed in the diagram) is planned for phase 8.
 
 ```mermaid
 flowchart TB
     visitor["Website visitors"] --> web["web · Next.js"]
-    agents["External AI agents"] --> public["mcp-public · Python"]
-    public -->|Read capabilities| ai["ai-service · FastAPI<br/>llm-agent package"]
+    agents["External AI agents"] -.-> public["mcp-public · Python (planned)"]
+    public -.->|Read capabilities| ai["ai-service · FastAPI<br/>llm-agent package"]
     owner["Owner's agents"] --> admin["mcp-admin · TypeScript"]
 
     web -->|Public HTTP routes| api["api · Hono<br/>Authentication + validation + OpenAPI"]
@@ -86,38 +86,38 @@ Read the [architecture](docs/architecture.md), [package boundaries](docs/reposit
 
 ### Stack
 
-| Area             | Technology                                                                       | Status                                                                                                        |
-| ---------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Workspace        | TypeScript, pnpm workspaces, Turborepo, ESLint, Prettier                         | Delivered                                                                                                     |
-| Website          | Next.js, Tailwind CSS v4, shadcn/ui on Base UI, Geist, Lucide                    | Delivered; the chat answers from prepared scenarios until phase 7                                             |
-| API & contracts  | Hono, Zod, OpenAPI, generated clients                                            | Delivered; the TypeScript and Python clients are generated                                                    |
-| Data & retrieval | PostgreSQL, Drizzle, pgvector, vector similarity + full-text search              | Delivered, with private retrieval behind an authenticated route (phase 9); public search follows in phase 9.1 |
-| AI service       | Python, FastAPI, LangGraph, LangChain model integrations, Pydantic               | Planned (phase 7)                                                                                             |
-| Verification     | Node's test runner, Vitest with fast-check property tests, Playwright, Promptfoo | Deterministic checks and MCP Admin model evals available. pytest is planned for phase 6.                      |
-| Observability    | LangSmith for metadata-only AI traces and cost                                   | Planned                                                                                                       |
-| Delivery         | Docker Compose, GitHub Actions, deployment to a VPS                              | Delivered: merges into `master` deploy automatically, with rollback and backups, then a release (phase 10).   |
+| Area             | Technology                                                                       | Status                                                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace        | TypeScript, pnpm workspaces, Turborepo, ESLint, Prettier                         | Delivered                                                                                                                                 |
+| Website          | Next.js, Tailwind CSS v4, shadcn/ui on Base UI, Geist, Lucide                    | Delivered, including the live chat on the Ask page and content pages                                                                      |
+| API & contracts  | Hono, Zod, OpenAPI, generated clients                                            | Delivered; the TypeScript and Python clients are generated                                                                                |
+| Data & retrieval | PostgreSQL, Drizzle, pgvector, vector similarity + full-text search              | Delivered, with private retrieval behind an authenticated route (phase 9); public search follows in phase 9.1                             |
+| AI service       | Python, FastAPI, LangGraph, LangChain model integrations, Pydantic               | Delivered (phase 7): the guarded chat behind the API, with the paid model                                                                 |
+| Verification     | Node's test runner, Vitest with fast-check property tests, Playwright, Promptfoo | Delivered: deterministic checks, pytest and Python agent evals (phases 6–7), MCP Admin Promptfoo evals.                                   |
+| Observability    | LangSmith for metadata-only AI traces and cost                                   | Delivered: metadata-only traces ([decision 0034](docs/decisions/0034-langsmith-trace-store.md)); Better Stack heartbeats watch production |
+| Delivery         | Docker Compose, GitHub Actions, deployment to a VPS                              | Delivered: merges into `master` deploy automatically, with rollback and backups, then a release (phase 10).                               |
 
 The visual direction is editorial and monochrome: strong typography, generous whitespace, light and dark themes. See [design](docs/design.md).
 
 ## AI & MCP
 
 > [!NOTE]
-> **MCP Admin and the private knowledge base are available.** The owner's agents can update profile content, upload media and log learning sessions, and portfolio content and approved documents are indexed for authenticated search. The visitor assistant (phases 6–7), public MCP server (phase 8) and public search (phase 9.1) are next.
+> **The visitor assistant, MCP Admin and the private knowledge base are available.** Visitors ask the assistant on the Ask page; the owner's agents update profile content, upload media and log learning sessions; portfolio content and approved documents are indexed for authenticated search. The public MCP server (phase 8) and retrieval in the assistant and public search (phase 9.1) are next.
 
-### Planned visitor assistant
+### The visitor assistant
 
 The browser reaches the assistant through the website and API. The API owns conversations and access controls; the Python service produces answers. The [threat model](docs/threat-model.md) lists what a visitor may try, which layer stops it and what remains a residual risk.
 
 1. **Check access and cost.** The API verifies conversation ownership, applies rate limits and bot checks, and checks the available budget before a model call.
 2. **Guard the input.** A small model checks for off-topic requests, manipulation and abuse.
-3. **Find evidence.** Structured tools answer exact questions from the API first. Phase 9 adds measured retrieval for open questions and approved extra documents; API facts retain priority.
+3. **Find evidence.** Structured tools answer exact questions from the API first. Phase 9.1 adds measured retrieval for open questions and approved extra documents; API facts retain priority.
 4. **Validate and deliver.** Progress may be sent immediately; the draft is buffered until deterministic structure/source/link/status checks pass, then approved content is delivered through the API to the website.
 
 Answers include typed blocks such as experience, services, roadmap items and sources. Missing evidence leads to an explicit “I don't know” and a contact option. Built, tested and designed work must retain its recorded status.
 
-The approved phase 6 design defines three stages (Security Gateway, Main Agent and deterministic Output Guard), along with the initial models, spending limits and evaluation thresholds. Phase 7 exports metadata-only runtime traces, now to LangSmith ([decision 0034](docs/decisions/0034-langsmith-trace-store.md)). [LLM agent specification](.plan/done/06-llm-agent/prd.md)
+The design has three stages (Security Gateway, Main Agent and deterministic Output Guard), with set models, spending limits and evaluation thresholds. The Python library is `packages/llm-agent`; `apps/ai-service` runs it behind the API. Runtime traces go to LangSmith as metadata only, never visitor text ([decision 0034](docs/decisions/0034-langsmith-trace-store.md)). [LLM agent specification](.plan/done/06-llm-agent/prd.md) · [AI service specification](.plan/done/07-ai-service/prd.md)
 
-What the phase 6 evals measured, what failed on the way and what they do not test: [phase 06 evaluation report](docs/evals/06-llm-agent.md).
+What the evals measured, what failed on the way and what they do not test: [phase 06 report](docs/evals/06-llm-agent.md) · [phase 07 report](docs/evals/07-ai-service.md).
 
 ### Two servers, two responsibilities
 
@@ -137,7 +137,7 @@ Portfolio API content and owner-approved extra documents are chunked, embedded a
 
 ## Roadmap
 
-Phases 00–05, 09 and 10 have merged into `master`, and the site is deployed at [sebela.dev](https://sebela.dev) with the fictional demo content. Phase 06 is implemented and in acceptance. Phases 07, 08, 09.1 and 09.2 are next; the public launch with real content is the last step of phase 09.1. [Phase 06 issues](.plan/done/06-llm-agent/issues.md)
+Phases 00–07, 09, 10 and 15 have merged into `master`, and the site is deployed at [sebela.dev](https://sebela.dev) with the fictional demo content. Phases 07.1, 08, 09.1 and 09.2 are open and next; the public launch with real content is the last step of phase 09.1. Phases 11–14 follow the launch.
 
 | Phase                       | Deliverable                                                                        | Specification                                                                      |
 | --------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -156,6 +156,7 @@ Phases 00–05, 09 and 10 have merged into `master`, and the site is deployed at
 | **09.1 · RAG integration**  | Public search, agent tool and skill, public MCP search, cited supplemental sources | [RAG integration](.plan/09.1-rag-integration/prd.md)                               |
 | **09.2 · RAG upgrades**     | BM25 ranking and parent-child retrieval, measured                                  | [RAG upgrades](.plan/09.2-rag-upgrades/prd.md)                                     |
 | **10 · Delivery**           | Affected-image builds, VPS deployment with rollback, backups, monitoring           | [Delivery](.plan/done/10-delivery/prd.md)                                          |
+| **15 · Pages**              | Simple content pages written through Admin MCP and rendered by the website         | [Pages](.plan/done/15-pages/prd.md)                                                |
 | **11 · Knowledge graph**    | Source-backed relationships and measured graph-assisted retrieval                  | [Knowledge graph](.plan/11-knowledge-graph/prd.md)                                 |
 | **12 · Ontology**           | Semantic constraints and a bounded Auto Ontology experiment                        | [Ontology](.plan/12-ontology/prd.md)                                               |
 | **13 · External MCP UI**    | Verified interactive views with structured/text fallbacks                          | [MCP Apps](.plan/13-mcp-apps/prd.md)                                               |
@@ -305,7 +306,7 @@ The website reads content only through the public API routes and never holds an 
 
 ### Website features and limits
 
-- **The chat is a mock.** Ask streams prepared answers from deterministic scenarios in the browser; no model, conversation storage or rate limit exists until phase 7 replaces the adapter ([extension points](apps/web/AGENTS.md#extension-points)).
+- **The chat is real.** Ask talks to the guarded chat through the API, with conversation storage, rate limits and a budget; while the chat is switched off it shows a calm chat-off state ([extension points](apps/web/AGENTS.md#extension-points)).
 - **AI Engineering Roadmap.** Browse learning areas, modules and resources at `/ai-roadmap`. Follow logged sessions in the diary and statistics, explore the bookshelf and reading guide, or find events at `/ai-roadmap/events`. The Ask page can show current learning activity from the API.
 - **Analytics are optional.** Without the analytics settings the website sends nothing.
 - **Deployed with demo content.** [sebela.dev](https://sebela.dev) runs the fictional demo profile and sends `noindex` until the launch with real content ([release workflow](docs/release-workflow.md)).
@@ -347,7 +348,7 @@ See [agent orchestration](docs/agents.md), [permissions](docs/permissions.md) an
 - **Evals-first:** MCP and AI behaviour, including grounding, unknown answers, source correctness and direct and indirect prompt injection. Safety suites must pass completely; other thresholds are set from the baseline and never lowered to pass a run.
 - **Merge gate:** lint, typecheck, tests and build, enforced by CI on every pull request. API integration tests use real PostgreSQL and fictional fixtures.
 
-MCP Admin has deterministic integration tests against the real API and a Promptfoo suite with fictional fixtures. Across three repeats, every safety case-run and at least 90% of noncritical case-runs must pass. [MCP Admin tests and evals](apps/mcp-admin/AGENTS.md#tests-and-evals)
+The Python agent and AI service have paid model evals with fictional fixtures and pinned judges. MCP Admin has deterministic integration tests against the real API and a Promptfoo suite with fictional fixtures. Across three repeats, every safety case-run and at least 90% of noncritical case-runs must pass. [MCP Admin tests and evals](apps/mcp-admin/AGENTS.md#tests-and-evals)
 
 ## Documentation
 
@@ -359,6 +360,7 @@ MCP Admin has deterministic integration tests against the real API and a Promptf
 | [Repository structure](docs/repository-structure.md)                                                 | Target layout, allowed imports and worktree isolation                        |
 | [Glossary](GLOSSARY.md) · [Domain context](docs/domain-context.md)                                   | Canonical terms, entity relationships and access rules                       |
 | [Design](docs/design.md)                                                                             | Visual direction, themes and responsive requirements                         |
+| [Evaluation reports](docs/evals/06-llm-agent.md) · [Infrastructure](infra/README.md)                 | What the model evals measured, and how production is run and watched         |
 | [Code standards](docs/code-standards.md) · [Testing](docs/testing.md)                                | Implementation and verification expectations                                 |
 | [Git workflow](docs/git-workflow.md) · [Agents](docs/agents.md) · [Permissions](docs/permissions.md) | Branches, reviews, roles and automation boundaries                           |
 | [Release workflow](docs/release-workflow.md)                                                         | Deployment, releases, backups and rollback                                   |
