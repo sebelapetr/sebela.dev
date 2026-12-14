@@ -1,6 +1,6 @@
 // The sandbox the tests of infra/scripts/watch.sh run the real script in: a temporary folder with
 // a fictional production environment file, the state folder, the site's nginx access log and the
-// scenario of the fake docker, df, curl and date (fake-watch-tools/) first on PATH, with their
+// scenario of the fake docker (with the API's chat report), df, curl and date (fake-watch-tools/) first on PATH, with their
 // call log. A sandbox has a clock of its own that a test moves forward (`advance`), and builds log
 // lines dated relative to it. Every value is fictional.
 
@@ -21,6 +21,7 @@ export const HEARTBEAT_IDS = {
   app: "fictional-app-heartbeat-id",
   stack: "fictional-stack-heartbeat-id",
   disk: "fictional-disk-heartbeat-id",
+  chat: "fictional-chat-heartbeat-id",
 };
 const HEARTBEAT_BASE = "https://heartbeat.example/api/v1/heartbeat";
 
@@ -33,6 +34,37 @@ export function healthyContainers({ aiService = false } = {}) {
   return Object.fromEntries(
     names.map((name) => [name, { id: containerId(name), status: "running", health: "healthy" }]),
   );
+}
+
+/**
+ * The line `chat-maintenance report` prints (apps/api/src/cli/chat-maintenance.ts): `configured`
+ * false gives the chat-off report with zeros; otherwise the given spend, limits (default the API's
+ * policy of 2 USD a day and 20 USD a month) and operations of the last 60 minutes.
+ */
+export function chatReport({
+  configured = true,
+  day = 0,
+  month = 0,
+  dayLimit = 2_000_000,
+  monthLimit = 20_000_000,
+  completed = 0,
+  failed = 0,
+  interrupted = 0,
+  cancelled = 0,
+} = {}) {
+  const on = configured;
+  return JSON.stringify({
+    chat: on ? "configured" : "not_configured",
+    spend: { dayMicroUsd: on ? day : 0, monthMicroUsd: on ? month : 0 },
+    limits: { dayMicroUsd: on ? dayLimit : 0, monthMicroUsd: on ? monthLimit : 0 },
+    operations: {
+      windowMinutes: 60,
+      completed: on ? completed : 0,
+      failed: on ? failed : 0,
+      interrupted: on ? interrupted : 0,
+      cancelled: on ? cancelled : 0,
+    },
+  });
 }
 
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
@@ -56,8 +88,10 @@ export async function createSandbox() {
   /**
    * Sets what the fake tools answer, rendered into the files they read (fake-watch-tools/):
    * `down`, `aiService`, `containers` (service -> { id, status, health, restarts, stdout, stderr },
-   * default a healthy stack), `disks` (path or `default` -> { size, avail } in KiB) and
-   * `pingStatus` (default 200; 0 fails the connection).
+   * default a healthy stack), `disks` (path or `default` -> { size, avail } in KiB),
+   * `pingStatus` (default 200; 0 fails the connection), `report` (what `chat-maintenance report`
+   * prints, default the chat-off report), `reportStatus` (its exit status, default 0) and
+   * `reportStderr` (what it writes to standard error, default nothing).
    */
   const scenario = (value = {}) => {
     current = {
@@ -92,6 +126,9 @@ export async function createSandbox() {
         .join(""),
     );
     write("ping-status", String(current.pingStatus ?? 200));
+    write("report", `${current.report ?? chatReport({ configured: false })}\n`);
+    write("report-status", String(current.reportStatus ?? 0));
+    write("report-stderr", current.reportStderr ?? "");
   };
 
   /** Changes the containers of the current scenario: service -> fields (or null: no container). */
@@ -112,6 +149,7 @@ export async function createSandbox() {
       WATCH_APP_HEARTBEAT_URL: heartbeat("app"),
       WATCH_STACK_HEARTBEAT_URL: heartbeat("stack"),
       WATCH_DISK_HEARTBEAT_URL: heartbeat("disk"),
+      WATCH_CHAT_HEARTBEAT_URL: heartbeat("chat"),
       WATCH_NGINX_ACCESS_LOG: accessLog,
       ...overrides,
     };
