@@ -6,6 +6,7 @@
 #   app    the API's and the website's 5xx rate, and unhandled exceptions
 #   stack  the containers' health and restarts, and the outcome of the last deployment
 #   disk   free space on the filesystems of Docker's data and of the state folder
+#   chat   the chat's model spend, its failed turns and its refused turns
 #
 # Thresholds:
 #   5xx         at least 5 in 5 minutes, or at least 2 % of at least 50 requests in 15 minutes.
@@ -28,9 +29,21 @@
 #               not of its form keeps the conditions' state.
 #   disk        below 15 % or 5 GiB (5 x 1024^3 bytes) free is low; below 5 % is critical; no
 #               answer from df is unknown
+#   chat        from `chat-maintenance report` in the API container (counts only) and the API's
+#               request log of the last 60 minutes, read every 15 minutes; the runs in between
+#               reuse the last result from the state file. Today's committed spend at 60 % of the
+#               binding daily limit (the lower of the API's limit and AI_SERVICE_DAILY_CEILING_USD
+#               when the environment file sets it), or the month's at 50 % of the monthly limit; at
+#               least 3 failed or interrupted turns that are at least 25 % of the turns finished in
+#               60 minutes; any 503 answer of /v1/chat/ (with the chat on, only
+#               chat_budget_exhausted answers 503 there; the log carries no code), or more than 30
+#               403 or 429 answers of /v1/chat/ in 60 minutes. A report that fails or is not of its
+#               form is chat_report_failed. With the chat off the report says it is not configured,
+#               and the group only pings healthy.
 #
-# A condition opens a failure only when it holds in 2 runs in a row; critical disk and the last
-# deployment's outcome open at once.
+# A condition opens a failure only when it holds in 2 runs in a row (for the chat, 2 reports in a
+# row: a reused result does not count); critical disk and the last deployment's outcome open at
+# once.
 # A run then requests <heartbeat>/fail with a body of fixed condition codes and counts only, for
 # example `api_5xx=7/5m`: never a log line, path, address, key or visitor text. While a failure
 # lasts nothing is sent, except a reminder every 6 hours (every hour for critical disk) and a new
@@ -39,16 +52,19 @@
 # by the next run, and the run exits non-zero.
 #
 # While deploy.sh holds its lock (seen in /proc/locks, never taken), the container and 5xx checks
-# are skipped (the deployment's outcome is still read): their conditions keep their state, and a
+# and the chat report are skipped (the deployment's outcome is still read; the chat reuses its last
+# result, and the first run after the deployment reports): their conditions keep their state, and a
 # skipped run does not count toward the 2-run rule. After it, 5xx lines from the deployment's start
 # to 2 minutes after its end are left out; a restart of a container it kept still counts. The state, the conditions' runs, the containers'
-# restart counts, the times error names were last seen and the last deployment, is the file
+# restart counts, the times error names were last seen, the last deployment and the last chat
+# report's time and failing results, is the file
 # `watch-state` in the state folder; `watch.lock` keeps runs from overlapping.
 #
 # Settings: DEPLOY_ENV_FILE (the production environment file) and DEPLOY_STATE_DIR (the deployment
 # state folder) from the environment; WATCH_APP_HEARTBEAT_URL, WATCH_STACK_HEARTBEAT_URL,
-# WATCH_DISK_HEARTBEAT_URL and WATCH_NGINX_ACCESS_LOG from the environment file. All are checked
-# before anything runs; no heartbeat address is printed.
+# WATCH_DISK_HEARTBEAT_URL, WATCH_CHAT_HEARTBEAT_URL and WATCH_NGINX_ACCESS_LOG from the environment
+# file. All are checked before anything runs; no heartbeat address is printed. The optional
+# AI_SERVICE_DAILY_CEILING_USD is read from the same file; a value not of its form is left out.
 
 set -euo pipefail
 set -f
@@ -65,7 +81,9 @@ CRITICAL_REMINDER=3600
 HELD=900
 GIB_KIB=1048576
 SERVICES=(postgres api web mcp-admin ai-service)
-GROUPS_IN_ORDER=(app stack disk)
+REPORT_INTERVAL=870
+HOUR=3600
+GROUPS_IN_ORDER=(app stack disk chat)
 APP_CODES=(api_5xx api_5xx_rate web_5xx web_5xx_rate exceptions exception_new)
 STACK_CODES=()
 for service in "${SERVICES[@]}"; do
@@ -74,6 +92,8 @@ done
 DEPLOY_OUTCOMES=(failed fallback rollback)
 for outcome in "${DEPLOY_OUTCOMES[@]}"; do STACK_CODES+=("deploy_$outcome"); done
 DISK_CODES=(disk_low disk_critical disk_unknown)
+CHAT_CODES=(chat_spend_day chat_spend_month chat_failed chat_budget_exhausted chat_refusals
+  chat_report_failed)
 
 (($# == 0)) || fail "usage: watch.sh (no arguments; the settings come from the environment file)"
 
@@ -90,6 +110,7 @@ URL_PATTERN='^https?://[^[:space:]"\\]+$'
 load WATCH_APP_HEARTBEAT_URL "$URL_PATTERN"
 load WATCH_STACK_HEARTBEAT_URL "$URL_PATTERN"
 load WATCH_DISK_HEARTBEAT_URL "$URL_PATTERN"
+load WATCH_CHAT_HEARTBEAT_URL "$URL_PATTERN"
 load WATCH_NGINX_ACCESS_LOG '^/[^[:space:]]*$'
 [[ -f "$WATCH_NGINX_ACCESS_LOG" && -r "$WATCH_NGINX_ACCESS_LOG" ]] ||
   fail "WATCH_NGINX_ACCESS_LOG does not name a readable file"
@@ -97,7 +118,15 @@ declare -A HEARTBEAT=(
   [app]="$WATCH_APP_HEARTBEAT_URL"
   [stack]="$WATCH_STACK_HEARTBEAT_URL"
   [disk]="$WATCH_DISK_HEARTBEAT_URL"
+  [chat]="$WATCH_CHAT_HEARTBEAT_URL"
 )
+
+# The AI service's daily ceiling in micro-USD, or 0 when it is not set or not a plain amount.
+ceiling=0
+if [[ "$(setting AI_SERVICE_DAILY_CEILING_USD)" =~ ^([0-9]{1,6})(\.([0-9]{1,6}))?$ ]]; then
+  fraction="${BASH_REMATCH[3]}000000"
+  ceiling=$((10#${BASH_REMATCH[1]} * 1000000 + 10#${fraction:0:6}))
+fi
 
 STATE="$DEPLOY_STATE_DIR/watch-state"
 { exec 8>>"$DEPLOY_STATE_DIR/watch.lock"; } 2>/dev/null || fail "cannot open the lock of the checker"
@@ -116,6 +145,8 @@ now="$(date +%s)"
 #   error <service:name> <last seen> <time it was new>
 #   deploy <start> <end> <still running at the last run: 0 or 1>
 #   run <time of the last run>
+#   report <time of the last chat report>
+#   chat <code> <its counts, as sent>   a chat condition that failed in the last report
 #
 # A line whose fields are not of their form (a name, a hexadecimal ID, a number) is dropped, so a
 # damaged file never reaches arithmetic or an array subscript.
@@ -123,7 +154,9 @@ now="$(date +%s)"
 declare -A runs=() alerted=() last_fail=()
 declare -A container_id=() container_count=() container_at=() container_increase=()
 declare -A error_seen=() error_new=()
-deploy_start=0 deploy_end=0 deploy_open=0 last_run=0
+declare -A chat_detail=()
+deploy_start=0 deploy_end=0 deploy_open=0 last_run=0 last_report=0
+CHAT_DETAIL='^chat_[a-z_]{1,40}=[0-9]{1,12}(%|(/[0-9]{1,12})?/60m)?$'
 NAME='^[A-Za-z0-9_.:-]{1,80}$'
 NUMBER='^[0-9]{1,12}$'
 # numbers <value>...: whether every value is a number.
@@ -159,6 +192,15 @@ if [[ -f "$STATE" ]]; then
       run)
         numbers "$key" && [[ -z "${a:-}" ]] || continue
         last_run="$key"
+        ;;
+      report)
+        numbers "$key" && [[ -z "${a:-}" ]] || continue
+        last_report="$key"
+        ;;
+      chat)
+        [[ " ${CHAT_CODES[*]} " == *" $key "* && "${a:-}" == "$key="* && "${a:-}" =~ $CHAT_DETAIL ]] &&
+          [[ -z "${b:-}" ]] || continue
+        chat_detail[$key]="$a"
         ;;
     esac
   done <"$STATE"
@@ -197,7 +239,8 @@ fi
 quiet_from="$deploy_start"
 quiet_to=$((deploy_start ? deploy_end + GRACE : 0))
 
-# The outcome of each check of this run: fail, ok or skip; and a failing condition's counts.
+# The outcome of each check of this run: fail, ok, skip, or held (a failing result reused from the
+# last chat report, which keeps its count of runs); and a failing condition's counts.
 declare -A result=() detail=()
 pass() { result[$1]=ok; }
 failing() {
@@ -205,6 +248,10 @@ failing() {
   detail[$1]="$2"
 }
 skip() { result[$1]=skip; }
+held() {
+  result[$1]=held
+  detail[$1]="$2"
+}
 
 # --- Time in awk ---------------------------------------------------------------------------------
 
@@ -496,6 +543,79 @@ else
   failing disk_unknown "disk_unknown=1"
 fi
 
+# --- Chat ----------------------------------------------------------------------------------------
+
+# The report runs every 15 minutes (a run 30 seconds early still does, so cron's drift never makes
+# it 20) and not during a deployment. Any other run reuses the last report's failing results.
+if [[ "$deploying" != yes ]] && ((last_report == 0 || now < last_report ||
+  now - last_report >= REPORT_INTERVAL)); then
+  last_report="$now"
+  for code in "${CHAT_CODES[@]}"; do pass "$code"; done
+  # The report's one line of JSON, rebuilt by the API key by key from numbers only
+  # (apps/api/src/cli/chat-maintenance.ts); anything else is a failed report and is never printed.
+  N='([0-9]{1,12})'
+  REPORT_PATTERN='^\{"chat":"(configured|not_configured)","spend":\{"dayMicroUsd":'$N',"monthMicroUsd":'$N'\},"limits":\{"dayMicroUsd":'$N',"monthMicroUsd":'$N'\},"operations":\{"windowMinutes":60,"completed":'$N',"failed":'$N',"interrupted":'$N',"cancelled":'$N'\}\}$'
+  if report="$(timeout 60 docker compose --env-file "$ENV_FILE" exec -T api \
+    node dist/cli/chat-maintenance.js report </dev/null 2>/dev/null)" &&
+    [[ "$report" =~ $REPORT_PATTERN ]]; then
+    read -r state day month day_limit month_limit completed failed interrupted cancelled \
+      <<<"${BASH_REMATCH[*]:1}"
+    if [[ "$state" == configured ]]; then
+      # The daily limit that binds: the lower of the API's and the AI service's ceiling.
+      binding=$((10#$day_limit))
+      ((ceiling == 0 || ceiling >= binding)) || binding="$ceiling"
+      day=$((10#$day)) month=$((10#$month)) month_limit=$((10#$month_limit))
+      if ((binding > 0 && day * 100 >= 60 * binding)); then
+        failing chat_spend_day "chat_spend_day=$((day * 100 / binding))%"
+      fi
+      if ((month_limit > 0 && month * 100 >= 50 * month_limit)); then
+        failing chat_spend_month "chat_spend_month=$((month * 100 / month_limit))%"
+      fi
+      bad=$((10#$failed + 10#$interrupted))
+      finished=$((bad + 10#$completed + 10#$cancelled))
+      if ((bad >= 3 && bad * 100 >= 25 * finished)); then
+        failing chat_failed "chat_failed=$bad/$finished/60m"
+      fi
+      # The chat's refusals in the API's request log of the last hour: 503 (the budget is spent;
+      # a deployment's own are left out) and 403 or 429.
+      read -r exhausted refusals < <(if [[ -n "${id[api]:-}" ]]; then
+        docker logs --timestamps --since 60m "${id[api]}" 2>/dev/null || true
+      fi | awk -v now="$now" -v window="$HOUR" -v quiet_from="$quiet_from" \
+        -v quiet_to="$quiet_to" "$AWK_TIME"'
+        {
+          t = dockertime($1)
+          if (t < 0 || t < now - window) next
+          line = substr($0, length($1) + 2)
+          if (split(line, f, " ") != 4 || f[1] !~ /^[A-Z]+$/ || f[4] !~ /^[0-9]+ms$/) next
+          if (f[2] !~ /^\/v1\/chat\//) next
+          if (f[3] == "503" && !(t >= quiet_from && t <= quiet_to)) exhausted++
+          if (f[3] == "403" || f[3] == "429") refused++
+        }
+        END { print exhausted + 0, refused + 0 }')
+      if ((exhausted > 0)); then
+        failing chat_budget_exhausted "chat_budget_exhausted=$exhausted/60m"
+      fi
+      ((refusals <= 30)) || failing chat_refusals "chat_refusals=$refusals/60m"
+    fi
+  else
+    say "the chat report failed or was not of its form: its other conditions keep their state"
+    for code in "${CHAT_CODES[@]}"; do
+      if [[ -n "${chat_detail[$code]:-}" ]]; then held "$code" "${chat_detail[$code]}"; fi
+    done
+    failing chat_report_failed "chat_report_failed=1"
+  fi
+else
+  for code in "${CHAT_CODES[@]}"; do
+    if [[ -n "${chat_detail[$code]:-}" ]]; then held "$code" "${chat_detail[$code]}"; else pass "$code"; fi
+  done
+fi
+for code in "${CHAT_CODES[@]}"; do
+  case "${result[$code]}" in
+    fail) chat_detail[$code]="${detail[$code]}" ;;
+    ok) unset "chat_detail[$code]" ;;
+  esac
+done
+
 # --- Decide and report ---------------------------------------------------------------------------
 
 # Codes that open a failure at their first failing run: critical disk, and the last deployment's
@@ -526,6 +646,7 @@ for group in "${GROUPS_IN_ORDER[@]}"; do
     app) codes=("${APP_CODES[@]}") ;;
     stack) codes=("${STACK_CODES[@]}") ;;
     disk) codes=("${DISK_CODES[@]}") ;;
+    chat) codes=("${CHAT_CODES[@]}") ;;
   esac
   opened=no open=no interval="$REMINDER" body=""
   for code in "${codes[@]}"; do
@@ -541,7 +662,8 @@ for group in "${GROUPS_IN_ORDER[@]}"; do
       open=yes
       [[ "${alerted[$code]:-0}" == 1 ]] || opened=yes
       [[ -z "${hourly[$code]:-}" ]] || interval="$CRITICAL_REMINDER"
-      [[ "${result[$code]:-}" != fail ]] || body+="${body:+ }${detail[$code]}"
+      [[ "${result[$code]:-}" != fail && "${result[$code]:-}" != held ]] ||
+        body+="${body:+ }${detail[$code]}"
     fi
   done
   # Critical disk says all that low disk does.
@@ -592,6 +714,8 @@ done
     printf 'error %s %s %s\n' "$name" "${error_seen[$name]}" "${error_new[$name]:-0}"
   done
   ((deploy_start == 0)) || printf 'deploy %s %s %s\n' "$deploy_start" "$deploy_end" "$deploy_open"
+  ((last_report == 0)) || printf 'report %s\n' "$last_report"
+  for code in "${!chat_detail[@]}"; do printf 'chat %s %s\n' "$code" "${chat_detail[$code]}"; done
   printf 'run %s\n' "$now"
 } >"$STATE.new"
 mv "$STATE.new" "$STATE"

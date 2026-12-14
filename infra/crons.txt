@@ -9,9 +9,10 @@
 # the output goes to the system log.
 30 2 * * * BACKUP_ENV_FILE=<production environment file> <checkout>/infra/scripts/backup.sh 2>&1 | logger --tag sebela-backup
 
-# The production checker every 5 minutes (infra/README.md, "Watching production"): the app, stack and
-# disk groups to their Better Stack heartbeats. It keeps its runs from overlapping itself and skips
-# the container and 5xx checks while a deployment holds the lock of the state folder.
+# The production checker every 5 minutes (infra/README.md, "Watching production"): the app, stack,
+# disk and chat groups to their Better Stack heartbeats; the chat report runs in the API container
+# every third run. It keeps its runs from overlapping itself and skips the container and 5xx checks
+# and the chat report while a deployment holds the lock of the state folder.
 */5 * * * * DEPLOY_ENV_FILE=<production environment file> DEPLOY_STATE_DIR=<deployment state folder> <checkout>/infra/scripts/watch.sh 2>&1 | logger --tag sebela-watch
 
 # The daily deletion of visitor chat conversations past their retention (apps/api/AGENTS.md,
