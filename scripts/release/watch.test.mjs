@@ -993,6 +993,40 @@ describe("the chat", () => {
       await staysHealthyOverReports(() => chat({ report: { day: 149_999 } }));
     });
 
+    it("reads a ceiling written with a leading dot", async () => {
+      sandbox.settings({ AI_SERVICE_DAILY_CEILING_USD: ".25" });
+      const pings = await opensAfterTwoReports(() => chat({ report: { day: 150_000 } }));
+      assert.deepEqual(pings, [{ group: "chat", fail: true, body: "chat_spend_day=60%" }]);
+    });
+
+    for (const value of ["2.5e-1", "0.25 USD", "-1"]) {
+      it(`says once, without the value, that the ceiling ${value} is not understood and the API's limit binds`, async () => {
+        sandbox.settings({ AI_SERVICE_DAILY_CEILING_USD: value });
+        const setUp = () => chat({ report: { day: 1_200_000 } });
+        setUp();
+        const first = await watch();
+        assert.equal(first.status, 0, first.stderr);
+        const lines = first.stderr.split("\n").filter((line) => line.includes("ceiling"));
+        assert.deepEqual(lines, [
+          "watch: AI_SERVICE_DAILY_CEILING_USD is not a plain amount: the API's daily limit binds",
+        ]);
+        assert.equal(first.stderr.includes(value), false);
+        sandbox.advance(QUARTER);
+        setUp();
+        assert.deepEqual(pingsOf(await watch(), "chat"), [
+          { group: "chat", fail: true, body: "chat_spend_day=60%" },
+        ]);
+      });
+    }
+
+    it("says nothing about an empty ceiling", async () => {
+      sandbox.settings({ AI_SERVICE_DAILY_CEILING_USD: "" });
+      chat();
+      const result = await watch();
+      assert.equal(result.stderr.includes("ceiling"), false);
+      assert.equal(result.stderr.includes("CEILING"), false);
+    });
+
     it("keeps the API's limit when the AI service's ceiling is higher", async () => {
       sandbox.settings({ AI_SERVICE_DAILY_CEILING_USD: "5" });
       await staysHealthyOverReports(() => chat({ report: { day: 1_199_999 } }));
