@@ -4,7 +4,9 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { evaluateToolCall } from "../lib/guard.mjs";
+import { parseTerms, termMatcher } from "../../scripts/checks/private-terms.mjs";
+import { evaluateToolCall, publishedSources } from "../lib/guard.mjs";
+import { secretsEnvironment } from "../with-secrets.mjs";
 import { mainRootFrom } from "../worktree.mjs";
 import { readHookInput } from "./read-input.mjs";
 
@@ -86,12 +88,53 @@ function realpath(target) {
   }
 }
 
+const PRIVATE_TERMS_RULE = "docs/permissions.md, Private infrastructure details";
+
+// Text a command sends to GitHub or into Git history — issues, pull requests, comments, reviews,
+// releases, gists, `gh api` fields and input, commit, tag and notes messages — must not name a
+// private infrastructure detail: GitHub keeps every revision, and Git history is not rewritten.
+// The terms are PRIVATE_TERMS of the main checkout's secrets file, or of the environment, as the
+// CI check reads them. Without terms nothing is checked. A refusal names where the term is, never
+// the term or the text around it.
+function checkPrivateTerms(command, { cwd, mainRoot }) {
+  if (!/\bg(?:h|it)\b/.test(command)) return null;
+  let sources;
+  try {
+    sources = publishedSources(command, cwd);
+  } catch {
+    // A command line this parser cannot read is checked as text.
+    sources = { text: command, files: [] };
+  }
+  if (!sources) return null;
+  const matcher = termMatcher(parseTerms(secretsEnvironment({ cwd: mainRoot }).PRIVATE_TERMS));
+  if (!matcher) return null;
+  const named = (source) => ({
+    reason: `${source} names a private infrastructure detail — the hosting provider, its panel, the server's name, address or paths — and would be published: GitHub keeps every revision of what is sent and Git history is not rewritten (${PRIVATE_TERMS_RULE}). Describe it generically ("the server", "its hosting panel", "the data volume") and try again. If the detail is only a path the command works in, use a relative path or run the publishing command on its own.`,
+  });
+  if (matcher.test(sources.text)) return named("The command text");
+  for (const { option, path: file } of sources.files) {
+    let text = null;
+    try {
+      if (file !== null) text = fs.readFileSync(file, "utf8");
+    } catch {
+      text = null;
+    }
+    if (text === null) {
+      return {
+        reason: `The file passed as ${option} could not be read, so it could not be checked for private infrastructure details before it is published (${PRIVATE_TERMS_RULE}). Name an existing file in plain text, not from a variable or a substitution.`,
+      };
+    }
+    if (matcher.test(text)) return named(`The file passed as ${option}`);
+  }
+  return null;
+}
+
 try {
   const input = await readHookInput();
   const cwd = input.cwd ?? process.cwd();
   const isBash = input.tool_name === "Bash";
   const mainRoot = mainRootFrom(process.env.CLAUDE_PROJECT_DIR ?? cwd);
-  const verdict = evaluateToolCall({
+  let verdict = evaluateToolCall({
     toolName: input.tool_name,
     toolInput: input.tool_input,
     // The project directory comes from Claude Code, not from the tool call.
@@ -105,6 +148,19 @@ try {
     realpath,
     currentBranch: isBash ? currentBranchIn(cwd) : null,
   });
+  // Even the owner is not asked: a private detail is refused before it is sent.
+  if (isBash && (!verdict || verdict.decision === "ask")) {
+    const command = String(input.tool_input?.command ?? "");
+    let privacy;
+    try {
+      privacy = checkPrivateTerms(command, { cwd, mainRoot });
+    } catch (error) {
+      privacy = {
+        reason: `Could not check this command for private infrastructure details (${error.message}), so it is not run (${PRIVATE_TERMS_RULE}).`,
+      };
+    }
+    if (privacy) verdict = privacy;
+  }
   if (verdict) {
     process.stdout.write(
       JSON.stringify({

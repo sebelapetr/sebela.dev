@@ -128,3 +128,216 @@ test("the hook asks the owner in an interactive session instead of refusing", ()
   assert.match(output.permissionDecisionReason, /phase pull request/);
   assert.equal(shellVerdict("gh pr close 51").permissionDecision, "allow");
 });
+
+// --- private infrastructure details in text sent to GitHub or into Git history ----------------
+
+// Fictional terms only: a provider, an address and a server path.
+const TERMS = "acmehost, 10.20.30.40\n/srv/fictional-panel";
+const bodies = path.join(worktree, "bodies");
+fs.mkdirSync(bodies);
+fs.writeFileSync(path.join(bodies, "clean.md"), "A summary of the change.\n");
+fs.writeFileSync(path.join(bodies, "leaky.md"), "Deployed on the AcmeHost server.\n");
+fs.writeFileSync(path.join(bodies, "fields.json"), '{"body":"runs at 10.20.30.40"}\n');
+
+function publishVerdict(command, { terms = TERMS, subagent = true, cwd = worktree } = {}) {
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: repo, PATH: `${bin}:${process.env.PATH}` };
+  delete env.SEBELA_UNATTENDED;
+  delete env.PRIVATE_TERMS;
+  if (terms !== null) env.PRIVATE_TERMS = terms;
+  const run = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./pre-tool-use.mjs", import.meta.url))],
+    {
+      cwd,
+      env,
+      input: JSON.stringify({
+        cwd,
+        ...(subagent ? { agent_id: "fixture" } : {}),
+        tool_name: "Bash",
+        tool_input: { command },
+      }),
+      encoding: "utf8",
+    },
+  );
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stderr, "");
+  const output = run.stdout
+    ? JSON.parse(run.stdout).hookSpecificOutput
+    : { permissionDecision: "allow" };
+  for (const term of ["acmehost", "10.20.30.40", "/srv/fictional-panel", "fictional-panel"]) {
+    assert.ok(
+      !String(output.permissionDecisionReason ?? "")
+        .toLowerCase()
+        .includes(term),
+      `the refusal of ${command} names a term`,
+    );
+  }
+  return output;
+}
+
+const refused = (command, options) => {
+  const output = publishVerdict(command, options);
+  assert.equal(output.permissionDecision, "deny", command);
+  assert.match(output.permissionDecisionReason, /Private infrastructure details/);
+  return output.permissionDecisionReason;
+};
+const allowed = (command, options) =>
+  assert.equal(publishVerdict(command, options).permissionDecision, "allow", command);
+
+test("text for an issue, a pull request, a release or a gist that names a private term is refused", () => {
+  for (const command of [
+    'gh issue create --title "Deploy" --body "Runs on acmehost now"',
+    "gh issue edit 12 --body 'see 10.20.30.40'",
+    'gh issue comment 12 --body "logs in /srv/fictional-panel/logs"',
+    'gh pr create --draft --title "x" --body "AcmeHost"',
+    "gh pr edit 51 --title 'acmehost migration'",
+    'gh pr comment 51 -b "ACMEHOST"',
+    'gh pr review 51 --comment --body "on acmehost"',
+    'gh pr merge 51 --squash --subject "move to acmehost"',
+    'gh release create v1.0.0 --notes "acmehost"',
+    "gh release edit v1.0.0 --notes 'acmehost'",
+    'gh gist create --desc "acmehost notes" notes.md',
+  ]) {
+    // In an interactive main session, where the merge rules let the orchestrator merge.
+    assert.match(refused(command, { subagent: false }), /the command text/i, command);
+  }
+});
+
+test("the same calls without a private term are allowed", () => {
+  for (const command of [
+    'gh issue create --title "Deploy" --body "Runs on the server now"',
+    'gh pr comment 51 --body "Looks good"',
+    "gh pr merge 51 --squash --subject 'feat: thing'",
+    'gh release create v1.0.0 --notes "First release"',
+  ]) {
+    allowed(command, { subagent: false });
+  }
+});
+
+test("terms match whole words, case-insensitively", () => {
+  refused('gh issue comment 12 --body "Served by ACMEHOST."');
+  allowed('gh issue comment 12 --body "Served by superacmehost and acmehosting."');
+  allowed('gh issue comment 12 --body "address 110.20.30.401"');
+});
+
+test("a heredoc body is text of the command", () => {
+  refused(
+    "gh pr create --draft --title x --body-file - <<'EOF'\n## Summary\nMoved to acmehost.\nEOF",
+  );
+  refused("gh issue comment 12 --body \"$(cat <<'EOF'\nat 10.20.30.40\nEOF\n)\"");
+  allowed("gh pr create --draft --title x --body-file - <<'EOF'\n## Summary\nMoved.\nEOF");
+});
+
+test("the file of --body-file, --notes-file, git -F and gh api --input is read, relative to the cwd", () => {
+  assert.match(
+    refused("gh issue create --title x --body-file bodies/leaky.md"),
+    /the file passed as --body-file/i,
+  );
+  refused("gh pr create --draft --title x -F bodies/leaky.md");
+  refused(`gh pr comment 51 --body-file=${path.join(bodies, "leaky.md")}`);
+  refused("gh release create v1 --notes-file bodies/leaky.md");
+  refused("git commit -F bodies/leaky.md");
+  refused("git commit --file=bodies/leaky.md");
+  refused("gh api repos/o/r/issues/1/comments --input bodies/fields.json");
+  refused("gh api repos/o/r/issues/1/comments -F body=@bodies/leaky.md");
+  refused("gh gist create bodies/leaky.md");
+  allowed("gh issue create --title x --body-file bodies/clean.md");
+  allowed("git commit -F bodies/clean.md");
+  allowed("gh api repos/o/r/issues/1/comments -F body=@bodies/clean.md");
+  // A cd earlier in the command moves where a relative file is found.
+  refused("cd bodies && gh issue create --title x --body-file leaky.md");
+  allowed("cd bodies && gh issue create --title x --body-file clean.md");
+});
+
+test("a file that cannot be read for a publishing command is refused", () => {
+  assert.match(
+    refused("gh issue create --title x --body-file bodies/missing.md"),
+    /could not be read/,
+  );
+  assert.match(refused('gh issue create --title x --body-file "$BODY"'), /could not be read/);
+  refused("git commit -F bodies/missing.md");
+});
+
+test("gh api calls that send text are checked, plain reads are not", () => {
+  refused('gh api repos/o/r/issues/1/comments -f body="on acmehost"');
+  refused("gh api repos/o/r/issues/1/comments --raw-field 'body=10.20.30.40'");
+  refused("gh api -X PATCH repos/o/r/issues/1 --field=title=acmehost");
+  refused(
+    "gh api graphql -f query='mutation { addComment(input: {body: \"acmehost\"}) { clientMutationId } }'",
+  );
+  allowed('gh api repos/o/r/issues/1/comments -f body="on the server"');
+  // A plain read does not publish.
+  allowed("gh api repos/o/r/contents/srv/fictional-panel");
+});
+
+test("commit, tag and notes messages that name a private term are refused", () => {
+  refused('git commit -m "fix: config for acmehost"');
+  refused("git commit -am 'deploy to 10.20.30.40'");
+  refused('git -C . commit --message="acmehost"');
+  refused('git tag -a v1 -m "acmehost release"');
+  refused('git notes add -m "acmehost" HEAD');
+  allowed('git commit -m "fix: config for the server"');
+  allowed('git tag -a v1 -m "release"');
+});
+
+test("a publishing command is found anywhere in a command line", () => {
+  for (const command of [
+    'cd bodies && gh issue comment 12 --body "acmehost"',
+    'GH_PAGER= gh issue comment 12 --body "acmehost"',
+    'timeout 30 gh issue comment 12 --body "acmehost"',
+    'echo start; git commit -m "acmehost" | cat',
+    '(cd bodies && git commit -m "acmehost")',
+    "bash -c 'git commit -m acmehost'",
+    'env FOO=1 git commit -m "acmehost"',
+  ]) {
+    refused(command);
+  }
+});
+
+test("without PRIVATE_TERMS the publishing commands are allowed, silently", () => {
+  allowed('gh issue comment 12 --body "acmehost"', { terms: null });
+  allowed('git commit -m "acmehost"', { terms: "" });
+  allowed("gh issue create --title x --body-file bodies/missing.md", { terms: null });
+});
+
+test("commands that do not publish are untouched", () => {
+  for (const command of [
+    "grep -r acmehost docs/",
+    "echo 10.20.30.40",
+    "git log --grep acmehost",
+    "gh issue view 12",
+    "gh pr list --search acmehost",
+    "ls /srv/fictional-panel",
+  ]) {
+    allowed(command);
+  }
+});
+
+test("an interactive main session is refused too, not asked", () => {
+  const output = publishVerdict('gh issue comment 12 --body "acmehost"', { subagent: false });
+  assert.equal(output.permissionDecision, "deny");
+});
+
+test("file options are found after switches, in clusters and after gh's flags", () => {
+  refused("gh pr create -d -F bodies/leaky.md");
+  refused("gh -R o/r issue create --title x --body-file bodies/leaky.md", { subagent: false });
+  refused("git commit -aF bodies/leaky.md");
+  refused("git commit -a -F bodies/leaky.md");
+  refused("git notes add -F bodies/leaky.md HEAD");
+  refused("git tag -a v1 -F bodies/leaky.md");
+  refused("gh gist create -p bodies/leaky.md");
+  allowed("gh gist create -d notes bodies/clean.md");
+});
+
+test("a path the command only works in is not published text", () => {
+  // A folder whose path names a term: working there, or sending a file from it, is allowed.
+  const place = path.join(bodies, "acmehost");
+  fs.mkdirSync(place);
+  fs.writeFileSync(path.join(place, "clean.md"), "A summary.\n");
+  allowed(`cd ${place} && git commit -m "fix: thing"`);
+  allowed(`git -C ${place} commit -m "fix: thing"`);
+  allowed(`gh issue create --title x --body-file ${path.join(place, "clean.md")}`);
+  allowed(`cat bodies/clean.md > ${path.join(place, "out.md")}; gh pr comment 51 --body ok`);
+  // The same path inside the text is still found.
+  refused(`gh issue comment 12 --body "logs are in ${place}/logs"`);
+});

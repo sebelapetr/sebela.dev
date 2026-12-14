@@ -1244,6 +1244,279 @@ function checkGhApi(words, { refuse, headOf, elsewhere }) {
   return isPhaseBranch(head) ? refuse(PHASE_PR_REASON) : null;
 }
 
+// --- text sent to GitHub or into Git history --------------------------------------------------
+//
+// GitHub keeps every revision of an issue, a pull request, a comment or a release, and Git
+// history is not rewritten, so text that names a private infrastructure detail must be caught
+// before it is sent (docs/permissions.md, Private infrastructure details). `publishedSources`
+// finds the calls that publish text and says what to check: the command text, without the paths
+// the command only works in (a `cd`, `git -C`, a redirection, the name of a file it sends — the
+// file's contents are checked instead), and the files it sends, resolved where they are read.
+// A file the shell names at run time cannot be resolved and is given without a path.
+const GH_PUBLISHING = new Map([
+  ["issue", new Set(["create", "new", "edit", "comment"])],
+  ["pr", new Set(["create", "new", "edit", "comment", "review", "merge"])],
+  ["release", new Set(["create", "new", "edit"])],
+  ["gist", new Set(["create", "new"])],
+]);
+// Options of those calls that name a file to send, and the options that take a value.
+const GH_FILE_OPTIONS = {
+  issue: { shorts: "F", longs: ["--body-file"] },
+  pr: { shorts: "F", longs: ["--body-file"] },
+  release: { shorts: "F", longs: ["--notes-file"] },
+  gist: { shorts: "", longs: [] },
+};
+const GH_VALUE_SHORTS = "abtFlmpBHrTRnA";
+// A gist's own options; its other words are the files it sends.
+const GIST_VALUE_SHORTS = "df";
+const GH_VALUE_LONGS = new Set([
+  "--title",
+  "--body",
+  "--body-file",
+  "--assignee",
+  "--label",
+  "--milestone",
+  "--project",
+  "--base",
+  "--head",
+  "--reviewer",
+  "--template",
+  "--repo",
+  "--recover",
+  "--add-assignee",
+  "--remove-assignee",
+  "--add-label",
+  "--remove-label",
+  "--add-project",
+  "--remove-project",
+  "--add-reviewer",
+  "--remove-reviewer",
+  "--subject",
+  "--author-email",
+  "--match-head-commit",
+  "--notes",
+  "--notes-file",
+  "--notes-start-tag",
+  "--target",
+  "--discussion-category",
+  "--tag",
+  "--desc",
+  "--filename",
+  "--type",
+]);
+const GH_API_VALUE_SHORTS = "XfFHqtpR";
+const GH_API_VALUE_LONGS = new Set([
+  "--method",
+  "--field",
+  "--raw-field",
+  "--input",
+  "--header",
+  "--jq",
+  "--template",
+  "--preview",
+  "--hostname",
+  "--cache",
+]);
+const GIT_PUBLISHING = new Set(["commit", "tag", "notes", "merge"]);
+const GIT_VALUE_SHORTS = "mFCctusSX";
+const GIT_VALUE_LONGS = new Set([
+  "--message",
+  "--file",
+  "--template",
+  "--reuse-message",
+  "--reedit-message",
+  "--fixup",
+  "--squash",
+  "--author",
+  "--date",
+  "--cleanup",
+  "--trailer",
+  "--pathspec-from-file",
+  "--local-user",
+  "--ref",
+  "--strategy",
+  "--strategy-option",
+  "--into-name",
+]);
+const GIT_FILE_SHORTS = "Ft";
+const GIT_FILE_LONGS = ["--file", "--template"];
+
+// The values of an argument list's file options and its other words, read as getopt does:
+// `--long value`, `--long=value`, `-s value`, `-svalue` and clusters such as `-aF file`. A next
+// word that is itself an option is not taken as a value, so an option listed here that is in fact
+// a switch cannot hide a file option that follows it.
+const takesNext = (word) => word !== undefined && (word === "-" || !word.startsWith("-"));
+function readOptions(args, { valueShorts, valueLongs, fileShorts = "", fileLongs = [] }) {
+  const files = [];
+  const values = [];
+  const positional = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const word = args[i];
+    if (word === "--") {
+      positional.push(...args.slice(i + 1));
+      break;
+    }
+    if (word.startsWith("--")) {
+      const [name, inline] = word.split(/=(.*)/s);
+      const takesValue = fileLongs.includes(name) || valueLongs.has(name);
+      if (!takesValue) continue;
+      const value = inline ?? (takesNext(args[i + 1]) ? args[(i += 1)] : undefined);
+      if (value === undefined) continue;
+      values.push({ option: name, value });
+      if (fileLongs.includes(name)) files.push({ option: name, value });
+      continue;
+    }
+    if (word.startsWith("-") && word.length > 1 && !isDynamic(word)) {
+      for (let j = 1; j < word.length; j += 1) {
+        const short = word[j];
+        if (!valueShorts.includes(short) && !fileShorts.includes(short)) continue;
+        const rest = word.slice(j + 1).replace(/^=/, "");
+        const value = rest || (takesNext(args[i + 1]) ? args[(i += 1)] : undefined);
+        if (value !== undefined) {
+          values.push({ option: `-${short}`, value });
+          if (fileShorts.includes(short)) files.push({ option: `-${short}`, value });
+        }
+        break;
+      }
+      continue;
+    }
+    positional.push(word);
+  }
+  return { files, values, positional };
+}
+
+// The redirection targets among a command's words: `> file`, `2>>file`, `< file`.
+function redirectionTargets(words) {
+  const targets = [];
+  words.forEach((word, index) => {
+    if (/^\d*(?:>>?|<|&>>?|>\|)$/.test(word)) targets.push(words[index + 1]);
+    else {
+      const target = /^\d*(?:>>?|<|&>>?|>\|)([^&].*)$/s.exec(word)?.[1];
+      if (target) targets.push(target);
+    }
+  });
+  return targets.filter((target) => target && !isDynamic(target));
+}
+
+// Null when the command line publishes nothing; else { text, files: [{ option, path }] } with
+// `path` absolute, or null when it cannot be told.
+export function publishedSources(command, cwd) {
+  const { found } = invocations(command);
+  const locations = [];
+  const files = [];
+  let publishes = false;
+  let dir = cwd ?? null;
+  const resolve = (base, file) => {
+    if (isDynamic(file)) return null;
+    if (path.isAbsolute(file)) return file;
+    return base === null ? null : path.resolve(base, file);
+  };
+  const send = (base, option, value) => {
+    if (value === "-") return;
+    if (!isDynamic(value)) locations.push(value);
+    files.push({ option, path: resolve(base, value) });
+  };
+
+  for (const { words, from } of found) {
+    locations.push(...redirectionTargets(words));
+    const program = programOf(words[from]);
+    const args = words.slice(from + 1);
+    if (program === "cd" || program === "pushd") {
+      const target = args.find((word) => !word.startsWith("-") || word === "-");
+      // `cd` alone goes home and `cd -` back: neither is followed here.
+      if (target === undefined || isDynamic(target) || target === "-") dir = null;
+      else {
+        locations.push(target);
+        dir = resolve(dir, target);
+      }
+      continue;
+    }
+    if (program === "gh") {
+      const call = readGh(args);
+      if (call.prints) continue;
+      const { group, verb } = call;
+      if (isDynamic(group) || !GH_GROUPS.has(group) || GH_INDIRECT.has(group)) {
+        // An alias, an extension or a group the shell fills in may publish anything.
+        publishes = true;
+        continue;
+      }
+      if (group === "api") {
+        const { values, files: inputs } = readOptions(call.rest, {
+          valueShorts: GH_API_VALUE_SHORTS,
+          valueLongs: GH_API_VALUE_LONGS,
+          fileLongs: ["--input"],
+        });
+        const method = values.find(({ option }) => option === "-X" || option === "--method");
+        const fields = values.filter(({ option }) =>
+          ["-f", "-F", "--field", "--raw-field", "--input"].includes(option),
+        );
+        if (fields.length === 0 && (!method || method.value.toUpperCase() === "GET")) continue;
+        publishes = true;
+        for (const { option, value } of inputs) send(dir, option, value);
+        for (const { option, value } of fields) {
+          if (option !== "-F" && option !== "--field") continue;
+          const file = /^[^=]*=@(.+)$/s.exec(value)?.[1];
+          if (file !== undefined) send(dir, `${option} <key>=@<file>`, file);
+        }
+        continue;
+      }
+      const verbs = GH_PUBLISHING.get(group);
+      if (!verbs) continue;
+      if (verb === undefined || (!isDynamic(verb) && !verbs.has(verb))) continue;
+      publishes = true;
+      const { shorts, longs } = GH_FILE_OPTIONS[group];
+      const { files: named, positional } = readOptions(call.args, {
+        valueShorts: group === "gist" ? GIST_VALUE_SHORTS : GH_VALUE_SHORTS,
+        valueLongs: GH_VALUE_LONGS,
+        fileShorts: shorts,
+        fileLongs: longs,
+      });
+      for (const { option, value } of named) send(dir, option, value);
+      // A gist's files are its arguments.
+      if (group === "gist") for (const file of positional) send(dir, "a gist file", file);
+      continue;
+    }
+    if (program === "git") {
+      const git = gitInvocation(words.slice(from));
+      if (git === null || git.sub === undefined) continue;
+      let base = dir;
+      for (let i = 1; i < words.length - from; i += 1) {
+        const word = words[from + i];
+        if (word === git.sub) break;
+        if (word === "-C" && words[from + i + 1] !== undefined) {
+          const place = words[from + i + 1];
+          if (!isDynamic(place)) locations.push(place);
+          base = resolve(base, place);
+          i += 1;
+        }
+      }
+      if (!isDynamic(git.sub) && !GIT_PUBLISHING.has(git.sub)) continue;
+      publishes = true;
+      const { files: named } = readOptions(git.args, {
+        valueShorts: GIT_VALUE_SHORTS,
+        valueLongs: GIT_VALUE_LONGS,
+        fileShorts: GIT_FILE_SHORTS,
+        fileLongs: GIT_FILE_LONGS,
+      });
+      for (const { option, value } of named) send(base, option, value);
+    }
+  }
+  if (!publishes) return null;
+
+  // The command text, without the paths it only works in. A path is removed only where it
+  // stands as a word of its own, so the same path inside a sentence is still checked.
+  let text = String(command);
+  const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const location of [...new Set(locations)].sort((a, b) => b.length - a.length)) {
+    if (!location) continue;
+    text = text.replace(
+      new RegExp(`(^|[\\s'"=@<>])${escapeRegExp(location)}(?=$|[\\s'";&|)<>])`, "g"),
+      "$1",
+    );
+  }
+  return { text, files };
+}
+
 // --- the stage and campaign of a paid eval run -------------------------------------------------
 //
 // A paid eval run in the loop spends from the loop's phase campaign at the stage `issue`
