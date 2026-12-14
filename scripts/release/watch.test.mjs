@@ -1477,13 +1477,65 @@ describe("rehearsal", () => {
 
   it("leaves the watch state, its lock and the state folder untouched", async () => {
     const state = path.join(sandbox.stateDir, "watch-state");
-    fs.writeFileSync(state, "condition api_down 1 0\ngroup app 12\nrun 34\n");
+    fs.writeFileSync(state, "group app 12\nreport 30\nrun 34\n");
     const before = files();
     for (const group of GROUPS) {
       const result = await rehearse(group);
       assert.equal(result.status, 0, result.stderr);
     }
     assert.deepEqual(files(), before);
+  });
+
+  const FAILING = { app: "api_5xx", stack: "deploy_failed", disk: "disk_low", chat: "chat_failed" };
+  const REFUSED = (group) =>
+    `watch: ${group} is failing in the checker's state: rehearse it once its heartbeat is healthy`;
+
+  for (const [group, code] of Object.entries(FAILING)) {
+    it(`refuses to rehearse ${group} while the checker's state shows it failing, changing nothing`, async () => {
+      const state = path.join(sandbox.stateDir, "watch-state");
+      fs.writeFileSync(state, `condition ${code} 1 0\nrun 34\n`);
+      const before = files();
+      const result = await rehearse(group);
+      assert.notEqual(result.status, 0);
+      assert.deepEqual(result.stderr.trim().split("\n"), [REFUSED(group)]);
+      assert.deepEqual(result.calls, []);
+      assert.deepEqual(files(), before);
+    });
+  }
+
+  it("rehearses a group while another group is failing", async () => {
+    fs.writeFileSync(
+      path.join(sandbox.stateDir, "watch-state"),
+      "condition disk_critical 3 1\ncondition chat_failed 2 1\n",
+    );
+    const result = await rehearse("app");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.pings.length, 2);
+  });
+
+  it("rehearses backup whatever the checker's state says", async () => {
+    const codes = Object.values(FAILING).map((code) => `condition ${code} 2 1\n`);
+    fs.writeFileSync(path.join(sandbox.stateDir, "watch-state"), codes.join(""));
+    const result = await rehearse("backup");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.pings.length, 2);
+  });
+
+  it("goes ahead when the state folder does not exist", async () => {
+    const result = await rehearse("disk", {
+      env: { DEPLOY_STATE_DIR: path.join(sandbox.dir, "absent") },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.pings.length, 2);
+  });
+
+  it("ignores a damaged state line", async () => {
+    fs.writeFileSync(
+      path.join(sandbox.stateDir, "watch-state"),
+      "condition api_5xx 9x 0\ncondition api_5xx 1 0 extra\n",
+    );
+    const result = await rehearse("app");
+    assert.equal(result.status, 0, result.stderr);
   });
 
   it("needs neither the state folder nor the checker's other settings", async () => {
