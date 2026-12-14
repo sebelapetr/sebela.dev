@@ -22,8 +22,12 @@ export const HEARTBEAT_IDS = {
   stack: "fictional-stack-heartbeat-id",
   disk: "fictional-disk-heartbeat-id",
   chat: "fictional-chat-heartbeat-id",
+  backup: "fictional-backup-heartbeat-id",
 };
 const HEARTBEAT_BASE = "https://heartbeat.example/api/v1/heartbeat";
+
+/** The fictional heartbeat address of a group (app, stack, disk, chat, or the backup's). */
+export const heartbeatUrl = (group) => `${HEARTBEAT_BASE}/${HEARTBEAT_IDS[group]}`;
 
 /** A fictional full container ID (64 hexadecimal characters) made from a name. */
 export const containerId = (name) => createHash("sha256").update(name).digest("hex");
@@ -141,7 +145,7 @@ export async function createSandbox() {
     scenario({ ...current, containers: next });
   };
 
-  const heartbeat = (group) => `${HEARTBEAT_BASE}/${HEARTBEAT_IDS[group]}`;
+  const heartbeat = heartbeatUrl;
 
   /** Writes the environment file: the documented settings, `overrides` replacing or removing. */
   const settings = (overrides = {}) => {
@@ -151,6 +155,7 @@ export async function createSandbox() {
       WATCH_DISK_HEARTBEAT_URL: heartbeat("disk"),
       WATCH_CHAT_HEARTBEAT_URL: heartbeat("chat"),
       WATCH_NGINX_ACCESS_LOG: accessLog,
+      BACKUP_HEARTBEAT_URL: heartbeat("backup"),
       ...overrides,
     };
     const text = Object.entries(values)
