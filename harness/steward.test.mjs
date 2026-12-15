@@ -188,3 +188,30 @@ test("a run interrupted long ago is no longer projected", () => {
   assert.equal(spend.projectedUsd, 3.5);
   assert.deepEqual(hardStops({ spend }), []);
 });
+
+test("runs a worktree wrote into the shared ledger count once and keep their worktree", () => {
+  const { mainRoot, logDir, worktree } = checkout("shared-ledger");
+  fs.mkdirSync(worktree("feat-1-x"), { recursive: true });
+  write(
+    ledgerOf(mainRoot),
+    JSON.stringify({
+      runs: [
+        run("w1", 0.5, { checkout: "feat-1-x" }),
+        run("w2", 0.25, { checkout: "feat-1-x", campaign: "08-mcp-public" }),
+      ],
+    }),
+  );
+  const since = Date.parse("2026-11-21T09:00:00+00:00");
+  phaseSpend({ mainRoot, phase: PHASE, logDir, since });
+  const spend = phaseSpend({ mainRoot, phase: PHASE, logDir, since });
+  assert.equal(spend.spentUsd, 0.5);
+  assert.deepEqual(
+    spend.foreign.map(({ source, run: id }) => `${source}/${id}`),
+    ["feat-1-x/w2"],
+  );
+  const kept = JSON.parse(fs.readFileSync(keptRunsFile(logDir), "utf8")).runs;
+  assert.deepEqual(
+    kept.map(({ key }) => key),
+    ["feat-1-x/w1", "feat-1-x/w2"],
+  );
+});

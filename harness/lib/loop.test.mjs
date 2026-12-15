@@ -703,3 +703,20 @@ test("the descendants of a run are found through the parent of each process", ()
     [3],
   );
 });
+
+test("the machine's account name and the volume's bare folder name are replaced too", () => {
+  const hidden = { ...PRIVATE, user: "someone" };
+  const scrubbed = scrubPrivate(
+    "someone's run on volume-17 wrote logs under srv/volume-17/x as someone (uid someone)",
+    hidden,
+  );
+  assert.equal(
+    scrubbed,
+    "<user>'s run on <volume> wrote logs under srv/<volume>/x as <user> (uid <user>)",
+  );
+  // Only whole names: a word that contains them is left as it is.
+  assert.equal(
+    scrubPrivate("someoneelse and volume-170 and the-someone", hidden),
+    "someoneelse and volume-170 and the-someone",
+  );
+});

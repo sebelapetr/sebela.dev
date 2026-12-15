@@ -10,9 +10,11 @@ larger ceiling.
 
 A paid run also states the campaign's remaining allowance it was given (`--allowance`, carried
 forward from the last issue/phase report or the workflow's declared remaining allowance). The run
-may use the smallest of: that, what this checkout's ledger leaves of the campaign's ceiling and,
-for an issue run, what the ledger leaves of the campaign's cumulative stop for issue runs and the
-per-run stop. Repeating runs in one worktree therefore cannot re-grant spent money. A run is
+may use the smallest of: that, what the ledger leaves of the campaign's ceiling and, for an issue
+run, what the ledger leaves of the campaign's cumulative stop for issue runs and the per-run stop.
+Every checkout of one machine shares one ledger, the main checkout's (`shared_ledger`), so
+repeating runs in one worktree or in several cannot re-grant spent money, and removing a worktree
+keeps what it spent. A ledger that cannot be read is a block, never zero. A run is
 reserved chunk by chunk, each bounded chunk just before it starts: every subject execution at its
 full execution allowance, every judge call at its upper bound. A missing allowance, a ceiling
 overrun or an exhausted allowance is a visible block, never a pass.
@@ -186,15 +188,55 @@ def kept_runs(env: Mapping[str, str], checkout: Path) -> KeptRuns | None:
     path = env.get(KEPT_RUNS_ENVIRONMENT, "").strip()
     if not path:
         return None
-    source = checkout.name if checkout.parent.name == ".worktrees" else MAIN_CHECKOUT
-    return KeptRuns(Path(path), source=source)
+    return KeptRuns(Path(path), source=checkout_name(checkout))
 
 
-def _kept_spent(kept: KeptRuns, name: str, stage: str | None, local: frozenset[str]) -> float:
-    """What the loop's record counts for the campaign beyond this checkout's own ledger: the
-    runs of the other checkouts, and the runs of an earlier worktree in this folder that the
-    ledger no longer holds. A run whose id is in the ledger (`local`) is read from there, which
-    is newer. A record that does not exist yet adds nothing; one that cannot be read is a block,
+#: Where a checkout keeps its eval reports and, in its main checkout, the shared ledger.
+REPORTS: Final = (".tmp", "evals", "llm-agent")
+LEDGER_NAME: Final = "ledger.json"
+
+
+def _is_worktree(checkout: Path) -> bool:
+    return checkout.parent.name == ".worktrees"
+
+
+def checkout_name(checkout: Path) -> str:
+    """What the ledger and the loop call `checkout`: a worktree by its folder, else
+    `MAIN_CHECKOUT`."""
+    return checkout.name if _is_worktree(checkout) else MAIN_CHECKOUT
+
+
+def _main_checkout(checkout: Path) -> Path:
+    return checkout.parent.parent if _is_worktree(checkout) else checkout
+
+
+def shared_ledger(checkout: Path) -> Path:
+    """The ledger of every checkout on this machine: the main checkout's
+    `.tmp/evals/llm-agent/ledger.json`, also for its worktrees in `.worktrees/<folder>`
+    (`harness/worktree.mjs`). A checkout elsewhere (CI, a separate clone) keeps its own."""
+    return _main_checkout(checkout).joinpath(*REPORTS, LEDGER_NAME)
+
+
+def older_ledgers(checkout: Path) -> dict[str, Path]:
+    """The ledgers the worktrees beside `checkout` kept for themselves before every checkout
+    shared one, by worktree folder: read with the shared ledger, never written again."""
+    worktrees = _main_checkout(checkout) / ".worktrees"
+    if not worktrees.is_dir():
+        return {}
+    return {
+        folder.name: own
+        for folder in sorted(worktrees.iterdir())
+        if (own := folder.joinpath(*REPORTS, LEDGER_NAME)).is_file()
+    }
+
+
+def _kept_spent(
+    kept: KeptRuns, name: str, stage: str | None, known: frozenset[tuple[str, str]]
+) -> float:
+    """What the loop's record counts for the campaign beyond the ledgers read: the runs of
+    worktrees removed before their ledger was shared, and of an earlier worktree in the same
+    folder. A run the ledgers hold (`known`, by checkout and run) is read from there, which is
+    newer. A record that does not exist yet adds nothing; one that cannot be read is a block,
     never zero."""
     if not kept.path.exists():
         return 0.0
@@ -206,7 +248,7 @@ def _kept_spent(kept: KeptRuns, name: str, stage: str | None, local: frozenset[s
             source, run, spent = entry["source"], entry["run"], float(entry["spentUsd"])
             if entry.get("campaign") != name:
                 continue
-            if source == kept.source and run in local:
+            if (source, run) in known:
                 continue
             if stage is not None and entry.get("stage") != stage:
                 continue
@@ -227,21 +269,55 @@ def _campaign_of(entry: Mapping[str, Any]) -> str:
     return str(entry.get("campaign") or LEGACY_CAMPAIGN)
 
 
+def _ledger_runs(ledger: Path, label: str) -> list[dict[str, Any]]:
+    """The entries of one ledger; none when it does not exist yet. One that cannot be read is a
+    block, never an empty ledger: what it holds was spent."""
+    if not ledger.exists():
+        return []
+    try:
+        runs = json.loads(ledger.read_text(encoding="utf-8"))["runs"]
+        if not isinstance(runs, list):
+            raise TypeError("runs is not a list")
+        for entry in runs:
+            if not math.isfinite(float(entry.get("spent_usd", 0))):
+                raise ValueError("an amount is not finite")
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        raise BudgetBlockedError(
+            f"the eval ledger of {label} cannot be read; what was spent is unknown, so no paid run"
+            " starts"
+        ) from error
+    return runs
+
+
 def ledger_spent(
-    ledger: Path, name: str, *, stage: str | None = None, kept: KeptRuns | None = None
+    ledger: Path,
+    name: str,
+    *,
+    stage: str | None = None,
+    kept: KeptRuns | None = None,
+    older: Mapping[str, Path] | None = None,
+    unnamed: str | None = None,
 ) -> float:
-    """What the ledger counts as spent in the campaign `name` (of one stage when given), plus,
-    in the phase loop, what the loop's kept record counts beyond this ledger (`kept`).
-    Entries written before campaigns were named belong to phase 6."""
-    runs: list[dict[str, Any]] = []
-    if ledger.exists():
-        runs = json.loads(ledger.read_text(encoding="utf-8")).get("runs", [])
-    local = frozenset(str(entry.get("run")) for entry in runs)
-    elsewhere = _kept_spent(kept, name, stage, local) if kept is not None else 0.0
+    """What the ledger counts as spent in the campaign `name` (of one stage when given), with the
+    ledgers worktrees kept for themselves before they shared one (`older`, by folder) and, in the
+    phase loop, what the loop's kept record counts beyond them (`kept`). An entry names the
+    checkout that wrote it; one that does not is `unnamed`'s (default: the kept record's
+    checkout). Entries written before campaigns were named belong to phase 6."""
+    own = unnamed or (kept.source if kept is not None else MAIN_CHECKOUT)
+    entries: dict[tuple[str, str], dict[str, Any]] = {}
+    for label, path, default in [
+        ("the shared ledger", ledger, own),
+        *((folder, path, folder) for folder, path in (older or {}).items()),
+    ]:
+        for entry in _ledger_runs(path, label):
+            key = (str(entry.get("checkout") or default), str(entry.get("run")))
+            entries.setdefault(key, entry)
+    known = frozenset(entries)
+    elsewhere = _kept_spent(kept, name, stage, known) if kept is not None else 0.0
     return elsewhere + float(
         sum(
             float(entry.get("spent_usd", 0))
-            for entry in runs
+            for entry in entries.values()
             if _campaign_of(entry) == name and (stage is None or entry.get("stage") == stage)
         )
     )
@@ -254,18 +330,24 @@ def open_allowance(
     stage: str,
     *,
     kept: KeptRuns | None = None,
+    older: Mapping[str, Path] | None = None,
+    unnamed: str | None = None,
 ) -> Allowance:
-    """The allowance of one run in the campaign `of`: the declared remainder, capped by what this
-    checkout's ledger leaves of the campaign's ceiling and, for an issue run, of the cumulative
-    stop for issue runs, and by the per-run stop. Each exhausted bound is a block that names it.
+    """The allowance of one run in the campaign `of`: the declared remainder, capped by what the
+    ledger leaves of the campaign's ceiling and, for an issue run, of the cumulative stop for
+    issue runs, and by the per-run stop. Each exhausted bound is a block that names it.
 
-    This checkout's ledger knows only its own runs. In the phase loop `kept` adds the runs the
-    loop has seen in every other checkout, so the ceiling and the cumulative stop for issue runs
-    hold across the issue worktrees; outside the loop they hold per checkout, and the declared
-    allowance carries the remainder."""
+    The ledger is shared by every checkout of the machine (`shared_ledger`), so the ceiling and
+    the cumulative stop for issue runs hold across its worktrees; `older` adds the ledgers the
+    worktrees kept before, and in the phase loop `kept` adds the runs of worktrees removed before
+    then. A run started in another worktree while this one opens is not seen yet."""
     if stage not in STAGES:
         raise BudgetBlockedError(f"the stage of a paid run is {' or '.join(STAGES)}, not {stage!r}")
-    campaign_remaining = of.ceiling_usd - ledger_spent(ledger, of.name, kept=kept)
+
+    def spent(stage: str | None = None) -> float:
+        return ledger_spent(ledger, of.name, stage=stage, kept=kept, older=older, unnamed=unnamed)
+
+    campaign_remaining = of.ceiling_usd - spent()
     if campaign_remaining <= 0:
         raise BudgetBlockedError(
             f"the {of.name} campaign's {of.ceiling_usd:.2f} USD ceiling is exhausted; its coverage"
@@ -274,9 +356,7 @@ def open_allowance(
     available = min(declared_usd, campaign_remaining)
     if stage == "issue":
         if of.issue_stop_usd is not None:
-            issue_remaining = of.issue_stop_usd - ledger_spent(
-                ledger, of.name, stage="issue", kept=kept
-            )
+            issue_remaining = of.issue_stop_usd - spent("issue")
             if issue_remaining <= 0:
                 raise BudgetBlockedError(
                     f"the issue runs of the {of.name} campaign reached their cumulative"
@@ -326,6 +406,7 @@ def record_run(
     chunks: list[dict[str, Any]] | None = None,
     provisional_usd: float = 0.0,
     expected_usd: float | None = None,
+    checkout: str | None = None,
 ) -> None:
     """Writes `run_id`'s entry: what `allowance` has spent so far and, when given, the charges of
     every chunk. A later write replaces the earlier one, so the ledger counts each run once.
@@ -336,7 +417,9 @@ def record_run(
     reservation: unmeasured spend consumes its reservation, also when the process is killed.
 
     The entry names the allowance's campaign and stage, which decide whose ceiling and stops it
-    counts against, and the run's expected cost when given (for the spend line of a report)."""
+    counts against, the checkout that ran it when given (the ledger is shared) and the run's
+    expected cost when given (for the spend line of a report). A ledger that cannot be read is
+    left as it is and the run is blocked."""
     if allowance.campaign is None or allowance.stage is None:
         raise BudgetBlockedError(
             "a run without a named campaign and stage cannot be recorded in the ledger"
@@ -347,6 +430,7 @@ def record_run(
         "campaign": allowance.campaign.name,
         "stage": allowance.stage,
         "scope": scope,
+        **({"checkout": checkout} if checkout is not None else {}),
         "spent_usd": round(allowance.spent_usd + provisional_usd, 6),
         "uncertain_usd": round(allowance.uncertain_usd + provisional_usd, 6),
     }
@@ -357,15 +441,17 @@ def record_run(
     if chunks is not None:
         entry["chunks"] = chunks
     ledger.parent.mkdir(parents=True, exist_ok=True)
-    # Two runs in one checkout write the same ledger. Reading it, replacing this run's entry and
-    # writing it back happens under a lock and lands in one step, so neither loses the other's
-    # entry. (They can still both open their allowance from the same remainder: run paid evals
-    # one at a time per checkout.)
+    # Every checkout of the machine writes the same ledger. Reading it, replacing this run's
+    # entry and writing it back happens under a lock and lands in one step, so no run loses
+    # another's entry. (Two runs can still both open their allowance from the same remainder:
+    # run paid evals one at a time on the machine.)
     with _locked(ledger):
-        data: dict[str, Any] = {"runs": []}
-        if ledger.exists():
-            data = json.loads(ledger.read_text(encoding="utf-8"))
-        data["runs"] = [run for run in data["runs"] if run.get("run") != run_id] + [entry]
+        runs = [
+            run
+            for run in _ledger_runs(ledger, "the shared ledger")
+            if (run.get("run"), run.get("checkout")) != (run_id, checkout)
+        ]
+        data: dict[str, Any] = {"runs": [*runs, entry]}
         scratch = ledger.with_name(f"{ledger.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         scratch.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         os.replace(scratch, ledger)

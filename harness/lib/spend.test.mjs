@@ -358,3 +358,17 @@ test("recent runs of another phase's campaign are listed, not dropped", () => {
   );
   assert.equal(spend.spentUsd, 0.2);
 });
+
+// --- one ledger per machine (issue #384, 2026-12-13) ---------------------------------
+
+test("a run in the shared ledger is named after the checkout that wrote it", () => {
+  const runs = ledgerRuns(
+    ledger(entry("r1", 0.25, { checkout: "feat-1-x" }), entry("r2", 0.5)),
+    "the main checkout",
+  );
+  assert.equal(runs[0].source, "feat-1-x");
+  assert.equal(runs[0].key, "feat-1-x/r1");
+  // An entry the main checkout wrote before checkouts were named is its own.
+  assert.equal(runs[1].source, "the main checkout");
+  assert.equal(runs[1].key, "the main checkout/r2");
+});

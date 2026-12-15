@@ -350,6 +350,15 @@ function stopMessage(decision, run, consecutiveFailures) {
 }
 
 // A note on the issue, where the next run and the owner find it; a failure to post is only logged.
+// The account the loop runs as; null where the system cannot say.
+function accountName() {
+  try {
+    return os.userInfo().username || null;
+  } catch {
+    return null;
+  }
+}
+
 function commentOnIssue(issue, body) {
   try {
     execFileSync("gh", ["issue", "comment", String(issue), "--body", body], { stdio: "ignore" });
@@ -454,8 +463,9 @@ async function main() {
   const spendNow = () => phaseSpend({ mainRoot, phase: options.phase, logDir });
   // Ends the loop for a stop by the steward: the log, the notification and a note on the issue.
   // What must not reach an issue comment or a notification: where the checkout lives, the home
-  // folder and the machine's name (docs/permissions.md, Private infrastructure details).
-  const hidden = { mainRoot, home: os.homedir(), host: os.hostname() };
+  // folder, the machine's name and the account (docs/permissions.md, Private infrastructure
+  // details).
+  const hidden = { mainRoot, home: os.homedir(), host: os.hostname(), user: accountName() };
   const stopForSteward = (stop, issue) => {
     const message = stewardStop({
       stop,
