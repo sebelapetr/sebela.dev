@@ -15,15 +15,25 @@
 
 import { parseTerms, termMatcher } from "./private-terms.mjs";
 
-// A real session ID follows the prefix; a placeholder (`session_…`, `session_<id>`) does not.
-const SESSION_LINK = /claude\.ai\/code\/session_[A-Za-z0-9]/;
-const IPV4 = /(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\.?\w)/g;
+// A real session ID follows the prefix, in any case; a placeholder (`session_…`, `session_<id>`)
+// does not.
+const SESSION_LINK = /claude\.ai\/code\/session_[a-z0-9]/i;
+// Four dotted numbers, unless the text marks them as a version: after `v` or `@` (part of the
+// word), after "version" or "versions", or the two sides of "from <a> to <b>".
+const QUAD = String.raw`\d{1,3}(?:\.\d{1,3}){3}`;
+const IPV4 = new RegExp(
+  String.raw`(?<![\w.@])(?<!\bversions?:?\s+)(?<!\bfrom\s+)(?<!\bfrom\s+${QUAD}\s+to\s+)` +
+    String.raw`(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\.?\w)(?!\s+to\s+${QUAD})`,
+  "gi",
+);
 const LOCAL_SERVICE = /(?<![\w.-])(?:\blocalhost\b|\b127(?:\.\d{1,3}){3}|\[::1\]):\d{1,5}(?!\d)/;
-const PRODUCTION_WORD = /\b(?:production|server)\b/i;
-// A user's home: /home/<name>/, /Users/<name>/, /root/. The hosted runner's home is public.
+// Only production: "server" alone is ordinary development text (a dev server on a local port).
+const PRODUCTION_WORD = /\b(?:production|prod)\b/i;
+// A user's home: /home/<name>, /Users/<name>, /root — with or without what follows, also in a
+// file URL or after `//`. A placeholder (`/home/<user>`) and the hosted runner's home are public.
 const HOME_PATH =
-  /(?<![\w.~/-])(?:\/(?:home|Users)\/(?!runner\/)[A-Za-z0-9._-]+\/|\/root\/[A-Za-z0-9._-])/;
-const SCRATCH_PATH = /(?<![\w.~/-])\/tmp\/claude-\d+\//;
+  /(?<![\w.~-])\/(?:(?:home|Users)\/(?!runner(?![\w.-]))[A-Za-z0-9._-]+|root(?![\w.-]))/;
+const SCRATCH_PATH = /(?<![\w.~-])\/tmp\/claude-\d+(?!\d)/;
 
 // Loopback, private, shared, link-local, documentation, benchmark and reserved ranges.
 function isPublicAddress([a, b, c, d]) {
@@ -54,7 +64,7 @@ const hasLocalServiceBesideProduction = (text) =>
 const RULES = [
   ["a Claude Code session link", (text) => SESSION_LINK.test(text)],
   ["a public IPv4 address", hasPublicAddress],
-  ["a local address with a port, next to production or server", hasLocalServiceBesideProduction],
+  ["a local address with a port, next to production", hasLocalServiceBesideProduction],
   ["an absolute home path", (text) => HOME_PATH.test(text)],
   ["a path into a Claude Code scratch folder", (text) => SCRATCH_PATH.test(text)],
 ];

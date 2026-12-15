@@ -72,20 +72,29 @@ set -f
 # runs (git, Compose, the backup script, bash itself) name absolute paths in their errors. Both
 # streams therefore pass through a filter that replaces every absolute path with `<path>`, the rule
 # of scripts/release/deployment.mjs `public-log`, which the release job applies again: a slash that
-# starts a word followed by a name, up to a space, a quote, a bracket or one of `<>|;,:`. The filter
-# runs line by line where sed can (`-u`), and never holds the lock's descriptor, so the re-executed
-# script can take the lock again.
-public_log_sed=(sed -E)
-if sed -u -E 's/x/x/' </dev/null >/dev/null 2>&1; then public_log_sed=(sed -u -E); fi
-# Runs in the subshell of a process substitution, which it replaces with sed after closing the
-# lock's descriptor.
-public_log() {
+# starts a word, or follows a short option (`-f/x`) or `file://`, followed by a name, up to a space,
+# a quote, a bracket or one of `<>|;,:`. The filter runs line by line where sed can (`-u`).
+#
+# It is set up once, here, before the lock is opened, so no filter ever holds the lock's
+# descriptor. The release's script that checkout_release re-executes inherits the filtered streams
+# through exec and sets up none of its own (DEPLOY_PUBLIC_LOG): a filter forked there would
+# inherit fd 9, the first run's lock, and could still hold it when that script takes the lock
+# again. A script re-executed by an older one, which sets no DEPLOY_PUBLIC_LOG, closes the
+# inherited lock first, before it forks a filter; it opens the lock again below, as it always has.
+if [[ "${DEPLOY_PUBLIC_LOG:-}" != filtered ]]; then
   exec 9>&-
-  exec "${public_log_sed[@]}" \
-    "s#(^|[^[:alnum:]_./~\\\\-])/[[:alnum:]_.@+-][^][[:space:]'\"\`<>|;,:(){}]*#\\1<path>#g"
-}
-exec 2> >(public_log >&2)
-exec > >(public_log)
+  public_log_sed=(sed -E)
+  if sed -u -E 's/x/x/' </dev/null >/dev/null 2>&1; then public_log_sed=(sed -u -E); fi
+  public_log() {
+    "${public_log_sed[@]}" \
+      -e "s#file://(/[^[:space:]'\"\`<>|;,(){}]*)#file://<path>#g" \
+      -e "s#(^|[[:space:]])(-[[:alpha:]])/[[:alnum:]_.@+-][^][[:space:]'\"\`<>|;,:(){}]*#\\1\\2<path>#g" \
+      -e "s#(^|[^[:alnum:]_./~\\\\-])/[[:alnum:]_.@+-][^][[:space:]'\"\`<>|;,:(){}]*#\\1<path>#g"
+  }
+  exec 2> >(public_log >&2)
+  exec > >(public_log)
+  export DEPLOY_PUBLIC_LOG=filtered
+fi
 
 SERVICES=(api web mcp-admin ai-service)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

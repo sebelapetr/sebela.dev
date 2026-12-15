@@ -588,19 +588,36 @@ function changelogCommand() {
 }
 
 // An absolute path: a slash that starts a word — not after a letter, a digit, `_`, `.`, `/`, `~`,
-// `-` or a backslash, so URLs, image references and relative paths stay — followed by a name, up
-// to a space, a quote, a bracket or one of `<>|;,`. infra/scripts/deploy.sh applies the same rule
-// on the server.
-const ABSOLUTE_PATH = /(^|[^\p{L}\p{N}_./~\\-])\/[\p{L}\p{N}_.@+-][^\s'"`<>|;,:()[\]{}]*/gu;
+// `-` or a backslash, so URLs, image references and relative paths stay — or that follows a short
+// option (`-f/x`) or `file://`, followed by a name, up to a space, a quote (curly ones included),
+// a bracket or one of `<>|;,:`. infra/scripts/deploy.sh applies the same rule on the server. A
+// path with a space in it is replaced only up to the space.
+const PATH_TAIL = String.raw`[\p{L}\p{N}_.@+-][^\s'"\u2018\u2019\u201c\u201d\x60<>|;,:()[\]{}]*`;
+const FILE_URL = new RegExp(String.raw`file:\/\/\/${PATH_TAIL}`, "gu");
+const AFTER_SHORT_OPTION = new RegExp(String.raw`(^|\s)(-\p{L})\/${PATH_TAIL}`, "gu");
+const ABSOLUTE_PATH = new RegExp(String.raw`(^|[^\p{L}\p{N}_./~\\-])\/${PATH_TAIL}`, "gu");
 
 /** `line` with every absolute path replaced by `<path>`. */
 export function publicLogLine(line) {
-  return line.replace(ABSOLUTE_PATH, "$1<path>");
+  return line
+    .replace(FILE_URL, "file://<path>")
+    .replace(AFTER_SHORT_OPTION, "$1$2<path>")
+    .replace(ABSOLUTE_PATH, "$1<path>");
 }
 
+// The release job pipes the remote command's output through this. Should it stop reading early,
+// ssh would get SIGPIPE on its next write and the job would lose the deployment's output, while
+// the script on the server might be stopped half way by its own broken pipe. So it reads to the
+// end of its input whatever happens: a line it cannot write is dropped, never a reason to stop.
 async function publicLogCommand() {
+  let writable = true;
+  process.stdout.on("error", () => {
+    writable = false;
+  });
   const lines = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
-  for await (const line of lines) process.stdout.write(`${publicLogLine(line)}\n`);
+  for await (const line of lines) {
+    if (writable) process.stdout.write(`${publicLogLine(line)}\n`);
+  }
 }
 
 const COMMANDS = {
