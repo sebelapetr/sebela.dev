@@ -205,6 +205,15 @@ describe("portfolioSources", () => {
       );
     });
 
+    it.each(["", "123", "c", "xx"])(
+      "names a language tag it cannot name (%j) by the tag itself, never failing the ingest",
+      (quoteLanguage) => {
+        expect(experienceText({ quote: "Klidný.", quoteLanguage, translation: "Calm." })).toContain(
+          `"Calm." (translated from ${quoteLanguage}; original: "Klidný.")`,
+        );
+      },
+    );
+
     it("keeps an untranslated quote exactly as before, in any language", () => {
       expect(experienceText({})).toContain(
         '"Calm under deadlines." (Jordan Sample, Editor in chief)',
