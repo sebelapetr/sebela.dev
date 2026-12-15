@@ -1318,3 +1318,135 @@ test("the phase-pr stage in quoted text is a mention, in any command position a 
     assert.equal(bash(command, interactive)?.decision, "ask", command);
   }
 });
+
+// --- review round 2 of #392: the forms that still got past the guard (issue #384) -------------
+
+test("a gh call hidden behind a variable, a pipe into a shell or inline code is unidentifiable", () => {
+  for (const command of [
+    "G=gh; $G pr merge 50 --squash",
+    'G=gh; "$G" pr ready 50',
+    "$(which gh) pr ready 50",
+    "echo 'gh pr merge 50 --squash' | sh",
+    "printf 'gh pr ready 50\\n' | bash -s",
+    "sh <<'EOF'\ngh pr ready 50\nEOF",
+    "node -e \"require('child_process').execSync('gh pr ready 50')\"",
+    "python3 -c 'import os; os.system(\"gh pr ready 50\")'",
+    "perl -e 'system(\"gh pr ready 50\")'",
+  ]) {
+    for (const session of [inLoop, asSubagent]) {
+      assert.match(bash(command, session)?.reason ?? "", /Could not confirm/, command);
+    }
+    assert.equal(bash(command, interactive)?.decision, "ask", command);
+  }
+  // A shell or interpreter that runs a script file, or text without gh, is not refused for it.
+  for (const command of [
+    "bash scripts/checks/run.sh",
+    "node scripts/checks/hardcoded-config.mjs",
+    "echo hello | sh",
+    "node -e 'console.log(1)'",
+    '"$PYTHON" -m pytest',
+  ]) {
+    assert.equal(bash(command, inLoop), null, command);
+  }
+});
+
+test("the stage or campaign handed to a shell as text it reads is refused like written out", () => {
+  for (const command of [
+    "echo 'pnpm eval --all --stage phase-pr --allowance 2' | sh",
+    "bash <<'EOF'\nSEBELA_EVAL_CAMPAIGN=08-mcp-public pnpm eval --case S01-en --allowance 1\nEOF",
+    "node -e \"require('child_process').execSync('pnpm eval --stage phase-pr --all')\"",
+  ]) {
+    for (const session of [inLoop, asSubagent]) {
+      assert.match(bash(command, session)?.reason ?? "", /phase-pr|SEBELA_EVAL/, command);
+    }
+  }
+});
+
+test("a wrapper's option values do not hide the gh call behind them", () => {
+  for (const command of [
+    "env -u X gh pr ready 50",
+    "env --unset X gh pr ready 50",
+    "env -C /tmp gh pr ready 50",
+    "env -S 'gh pr ready 50'",
+    "timeout -s KILL 10 gh pr ready 50",
+    "timeout --signal KILL -k 5 10 gh pr ready 50",
+    "nice -n 5 gh pr ready 50",
+    "sudo -u someone gh pr ready 50",
+    "stdbuf -o L gh pr ready 50",
+    "xargs -n 1 gh pr ready 50",
+    "exec -a name gh pr ready 50",
+  ]) {
+    for (const session of [inLoop, asSubagent]) {
+      assert.ok(bash(command, session), command);
+    }
+  }
+  assert.ok(bash("env -u X gh pr merge 41 --squash", { ...orchestrator, isSubagent: true }));
+  assert.ok(bash("timeout -s KILL 10 gh workflow run model-evals.yml", orchestrator));
+});
+
+test("a launcher that runs gh is read like gh", () => {
+  for (const command of [
+    "npx gh pr ready 50",
+    "npx --yes gh pr ready 50",
+    "npx -p gh gh pr ready 50",
+    "npx -c 'gh pr ready 50'",
+    "pnpm exec gh pr ready 50",
+    "pnpm dlx gh pr ready 50",
+    "yarn exec gh pr ready 50",
+    "bunx gh pr ready 50",
+  ]) {
+    for (const session of [inLoop, asSubagent]) {
+      assert.ok(bash(command, session), command);
+    }
+  }
+  assert.equal(bash("npx prettier --check .", inLoop), null);
+  assert.equal(bash("pnpm exec tsc --noEmit", inLoop), null);
+});
+
+test("a clustered --repo after the verb is another repository", () => {
+  for (const command of [
+    "gh pr ready 51 -Rsebelapetr/other",
+    "gh pr close 51 -Ro/other",
+    "gh pr merge 41 --squash -Ro/other",
+  ]) {
+    assert.ok(bash(command, { ...orchestrator, lookupPrHead: phaseHeads }), command);
+  }
+  assert.equal(bash("gh pr close 51", inLoop), null);
+});
+
+test("the loop does not rerun a workflow run, which may be a paid eval run", () => {
+  for (const command of [
+    "gh run rerun 123",
+    "gh run rerun 123 --failed",
+    "gh run rerun --job 456",
+    "cd x && gh run rerun 123",
+  ]) {
+    assert.match(bash(command, inLoop)?.reason ?? "", /rerun/, command);
+  }
+  assert.equal(bash("gh run view 123 --log-failed", inLoop), null);
+  assert.equal(bash("gh run list --limit 5", inLoop), null);
+  // Outside the loop a rerun is the owner's or on the owner's word, as before.
+  assert.equal(bash("gh run rerun 123", interactive), null);
+});
+
+test("git -C before gh pr create does not make the checked-out branch unknown", () => {
+  const facts = { ...inLoop, currentBranch: "feat/12-thing" };
+  assert.equal(
+    bash(
+      "git -C /repo/.worktrees/feat-12-thing push -u origin feat/12-thing && gh pr create --base phase/07-ai-service --fill",
+      facts,
+    ),
+    null,
+  );
+  // A real change of folder or branch still makes it unknown.
+  assert.ok(bash("cd ../other && gh pr create --base phase/07-ai-service --fill", facts));
+  assert.ok(
+    bash("git -C . switch phase/07-ai-service && gh pr create --base master --fill", facts),
+  );
+  assert.ok(
+    bash("git -C /repo/.worktrees/feat-12-thing status && gh pr create --base master --fill", {
+      ...inLoop,
+      currentBranch: "phase/07-ai-service",
+    }),
+  );
+});

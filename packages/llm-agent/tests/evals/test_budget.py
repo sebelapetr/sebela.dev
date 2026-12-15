@@ -423,3 +423,146 @@ def test_the_earlier_runs_of_a_worktree_created_again_under_the_same_folder_stil
     assert budget.ledger_spent(ledger, "07-ai-service", stage="issue", kept=kept) == pytest.approx(
         1.45
     )
+
+
+# --- One ledger per machine: a campaign's ceiling across worktrees (issue #384, 2026-12-13) ----
+
+
+def _checkouts(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """A main checkout and two of its worktrees, as `harness/worktree.mjs` lays them out."""
+    main = tmp_path / "repo"
+    first = main / ".worktrees" / "docs-589-batching-rule"
+    second = main / ".worktrees" / "fix-597-self-question"
+    for folder in (first, second):
+        folder.mkdir(parents=True)
+    return main, first, second
+
+
+def test_every_worktree_shares_the_main_checkout_s_ledger(tmp_path: Path) -> None:
+    main, first, second = _checkouts(tmp_path)
+    shared = main / ".tmp" / "evals" / "llm-agent" / "ledger.json"
+    assert budget.shared_ledger(main) == shared
+    assert budget.shared_ledger(first) == shared
+    assert budget.shared_ledger(second) == shared
+    # A checkout that is not a worktree of a main checkout (CI, a clone) keeps its own.
+    other = tmp_path / "clone"
+    assert budget.shared_ledger(other) == other / ".tmp" / "evals" / "llm-agent" / "ledger.json"
+    assert budget.checkout_name(first) == "docs-589-batching-rule"
+    assert budget.checkout_name(main) == budget.MAIN_CHECKOUT
+
+
+def test_a_campaign_s_spend_in_one_worktree_counts_in_another(tmp_path: Path) -> None:
+    # The gap of 2026-12-13: after a joint run of USD 5.39 in one worktree, a run in another
+    # worktree was told almost the whole USD 40.00 of `post-07-chat` remained.
+    chat = budget.campaign("post-07-chat")
+    _, first, second = _checkouts(tmp_path)
+    joint = budget.open_allowance(10.0, budget.shared_ledger(first), chat, "issue")
+    joint.charge(3.40, "the joint run's first part")
+    budget.record_run(
+        budget.shared_ledger(first), "run-1", joint, "full", checkout=budget.checkout_name(first)
+    )
+    joint = budget.open_allowance(10.0, budget.shared_ledger(first), chat, "issue")
+    joint.charge(1.99, "the joint run's second part")
+    budget.record_run(
+        budget.shared_ledger(first), "run-2", joint, "full", checkout=budget.checkout_name(first)
+    )
+    later = budget.open_allowance(40.0, budget.shared_ledger(second), chat, "issue")
+    assert later.campaign_remaining_usd == pytest.approx(40.0 - 5.39)
+    (entry, _) = json.loads(budget.shared_ledger(second).read_text(encoding="utf-8"))["runs"]
+    assert entry["checkout"] == "docs-589-batching-rule"
+
+
+def test_removing_a_worktree_keeps_what_it_spent(tmp_path: Path) -> None:
+    import shutil
+
+    _, first, second = _checkouts(tmp_path)
+    spent = budget.open_allowance(4.0, budget.shared_ledger(first), P7, "issue")
+    spent.charge(0.8, "issue work")
+    budget.record_run(budget.shared_ledger(first), "r1", spent, "partial", checkout=first.name)
+    shutil.rmtree(first)
+    assert budget.ledger_spent(budget.shared_ledger(second), P7.name) == pytest.approx(0.8)
+
+
+def test_the_ledgers_worktrees_kept_before_they_shared_one_still_count(tmp_path: Path) -> None:
+    main, first, second = _checkouts(tmp_path)
+    own = first / ".tmp" / "evals" / "llm-agent" / "ledger.json"
+    own.parent.mkdir(parents=True)
+    own.write_text(
+        json.dumps(
+            {
+                "runs": [
+                    {"run": "r1", "campaign": "07-ai-service", "stage": "issue", "spent_usd": 0.7},
+                    {"run": "r2", "campaign": "08-mcp-public", "stage": "issue", "spent_usd": 2.0},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    older = budget.older_ledgers(second)
+    assert older == {"docs-589-batching-rule": own}
+    # The shared ledger itself is not an older one, also for the main checkout.
+    assert budget.older_ledgers(main) == {"docs-589-batching-rule": own}
+    shared = budget.shared_ledger(second)
+    assert budget.ledger_spent(shared, P7.name, older=older) == pytest.approx(0.7)
+    with pytest.raises(budget.BudgetBlockedError, match="issue runs"):
+        budget.open_allowance(4.0, shared, P7, "issue", older=older | {"x": _x(tmp_path, 0.8)})
+
+
+def _x(tmp_path: Path, spent: float) -> Path:
+    path = tmp_path / "x-ledger.json"
+    path.write_text(
+        json.dumps(
+            {
+                "runs": [
+                    {"run": "r9", "campaign": "07-ai-service", "stage": "issue", "spent_usd": spent}
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize(
+    "text", ["{ broken", "[]", '{"runs": "none"}', '{"runs": [{"run": "r1", "spent_usd": "x"}]}']
+)
+def test_a_ledger_that_cannot_be_read_is_a_block_never_zero(tmp_path: Path, text: str) -> None:
+    ledger = tmp_path / "ledger.json"
+    ledger.write_text(text, encoding="utf-8")
+    with pytest.raises(budget.BudgetBlockedError, match="ledger"):
+        budget.open_allowance(4.0, ledger, P7, "issue")
+    allowance = budget.Allowance(available_usd=1.0, campaign=P7, stage="issue")
+    with pytest.raises(budget.BudgetBlockedError, match="ledger"):
+        budget.record_run(ledger, "r1", allowance, "partial")
+    assert ledger.read_text(encoding="utf-8") == text
+
+
+@pytest.mark.parametrize("text", ["{ broken", '{"runs": "none"}'])
+def test_an_older_worktree_ledger_that_cannot_be_read_is_a_block(tmp_path: Path, text: str) -> None:
+    _, first, second = _checkouts(tmp_path)
+    own = second / ".tmp" / "evals" / "llm-agent" / "ledger.json"
+    own.parent.mkdir(parents=True)
+    own.write_text(text, encoding="utf-8")
+    with pytest.raises(budget.BudgetBlockedError, match="fix-597-self-question"):
+        budget.open_allowance(
+            4.0, budget.shared_ledger(first), P7, "issue", older=budget.older_ledgers(first)
+        )
+
+
+def test_the_kept_runs_count_a_run_of_the_shared_ledger_once(tmp_path: Path) -> None:
+    _, first, second = _checkouts(tmp_path)
+    shared = budget.shared_ledger(first)
+    spent = budget.open_allowance(4.0, shared, P7, "issue")
+    spent.charge(0.6, "issue work")
+    budget.record_run(shared, "r1", spent, "partial", checkout=first.name)
+    kept = budget.KeptRuns(
+        _kept(
+            tmp_path / "eval-spend.json",
+            (first.name, "r1", "issue", 0.5),  # the steward's older reading of the same run
+            ("feat-9-gone", "r1", "issue", 0.25),  # a worktree removed before the change
+        ),
+        source=second.name,
+    )
+    assert budget.ledger_spent(
+        shared, P7.name, kept=kept, unnamed=budget.MAIN_CHECKOUT
+    ) == pytest.approx(0.85)

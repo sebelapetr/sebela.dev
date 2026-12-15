@@ -774,3 +774,14 @@ async def test_each_chunk_writes_its_answers_before_the_next_chunk_starts(
     assert on_disk[1] == written
     written |= {f"{case_id}-{repeat}.json" for case_id in pieces[1] for repeat in (1, 2, 3)}
     assert on_disk[2] == written
+
+
+# --- One ledger per machine (issue #384, 2026-12-13) --------------------------------------------
+
+
+def test_the_runner_writes_the_ledger_every_checkout_on_the_machine_shares() -> None:
+    root = run.REPOSITORY_ROOT
+    main = root.parent.parent if root.parent.name == ".worktrees" else root
+    assert main / ".tmp" / "evals" / "llm-agent" / "ledger.json" == run.LEDGER
+    # The run folders stay in the checkout that made them.
+    assert root / ".tmp" / "evals" / "llm-agent" == run.REPORT_ROOT
