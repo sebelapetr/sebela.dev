@@ -97,9 +97,10 @@ export function normalise(raw, aliases) {
   if (!value || NO_LICENCE.test(value)) return null;
   if (Object.hasOwn(aliases, value)) return aliases[value];
   // A classifier-derived AND of aliases: "(A) AND (B)".
-  const grouped = /^\((.+)\)( AND \(.+\))+$/.test(value)
-    ? value.slice(1, -1).split(") AND (")
-    : null;
+  const grouped =
+    value.startsWith("(") && value.endsWith(")") && value.includes(") AND (")
+      ? value.slice(1, -1).split(") AND (")
+      : null;
   if (grouped) {
     const parts = grouped.map((part) => normalise(part, aliases));
     return parts.every(Boolean) ? parts.join(" AND ") : null;

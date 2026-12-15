@@ -82,8 +82,8 @@ function headingText(raw) {
   return raw
     .replace(/(`+)((?:(?!\1).)+?)\1/g, "$2")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\*+/g, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/[<>*]/g, "")
     .trim();
 }
 
