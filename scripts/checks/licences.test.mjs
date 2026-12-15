@@ -33,6 +33,11 @@ describe("normalise", () => {
     assert.equal(normalise("Apache License, Version 2.0", aliases), "Apache-2.0");
   });
 
+  it("answers at once on a long, unclosed group of classifiers", { timeout: 2000 }, () => {
+    const value = `(a) AND (${"a) AND (".repeat(40)}`;
+    assert.equal(normalise(value, aliases), null);
+  });
+
   it("gives null for missing, unknown, ambiguous and pointer licences", () => {
     for (const raw of [
       undefined,
