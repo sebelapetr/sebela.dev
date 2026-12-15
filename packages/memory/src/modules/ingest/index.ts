@@ -58,6 +58,16 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 
 const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback: "code" });
 
+/** The English name of a language tag; the tag itself when it is malformed or unknown. */
+function languageName(code: string): string {
+  try {
+    return languageNames.of(code) ?? code;
+  } catch {
+    // The stored column has no format check, and one bad row must not fail the whole ingest.
+    return code;
+  }
+}
+
 /**
  * A testimonial's line in its experience. An approved English translation comes first, so an
  * English question matches it, with the original beside it; an untranslated quote stays as is.
@@ -65,7 +75,7 @@ const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback
 function testimonialLine(testimonial: PortfolioTestimonial): string {
   const author = `(${testimonial.authorName}, ${testimonial.authorRole})`;
   if (testimonial.translation === null) return `"${testimonial.quote}" ${author}`;
-  const language = languageNames.of(testimonial.quoteLanguage) ?? testimonial.quoteLanguage;
+  const language = languageName(testimonial.quoteLanguage);
   return `"${testimonial.translation}" (translated from ${language}; original: "${testimonial.quote}") ${author}`;
 }
 
