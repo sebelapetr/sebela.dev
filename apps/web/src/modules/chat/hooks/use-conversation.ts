@@ -13,12 +13,10 @@ import { createApiChatAdapter, createApiUsageReader } from "../data/api-adapter"
 import { createTurnstileChallenge, turnstileScriptUrl, type TurnstileApi } from "../data/challenge";
 import {
   createConversationStore,
-  createMemoryStorage,
-  handOffQuestion,
-  type ChatStorage,
   type ConversationSnapshot,
   type ConversationStore,
 } from "../stores/conversation-store";
+import { takeHandOffQuestion } from "../../chat-entry";
 import { createUsageStore, type UsageStore } from "../stores/usage-store";
 
 /** Where the website relays the visitor chat routes to the API. */
@@ -48,7 +46,6 @@ declare global {
   }
 }
 
-let storage: ChatStorage | undefined;
 let current:
   | {
       readonly siteKey: string | null;
@@ -60,20 +57,6 @@ let current:
 let turnstile: Promise<TurnstileApi> | undefined;
 /** The element the person check is shown in, while the chat is on the page. */
 let challengeContainer: HTMLElement | null = null;
-
-/** The tab's session storage when it can be written; otherwise one that lasts as long as the page. */
-function chatStorage(): ChatStorage {
-  if (storage !== undefined) return storage;
-  try {
-    const probe = "sebela-chat-probe";
-    window.sessionStorage.setItem(probe, probe);
-    window.sessionStorage.removeItem(probe);
-    storage = window.sessionStorage;
-  } catch {
-    storage = createMemoryStorage();
-  }
-  return storage;
-}
 
 /** Loads Turnstile's script once; a load that failed is tried again by the next question. */
 function loadTurnstile(): Promise<TurnstileApi> {
@@ -113,7 +96,7 @@ function conversationStore(siteKey: string | null, available: boolean): Conversa
           siteKey,
         }),
       }),
-      storage: chatStorage(),
+      takeHandOff: takeHandOffQuestion,
       createId,
       available,
       onChange: () => {
@@ -193,12 +176,4 @@ const refreshUsage = () => chatUsageStore().refresh();
 export function useChatUsage() {
   const usage = useSyncExternalStore(subscribeUsage, usageSnapshot, usageServerSnapshot);
   return { usage, refresh: refreshUsage };
-}
-
-/**
- * Leaves the hero's question for the Ask page and returns the random hand-off address that takes
- * it there (null for an empty or too long question). The question never goes into the address.
- */
-export function handOff(question: string): string | null {
-  return handOffQuestion(chatStorage(), question, createId);
 }

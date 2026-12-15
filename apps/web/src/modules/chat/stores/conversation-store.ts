@@ -32,13 +32,6 @@ import {
 import { historyTurns, parseChatConversation } from "../data/history";
 import type { ChatAdapter, ChatQuestion } from "../types/adapter";
 
-/** The part of `sessionStorage` the hand-off uses, so tests and a fallback can stand in for it. */
-export interface ChatStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
-
 /** What the chat shows. */
 export interface ConversationSnapshot {
   /**
@@ -156,9 +149,12 @@ export type ClearResult = "cleared" | "changed" | "failed";
 
 export interface ConversationStoreOptions {
   readonly adapter: ChatAdapter;
-  /** Where the hero leaves its question for the Ask page (`sessionStorage`). */
-  readonly storage: ChatStorage;
-  /** Creates random identifiers (UUID) of requests and hand-offs. */
+  /**
+   * The question the hero left for the Ask page under a hand-off identifier, removed so it is taken
+   * once; null when there is none (`takeHandOffQuestion` from `chat-entry`).
+   */
+  readonly takeHandOff: (id: string) => string | null;
+  /** Creates random identifiers (UUID) of requests. */
   readonly createId: () => string;
   /**
    * How long an answer may go without an event or a sign of life before it fails as timed out on
@@ -177,45 +173,9 @@ export interface ConversationStoreOptions {
   readonly onChange?: () => void;
 }
 
-const handOffKey = (id: string) => `sebela-chat-handoff:${id}`;
-
-/** A storage that lives as long as the page: the fallback where the tab's storage is unusable. */
-export function createMemoryStorage(): ChatStorage {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
-    removeItem: (key) => {
-      items.delete(key);
-    },
-  };
-}
-
 function validQuestion(question: string): string | null {
   const trimmed = question.trim();
   return trimmed.length > 0 && trimmed.length <= chatQuestionMaxLength ? trimmed : null;
-}
-
-/**
- * Leaves a question from the hero for the Ask page and returns its random hand-off address; the
- * question itself never goes into the address. Null for an invalid question or unusable storage.
- */
-export function handOffQuestion(
-  storage: ChatStorage,
-  question: string,
-  createId: () => string,
-): string | null {
-  const trimmed = validQuestion(question);
-  if (trimmed === null) return null;
-  const id = createId();
-  try {
-    storage.setItem(handOffKey(id), trimmed);
-  } catch {
-    return null;
-  }
-  return id;
 }
 
 interface Attempt {
@@ -236,7 +196,7 @@ type RunningCompaction = Extract<ChatCompactionState, { status: "running" }>;
  * watched by its operation until it ends, and a watch that ends without an end interrupts it.
  */
 export function createConversationStore(options: ConversationStoreOptions): ConversationStore {
-  const { adapter, storage, createId } = options;
+  const { adapter, createId } = options;
   const idleTimeoutMs = options.idleTimeoutMs ?? 20_000;
   const onChange = options.onChange ?? (() => undefined);
   const listeners = new Set<() => void>();
@@ -615,13 +575,7 @@ export function createConversationStore(options: ConversationStoreOptions): Conv
   function takeHandOff(id: string): string | null {
     if (taken.has(id)) return null;
     taken.add(id);
-    try {
-      const question = storage.getItem(handOffKey(id));
-      storage.removeItem(handOffKey(id));
-      return question;
-    } catch {
-      return null;
-    }
+    return options.takeHandOff(id);
   }
 
   function submit(question: string): SubmitResult {

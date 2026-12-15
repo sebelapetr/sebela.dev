@@ -20,12 +20,11 @@ import { cn } from "@sebela/ui/lib/utils";
 import { chatQuestionMaxLength } from "@sebela/contracts";
 
 import { routes } from "../../_shared";
-import { handOffIdFromParam } from "../data/address";
 import { commandSuggestions, readComposerInput, type ChatCommand } from "../data/commands";
 import { describeCompaction } from "../data/compaction";
 import { isChatTurnOpen, type ChatTurn } from "../data/conversation";
 import { describeChatProgress } from "../data/progress";
-import { askSuggestions } from "../data/suggestions";
+import { askSuggestions, handOffIdFromParam } from "../../chat-entry";
 import { describeChatTurn } from "../data/turn-status";
 import { answeredWith, chatUsageRefreshAt, describeChatUsage } from "../data/usage";
 import { chatTurnParts, useChatScroll } from "../hooks/use-chat-scroll";
