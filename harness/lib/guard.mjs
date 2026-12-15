@@ -837,7 +837,27 @@ const WRAPPER_OPTIONS_WITH_VALUE = {
   npx: ["-p", "--package", "-c", "--call"],
   "npm exec": ["-p", "--package", "-c", "--call"],
   "pnpm dlx": ["--package"],
+  "uv run": [
+    ...["--with", "--with-editable", "--with-requirements", "--python", "-p", "--package"],
+    ...["--directory", "--project", "--env-file", "--extra", "--group", "--only-group"],
+    ...["--no-group", "--index", "--default-index", "--index-url", "-w"],
+  ],
 };
+// Options of wrappers and launchers that change the folder the program runs in, so the branch
+// checked out there is not the one the hook saw.
+const CHDIR_OPTIONS = new Set([
+  "env -C",
+  "env --chdir",
+  "sudo -D",
+  "sudo --chdir",
+  "uv run --directory",
+  "pnpm -C",
+  "pnpm --dir",
+  "yarn --cwd",
+  "npm --prefix",
+  "bun --cwd",
+  "uv --directory",
+]);
 // Options whose value is itself a command line, read like `sh -c`.
 const WRAPPER_COMMAND_OPTIONS = new Set([
   "env -S",
@@ -854,7 +874,34 @@ const LAUNCHER_VERBS = {
   yarn: ["exec", "dlx"],
   npm: ["exec"],
   bun: ["x"],
+  uv: ["run"],
 };
+// Their own options before the verb that take a value (`pnpm -C <dir> exec`,
+// `pnpm --filter <name> exec`).
+const LAUNCHER_OPTIONS_WITH_VALUE = {
+  pnpm: ["-C", "--dir", "--filter", "-F", "--filter-prod", "--reporter", "--loglevel"],
+  yarn: ["--cwd"],
+  npm: ["--prefix", "-w", "--workspace"],
+  bun: ["--cwd"],
+  uv: ["--directory", "--project", "--cache-dir", "--config-file", "--color"],
+};
+// A launcher and its verb at `from`, past the launcher's own options: { wrapper, next, moved },
+// or null when the words there are not one.
+function launcherAt(words, from) {
+  const program = programOf(words[from]);
+  const verbs = LAUNCHER_VERBS[program];
+  if (!verbs) return null;
+  const withValue = new Set(LAUNCHER_OPTIONS_WITH_VALUE[program] ?? []);
+  let next = from + 1;
+  let moved = false;
+  while (next < words.length && words[next].startsWith("-")) {
+    if (CHDIR_OPTIONS.has(`${program} ${words[next].split("=")[0]}`)) moved = true;
+    next += withValue.has(words[next]) ? 2 : 1;
+  }
+  return verbs.includes(words[next])
+    ? { wrapper: `${program} ${words[next]}`, next: next + 1, moved }
+    : null;
+}
 // Interpreters and the options that give them code inline; without code or a script file they
 // read their program from standard input.
 const INTERPRETERS = {
@@ -869,6 +916,9 @@ const INTERPRETERS = {
 // How interpreter code starts another program.
 const STARTS_PROCESS =
   /\b(?:subprocess|system|popen|spawn(?:Sync)?|exec(?:Sync|File|FileSync|vp?|lp?)?|child_process|Command|qx)\b/;
+// `python3.12` and the like are Python too.
+const interpreterOptions = (program) =>
+  INTERPRETERS[program] ?? (/^python\d+(\.\d+)?$/.test(program) ? ["-c"] : null);
 const optionsOf = (wrapper) => new Set(WRAPPER_OPTIONS_WITH_VALUE[wrapper] ?? []);
 
 // Every simple command a command line runs, as words: those written out, and those handed to a
@@ -879,30 +929,36 @@ const optionsOf = (wrapper) => new Set(WRAPPER_OPTIONS_WITH_VALUE[wrapper] ?? []
 // as commands: a program word the shell fills in (`$G pr …`; the whole command line), a shell
 // that reads its program from standard input (`… | sh`, `sh <<EOF`; the whole command line), and
 // interpreter code that starts a process, inline (`node -e '…'`; the code) or from standard
-// input (`python3 - <<EOF`; the whole command line).
+// input (`python3 - <<EOF`; the whole command line). `moved` says a wrapper or launcher runs its
+// program in another folder (`env -C`, `pnpm -C`). `capped` says the line holds more simple
+// commands than are read (INVOCATION_CAP): the rest is unknown, so a caller refuses.
+const INVOCATION_CAP = 500;
 function invocations(command) {
   const { commands, open } = shellCommands(command);
   const found = [];
   const opaque = [];
+  let moved = false;
   const queue = [...commands];
   const readText = (text) => queue.push(...shellCommands(text.replaceAll(DYNAMIC, "$")).commands);
-  for (let guard = 0; queue.length > 0 && guard < 500; guard += 1) {
+  for (let guard = 0; queue.length > 0 && guard < INVOCATION_CAP; guard += 1) {
     const words = queue.shift();
     let from = 0;
     while (from < words.length) {
       const word = words[from];
       const program = programOf(word);
-      const launcherVerb = LAUNCHER_VERBS[program]?.includes(words[from + 1]);
+      const launcher = launcherAt(words, from);
       if (ASSIGNMENT.test(word)) from += 1;
-      else if (COMMAND_WRAPPERS.has(program) || LAUNCHERS.has(program) || launcherVerb) {
-        const wrapper = launcherVerb ? `${program} ${words[from + 1]}` : program;
+      else if (COMMAND_WRAPPERS.has(program) || LAUNCHERS.has(program) || launcher) {
+        const wrapper = launcher ? launcher.wrapper : program;
         const withValue = optionsOf(wrapper);
-        from += launcherVerb ? 2 : 1;
+        if (launcher?.moved) moved = true;
+        from = launcher ? launcher.next : from + 1;
         // The wrapper's own options with their values, and a value such as timeout's duration.
         while (from < words.length && (words[from].startsWith("-") || /^\d/.test(words[from]))) {
           const option = words[from];
           from += 1;
           if (option === "--") break;
+          if (CHDIR_OPTIONS.has(`${wrapper} ${option.split("=")[0]}`)) moved = true;
           if (withValue.has(option)) {
             if (WRAPPER_COMMAND_OPTIONS.has(`${wrapper} ${option}`) && words[from] !== undefined) {
               readText(words[from]);
@@ -924,8 +980,8 @@ function invocations(command) {
       }
     } else if (program === "eval") {
       readText(args.join(" "));
-    } else if (INTERPRETERS[program]) {
-      const inline = new Set(INTERPRETERS[program]);
+    } else if (interpreterOptions(program)) {
+      const inline = new Set(interpreterOptions(program));
       let code = null;
       for (let i = 0; i < args.length && code === null; i += 1) {
         const [option, value] = args[i].split(/=(.*)/s);
@@ -946,7 +1002,7 @@ function invocations(command) {
     }
     found.push({ words, from });
   }
-  return { found, open, opaque };
+  return { found, open, opaque, moved, capped: queue.length > 0 };
 }
 
 // --- gh --------------------------------------------------------------------------------------
@@ -1112,13 +1168,19 @@ const BRANCH_CHANGING_GIT = new Set([
   "bisect",
   "worktree",
 ]);
-// A change of folder earlier in the same command line (`cd`, `pushd`, `popd`): the branch the
-// hook saw is then not the branch a later gh acts on. `git -C <folder>` moves only that git.
+// A change of folder or repository in the same command line: the branch the hook saw is then not
+// the branch a later gh acts on. That is `cd`, `pushd` or `popd`; `GIT_DIR` or `GIT_WORK_TREE`
+// (assigned, exported or through env), which gh follows; git's `--git-dir` and `--work-tree`; and
+// the folder options of wrappers and launchers (`env -C`, `sudo -D`, `pnpm -C`; `moved`).
+// `git -C <folder>` moves only that git.
 const CHANGES_FOLDER = /(^|[;&|(\n]\s*)(cd|pushd|popd)(\s|$)/;
+const CHANGES_REPOSITORY = /\bGIT_(?:DIR|WORK_TREE)\b|--git-dir\b|--work-tree\b/;
 const FOLDER_PROGRAMS = new Set(["cd", "pushd", "popd"]);
-function changesFolder(fullCommand, found) {
+function changesFolder(fullCommand, { found, moved }) {
   return (
+    moved ||
     CHANGES_FOLDER.test(fullCommand) ||
+    CHANGES_REPOSITORY.test(fullCommand) ||
     found.some(({ words, from }) => FOLDER_PROGRAMS.has(programOf(words[from])))
   );
 }
@@ -1185,7 +1247,12 @@ function checkGh(fullCommand, facts) {
       return null;
     }
   };
-  const { found, open, opaque } = invocations(fullCommand);
+  const read = invocations(fullCommand);
+  const { found, open, opaque } = read;
+  // A line longer than the parser reads: what follows the cap is unknown.
+  if (read.capped && (restricted || /\bgh\b/.test(fullCommand))) {
+    return refuse(GH_UNREADABLE_REASON);
+  }
   // An open quote or substitution, or gh run by what cannot be read — a program word from a
   // variable, a shell reading standard input, an interpreter's code: what gh would be given is
   // unknown.
@@ -1198,7 +1265,7 @@ function checkGh(fullCommand, facts) {
   }
   const elsewhere = /\bGH_(REPO|HOST)=/.test(fullCommand);
   const branchKnown =
-    Boolean(currentBranch) && !changesFolder(fullCommand, found) && !changesBranch(found);
+    Boolean(currentBranch) && !changesFolder(fullCommand, read) && !changesBranch(found);
 
   for (const { words, from } of found) {
     if (programOf(words[from]) !== "gh") continue;
@@ -1660,7 +1727,9 @@ const OPAQUE_VARIABLE = /\bSEBELA_EVAL_(?:CAMPAIGN|KEPT_RUNS)\b/;
 
 function checkEvalStage(fullCommand, { restricted }) {
   const refuse = (reason) => (restricted ? deny(reason) : { reason, decision: "ask" });
-  const { found, opaque } = invocations(fullCommand);
+  const { found, opaque, capped } = invocations(fullCommand);
+  // Past the parser's cap the rest of the line is not read: it counts as opaque text.
+  if (capped) opaque.push(fullCommand);
   if (opaque.some((text) => OPAQUE_STAGE.test(text))) return refuse(PHASE_PR_STAGE_REASON);
   if (opaque.some((text) => OPAQUE_VARIABLE.test(text))) return refuse(EVAL_VARIABLE_REASON);
   for (const { words, from } of found) {
