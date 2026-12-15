@@ -4,8 +4,8 @@
 // page's head, every AI Roadmap
 // page's metadata, breadcrumbs, structured data and preview image, every case study page's
 // metadata, breadcrumbs, structured data and preview image, every content page's metadata, the
-// sitemap (with the content pages last), robots.txt and llms.txt with the roadmap's and the case
-// studies' pages, and the site icon with the web app manifest — on the
+// sitemap (with the content pages last), robots.txt, security.txt and llms.txt with the roadmap's
+// and the case studies' pages, and the site icon with the web app manifest — on the
 // canonical origin `WEB_SITE_ORIGIN`, from the public profile the API supplies. A profile that is
 // not published answers 404 and one that cannot be read answers 503, never an empty document.
 // Server-only.
@@ -43,6 +43,7 @@ import {
 } from "./data/roadmap-page";
 import { caseStudyPaths, discoveredCaseStudies } from "./data/case-study-discovery";
 import { discoveryResult, roadmapPaths, type DiscoveryResult } from "./data/roadmap-discovery";
+import { securityTxt } from "./data/security-txt";
 import { siteOrigin } from "./data/site-origin";
 import { webManifest } from "./data/site-icon";
 import {
@@ -161,6 +162,14 @@ export function webManifestResponse(): Response {
 /** robots.txt; it reads no content, so it is served while the API is down. */
 export function robotsResponse(): Response {
   return textResponse(robotsTxt(siteOrigin()), "text/plain; charset=utf-8");
+}
+
+/**
+ * security.txt (RFC 9116) on the canonical origin: the private vulnerability report and the
+ * security policy, valid for a while from now. It reads nothing from the API, so it always answers.
+ */
+export function securityTxtResponse(): Response {
+  return textResponse(securityTxt(siteOrigin(), new Date()), "text/plain; charset=utf-8");
 }
 
 /**
