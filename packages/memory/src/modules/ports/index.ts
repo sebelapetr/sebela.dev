@@ -308,7 +308,12 @@ export interface PortfolioCaseStudy {
 export interface PortfolioTestimonial {
   readonly slug: string;
   readonly experience: string;
+  /** The author's original words, in `quoteLanguage`. */
   readonly quote: string;
+  /** The ISO 639-1 code of the language `quote` is written in, for example `cs`. */
+  readonly quoteLanguage: string;
+  /** The author's approved English translation; `null` without one. */
+  readonly translation: string | null;
   readonly authorName: string;
   readonly authorRole: string;
 }

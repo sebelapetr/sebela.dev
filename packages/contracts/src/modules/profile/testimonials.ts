@@ -40,8 +40,8 @@ const scalarFields = {
     .nullable()
     .meta({
       description:
-        "An English translation of the quote, stored only once the author has approved it; " +
-        "`null` without one. Refused when `quoteLanguage` is `en`.",
+        "An English translation of the quote, plain text without quotation marks, stored " +
+        "only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`.",
     }),
   selectedForHomepage: z.boolean().meta({
     description:

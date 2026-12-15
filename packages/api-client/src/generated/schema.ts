@@ -2153,7 +2153,7 @@ export interface components {
              */
             quoteLanguage?: string;
             /**
-             * @description An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`.
+             * @description An English translation of the quote, plain text without quotation marks, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`.
              * @default null
              */
             translation?: string | null;
@@ -2181,7 +2181,7 @@ export interface components {
             quote?: string;
             /** @description The ISO 639-1 code of the language the quote is written in, for example `cs`. */
             quoteLanguage?: string;
-            /** @description An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`. */
+            /** @description An English translation of the quote, plain text without quotation marks, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`. */
             translation?: string | null;
             /** @description Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected. */
             selectedForHomepage?: boolean;
@@ -3781,7 +3781,7 @@ export interface components {
             quote: string;
             /** @description The ISO 639-1 code of the language the quote is written in, for example `cs`. */
             quoteLanguage: string;
-            /** @description An English translation of the quote, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`. */
+            /** @description An English translation of the quote, plain text without quotation marks, stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`. */
             translation: string | null;
             /** @description Shows the testimonial on the homepage. At most one testimonial is selected: selecting a second is refused with a conflict until the first is unselected. */
             selectedForHomepage: boolean;
