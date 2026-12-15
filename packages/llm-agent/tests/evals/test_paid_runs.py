@@ -106,6 +106,8 @@ def paid(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key-never-used-0000")
     monkeypatch.setattr(run, "REPORT_ROOT", tmp_path / "reports")
     monkeypatch.setattr(run, "LEDGER", tmp_path / "reports" / "ledger.json")
+    # The ledgers of this machine's real worktrees are not the test's.
+    monkeypatch.setattr(budget, "older_ledgers", lambda checkout: {})
 
     @contextlib.asynccontextmanager
     async def api(scratch: Path) -> AsyncIterator[Any]:

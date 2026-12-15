@@ -141,13 +141,15 @@ function mergedWorktrees(mainRoot) {
 
 const CAMPAIGNS_FILE = ["packages", "llm-agent", "evals", "campaigns.json"];
 const LEDGER_FILE = [".tmp", "evals", "llm-agent", "ledger.json"];
-// The runs the loop has seen, kept beside its logs: a worktree's ledger goes with the worktree.
+// The runs the loop has seen, kept beside its logs. Every checkout writes the main checkout's
+// ledger, naming itself in each entry; a worktree's own ledger from before they shared one goes
+// with the worktree.
 const KEPT_RUNS = "eval-spend.json";
 
 // Where the loop keeps them. The loop gives this path to the orchestrator's run as
-// SEBELA_EVAL_KEPT_RUNS, and the eval runner adds the other checkouts' runs in it to its own
-// ledger (packages/llm-agent/evals/budget.py), so the ceiling and the cumulative stop for issue
-// runs hold across the issue worktrees between the steward's checks too.
+// SEBELA_EVAL_KEPT_RUNS, and the eval runner adds the runs in it that no ledger on the machine
+// holds any more (packages/llm-agent/evals/budget.py), so the ceiling and the cumulative stop for
+// issue runs also count the worktrees removed before the ledger was shared.
 export const keptRunsFile = (logDir) => path.join(logDir, KEPT_RUNS);
 
 // A file's text; undefined when it does not exist, null when it cannot be read.
@@ -159,7 +161,8 @@ function textOf(file) {
   }
 }
 
-// The checkouts that may hold an eval ledger: the main one and every worktree folder.
+// The checkouts that may hold an eval ledger: the main one (the shared ledger) and every worktree
+// folder (a ledger from before it was shared).
 function checkouts(mainRoot) {
   const found = [{ name: "the main checkout", root: mainRoot }];
   try {

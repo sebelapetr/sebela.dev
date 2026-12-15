@@ -25,7 +25,8 @@ candidate stops the runner before any setting is read, fixture started or model 
 Budget (`evals/budget.py`): every paid command names its phase campaign (`--campaign <name>` or
 the environment variable `SEBELA_EVAL_CAMPAIGN`; a missing, unknown or contradictory name stops
 the runner) and states the campaign's remaining allowance with `--allowance`; the run may spend at
-most that, capped by what this checkout's ledger leaves of that campaign's own ceiling. A run is
+most that, capped by what the ledger leaves of that campaign's own ceiling. Every checkout of the
+machine shares that ledger, the main checkout's (`budget.shared_ledger`). A run is
 an issue run unless `--stage phase-pr` says it is the full run at the phase pull request: an issue
 run is also capped by the campaign's cumulative stop for issue runs and its per-run stop. Before
 and after a paid run the runner prints its spend line (`spend: expected ..., actual ...; ... of
@@ -95,7 +96,10 @@ PACKAGE_FOLDER = EVALS_FOLDER.parent
 REPOSITORY_ROOT = PACKAGE_FOLDER.parent.parent
 API_FOLDER = REPOSITORY_ROOT / "apps" / "api"
 REPORT_ROOT = REPOSITORY_ROOT / ".tmp" / "evals" / "llm-agent"
-LEDGER = REPORT_ROOT / "ledger.json"
+#: The eval ledger every checkout of this machine shares; the run folders stay in REPORT_ROOT.
+LEDGER = budget.shared_ledger(REPOSITORY_ROOT)
+#: What the ledger calls this checkout.
+CHECKOUT = budget.checkout_name(REPOSITORY_ROOT)
 READY = re.compile(r"e2e API listening on (http://\S+)")
 #: Exit codes: 0 gate passed, 1 gate failed, 2 blocked (usage, key, budget, credential leak).
 BLOCKED = 2
@@ -921,6 +925,7 @@ class _ChunkLog:
             chunks=[*self.entries, provisional],
             provisional_usd=reserved_usd,
             expected_usd=self.expected_usd,
+            checkout=CHECKOUT,
         )
 
     def add(self, chunk: Sequence[str], *, case_runs: int, reserved_usd: float) -> None:
@@ -945,6 +950,7 @@ class _ChunkLog:
             scope,
             chunks=self.entries,
             expected_usd=self.expected_usd,
+            checkout=CHECKOUT,
         )
 
 
@@ -1235,6 +1241,17 @@ def print_summary(summary: Mapping[str, Any], folder: Path) -> None:
 # --- Commands -------------------------------------------------------------------------------
 
 
+def ledger_reading() -> dict[str, Any]:
+    """What a paid run reads beside LEDGER: the ledgers the worktrees kept before they shared one,
+    and in the phase loop its kept runs. An entry without a checkout is the main checkout's,
+    which wrote the shared ledger alone before."""
+    return {
+        "older": budget.older_ledgers(REPOSITORY_ROOT),
+        "kept": budget.kept_runs(os.environ, REPOSITORY_ROOT),
+        "unnamed": budget.MAIN_CHECKOUT,
+    }
+
+
 def run_folder() -> Path:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     folder = REPORT_ROOT / f"run-{stamp}-{os.getpid()}"
@@ -1282,7 +1299,7 @@ async def command_run(
         LEDGER,
         campaign,
         stage,
-        kept=budget.kept_runs(os.environ, REPOSITORY_ROOT),
+        **ledger_reading(),
     )
     repeats = repeats_for(candidate)
     execution_usd = execution_usd_for(candidate)
@@ -1541,7 +1558,7 @@ async def command_regrade(
             LEDGER,
             campaign or budget.campaign(None),
             stage,
-            kept=budget.kept_runs(os.environ, REPOSITORY_ROOT),
+            **ledger_reading(),
         )
         expected = expected_usd(selected, judge_mode=judge_mode, subject=False)
         print(budget.spend_line(allowance, expected_usd=expected))

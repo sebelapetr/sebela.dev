@@ -219,9 +219,11 @@ export function noteAfter(note, next) {
 //   - the main checkout's path becomes `<checkout>`, also in the form Claude Code encodes it in
 //     (every other character a hyphen); what follows it inside the repository stays readable;
 //   - any path in a home folder, the owner's or another, becomes `<home path>`;
-//   - any other path on the volume the checkout is on becomes `<private path>`;
-//   - the machine's name becomes `<host>`.
-//   private  { mainRoot, home, host } — what to hide; without it only home folders are known
+//   - any other path on the volume the checkout is on becomes `<private path>`, and the volume's
+//     folder name on its own (`/srv/volume-17` → `volume-17`) becomes `<volume>`;
+//   - the machine's name becomes `<host>`, the account the loop runs as `<user>`, as whole names
+//     (the account and the volume folder from three characters on).
+//   private  { mainRoot, home, host, user } — what to hide; without it only home folders are known
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const PATH_REST = String.raw`[^\s'"\`(),;:]*`;
 const HOME_PATH = new RegExp(
@@ -229,7 +231,15 @@ const HOME_PATH = new RegExp(
   "g",
 );
 
-export function scrubPrivate(text, { mainRoot = null, home = null, host = null } = {}) {
+// Shorter names (`x`, `pi`) would replace ordinary words; they are left.
+const MIN_NAME = 3;
+// A name on its own, not part of a longer word or path segment (`box-17`, not `box-170`).
+const wholeName = (name) => new RegExp(`(?<![\\w.-])${escapeRegExp(name)}(?![\\w-])`, "g");
+
+export function scrubPrivate(
+  text,
+  { mainRoot = null, home = null, host = null, user = null } = {},
+) {
   let out = String(text ?? "");
   const all = (needle, placeholder) => {
     if (needle) out = out.split(needle).join(placeholder);
@@ -255,9 +265,14 @@ export function scrubPrivate(text, { mainRoot = null, home = null, host = null }
       );
     }
   }
-  if (host) {
-    out = out.replace(new RegExp(`(?<![\\w.-])${escapeRegExp(host)}(?![\\w-])`, "g"), "<host>");
+  if (root) {
+    const folder = root.split("/")[2];
+    if (folder?.length >= MIN_NAME && root.split("/").length > 3) {
+      out = out.replace(wholeName(folder), "<volume>");
+    }
   }
+  if (host) out = out.replace(wholeName(host), "<host>");
+  if (user?.length >= MIN_NAME) out = out.replace(wholeName(user), "<user>");
   return out;
 }
 

@@ -3,9 +3,10 @@
 //
 // The ceilings are the eval runner's own: `packages/llm-agent/evals/campaigns.json`, which
 // `evals/budget.py` enforces on every paid run (docs/decisions/0026, point 7). A campaign is named
-// after its phase folder, so the loop's phase names its campaign. The ledger is
-// `.tmp/evals/llm-agent/ledger.json` of every checkout; a worktree's ledger goes when the worktree
-// is removed, so the caller keeps the runs it has seen (`mergeRuns`).
+// after its phase folder, so the loop's phase names its campaign. Every checkout of the machine
+// writes the main checkout's `.tmp/evals/llm-agent/ledger.json`, each entry naming the checkout
+// that ran it; a worktree's own ledger of the same path, from before they shared one, goes when
+// the worktree is removed, so the caller keeps the runs it has seen (`mergeRuns`).
 //
 // What cannot be read is unknown and says so; it is never counted as zero.
 
@@ -44,8 +45,8 @@ export function parseCampaigns(text) {
   return campaigns;
 }
 
-// One ledger file's text → its runs, each named after `source` (the checkout it was read from);
-// null when the ledger cannot be read as one.
+// One ledger file's text → its runs, each named after the checkout the entry names, else after
+// `source` (the checkout it was read from); null when the ledger cannot be read as one.
 export function ledgerRuns(text, source) {
   let data;
   try {
@@ -58,9 +59,10 @@ export function ledgerRuns(text, source) {
   for (const entry of data.runs) {
     const spentUsd = amount(entry?.spent_usd);
     if (spentUsd === null || typeof entry.run !== "string") return null;
+    const checkout = typeof entry.checkout === "string" && entry.checkout ? entry.checkout : source;
     runs.push({
-      key: `${source}/${entry.run}`,
-      source,
+      key: `${checkout}/${entry.run}`,
+      source: checkout,
       run: entry.run,
       at: typeof entry.at === "string" ? entry.at : null,
       campaign: entry.campaign || LEGACY_CAMPAIGN,

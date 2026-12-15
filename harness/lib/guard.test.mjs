@@ -1345,6 +1345,7 @@ test("a gh call hidden behind a variable, a pipe into a shell or inline code is 
     "echo hello | sh",
     "node -e 'console.log(1)'",
     '"$PYTHON" -m pytest',
+    "python3 - <<'EOF'\nopen('docs/x.md', 'w').write('run `gh pr ready 50` only on the owner\\'s word')\nEOF",
   ]) {
     assert.equal(bash(command, inLoop), null, command);
   }

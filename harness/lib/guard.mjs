@@ -815,44 +815,138 @@ const COMMAND_WRAPPERS = new Set([
 ]);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 
+// Options of the wrappers that take the next word as their value, so that word is not the
+// program: `env -u X gh …`, `timeout -s KILL 10 gh …`. Long options with `=` are one word.
+const WRAPPER_OPTIONS_WITH_VALUE = {
+  env: ["-u", "--unset", "-C", "--chdir", "-S", "--split-string"],
+  timeout: ["-s", "--signal", "-k", "--kill-after"],
+  nice: ["-n", "--adjustment"],
+  ionice: ["-c", "--class", "-n", "--classdata", "-p", "--pid", "-P", "--pgid", "-u", "--uid"],
+  stdbuf: ["-i", "-o", "-e", "--input", "--output", "--error"],
+  sudo: [
+    ...["-u", "--user", "-g", "--group", "-C", "--close-from", "-D", "--chdir", "-h", "--host"],
+    ...["-p", "--prompt", "-r", "--role", "-t", "--type", "-U", "--other-user"],
+    ...["-T", "--command-timeout"],
+  ],
+  xargs: [
+    ...["-a", "--arg-file", "-d", "--delimiter", "-E", "-I", "-L", "-n", "--max-args", "-P"],
+    ...["--max-procs", "-s", "--max-chars", "--process-slot-var"],
+  ],
+  exec: ["-a"],
+  time: ["-f", "--format", "-o", "--output"],
+  npx: ["-p", "--package", "-c", "--call"],
+  "npm exec": ["-p", "--package", "-c", "--call"],
+  "pnpm dlx": ["--package"],
+};
+// Options whose value is itself a command line, read like `sh -c`.
+const WRAPPER_COMMAND_OPTIONS = new Set([
+  "env -S",
+  "env --split-string",
+  "npx -c",
+  "npx --call",
+  "npm exec -c",
+  "npm exec --call",
+]);
+// Launchers that run a package's program, also gh: `npx gh …`, `pnpm exec gh …`.
+const LAUNCHERS = new Set(["npx", "pnpx", "bunx"]);
+const LAUNCHER_VERBS = {
+  pnpm: ["exec", "dlx"],
+  yarn: ["exec", "dlx"],
+  npm: ["exec"],
+  bun: ["x"],
+};
+// Interpreters and the options that give them code inline; without code or a script file they
+// read their program from standard input.
+const INTERPRETERS = {
+  node: ["-e", "--eval", "-p", "--print"],
+  python: ["-c"],
+  python3: ["-c"],
+  perl: ["-e", "-E"],
+  ruby: ["-e"],
+  bun: ["-e", "--eval"],
+  deno: ["eval"],
+};
+// How interpreter code starts another program.
+const STARTS_PROCESS =
+  /\b(?:subprocess|system|popen|spawn(?:Sync)?|exec(?:Sync|File|FileSync|vp?|lp?)?|child_process|Command|qx)\b/;
+const optionsOf = (wrapper) => new Set(WRAPPER_OPTIONS_WITH_VALUE[wrapper] ?? []);
+
 // Every simple command a command line runs, as words: those written out, and those handed to a
-// shell as text (`sh -c '…'`, `eval …`), each also behind wrappers such as `command`, `exec`,
-// `time`, `nohup`, `env` or `{`. Each is { words, from } where `from` is the index of the
-// program's own word, after assignments and wrappers.
+// shell as text (`sh -c '…'`, `eval …`, `env -S '…'`), each also behind wrappers such as
+// `command`, `exec`, `time`, `nohup`, `env` or `{` with their options, and behind launchers such
+// as `npx` or `pnpm exec`. Each is { words, from } where `from` is the index of the program's own
+// word, after assignments and wrappers. `opaque` holds the text of what runs but cannot be read
+// as commands: a program word the shell fills in (`$G pr …`; the whole command line), a shell
+// that reads its program from standard input (`… | sh`, `sh <<EOF`; the whole command line), and
+// interpreter code that starts a process, inline (`node -e '…'`; the code) or from standard
+// input (`python3 - <<EOF`; the whole command line).
 function invocations(command) {
   const { commands, open } = shellCommands(command);
   const found = [];
+  const opaque = [];
   const queue = [...commands];
+  const readText = (text) => queue.push(...shellCommands(text.replaceAll(DYNAMIC, "$")).commands);
   for (let guard = 0; queue.length > 0 && guard < 500; guard += 1) {
     const words = queue.shift();
     let from = 0;
     while (from < words.length) {
       const word = words[from];
+      const program = programOf(word);
+      const launcherVerb = LAUNCHER_VERBS[program]?.includes(words[from + 1]);
       if (ASSIGNMENT.test(word)) from += 1;
-      else if (COMMAND_WRAPPERS.has(programOf(word))) {
-        from += 1;
-        // The wrapper's own options, and a value such as timeout's duration.
+      else if (COMMAND_WRAPPERS.has(program) || LAUNCHERS.has(program) || launcherVerb) {
+        const wrapper = launcherVerb ? `${program} ${words[from + 1]}` : program;
+        const withValue = optionsOf(wrapper);
+        from += launcherVerb ? 2 : 1;
+        // The wrapper's own options with their values, and a value such as timeout's duration.
         while (from < words.length && (words[from].startsWith("-") || /^\d/.test(words[from]))) {
+          const option = words[from];
           from += 1;
+          if (option === "--") break;
+          if (withValue.has(option)) {
+            if (WRAPPER_COMMAND_OPTIONS.has(`${wrapper} ${option}`) && words[from] !== undefined) {
+              readText(words[from]);
+            }
+            from += 1;
+          }
         }
       } else break;
     }
     const program = programOf(words[from]);
-    if (SHELLS.has(program)) {
-      const at = words.findIndex((word, index) => index > from && /^-[a-z]*c$/.test(word));
-      if (at !== -1 && words[at + 1] !== undefined) {
-        queue.push(...shellCommands(words[at + 1].replaceAll(DYNAMIC, "$")).commands);
+    const args = words.slice(from + 1);
+    if (isDynamic(words[from])) {
+      opaque.push(String(command));
+    } else if (SHELLS.has(program)) {
+      const at = args.findIndex((word) => /^-[a-z]*c$/.test(word));
+      if (at !== -1 && args[at + 1] !== undefined) readText(args[at + 1]);
+      else if (at === -1 && (args.includes("-s") || !args.some((word) => !word.startsWith("-")))) {
+        opaque.push(String(command));
       }
     } else if (program === "eval") {
-      const text = words
-        .slice(from + 1)
-        .join(" ")
-        .replaceAll(DYNAMIC, "$");
-      queue.push(...shellCommands(text).commands);
+      readText(args.join(" "));
+    } else if (INTERPRETERS[program]) {
+      const inline = new Set(INTERPRETERS[program]);
+      let code = null;
+      for (let i = 0; i < args.length && code === null; i += 1) {
+        const [option, value] = args[i].split(/=(.*)/s);
+        if (inline.has(args[i])) code = args[i + 1] ?? "";
+        else if (value !== undefined && inline.has(option)) code = value;
+        else if (!args[i].startsWith("-") || args[i] === "-") break;
+      }
+      const script = args.some((word) => !word.startsWith("-"));
+      const text =
+        code !== null
+          ? code.replaceAll(DYNAMIC, "$")
+          : !script || args.includes("-")
+            ? String(command)
+            : null;
+      // Code that only holds text — a script that edits a document mentioning gh — runs
+      // nothing; only code that starts a process can run gh.
+      if (text !== null && STARTS_PROCESS.test(text)) opaque.push(text);
     }
     found.push({ words, from });
   }
-  return { found, open };
+  return { found, open, opaque };
 }
 
 // --- gh --------------------------------------------------------------------------------------
@@ -1001,6 +1095,8 @@ const PHASE_PR_UNKNOWN =
   "Could not confirm that this is not a phase pull request, so its state is not changed (docs/permissions.md). Name a pull request of this repository by its number, in plain text, with gh's flags after the verb and without --repo; to close an issue use `gh issue close <number>`.";
 const GH_UNREADABLE_REASON =
   "Could not confirm what this gh call does, so it is refused (docs/permissions.md): write the command group and the verb in plain text straight after `gh` — `gh pr view 12 --repo <owner>/<repo>`, not `gh -R <owner>/<repo> pr view 12` — and do not take them from a variable, a substitution, an alias or an extension.";
+const RUN_RERUN_REASON =
+  "The phase loop does not rerun a workflow run: a rerun of the model-eval workflow is a paid run, and every paid CI run is the owner's (docs/testing.md, Running paid evals; docs/permissions.md). Report the failed run with `gh run view <run-id> --log-failed` and let the owner rerun it.";
 const MERGE_UNKNOWN_REASON =
   "Only the orchestrator merges, only a pull request of this repository named by its number in plain text, only into a phase branch and with --squash: `gh pr merge <number> --squash --delete-branch`, with no flag before `merge` (docs/git-workflow.md).";
 
@@ -1016,6 +1112,17 @@ const BRANCH_CHANGING_GIT = new Set([
   "bisect",
   "worktree",
 ]);
+// A change of folder earlier in the same command line (`cd`, `pushd`, `popd`): the branch the
+// hook saw is then not the branch a later gh acts on. `git -C <folder>` moves only that git.
+const CHANGES_FOLDER = /(^|[;&|(\n]\s*)(cd|pushd|popd)(\s|$)/;
+const FOLDER_PROGRAMS = new Set(["cd", "pushd", "popd"]);
+function changesFolder(fullCommand, found) {
+  return (
+    CHANGES_FOLDER.test(fullCommand) ||
+    found.some(({ words, from }) => FOLDER_PROGRAMS.has(programOf(words[from])))
+  );
+}
+
 function changesBranch(found) {
   return found.some(({ words, from }) => {
     const git = programOf(words[from]) === "git" ? gitInvocation(words.slice(from)) : null;
@@ -1078,14 +1185,20 @@ function checkGh(fullCommand, facts) {
       return null;
     }
   };
-  const { found, open } = invocations(fullCommand);
-  if (open && /\bgh\b/.test(fullCommand)) {
-    // An open quote or substitution: what gh would be given is unknown.
-    const guarded = /\b(pr|api|workflow|secret|variable)\b/.test(fullCommand);
+  const { found, open, opaque } = invocations(fullCommand);
+  // An open quote or substitution, or gh run by what cannot be read — a program word from a
+  // variable, a shell reading standard input, an interpreter's code: what gh would be given is
+  // unknown.
+  if (
+    (open && /\bgh\b/.test(fullCommand)) ||
+    opaque.some((text) => /(^|[^\w.-])gh(?![\w.-])/.test(text))
+  ) {
+    const guarded = /\b(pr|api|workflow|secret|variable|run)\b/.test(fullCommand);
     if (restricted || guarded) return refuse(GH_UNREADABLE_REASON);
   }
   const elsewhere = /\bGH_(REPO|HOST)=/.test(fullCommand);
-  const branchKnown = Boolean(currentBranch) && !MOVES.test(fullCommand) && !changesBranch(found);
+  const branchKnown =
+    Boolean(currentBranch) && !changesFolder(fullCommand, found) && !changesBranch(found);
 
   for (const { words, from } of found) {
     if (programOf(words[from]) !== "gh") continue;
@@ -1101,6 +1214,9 @@ function checkGh(fullCommand, facts) {
       continue;
     }
     if (unattended && GH_LOOP_FORBIDDEN.has(group)) return deny(SETTINGS_REASON);
+    if (unattended && group === "run" && (verb === "rerun" || isDynamic(verb))) {
+      return deny(RUN_RERUN_REASON);
+    }
 
     if (group === "api") {
       const verdict = checkGhApi(rest, { refuse, headOf, elsewhere });
@@ -1111,7 +1227,8 @@ function checkGh(fullCommand, facts) {
     if (verb === undefined) continue;
     if (isDynamic(verb) || !PR_VERBS.has(verb)) return refuse(PHASE_PR_UNKNOWN);
     if (!PR_GUARDED_VERBS.has(verb)) continue;
-    const otherRepository = elsewhere || args.some((word) => /^(--repo|-R)(=|$)/.test(word));
+    // `-R` takes its value attached too (`-Ro/r`).
+    const otherRepository = elsewhere || args.some((word) => /^(--repo(=|$)|-R)/.test(word));
 
     if (verb === "merge") {
       const verdict = checkGhMerge(args, {
@@ -1536,9 +1653,17 @@ const PHASE_PR_STAGE_REASON =
 const EVAL_VARIABLE_REASON =
   "SEBELA_EVAL_CAMPAIGN and SEBELA_EVAL_KEPT_RUNS are set by the phase loop and are not set, changed or cleared by an agent: they name the phase's eval campaign and the loop's record of what was spent (docs/testing.md, Running paid evals; docs/permissions.md). Name the phase's own campaign with `--campaign <phase-folder>`.";
 
+// The same in text a shell or an interpreter runs without it being read here (`invocations`,
+// `opaque`).
+const OPAQUE_STAGE = /--stage(?:\s+|=)["']?(?:phase-pr|\$)/;
+const OPAQUE_VARIABLE = /\bSEBELA_EVAL_(?:CAMPAIGN|KEPT_RUNS)\b/;
+
 function checkEvalStage(fullCommand, { restricted }) {
   const refuse = (reason) => (restricted ? deny(reason) : { reason, decision: "ask" });
-  for (const { words, from } of invocations(fullCommand).found) {
+  const { found, opaque } = invocations(fullCommand);
+  if (opaque.some((text) => OPAQUE_STAGE.test(text))) return refuse(PHASE_PR_STAGE_REASON);
+  if (opaque.some((text) => OPAQUE_VARIABLE.test(text))) return refuse(EVAL_VARIABLE_REASON);
+  for (const { words, from } of found) {
     for (let i = 0; i < words.length; i += 1) {
       const word = words[i];
       // The stage of a run, also one the shell fills in: `--stage "$STAGE"` cannot be read.
