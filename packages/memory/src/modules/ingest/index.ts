@@ -10,7 +10,7 @@ import {
   type PortfolioSourceAddress,
 } from "@sebela/contracts";
 
-import type { PortfolioSnapshot } from "../ports/index.js";
+import type { PortfolioSnapshot, PortfolioTestimonial } from "../ports/index.js";
 
 /** A chunk of a section, before it is embedded. */
 export interface SourceChunk {
@@ -55,6 +55,29 @@ interface PortfolioRecord {
 }
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback: "code" });
+
+/** The English name of a language tag; the tag itself when it is malformed or unknown. */
+function languageName(code: string): string {
+  try {
+    return languageNames.of(code) ?? code;
+  } catch {
+    // The stored column has no format check, and one bad row must not fail the whole ingest.
+    return code;
+  }
+}
+
+/**
+ * A testimonial's line in its experience. An approved English translation comes first, so an
+ * English question matches it, with the original beside it; an untranslated quote stays as is.
+ */
+function testimonialLine(testimonial: PortfolioTestimonial): string {
+  const author = `(${testimonial.authorName}, ${testimonial.authorRole})`;
+  if (testimonial.translation === null) return `"${testimonial.quote}" ${author}`;
+  const language = languageName(testimonial.quoteLanguage);
+  return `"${testimonial.translation}" (translated from ${language}; original: "${testimonial.quote}") ${author}`;
+}
 
 const names = (items: readonly { readonly name: string }[]) =>
   items.length === 0 ? null : items.map((item) => item.name).join(", ");
@@ -116,10 +139,7 @@ function portfolioRecords(snapshot: PortfolioSnapshot): PortfolioRecord[] {
         { heading: "Responsibilities", lines: experience.responsibilities },
         {
           heading: "Testimonials",
-          lines: testimonials.map(
-            (testimonial) =>
-              `"${testimonial.quote}" (${testimonial.authorName}, ${testimonial.authorRole})`,
-          ),
+          lines: testimonials.map(testimonialLine),
         },
       ],
     });

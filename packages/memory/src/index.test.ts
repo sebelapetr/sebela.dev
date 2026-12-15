@@ -113,6 +113,8 @@ function snapshot(): PortfolioSnapshot {
         slug: "editor-in-chief",
         experience: "lumen-press-staff-engineer",
         quote: "Calm under deadlines.",
+        quoteLanguage: "en",
+        translation: null,
         authorName: "Jordan Sample",
         authorRole: "Editor in chief",
       },
@@ -896,6 +898,27 @@ describe("searching the portfolio", () => {
     const ids = result.passages.map((passage) => passage.sourceId);
     expect(new Set(ids).size).toBe(ids.length);
     expect(result.passages.length).toBeLessThanOrEqual(config.finalPassages);
+  });
+
+  it("finds a translated testimonial by an English query on its translation", async () => {
+    const { indexer, retriever } = knowledgeBase();
+    const portfolio = snapshot();
+    await indexer.reindexPortfolio({
+      ...portfolio,
+      testimonials: portfolio.testimonials.map((testimonial) => ({
+        ...testimonial,
+        quote: "Vydavatelský archiv zachránil před rozpadem.",
+        quoteLanguage: "cs",
+        translation: "Rescued the publishing archive from decay.",
+      })),
+    });
+
+    const result = await retriever.search({ query: "rescued publishing archive decay" });
+    const [best] = result.passages;
+    expect(best?.sourceId).toBe("portfolio:experience:lumen-press-staff-engineer");
+    expect(best?.text).toContain(
+      '"Rescued the publishing archive from decay." (translated from Czech; original: "Vydavatelský archiv zachránil před rozpadem.")',
+    );
   });
 
   it("honours the kind filter and the requested limit", async () => {

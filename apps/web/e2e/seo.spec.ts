@@ -242,6 +242,29 @@ test.describe("metadata and indexing files on the configured origin", () => {
     expect(await response.text()).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
   });
 
+  test("security.txt names the private report and the policy on the configured origin", async ({
+    request,
+  }) => {
+    const response = await request.get(`${website.url}/.well-known/security.txt`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("text/plain; charset=utf-8");
+    expect(response.headers()["cache-control"]).toBe(
+      "public, max-age=0, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400",
+    );
+    const text = await response.text();
+    expect(text).toContain(
+      "Contact: https://github.com/sebelapetr/sebela.dev/security/advisories/new\n",
+    );
+    expect(text).toContain(
+      "Policy: https://github.com/sebelapetr/sebela.dev/blob/master/SECURITY.md\n",
+    );
+    expect(text).toContain(`Canonical: ${SITE}/.well-known/security.txt\n`);
+    expect(text).toContain("Preferred-Languages: en\n");
+    const expires = Date.parse(/^Expires: (.+)$/mu.exec(text)?.[1] ?? "");
+    expect(expires).toBeGreaterThan(Date.now());
+    expect(expires).toBeLessThan(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  });
+
   test("llms.txt summarises the profile with links on the configured origin", async ({
     request,
   }) => {
@@ -387,6 +410,9 @@ test.describe("metadata while the API is unavailable", () => {
     }
     const robots = await request.get(`${website.url}/robots.txt`);
     expect(robots.status()).toBe(200);
+    // security.txt reads nothing from the API: a report can always be made.
+    const security = await request.get(`${website.url}/.well-known/security.txt`);
+    expect(security.status()).toBe(200);
   });
 });
 

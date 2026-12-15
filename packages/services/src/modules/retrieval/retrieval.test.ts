@@ -124,6 +124,20 @@ describe("the knowledge service over the demo seed", () => {
     expect(result.passages.length).toBeLessThanOrEqual(config.finalPassages);
   });
 
+  it("finds a translated testimonial by an English query on its approved translation", async () => {
+    const result = await knowledge.search({
+      query: "junior asked the right questions shipped the tracking integration on time",
+      kinds: ["experience"],
+    });
+
+    expect(result.passages[0]).toMatchObject({
+      sourceId: "portfolio:experience:northwind-freight-developer",
+    });
+    expect(result.passages[0]?.text).toContain(
+      '"A junior who asked the right questions and shipped the tracking integration on time." (translated from Czech; original: "Junior, který se ptal na správné věci a sledování zásilek dodal včas.")',
+    );
+  });
+
   it("returns only the requested content kinds", async () => {
     const result = await knowledge.search({
       query: "context window tokens a model reads in one request",
