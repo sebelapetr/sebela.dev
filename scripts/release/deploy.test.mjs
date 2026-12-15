@@ -1113,6 +1113,48 @@ describe("the public log", () => {
     noPath(result);
   });
 
+  // The re-executed script inherits fd 9, the first run's lock. A filter it started itself would
+  // inherit it too, and could still hold the lock when the script takes it again ("another
+  // deployment is running" at random). So the filter is set up once, before the lock exists, and
+  // the re-executed script keeps it: a fake sed first on PATH counts the filters that start.
+  it("sets the filter up once, before the lock: the re-executed script starts none", () => {
+    const fakeSed = path.join(dir, "fake-sed");
+    fs.mkdirSync(fakeSed);
+    const realSed = spawnSync("sh", ["-c", "command -v sed"], { encoding: "utf8" }).stdout.trim();
+    const filters = path.join(dir, "filters");
+    fs.writeFileSync(
+      path.join(fakeSed, "sed"),
+      `#!/bin/sh\ncase "$*" in *'<path>'*) if [ -e /proc/self/fd/9 ]; then echo with-lock >> "${filters}"; else echo start >> "${filters}"; fi ;; esac\nexec "${realSed}" "$@"\n`,
+      { mode: 0o755 },
+    );
+    record(line(A));
+    scenario({ migrations: MIGRATIONS });
+    const result = deploy(deployInput(B), {
+      ssh: true,
+      env: {
+        PATH: `${fakeSed}${path.delimiter}${FAKE_DOCKER}${path.delimiter}${process.env.PATH}`,
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(starts(), ["old", "release"], "the script re-executed once");
+    const started = fs.readFileSync(filters, "utf8").split("\n").filter(Boolean);
+    assert.deepEqual(started, ["start", "start"], "one filter per stream, none holding the lock");
+  });
+
+  it("hides a path written after a short option or as a file URL", () => {
+    fs.writeFileSync(
+      path.join(dir, "loud-backup.sh"),
+      `#!/bin/sh\necho "running -f${dir}/dump and file://${dir}/dump" >&2\nexit 3\n`,
+      { mode: 0o755 },
+    );
+    record(line(A));
+    scenario({ migrations: { [A]: ["0001.sql"], [B]: ["0001.sql", "0002.sql"] } });
+    const result = deploy(deployInput(B), { ssh: true, backup: "loud-backup.sh" });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /running -f<path> and file:\/\/<path>/);
+    noPath(result);
+  });
+
   it("keeps every line of a healthy deployment, in order, after the re-execution", () => {
     record(line(A));
     scenario({ migrations: MIGRATIONS });

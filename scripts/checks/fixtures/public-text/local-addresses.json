@@ -17,11 +17,14 @@
   ],
   "localServiceBesideProduction": [
     "The production API answers on 127.0.0.1:4100",
-    "open a tunnel to localhost:5432 on the server"
+    "open a tunnel to localhost:5432 in prod",
+    "PRODUCTION database at [::1]:5432"
   ],
   "localServiceElsewhere": [
     "The website runs on localhost:3000 in your worktree",
-    "localhost:3000\n\nThe server is fine.",
-    "the production server listens on localhost"
+    "localhost:3000\n\nThe production site is fine.",
+    "the production server listens on localhost",
+    "the dev server runs on localhost:3000",
+    "the API servers answer on localhost:4000"
   ]
 }

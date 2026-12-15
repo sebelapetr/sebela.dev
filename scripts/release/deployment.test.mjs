@@ -3,7 +3,7 @@
 // next version from Conventional Commits, and the changelog of the GitHub release.
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -969,6 +969,23 @@ describe("the public log of a deployment", () => {
       "open <path>: permission denied (files <path>:<path>)",
     );
     assert.equal(publicLogLine("--env-file=/opt/x/.env"), "--env-file=<path>");
+    assert.equal(publicLogLine("tar -f/srv/x/dump.tar"), "tar -f<path>");
+    assert.equal(publicLogLine("open file:///srv/x/y failed"), "open file://<path> failed");
+    assert.equal(publicLogLine("cannot open \u2018/srv/x\u2019"), "cannot open \u2018<path>\u2019");
+  });
+
+  it("runs as a pipe: paths replaced, a missing final newline added, the status kept", () => {
+    const script = path.resolve(import.meta.dirname, "deployment.mjs");
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        `set -o pipefail; { printf 'a /srv/x/y\\nb /home/example-user/z'; exit 3; } 2>&1 | node "${script}" public-log`,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(result.status, 3, result.stderr);
+    assert.equal(result.stdout, "a <path>\nb <path>\n");
   });
 
   it("leaves URLs, image references, relative paths and plain words alone", () => {

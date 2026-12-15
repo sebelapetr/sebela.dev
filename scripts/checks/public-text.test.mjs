@@ -40,6 +40,8 @@ test("a Claude Code session link is a problem; a placeholder is not", () => {
   ]);
   assert.deepEqual(kinds("links like `https://claude.ai/code/session_…` are dropped"), []);
   assert.deepEqual(kinds("https://claude.ai/code/session_<id>"), []);
+  // Case does not hide it.
+  assert.deepEqual(kinds("HTTPS://CLAUDE.AI/CODE/SESSION_01ABCD"), ["a Claude Code session link"]);
 });
 
 test("a public IPv4 address is a problem; loopback, private and documentation ranges are not", () => {
@@ -51,15 +53,22 @@ test("a public IPv4 address is a problem; loopback, private and documentation ra
   }
   // Not an address: an octet over 255, a longer dotted number, part of a word.
   assert.deepEqual(kinds("110.20.30.401, 1.2.3.4.5, v1.2.3.4, a1.2.3.4"), []);
+  // A four-part version, where the text says so.
+  for (const text of [
+    "version 8.8.4.4",
+    "Version: 8.8.4.4",
+    "pkg@8.8.4.4",
+    "bumps pkg from 8.8.4.4 to 8.8.4.5",
+  ]) {
+    assert.deepEqual(kinds(text), [], text);
+  }
+  // "to" alone is not a version.
+  assert.deepEqual(kinds("ssh to 8.8.4.4"), ["a public IPv4 address"]);
 });
 
-test("a local address with a port is a problem only beside production or server", () => {
+test("a local address with a port is a problem only beside production or prod", () => {
   for (const text of SAMPLES.localServiceBesideProduction) {
-    assert.deepEqual(
-      kinds(text),
-      ["a local address with a port, next to production or server"],
-      text,
-    );
+    assert.deepEqual(kinds(text), ["a local address with a port, next to production"], text);
   }
   for (const text of SAMPLES.localServiceElsewhere) assert.deepEqual(kinds(text), [], text);
 });
@@ -70,6 +79,9 @@ test("an absolute home path is a problem; a placeholder or the hosted runner's h
     "see /Users/bob/project/file",
     "in /root/.cache/x",
     "path=/home/carol/.claude/projects/x",
+    "the folder /home/alice",
+    "open file:///home/alice/x",
+    "see //home/alice/x",
   ]) {
     assert.deepEqual(kinds(text), ["an absolute home path"], text);
   }
@@ -88,6 +100,13 @@ test("a path into a Claude Code scratch folder is a problem", () => {
   assert.deepEqual(kinds("the log is in /tmp/claude-1000/project/session/scratchpad/out.txt"), [
     "a path into a Claude Code scratch folder",
   ]);
+  for (const text of [
+    "in /tmp/claude-1000",
+    "file:///tmp/claude-1000/p/x",
+    "//tmp/claude-1000/x",
+  ]) {
+    assert.deepEqual(kinds(text), ["a path into a Claude Code scratch folder"], text);
+  }
   assert.deepEqual(kinds("written to /tmp/build/out.txt"), []);
 });
 
