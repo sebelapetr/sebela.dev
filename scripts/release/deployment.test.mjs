@@ -17,6 +17,7 @@ import {
   nextVersion,
   phasePullRequests,
   phaseSummary,
+  publicLogLine,
   releasedVersion,
   releaseNotes,
 } from "./deployment.mjs";
@@ -950,5 +951,45 @@ describe("release commands", () => {
       assert.match(first, /The content API\./);
       assert.equal(rebuild(directory, releasesFile, gh), first);
     });
+  });
+});
+
+// The remote command's output passes through `public-log` before it reaches the public log of the
+// "Deploy to production" job (#521): absolute paths become `<path>`, everything else stays.
+describe("the public log of a deployment", () => {
+  it("replaces absolute paths and keeps the rest of the line", () => {
+    assert.equal(
+      publicLogLine(
+        "fatal: '/home/example-user/checkout/.git' does not appear to be a git repository",
+      ),
+      "fatal: '<path>' does not appear to be a git repository",
+    );
+    assert.equal(
+      publicLogLine("open /srv/state/env: permission denied (files /a/compose.yaml:/b/c.yaml)"),
+      "open <path>: permission denied (files <path>:<path>)",
+    );
+    assert.equal(publicLogLine("--env-file=/opt/x/.env"), "--env-file=<path>");
+  });
+
+  it("leaves URLs, image references, relative paths and plain words alone", () => {
+    for (const line of [
+      "deploy: deploying api=aaaa web=bbbb",
+      "pulling ghcr.io/owner/sebela-api:abc",
+      "see https://example.com/a/b and infra/scripts/deploy.sh and ./x/y",
+      "1/2 done, and/or / alone",
+    ]) {
+      assert.equal(publicLogLine(line), line);
+    }
+  });
+
+  it("is what the deploy step pipes the remote command through, with pipefail", () => {
+    const workflow = fs.readFileSync(
+      path.resolve(import.meta.dirname, "..", "..", ".github", "workflows", "release.yml"),
+      "utf8",
+    );
+    const step = workflow.slice(workflow.indexOf("- name: Deploy the verified tag set"));
+    const run = step.slice(0, step.indexOf("- name:", 10));
+    assert.match(run, /set -o pipefail/);
+    assert.match(run, /2>&1 \| node scripts\/release\/deployment\.mjs public-log/);
   });
 });

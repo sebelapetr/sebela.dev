@@ -294,10 +294,14 @@ test("a publishing command is found anywhere in a command line", () => {
   }
 });
 
-test("without PRIVATE_TERMS the publishing commands are allowed, silently", () => {
+test("without PRIVATE_TERMS the terms are not checked, silently", () => {
   allowed('gh issue comment 12 --body "acmehost"', { terms: null });
   allowed('git commit -m "acmehost"', { terms: "" });
-  allowed("gh issue create --title x --body-file bodies/missing.md", { terms: null });
+  // The public-text patterns still apply, so a file that cannot be read is still refused.
+  assert.match(
+    refusedPublic("gh issue create --title x --body-file bodies/missing.md", { terms: null }),
+    /could not be read/,
+  );
 });
 
 test("commands that do not publish are untouched", () => {
@@ -340,4 +344,100 @@ test("a path the command only works in is not published text", () => {
   allowed(`cat bodies/clean.md > ${path.join(place, "out.md")}; gh pr comment 51 --body ok`);
   // The same path inside the text is still found.
   refused(`gh issue comment 12 --body "logs are in ${place}/logs"`);
+});
+
+// --- the rest of the public-text rule: patterns checked with or without PRIVATE_TERMS ---------
+
+// Fictional values only: a made-up session ID, a public test address outside the private and
+// documentation ranges, a placeholder user.
+const SESSION_LINK = "https://claude.ai/code/session_01FictionalSessionId";
+fs.writeFileSync(path.join(bodies, "session.md"), `## Summary\nDone.\n\n${SESSION_LINK}\n`);
+fs.writeFileSync(path.join(bodies, "home.md"), "Logs: /home/alice/run.log\n");
+fs.writeFileSync(path.join(bodies, "placeholder.md"), "Logs: /home/<user>/run.log at 192.0.2.10\n");
+fs.writeFileSync(path.join(bodies, "session.json"), `{"body":"${SESSION_LINK}"}\n`);
+
+// Local addresses are sample text, kept as data for the hard-coded configuration check.
+const LOCAL_SAMPLES = JSON.parse(
+  fs.readFileSync(
+    fileURLToPath(
+      new URL("../../scripts/checks/fixtures/public-text/local-addresses.json", import.meta.url),
+    ),
+    "utf8",
+  ),
+);
+
+const refusedPublic = (command, options) => {
+  const output = publishVerdict(command, options);
+  assert.equal(output.permissionDecision, "deny", command);
+  assert.match(output.permissionDecisionReason, /Public text/);
+  return output.permissionDecisionReason;
+};
+
+test("a Claude Code session link in GitHub or commit text is refused, also without PRIVATE_TERMS", () => {
+  for (const terms of [TERMS, null]) {
+    for (const command of [
+      `gh issue create --title x --body "${SESSION_LINK}"`,
+      `gh issue comment 12 --body "${SESSION_LINK}"`,
+      `gh pr create --draft --title x --body "${SESSION_LINK}"`,
+      `gh pr edit 51 --body "${SESSION_LINK}"`,
+      `gh pr comment 51 --body "${SESSION_LINK}"`,
+      `gh pr review 51 --comment --body "${SESSION_LINK}"`,
+      `git commit -m "fix: thing" -m "Claude-Session: ${SESSION_LINK}"`,
+    ]) {
+      const reason = refusedPublic(command, { terms, subagent: false });
+      assert.match(reason, /session link/, command);
+      assert.ok(!reason.includes("01FictionalSessionId"), "the refusal never echoes the text");
+    }
+  }
+});
+
+test("--body-file, gh api --input and -f body= are checked for the patterns", () => {
+  assert.match(
+    refusedPublic("gh pr create --draft --title x --body-file bodies/session.md", { terms: null }),
+    /the file passed as --body-file/i,
+  );
+  refusedPublic("gh issue comment 12 -F bodies/home.md", { terms: null });
+  refusedPublic("gh api repos/o/r/issues/1/comments --input bodies/session.json", { terms: null });
+  refusedPublic(`gh api repos/o/r/issues/1/comments -f body="${SESSION_LINK}"`, { terms: null });
+  refusedPublic("gh api repos/o/r/pulls/1/reviews -F body=@bodies/home.md", { terms: null });
+  allowed("gh issue comment 12 -F bodies/placeholder.md", { terms: null });
+  allowed("gh api repos/o/r/issues/1/comments --input bodies/fields.json", { terms: null });
+});
+
+test("public addresses, local services beside production, home and scratch paths are refused", () => {
+  assert.match(
+    refusedPublic('gh issue comment 12 --body "reachable at 8.8.4.4"', { terms: null }),
+    /public IPv4 address/,
+  );
+  assert.match(
+    refusedPublic(`gh pr comment 51 --body "${LOCAL_SAMPLES.localServiceBesideProduction[0]}"`, {
+      terms: null,
+    }),
+    /local address with a port/,
+  );
+  assert.match(
+    refusedPublic('gh issue comment 12 --body "see /Users/bob/notes"', { terms: null }),
+    /home path/,
+  );
+  assert.match(
+    refusedPublic('gh issue comment 12 --body "in /tmp/claude-1000/p/s/scratchpad/x.txt"', {
+      terms: null,
+    }),
+    /scratch folder/,
+  );
+  allowed('gh issue comment 12 --body "bound to 192.0.2.10 and 10.1.2.3"', { terms: null });
+  allowed(`gh pr comment 51 --body "${LOCAL_SAMPLES.localServiceElsewhere[0]}"`, { terms: null });
+  allowed('gh issue comment 12 --body "under /home/<user>/checkout"', { terms: null });
+  allowed('gh pr comment 51 --body "Looks good"', { terms: null });
+});
+
+test("the folders a publishing command works in are not its text for the patterns either", () => {
+  const place = path.join(bodies, "home", "alice");
+  fs.mkdirSync(place, { recursive: true });
+  fs.writeFileSync(path.join(place, "clean.md"), "A summary.\n");
+  allowed(`gh issue create --title x --body-file ${path.join(place, "clean.md")}`, {
+    terms: null,
+  });
+  allowed('git commit -m "fix: thing"', { terms: null });
+  allowed("echo https://claude.ai/code/session_01Fictional", { terms: null });
 });
