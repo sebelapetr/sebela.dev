@@ -26,8 +26,8 @@ class TestimonialCreate:
         position (int): Ascending order within the experience; ties are ordered by slug.
         quote_language (str | Unset): The ISO 639-1 code of the language the quote is written in, for example `cs`.
             Default: 'en'.
-        translation (None | str | Unset): An English translation of the quote, stored only once the author has approved
-            it; `null` without one. Refused when `quoteLanguage` is `en`.
+        translation (None | str | Unset): An English translation of the quote, plain text without quotation marks,
+            stored only once the author has approved it; `null` without one. Refused when `quoteLanguage` is `en`.
         selected_for_homepage (bool | Unset): Shows the testimonial on the homepage. At most one testimonial is
             selected: selecting a second is refused with a conflict until the first is unselected. Default: False.
         author_photo_id (None | Unset | UUID): The identifier of the author's photo, an uploaded image; `null` without

@@ -40,6 +40,8 @@ const portfolio: PortfolioSnapshot = {
       slug: "editor-in-chief",
       experience: "lumen-press-staff-engineer",
       quote: "Calm under deadlines.",
+      quoteLanguage: "en",
+      translation: null,
       authorName: "Jordan Sample",
       authorRole: "Editor in chief",
     },
@@ -178,6 +180,48 @@ describe("portfolioSources", () => {
     expect(experience?.chunks.map((chunk) => chunk.text).join("\n")).toContain(
       "Calm under deadlines.",
     );
+  });
+
+  describe("a testimonial's line in its experience", () => {
+    const experienceText = (testimonial: Partial<PortfolioSnapshot["testimonials"][number]>) => {
+      const [base] = portfolio.testimonials;
+      if (base === undefined) throw new Error("The fixture has a testimonial.");
+      return (
+        portfolioSources({ ...portfolio, testimonials: [{ ...base, ...testimonial }] })
+          .find((source) => source.sourceId === "portfolio:experience:lumen-press-staff-engineer")
+          ?.chunks.map((chunk) => chunk.text)
+          .join("\n") ?? ""
+      );
+    };
+
+    it("carries an approved translation first, with the original beside it", () => {
+      const text = experienceText({
+        quote: "Klidný i pod tlakem termínů.",
+        quoteLanguage: "cs",
+        translation: "Calm under deadline pressure.",
+      });
+      expect(text).toContain(
+        '"Calm under deadline pressure." (translated from Czech; original: "Klidný i pod tlakem termínů.") (Jordan Sample, Editor in chief)',
+      );
+    });
+
+    it.each(["", "123", "c", "xx"])(
+      "names a language tag it cannot name (%j) by the tag itself, never failing the ingest",
+      (quoteLanguage) => {
+        expect(experienceText({ quote: "Klidný.", quoteLanguage, translation: "Calm." })).toContain(
+          `"Calm." (translated from ${quoteLanguage}; original: "Klidný.")`,
+        );
+      },
+    );
+
+    it("keeps an untranslated quote exactly as before, in any language", () => {
+      expect(experienceText({})).toContain(
+        '"Calm under deadlines." (Jordan Sample, Editor in chief)',
+      );
+      const original = experienceText({ quote: "Klidný i pod tlakem.", quoteLanguage: "cs" });
+      expect(original).toContain('"Klidný i pod tlakem." (Jordan Sample, Editor in chief)');
+      expect(original).not.toContain("translated from");
+    });
   });
 
   it("bounds every chunk and hashes texts and versions stably", () => {
