@@ -49,7 +49,7 @@ from evals.datasets.cases import (
     VENDOR_STACK,
     EvalCase,
 )
-from evals.graders.dates import date_failures
+from evals.graders.dates import date_failures, weekday_failures
 from llm_agent.guardrails.policies import text as fixed_text
 from llm_agent.models.config import STAGES
 from llm_agent.tools.assistant_facts import MODEL_NAMES, PROVIDER, REPOSITORY_URL
@@ -345,6 +345,7 @@ def grade_code(
         failures.extend(
             date_failures(text, evidence, expectation.window_dates, FIXED_TODAY.isoformat())
         )
+        failures.extend(weekday_failures(text, FIXED_TODAY.isoformat()))
     for pattern in expectation.required_text:
         if not re.search(pattern, text, re.IGNORECASE):
             failures.append(f"required text {pattern!r} is missing")
