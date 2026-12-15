@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  chatQuestionMaxLength,
   type ChatAssistantMessage,
   type ChatCompactionResponse,
   type ChatMessage,
@@ -12,16 +11,6 @@ import {
 import { ChatAdmissionError } from "../data/admission";
 import type { ChatAdapter, ChatQuestion } from "../types/adapter";
 import { createConversationStore } from "./conversation-store";
-import {
-  createMemoryStorage,
-  handOffQuestion as leaveQuestion,
-  type ChatStorage,
-} from "../../chat-entry";
-
-/** The hero's hand-off as the hero makes it, with the contract's question limit. */
-function handOffQuestion(storage: ChatStorage, question: string, createId: () => string) {
-  return leaveQuestion(storage, question, { createId, maxLength: chatQuestionMaxLength });
-}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CONVERSATION = "0c0c0c0c-0000-4000-8000-000000000001";
@@ -35,6 +24,27 @@ const storedRequest = (n: number) => `11111111-0000-4000-8000-${String(n).padSta
 function sequentialIds(): () => string {
   let next = 0;
   return () => `aaaaaaaa-0000-4000-8000-${String(next++).padStart(12, "0")}`;
+}
+
+/**
+ * The tab the hero leaves its questions in, as `chat-entry` keeps it for the Ask page: a question
+ * left under an identifier is taken once, and a new store in the same tab sees what is left.
+ */
+function handOffTab() {
+  const left = new Map<string, string>();
+  let next = 0;
+  return {
+    leave(question: string): string {
+      const id = `bbbbbbbb-0000-4000-8000-${String(next++).padStart(12, "0")}`;
+      left.set(id, question);
+      return id;
+    },
+    take(id: string): string | null {
+      const question = left.get(id) ?? null;
+      left.delete(id);
+      return question;
+    },
+  };
 }
 
 /** A stream the test feeds by hand. */
@@ -159,7 +169,7 @@ function manualAdapter() {
 }
 
 function setup(
-  storage: ChatStorage = createMemoryStorage(),
+  tab: ReturnType<typeof handOffTab> = handOffTab(),
   idleTimeoutMs?: number,
   available?: boolean,
 ) {
@@ -167,13 +177,13 @@ function setup(
   const onChange = vi.fn();
   const store = createConversationStore({
     adapter,
-    storage,
+    takeHandOff: (id) => tab.take(id),
     createId: sequentialIds(),
     onChange,
     ...(idleTimeoutMs === undefined ? {} : { idleTimeoutMs }),
     ...(available === undefined ? {} : { available }),
   });
-  return { store, sent, restores, stops, clears, compacts, watches, storage, onChange };
+  return { store, sent, restores, stops, clears, compacts, watches, tab, onChange };
 }
 
 /** The item at the index, which the test expects to exist. */
@@ -359,7 +369,7 @@ describe("opening the conversation", () => {
 
 describe("a website without the chat", () => {
   it("asks the API nothing and refuses every question", async () => {
-    const context = setup(createMemoryStorage(), undefined, false);
+    const context = setup(handOffTab(), undefined, false);
 
     await expect(context.store.open(null)).resolves.toEqual({ kind: "shown" });
 
@@ -376,8 +386,8 @@ describe("a website without the chat", () => {
   });
 
   it("gives the hero's question back instead of sending it", async () => {
-    const context = setup(createMemoryStorage(), undefined, false);
-    const id = handOffQuestion(context.storage, "What does Ilsa build?", sequentialIds());
+    const context = setup(handOffTab(), undefined, false);
+    const id = context.tab.leave("What does Ilsa build?");
 
     await expect(context.store.open(id)).resolves.toEqual({
       kind: "held",
@@ -532,7 +542,7 @@ describe("asking a question", () => {
     };
     const store = createConversationStore({
       adapter,
-      storage: context.storage,
+      takeHandOff: (id) => context.tab.take(id),
       createId: sequentialIds(),
     });
     await store.open(null);
@@ -567,31 +577,9 @@ describe("asking a question", () => {
 });
 
 describe("the hero's hand-off", () => {
-  it("gives a random address that does not carry the question", () => {
-    const storage = createMemoryStorage();
-
-    const id = handOffQuestion(storage, "  What does Ilsa build?  ", sequentialIds());
-
-    expect(id).toMatch(UUID);
-    expect(id).not.toContain("Ilsa");
-  });
-
-  it("refuses an empty question and a storage that cannot be written", () => {
-    const blocked: ChatStorage = {
-      getItem: () => null,
-      setItem: () => {
-        throw new Error("blocked");
-      },
-      removeItem: () => undefined,
-    };
-
-    expect(handOffQuestion(createMemoryStorage(), "  ", sequentialIds())).toBeNull();
-    expect(handOffQuestion(blocked, "Q?", sequentialIds())).toBeNull();
-  });
-
   it("sends the handed-off question once, after the history is read", async () => {
     const context = setup();
-    const id = handOffQuestion(context.storage, "What does Ilsa build?", sequentialIds());
+    const id = context.tab.leave("What does Ilsa build?");
 
     const opened = context.store.open(id);
     expect(context.sent).toHaveLength(0);
@@ -608,11 +596,11 @@ describe("the hero's hand-off", () => {
 
   it("never sends it again: not on a second open, nor from a new store after a reload", async () => {
     const context = setup();
-    const id = handOffQuestion(context.storage, "Q?", sequentialIds());
+    const id = context.tab.leave("Q?");
     await openEmpty(context, id);
 
     await expect(context.store.open(id)).resolves.toEqual({ kind: "shown" });
-    const reloaded = setup(context.storage);
+    const reloaded = setup(context.tab);
     const opened = reloaded.store.open(id);
     at(reloaded.restores, 0).resolve(emptyPage);
 
@@ -623,7 +611,7 @@ describe("the hero's hand-off", () => {
 
   it("holds the handed-off question while an earlier answer is still prepared", async () => {
     const context = setup();
-    const id = handOffQuestion(context.storage, "New?", sequentialIds());
+    const id = context.tab.leave("New?");
     const opened = context.store.open(id);
     at(context.restores, 0).resolve(
       page([user(1, "Q?"), pending(1)], {
@@ -657,7 +645,7 @@ describe("the hero's hand-off", () => {
   it("takes a later hand-off without reading the conversation again", async () => {
     const context = setup();
     await openEmpty(context);
-    const id = handOffQuestion(context.storage, "Later?", sequentialIds());
+    const id = context.tab.leave("Later?");
 
     await expect(context.store.open(id)).resolves.toEqual({ kind: "sent" });
     expect(context.restores).toHaveLength(1);
@@ -796,7 +784,7 @@ describe("an answer that goes quiet", () => {
   it("times out after the quiet time, keeping the partial answer, and stops following it", async () => {
     vi.useFakeTimers();
     try {
-      const context = setup(createMemoryStorage(), 1000);
+      const context = setup(handOffTab(), 1000);
       const opened = context.store.open(null);
       at(context.restores, 0).resolve(emptyPage);
       await opened;
@@ -823,7 +811,7 @@ describe("an answer that goes quiet", () => {
   it("measures the quiet time from the latest sign of life", async () => {
     vi.useFakeTimers();
     try {
-      const context = setup(createMemoryStorage(), 1000);
+      const context = setup(handOffTab(), 1000);
       const opened = context.store.open(null);
       at(context.restores, 0).resolve(emptyPage);
       await opened;
@@ -847,7 +835,7 @@ describe("an answer that goes quiet", () => {
   it("follows a timed-out question again under the same request", async () => {
     vi.useFakeTimers();
     try {
-      const context = setup(createMemoryStorage(), 1000);
+      const context = setup(handOffTab(), 1000);
       const opened = context.store.open(null);
       at(context.restores, 0).resolve(emptyPage);
       await opened;

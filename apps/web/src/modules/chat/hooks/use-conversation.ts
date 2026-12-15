@@ -16,7 +16,7 @@ import {
   type ConversationSnapshot,
   type ConversationStore,
 } from "../stores/conversation-store";
-import { tabChatStorage } from "../../chat-entry";
+import { takeHandOffQuestion } from "../../chat-entry";
 import { createUsageStore, type UsageStore } from "../stores/usage-store";
 
 /** Where the website relays the visitor chat routes to the API. */
@@ -96,7 +96,7 @@ function conversationStore(siteKey: string | null, available: boolean): Conversa
           siteKey,
         }),
       }),
-      storage: tabChatStorage(),
+      takeHandOff: takeHandOffQuestion,
       createId,
       available,
       onChange: () => {

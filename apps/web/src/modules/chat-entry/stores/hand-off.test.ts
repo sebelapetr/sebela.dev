@@ -1,81 +1,116 @@
-import { describe, expect, it } from "vitest";
-
-import {
-  createMemoryStorage,
-  handOffHref,
-  handOffQuestion,
-  takeHandOffQuestion,
-  type ChatStorage,
-} from "./hand-off";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ID = "6f1c3a52-8f0b-4e1d-9a7c-2b4d5e6f7a80";
 
-function sequentialIds(): () => string {
-  let next = 0;
-  return () => {
-    next += 1;
-    return `00000000-0000-4000-8000-${String(next).padStart(12, "0")}`;
+/** A tab's `sessionStorage`; `blocked` throws on every use, as a browser with storage off does. */
+function sessionStorageOf(items: Map<string, string>, blocked = false) {
+  const guard = () => {
+    if (blocked) throw new Error("blocked");
+  };
+  return {
+    getItem: (key: string) => (guard(), items.get(key) ?? null),
+    setItem: (key: string, value: string) => (guard(), void items.set(key, value)),
+    removeItem: (key: string) => (guard(), void items.delete(key)),
   };
 }
 
-const blocked: ChatStorage = {
-  getItem: () => {
-    throw new Error("blocked");
-  },
-  setItem: () => {
-    throw new Error("blocked");
-  },
-  removeItem: () => {
-    throw new Error("blocked");
-  },
-};
+/**
+ * The hand-off as a fresh page load sees it: the module is loaded again, so the tab's storage is
+ * chosen again, with the `sessionStorage` given, or none outside the browser.
+ */
+async function loadPage(sessionStorage?: ReturnType<typeof sessionStorageOf>) {
+  vi.resetModules();
+  vi.unstubAllGlobals();
+  if (sessionStorage !== undefined) vi.stubGlobal("sessionStorage", sessionStorage);
+  return import("./hand-off");
+}
 
-describe("handOffQuestion", () => {
-  it("leaves the trimmed question under a random address that does not carry it", () => {
-    const storage = createMemoryStorage();
+/** The identifier an Ask address names, read back as the Ask page reads it. */
+async function idOf(href: string | null): Promise<string | null> {
+  const { handOffIdFromParam } = await import("./hand-off");
+  if (href === null) return null;
+  return handOffIdFromParam(new URL(href, "https://example.test").searchParams.get("c"));
+}
 
-    const id = handOffQuestion(storage, "  What does Ilsa build?  ", {
-      createId: sequentialIds(),
-      maxLength: 100,
-    });
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
-    expect(id).toMatch(UUID);
-    expect(id).not.toContain("Ilsa");
-    expect(takeHandOffQuestion(storage, id ?? "")).toBe("What does Ilsa build?");
+describe("handing the hero's question off to the Ask page", () => {
+  it("opens the Ask page under a random identifier that does not carry the question", async () => {
+    const { handOff } = await loadPage(sessionStorageOf(new Map()));
+
+    const href = handOff("  What does Ilsa build?  ", 100);
+
+    expect(href).toMatch(/^\/ask\?c=/);
+    expect(href).not.toContain("Ilsa");
+    expect(await idOf(href)).toMatch(UUID);
   });
 
-  it("refuses an empty question, a too long one and a storage that cannot be written", () => {
-    const options = { createId: sequentialIds(), maxLength: 5 };
+  it("gives the Ask page the trimmed question once", async () => {
+    const { handOff, takeHandOffQuestion } = await loadPage(sessionStorageOf(new Map()));
+    const id = (await idOf(handOff("  What does Ilsa build?  ", 100))) ?? "";
 
-    expect(handOffQuestion(createMemoryStorage(), "  ", options)).toBeNull();
-    expect(handOffQuestion(createMemoryStorage(), "Six ch", options)).toBeNull();
-    expect(handOffQuestion(createMemoryStorage(), " Five ", options)).not.toBeNull();
-    expect(handOffQuestion(blocked, "Q?", options)).toBeNull();
+    expect(takeHandOffQuestion(id)).toBe("What does Ilsa build?");
+    expect(takeHandOffQuestion(id)).toBeNull();
+  });
+
+  it("keeps the question in the tab's storage, so a new page load in the tab takes it", async () => {
+    const tab = new Map<string, string>();
+    const hero = await loadPage(sessionStorageOf(tab));
+    const id = (await idOf(hero.handOff("Q?", 100))) ?? "";
+
+    const ask = await loadPage(sessionStorageOf(tab));
+
+    expect(ask.takeHandOffQuestion(id)).toBe("Q?");
+    expect(tab.size).toBe(0);
+  });
+
+  it("works for the page's lifetime where the tab's storage is off, and outside the browser", async () => {
+    for (const tab of [sessionStorageOf(new Map(), true), undefined]) {
+      const { handOff, takeHandOffQuestion } = await loadPage(tab);
+      const id = (await idOf(handOff("Q?", 100))) ?? "";
+
+      expect(takeHandOffQuestion(id)).toBe("Q?");
+    }
+  });
+
+  it("refuses an empty question and one longer than the limit", async () => {
+    const { handOff } = await loadPage(sessionStorageOf(new Map()));
+
+    expect(handOff("  ", 5)).toBeNull();
+    expect(handOff("Six ch", 5)).toBeNull();
+    expect(handOff(" Five ", 5)).not.toBeNull();
+  });
+
+  it("gives nothing for an identifier nobody left a question under", async () => {
+    const { takeHandOffQuestion } = await loadPage(sessionStorageOf(new Map()));
+
+    expect(takeHandOffQuestion(ID)).toBeNull();
   });
 });
 
-describe("takeHandOffQuestion", () => {
-  it("gives the question once and forgets it", () => {
-    const storage = createMemoryStorage();
-    const id = handOffQuestion(storage, "Q?", { createId: sequentialIds(), maxLength: 100 }) ?? "";
+describe("reading the hand-off back from the Ask address", () => {
+  it("reads a hand-off identifier, in upper case as the same one", async () => {
+    const { handOffIdFromParam } = await loadPage();
 
-    expect(takeHandOffQuestion(storage, id)).toBe("Q?");
-    expect(takeHandOffQuestion(storage, id)).toBeNull();
+    expect(handOffIdFromParam(ID)).toBe(ID);
+    expect(handOffIdFromParam(ID.toUpperCase())).toBe(ID);
   });
 
-  it("names nothing for an unknown address or a storage that cannot be read", () => {
-    expect(takeHandOffQuestion(createMemoryStorage(), ID)).toBeNull();
-    expect(takeHandOffQuestion(blocked, ID)).toBeNull();
-  });
-});
+  it.each([
+    null,
+    "",
+    "hello",
+    "What is Casey Morrow working on now?",
+    `${ID}x`,
+    ` ${ID}`,
+    "6f1c3a52-8f0b-0e1d-9a7c-2b4d5e6f7a80",
+    "6f1c3a52-8f0b-4e1d-7a7c-2b4d5e6f7a80",
+  ])("names no hand-off for %j", async (param) => {
+    const { handOffIdFromParam } = await loadPage();
 
-describe("handOffHref", () => {
-  it("puts only the hand-off's identifier into the Ask address", () => {
-    expect(handOffHref(ID)).toBe(`/ask?c=${ID}`);
-  });
-
-  it("leads to the Ask page itself without an identifier", () => {
-    expect(handOffHref(null)).toBe("/ask");
+    expect(handOffIdFromParam(param)).toBeNull();
   });
 });
