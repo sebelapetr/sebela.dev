@@ -53,22 +53,31 @@ test("a public IPv4 address is a problem; loopback, private and documentation ra
   }
   // Not an address: an octet over 255, a longer dotted number, part of a word.
   assert.deepEqual(kinds("110.20.30.401, 1.2.3.4.5, v1.2.3.4, a1.2.3.4"), []);
-  // A four-part version, where the text says so.
-  for (const text of [
-    "version 8.8.4.4",
-    "Version: 8.8.4.4",
-    "pkg@8.8.4.4",
-    "bumps pkg from 8.8.4.4 to 8.8.4.5",
-  ]) {
+  // A four-part version, only where the text says so: `v` or the word "version".
+  for (const text of ["version 8.8.4.4", "Version: 8.8.4.4", "versions 8.8.4.4"]) {
     assert.deepEqual(kinds(text), [], text);
   }
-  // "to" alone is not a version.
-  assert.deepEqual(kinds("ssh to 8.8.4.4"), ["a public IPv4 address"]);
+  // Nothing else exempts an address: an account before it, "from", "to".
+  for (const text of [
+    "ssh to 8.8.4.4",
+    "deploy@8.8.4.4",
+    "git@8.8.4.4:repo",
+    "DEPLOY_HOST=deploy@8.8.4.4",
+    "requests from 8.8.4.4",
+    "FROM 8.8.4.4",
+    "moved the DNS from 1.1.1.2 to 8.8.4.4",
+  ]) {
+    assert.deepEqual(kinds(text), ["a public IPv4 address"], text);
+  }
 });
 
-test("a local address with a port is a problem only beside production or prod", () => {
+test("a local address with a port is a problem beside production, prod or server", () => {
   for (const text of SAMPLES.localServiceBesideProduction) {
-    assert.deepEqual(kinds(text), ["a local address with a port, next to production"], text);
+    assert.deepEqual(
+      kinds(text),
+      ["a local address with a port, next to production or server"],
+      text,
+    );
   }
   for (const text of SAMPLES.localServiceElsewhere) assert.deepEqual(kinds(text), [], text);
 });
@@ -231,4 +240,34 @@ test("the scheduled workflow reads with least privilege and passes the private t
   assert.match(workflow, /issues: read/);
   assert.match(workflow, /pull-requests: read/);
   assert.doesNotMatch(workflow, /: write/);
+});
+
+// Every probe the guard refused at the first version of this rule (a77bb37c) is still refused.
+test("what the first version refused is still refused", () => {
+  const probes = [
+    ["Session: https://claude.ai/code/session_01AbCdEfGh", "a Claude Code session link"],
+    ["Claude-Session: https://claude.ai/code/session_x1", "a Claude Code session link"],
+    ["reached 8.8.4.4.", "a public IPv4 address"],
+    ["reached 1.2.3.4.", "a public IPv4 address"],
+    ["reached 151.101.1.1.", "a public IPv4 address"],
+    ["reached 223.255.255.1.", "a public IPv4 address"],
+    ["deploy@8.8.4.4", "a public IPv4 address"],
+    ["requests from 8.8.4.4", "a public IPv4 address"],
+    ["saved to /home/alice/notes.md", "an absolute home path"],
+    ["see /Users/bob/project/file", "an absolute home path"],
+    ["in /root/.cache/x", "an absolute home path"],
+    ["path=/home/carol/.claude/projects/x", "an absolute home path"],
+    [
+      "the log is in /tmp/claude-1000/p/s/scratchpad/out.txt",
+      "a path into a Claude Code scratch folder",
+    ],
+  ];
+  for (const [text, kind] of probes) assert.deepEqual(kinds(text), [kind], text);
+  for (const text of SAMPLES.refusedAtFirstVersion) {
+    assert.deepEqual(
+      kinds(text),
+      ["a local address with a port, next to production or server"],
+      text,
+    );
+  }
 });
