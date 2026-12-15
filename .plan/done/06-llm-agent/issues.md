@@ -1,6 +1,6 @@
 # Phase 6 — Issues
 
-Source: [Reusable LLM agent PRD](prd.md) and [evaluation specification](evals.md), approved and owner-merged in [PR #176](https://github.com/sebelapetr/sebela.dev/pull/176). The owner explicitly approved immediate issue publication in conversation on 2026-11-19, using the repository-local [to-issues skill](../../.claude/skills/to-issues/SKILL.md); no separate draft-approval round was requested.
+Source: [Reusable LLM agent PRD](prd.md) and [evaluation specification](evals.md), approved and owner-merged in [PR #176](https://github.com/sebelapetr/sebela.dev/pull/176). The owner explicitly approved immediate issue publication in conversation on 2026-11-19, using the repository-local [to-issues skill](../../../.claude/skills/to-issues/SKILL.md); no separate draft-approval round was requested.
 
 Published on 2026-11-19: **6 issues, 5 AFK and 1 HITL**. All carry `phase:06-llm-agent`, their `afk`/`hitl` type and `ready-for-agent`. Readiness does not waive dependencies, owner merges or the final human acceptance gate. Publication starts no implementation, paid eval or phase loop.
 

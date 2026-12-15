@@ -1,0 +1,134 @@
+{
+  "$comment": "Licence policy of the dependency licence check, scripts/checks/licences.mjs (docs/testing.md, CI). `allowed`: permissive, OSI-approved licences compatible with the repository's MIT licence, approved by the owner. `aliases`: non-SPDX values found in package metadata mapped to SPDX (null: too vague to decide). `resolutions`: the licence of a package whose metadata names none usable. `exceptions`: a package accepted with exactly this licence outside the allow-list. Every resolution and exception has a reason; `name` may use `*` for platform variants.",
+  "allowed": [
+    "0BSD",
+    "Apache-2.0",
+    "BlueOak-1.0.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "Python-2.0",
+    "Unlicense",
+    "Zlib"
+  ],
+  "aliases": {
+    "Apache 2.0": "Apache-2.0",
+    "Apache License 2.0": "Apache-2.0",
+    "Apache License, Version 2.0": "Apache-2.0",
+    "ISC License": "ISC",
+    "SIL OPEN FONT LICENSE": "OFL-1.1",
+    "OSI Approved :: Apache Software License": "Apache-2.0",
+    "OSI Approved :: ISC License (ISCL)": "ISC",
+    "OSI Approved :: MIT License": "MIT",
+    "OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0",
+    "OSI Approved :: BSD License": null
+  },
+  "resolutions": [
+    {
+      "ecosystem": "npm",
+      "name": "@modelcontextprotocol/server-filesystem",
+      "licence": "Apache-2.0 AND MIT",
+      "reason": "Declares `SEE LICENSE IN LICENSE` but ships no licence file; the upstream repository (modelcontextprotocol/servers) is Apache-2.0 for new contributions and MIT for earlier ones. Development only: a dependency of promptfoo, MCP Admin's eval runner."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "khroma",
+      "licence": "MIT",
+      "reason": "Declares no licence in package.json; its bundled `license` file is the MIT licence."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "sylvester",
+      "licence": "MIT",
+      "reason": "Declares no licence in package.json; its bundled LICENSE.txt is the MIT licence text. Development only, through promptfoo."
+    },
+    {
+      "ecosystem": "python",
+      "name": "Jinja2",
+      "licence": "BSD-3-Clause",
+      "reason": "Its metadata has only the vague `BSD License` classifier; the LICENSE.txt it ships is BSD-3-Clause. Development only, through openapi-python-client, the generator of the Python API client."
+    }
+  ],
+  "exceptions": [
+    {
+      "ecosystem": "npm",
+      "name": "@img/sharp-libvips-*",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips, the image library of sharp, which Next.js uses to optimise images in the website image. A separate, unmodified shared library loaded at run time, so the LGPL's terms do not extend to the website's code; distributing it in the image needs its licence text and notice (see the third-party notices decision in docs/testing.md, CI)."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "axe-core",
+      "licence": "MPL-2.0",
+      "reason": "Accessibility rules the website's Playwright tests run. Development only, never shipped; MPL-2.0 is file-level copyleft and we do not modify its files."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@axe-core/playwright",
+      "licence": "MPL-2.0",
+      "reason": "Playwright binding of axe-core for the website's browser tests. Development only, never shipped, unmodified."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "lightningcss",
+      "licence": "MPL-2.0",
+      "reason": "CSS compiler of Tailwind CSS at build time. Unmodified; MPL-2.0 is file-level copyleft and covers neither the website's code nor the CSS it produces."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "lightningcss-*",
+      "licence": "MPL-2.0",
+      "reason": "The platform binary of lightningcss (see there). Build time only, unmodified."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "caniuse-lite",
+      "licence": "CC-BY-4.0",
+      "reason": "Browser support data, not code, read at build time by browserslist. CC-BY-4.0 asks only for attribution, which the package keeps."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "elkjs",
+      "licence": "EPL-2.0 OR GPL-3.0-or-later",
+      "reason": "Graph layout of mermaid, which draws the website's diagrams; taken under EPL-2.0, a file-level weak copyleft. Used unmodified from mermaid's bundle, so the website's own code stays MIT."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "geist",
+      "licence": "OFL-1.1",
+      "reason": "The Geist typeface of the website. The SIL Open Font License (OSI-approved) allows bundling and serving the fonts with any software; it only forbids selling the fonts alone."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "argparse",
+      "licence": "PSF-2.0",
+      "reason": "Python Software Foundation licence of the port of Python's argparse, a dependency of js-yaml 5 through promptfoo, MCP Admin's eval runner; permissive and GPL-compatible. Development only."
+    },
+    {
+      "ecosystem": "python",
+      "name": "certifi",
+      "licence": "MPL-2.0",
+      "reason": "Mozilla's CA certificate bundle for HTTPS in the AI service image (through httpx and requests). Data, used unmodified; MPL-2.0 is file-level copyleft."
+    },
+    {
+      "ecosystem": "python",
+      "name": "orjson",
+      "licence": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+      "reason": "JSON library of langgraph-sdk in the AI service image. Unmodified; the MPL-2.0 part is file-level copyleft and does not extend to the AI service's code."
+    },
+    {
+      "ecosystem": "python",
+      "name": "pathspec",
+      "licence": "MPL-2.0",
+      "reason": "Path matching used by development tools (mypy). Development only, unmodified, not in the AI service image."
+    },
+    {
+      "ecosystem": "python",
+      "name": "typing_extensions",
+      "licence": "PSF-2.0",
+      "reason": "Backports of Python's typing module under the Python Software Foundation licence, permissive and GPL-compatible, as Python itself."
+    }
+  ]
+}

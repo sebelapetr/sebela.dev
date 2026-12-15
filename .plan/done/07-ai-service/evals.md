@@ -1,6 +1,6 @@
 # Phase 7 — Evaluation specification
 
-Status: approved by the owner together with [the PRD](prd.md); scenario ownership is assigned in the [published issue breakdown](issues.md). This is a specification, not implemented tests, completed model selection or a passing report. Cost controls amended on 2026-11-21 by the owner's approval of eight points ([decision 0026](../../docs/decisions/0026-eval-cost-controls-for-later-phases.md)); every gate, threshold and critical-100% rule is unchanged.
+Status: approved by the owner together with [the PRD](prd.md); scenario ownership is assigned in the [published issue breakdown](issues.md). This is a specification, not implemented tests, completed model selection or a passing report. Cost controls amended on 2026-11-21 by the owner's approval of eight points ([decision 0026](../../../docs/decisions/0026-eval-cost-controls-for-later-phases.md)); every gate, threshold and critical-100% rule is unchanged.
 
 ## Scope and evidence
 
