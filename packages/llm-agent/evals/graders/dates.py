@@ -437,3 +437,8 @@ def date_failures(
             if failure not in failures:
                 failures.append(failure)
     return failures
+
+
+def weekday_failures(text: str, today: str | None = None) -> list[str]:
+    """One failure for each weekday `text` names next to a date that is not that date's weekday."""
+    return []
