@@ -120,7 +120,7 @@ function checkPublishedText(command, { cwd, mainRoot }) {
     }
     if (problems.length === 0) return null;
     return {
-      reason: `${source} contains ${problems.join(", ")}, and would be published: GitHub keeps every revision of what is sent and Git history is not rewritten (${PUBLIC_TEXT_RULE}). Leave session links out (attribution is the Co-Authored-By trailer and the "Generated with Claude Code" line only), write placeholders (\`/home/<user>/…\`, \`<scratch>/…\`, an address from 192.0.2.0/24), write a four-part version as \`v1.2.3.4\`, \`<package>@1.2.3.4\` or after the word "version", and describe production ports and services generically, then try again. If the detail is only a path the command works in, use a relative path or run the publishing command on its own.`,
+      reason: `${source} contains ${problems.join(", ")}, and would be published: GitHub keeps every revision of what is sent and Git history is not rewritten (${PUBLIC_TEXT_RULE}). Leave session links out (attribution is the Co-Authored-By trailer and the "Generated with Claude Code" line only), write placeholders (\`/home/<user>/…\`, \`<scratch>/…\`, an address from 192.0.2.0/24), write a four-part version as \`v1.2.3.4\` or after the word "version", name a local development address as the dev server's, and describe production ports and services generically, then try again. If the detail is only a path the command works in, use a relative path or run the publishing command on its own.`,
     };
   };
   const fromText = verdict("The command text", sources.text);

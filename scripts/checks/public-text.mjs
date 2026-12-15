@@ -18,17 +18,16 @@ import { parseTerms, termMatcher } from "./private-terms.mjs";
 // A real session ID follows the prefix, in any case; a placeholder (`session_…`, `session_<id>`)
 // does not.
 const SESSION_LINK = /claude\.ai\/code\/session_[a-z0-9]/i;
-// Four dotted numbers, unless the text marks them as a version: after `v` or `@` (part of the
-// word), after "version" or "versions", or the two sides of "from <a> to <b>".
-const QUAD = String.raw`\d{1,3}(?:\.\d{1,3}){3}`;
-const IPV4 = new RegExp(
-  String.raw`(?<![\w.@])(?<!\bversions?:?\s+)(?<!\bfrom\s+)(?<!\bfrom\s+${QUAD}\s+to\s+)` +
-    String.raw`(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\.?\w)(?!\s+to\s+${QUAD})`,
-  "gi",
-);
+// Four dotted numbers, unless the text marks them as a version: right after `v` (part of the
+// word) or after "version" or "versions". Nothing else does: an account before it (`deploy@…`)
+// or "from … to …" is exactly how a server's address is written.
+const IPV4 = /(?<![\w.])(?<!\bversions?:?\s+)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\.?\w)/gi;
 const LOCAL_SERVICE = /(?<![\w.-])(?:\blocalhost\b|\b127(?:\.\d{1,3}){3}|\[::1\]):\d{1,5}(?!\d)/;
-// Only production: "server" alone is ordinary development text (a dev server on a local port).
-const PRODUCTION_WORD = /\b(?:production|prod)\b/i;
+// Production, prod or server. The development forms of "server" do not count: a dev,
+// development, test or e2e server, `webServer` and a server component.
+const PRODUCTION_WORD = /\b(?:production|prod|servers?)\b/i;
+const DEVELOPMENT_SERVER =
+  /\b(?:dev|development|test|e2e)\s+servers?\b|\bwebServer\b|\bserver\s+components?\b/gi;
 // A user's home: /home/<name>, /Users/<name>, /root — with or without what follows, also in a
 // file URL or after `//`. A placeholder (`/home/<user>`) and the hosted runner's home are public.
 const HOME_PATH =
@@ -58,13 +57,18 @@ function hasPublicAddress(text) {
 }
 
 const hasLocalServiceBesideProduction = (text) =>
-  text.split("\n").some((line) => LOCAL_SERVICE.test(line) && PRODUCTION_WORD.test(line));
+  text
+    .split("\n")
+    .some(
+      (line) =>
+        LOCAL_SERVICE.test(line) && PRODUCTION_WORD.test(line.replace(DEVELOPMENT_SERVER, " ")),
+    );
 
 // In the order they are reported.
 const RULES = [
   ["a Claude Code session link", (text) => SESSION_LINK.test(text)],
   ["a public IPv4 address", hasPublicAddress],
-  ["a local address with a port, next to production", hasLocalServiceBesideProduction],
+  ["a local address with a port, next to production or server", hasLocalServiceBesideProduction],
   ["an absolute home path", (text) => HOME_PATH.test(text)],
   ["a path into a Claude Code scratch folder", (text) => SCRATCH_PATH.test(text)],
 ];
