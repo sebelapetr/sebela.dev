@@ -6,7 +6,7 @@ import { cn } from "@sebela/ui/lib/utils";
 
 import { chatQuestionMaxLength } from "@sebela/contracts";
 
-import { HeroChatEntry } from "../../chat";
+import { HeroChatEntry } from "../../chat-entry";
 import type { HomepageProfile } from "../../profile";
 import { routes } from "../../_shared";
 import { AssistantEvidence } from "./assistant-evidence";

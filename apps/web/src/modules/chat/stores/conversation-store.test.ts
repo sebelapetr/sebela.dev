@@ -16,7 +16,7 @@ import {
   createMemoryStorage,
   handOffQuestion as leaveQuestion,
   type ChatStorage,
-} from "./hand-off";
+} from "../../chat-entry";
 
 /** The hero's hand-off as the hero makes it, with the contract's question limit. */
 function handOffQuestion(storage: ChatStorage, question: string, createId: () => string) {

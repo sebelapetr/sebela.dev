@@ -31,7 +31,7 @@ import {
 } from "../data/compaction";
 import { historyTurns, parseChatConversation } from "../data/history";
 import type { ChatAdapter, ChatQuestion } from "../types/adapter";
-import { takeHandOffQuestion, type ChatStorage } from "./hand-off";
+import { takeHandOffQuestion, type ChatStorage } from "../../chat-entry";
 
 /** What the chat shows. */
 export interface ConversationSnapshot {

@@ -25,7 +25,7 @@ import { commandSuggestions, readComposerInput, type ChatCommand } from "../data
 import { describeCompaction } from "../data/compaction";
 import { isChatTurnOpen, type ChatTurn } from "../data/conversation";
 import { describeChatProgress } from "../data/progress";
-import { askSuggestions } from "../data/suggestions";
+import { askSuggestions } from "../../chat-entry";
 import { describeChatTurn } from "../data/turn-status";
 import { answeredWith, chatUsageRefreshAt, describeChatUsage } from "../data/usage";
 import { chatTurnParts, useChatScroll } from "../hooks/use-chat-scroll";
