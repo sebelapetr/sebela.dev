@@ -1451,3 +1451,64 @@ test("git -C before gh pr create does not make the checked-out branch unknown", 
     }),
   );
 });
+
+// --- review of #656: what still moves gh elsewhere, launchers with options, the parser's cap ---
+
+test("a git directory, work tree or folder given to gh makes its branch unknown", () => {
+  const facts = { ...inLoop, currentBranch: "feat/12-thing" };
+  for (const command of [
+    "GIT_DIR=/y gh pr ready",
+    "GIT_DIR=/y gh pr close",
+    "env GIT_DIR=/y gh pr ready",
+    "GIT_WORK_TREE=/x GIT_DIR=/y gh pr create --title t --body b",
+    "export GIT_DIR=/y; gh pr ready",
+    "export GIT_WORK_TREE=/x && gh pr close",
+    "git --git-dir=/y status && gh pr ready",
+    "git --work-tree=/x status && gh pr close",
+    "env -C /x gh pr ready",
+    "env --chdir=/x gh pr ready",
+    "env --chdir /x gh pr create --title t --body b",
+    "sudo -D /x gh pr ready",
+  ]) {
+    for (const session of [facts, { ...facts, unattended: false, isSubagent: true }]) {
+      assert.ok(bash(command, session), command);
+    }
+  }
+  // git -C moves only that git: the intended exception stays.
+  assert.equal(
+    bash(
+      "git -C /repo/.worktrees/feat-12-thing push -u origin feat/12-thing && gh pr create --base phase/07-ai-service --fill",
+      facts,
+    ),
+    null,
+  );
+});
+
+test("uv run and pnpm with options before exec are read through to gh", () => {
+  for (const command of [
+    "uv run gh pr ready 50",
+    "uv run --locked gh pr ready 50",
+    'uv run --with requests python -c \'import subprocess; subprocess.run(["gh", "pr", "ready", "50"])\'',
+    "uv run python -c 'import os; os.system(\"gh pr ready 50\")'",
+    "pnpm -C apps/web exec gh pr ready 50",
+    "pnpm --filter @sebela/web exec gh pr ready 50",
+    "pnpm --dir=apps/web exec gh pr ready 50",
+    "python3.12 -c 'import os; os.system(\"gh pr ready 50\")'",
+  ]) {
+    for (const session of [inLoop, asSubagent]) {
+      assert.ok(bash(command, session), command);
+    }
+  }
+  assert.equal(bash("uv run --locked pytest -q", inLoop), null);
+  assert.equal(bash("pnpm --filter @sebela/web exec tsc --noEmit", inLoop), null);
+  assert.equal(bash("uv run python -c 'print(1)'", inLoop), null);
+});
+
+test("a command line longer than the parser reads is refused, not passed", () => {
+  const command = `${"true; ".repeat(600)}gh pr ready 50`;
+  for (const session of [inLoop, asSubagent]) {
+    assert.ok(bash(command, session));
+    assert.notEqual(bash(command, session).decision, "ask");
+  }
+  assert.ok(bash(`${"true; ".repeat(600)}pnpm eval --stage phase-pr --all`, asSubagent));
+});
