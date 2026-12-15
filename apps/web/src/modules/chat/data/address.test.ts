@@ -1,18 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { handOffHref, handOffIdFromParam } from "./address";
+import { handOffIdFromParam } from "./address";
 
 const ID = "6f1c3a52-8f0b-4e1d-9a7c-2b4d5e6f7a80";
-
-describe("handOffHref", () => {
-  it("puts only the hand-off's identifier into the Ask address", () => {
-    expect(handOffHref(ID)).toBe(`/ask?c=${ID}`);
-  });
-
-  it("leads to the Ask page itself without an identifier", () => {
-    expect(handOffHref(null)).toBe("/ask");
-  });
-});
 
 describe("handOffIdFromParam", () => {
   it("reads a hand-off identifier", () => {

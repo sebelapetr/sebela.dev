@@ -1,21 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type {
-  ChatAssistantMessage,
-  ChatCompactionResponse,
-  ChatMessage,
-  ChatOperation,
-  ChatUserMessage,
+import {
+  chatQuestionMaxLength,
+  type ChatAssistantMessage,
+  type ChatCompactionResponse,
+  type ChatMessage,
+  type ChatOperation,
+  type ChatUserMessage,
 } from "@sebela/contracts";
 
 import { ChatAdmissionError } from "../data/admission";
 import type { ChatAdapter, ChatQuestion } from "../types/adapter";
+import { createConversationStore } from "./conversation-store";
 import {
-  createConversationStore,
   createMemoryStorage,
-  handOffQuestion,
+  handOffQuestion as leaveQuestion,
   type ChatStorage,
-} from "./conversation-store";
+} from "./hand-off";
+
+/** The hero's hand-off as the hero makes it, with the contract's question limit. */
+function handOffQuestion(storage: ChatStorage, question: string, createId: () => string) {
+  return leaveQuestion(storage, question, { createId, maxLength: chatQuestionMaxLength });
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CONVERSATION = "0c0c0c0c-0000-4000-8000-000000000001";

@@ -4,6 +4,8 @@ import { ArrowRight } from "lucide-react";
 import { buttonVariants } from "@sebela/ui/components/button";
 import { cn } from "@sebela/ui/lib/utils";
 
+import { chatQuestionMaxLength } from "@sebela/contracts";
+
 import { HeroChatEntry } from "../../chat";
 import type { HomepageProfile } from "../../profile";
 import { routes } from "../../_shared";
@@ -36,7 +38,7 @@ export function Hero({ profile }: { readonly profile: HomepageProfile }) {
         </div>
         {/* The evidence sits under the chat entry, within its width, 20 px below the suggestions. */}
         <div className="flex flex-col">
-          <HeroChatEntry name={profile.name} />
+          <HeroChatEntry name={profile.name} maxLength={chatQuestionMaxLength} />
           {profile.assistantEvidence === null ? null : (
             <AssistantEvidence evidence={profile.assistantEvidence} />
           )}
