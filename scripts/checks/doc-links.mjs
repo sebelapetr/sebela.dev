@@ -79,12 +79,14 @@ function withoutInlineCode(line) {
 
 /** A heading's rendered text: inline code kept as text, links as their text, no emphasis or tags. */
 function headingText(raw) {
-  return raw
-    .replace(/(`+)((?:(?!\1).)+?)\1/g, "$2")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]*>/g, "")
-    .replace(/[<>*]/g, "")
-    .trim();
+  let text = raw.replace(/(`+)((?:(?!\1).)+?)\1/g, "$2").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1");
+  // HTML tags, removed until none is left, so removing one cannot leave another behind.
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<[^<>]*>/g, "");
+  } while (text !== previous);
+  return text.replace(/\*+/g, "").trim();
 }
 
 /**
