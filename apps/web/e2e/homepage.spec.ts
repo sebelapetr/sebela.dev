@@ -168,7 +168,20 @@ test.describe("homepage read from the API", () => {
 
   test("loads the chat entry without the chat's code, and nothing moves when it hydrates", async ({
     page,
+    browser,
+    baseURL,
   }) => {
+    // The entry's box as the server's HTML lays it out, before any script runs.
+    const serverOnly = await browser.newContext({
+      ...(baseURL === undefined ? {} : { baseURL }),
+      javaScriptEnabled: false,
+    });
+    const serverPage = await serverOnly.newPage();
+    await serverPage.goto("/");
+    const painted = await serverPage.getByTestId("hero-chat-entry").boundingBox();
+    await serverOnly.close();
+    expect(painted).not.toBeNull();
+
     // Every layout shift from the first paint on, as Lighthouse's CLS counts them.
     await page.addInitScript(() => {
       const shifts: number[] = [];
@@ -183,13 +196,9 @@ test.describe("homepage read from the API", () => {
       if (response.request().resourceType() === "script") scripts.push(response.text());
     });
 
-    await page.goto("/");
+    // Every script has loaded and run once the network is quiet; then two frames for React's commit.
+    await page.goto("/", { waitUntil: "networkidle" });
     const entry = page.getByTestId("hero-chat-entry");
-    const painted = await entry.boundingBox();
-    // Next's router marks its history entry once the page is hydrated.
-    await page.waitForFunction(
-      () => (window.history.state as { __NA?: boolean } | null)?.__NA === true,
-    );
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
