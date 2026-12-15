@@ -1,0 +1,198 @@
+#!/usr/bin/env node
+// The public-text rule (docs/permissions.md, Public text): what text sent to GitHub — issues, pull
+// requests, reviews, comments, commit messages — never contains. `publicTextProblems` names the
+// kinds of private detail a text holds, never the matched text; the guard hook applies it before
+// a command publishes (harness/hooks/pre-tool-use.mjs), and this script's scan applies it to what
+// is already public. Plain Node, no dependencies.
+//
+// The scan (`.github/workflows/public-text.yml`, weekly and on demand) reads the issues, pull
+// requests, issue comments, review comments and reviews changed in the last SINCE_DAYS days (all
+// of them when it is empty or 0) and fails when any holds a problem. A finding is reported by
+// number and comment or review ID only, because the Actions log is public. It edits nothing.
+//
+//   GITHUB_TOKEN=<token> GITHUB_REPOSITORY=<owner/repo> GITHUB_API_URL=https://api.github.com \
+//     [SINCE_DAYS=8] [PRIVATE_TERMS=…] node scripts/checks/public-text.mjs
+
+import { parseTerms, termMatcher } from "./private-terms.mjs";
+
+// A real session ID follows the prefix; a placeholder (`session_…`, `session_<id>`) does not.
+const SESSION_LINK = /claude\.ai\/code\/session_[A-Za-z0-9]/;
+const IPV4 = /(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\.?\w)/g;
+const LOCAL_SERVICE = /(?<![\w.-])(?:\blocalhost\b|\b127(?:\.\d{1,3}){3}|\[::1\]):\d{1,5}(?!\d)/;
+const PRODUCTION_WORD = /\b(?:production|server)\b/i;
+// A user's home: /home/<name>/, /Users/<name>/, /root/. The hosted runner's home is public.
+const HOME_PATH =
+  /(?<![\w.~/-])(?:\/(?:home|Users)\/(?!runner\/)[A-Za-z0-9._-]+\/|\/root\/[A-Za-z0-9._-])/;
+const SCRATCH_PATH = /(?<![\w.~/-])\/tmp\/claude-\d+\//;
+
+// Loopback, private, shared, link-local, documentation, benchmark and reserved ranges.
+function isPublicAddress([a, b, c, d]) {
+  if ([a, b, c, d].some((octet) => octet > 255)) return false;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && b === 168) return false;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return false;
+  if (a === 198 && (b === 18 || b === 19)) return false;
+  if (a === 198 && b === 51 && c === 100) return false;
+  if (a === 203 && b === 0 && c === 113) return false;
+  return true;
+}
+
+function hasPublicAddress(text) {
+  for (const match of text.matchAll(IPV4)) {
+    if (isPublicAddress(match.slice(1, 5).map(Number))) return true;
+  }
+  return false;
+}
+
+const hasLocalServiceBesideProduction = (text) =>
+  text.split("\n").some((line) => LOCAL_SERVICE.test(line) && PRODUCTION_WORD.test(line));
+
+// In the order they are reported.
+const RULES = [
+  ["a Claude Code session link", (text) => SESSION_LINK.test(text)],
+  ["a public IPv4 address", hasPublicAddress],
+  ["a local address with a port, next to production or server", hasLocalServiceBesideProduction],
+  ["an absolute home path", (text) => HOME_PATH.test(text)],
+  ["a path into a Claude Code scratch folder", (text) => SCRATCH_PATH.test(text)],
+];
+export const PRIVATE_TERM = "a private infrastructure term";
+
+/**
+ * The kinds of private detail `text` holds, in a fixed order; empty when it is clean. The private
+ * terms (a matcher from private-terms.mjs) are checked when given. The result never quotes the
+ * text.
+ */
+export function publicTextProblems(text, { privateTerms = null } = {}) {
+  const value = String(text ?? "");
+  const problems = [];
+  if (privateTerms?.test(value)) problems.push(PRIVATE_TERM);
+  for (const [kind, holds] of RULES) if (holds(value)) problems.push(kind);
+  return problems;
+}
+
+// --- the scan of what is already public --------------------------------------------------------
+
+const PER_PAGE = 100;
+const numberFrom = (url) => Number(/\/(\d+)$/.exec(url ?? "")?.[1]);
+
+async function listAll(request, pathname, query) {
+  const items = [];
+  for (let page = 1; ; page += 1) {
+    const params = new URLSearchParams({
+      ...query,
+      per_page: String(PER_PAGE),
+      page: String(page),
+    });
+    const batch = await request(`${pathname}?${params}`);
+    items.push(...batch);
+    if (batch.length < PER_PAGE) return items;
+  }
+}
+
+/**
+ * The findings among the issues, pull requests, comments and reviews of `repository` changed since
+ * `since` (an ISO time, or null for all): [{ number, where, problems }]. `request(pathAndQuery)`
+ * returns the parsed JSON of a GET to the REST API.
+ */
+export async function scanPublicText({ request, repository, since, privateTerms = null }) {
+  const base = `/repos/${repository}`;
+  const query = since ? { since } : {};
+  const findings = [];
+  const check = (number, where, text) => {
+    const problems = publicTextProblems(text, { privateTerms });
+    if (problems.length > 0) findings.push({ number, where, problems });
+  };
+
+  const issues = await listAll(request, `${base}/issues`, {
+    state: "all",
+    sort: "updated",
+    direction: "asc",
+    ...query,
+  });
+  for (const issue of issues) {
+    check(issue.number, "title", issue.title);
+    check(issue.number, "body", issue.body);
+  }
+  const comments = await listAll(request, `${base}/issues/comments`, query);
+  for (const comment of comments) {
+    check(numberFrom(comment.issue_url), `issue comment ${comment.id}`, comment.body);
+  }
+  const reviewComments = await listAll(request, `${base}/pulls/comments`, query);
+  for (const comment of reviewComments) {
+    check(numberFrom(comment.pull_request_url), `review comment ${comment.id}`, comment.body);
+  }
+  // Reviews have no listing by time: those of the pull requests that changed.
+  for (const issue of issues.filter((item) => item.pull_request)) {
+    const reviews = await listAll(request, `${base}/pulls/${issue.number}/reviews`, {});
+    for (const review of reviews) check(issue.number, `review ${review.id}`, review.body);
+  }
+  return findings.sort((a, b) => a.number - b.number);
+}
+
+/** One line per finding: the number, where, and the kinds — never the text. */
+export function reportLines(findings) {
+  return findings.map(
+    ({ number, where, problems }) => `#${number} ${where}: ${problems.join(", ")}`,
+  );
+}
+
+async function main() {
+  const token = process.env["GITHUB_TOKEN"];
+  const repository = process.env["GITHUB_REPOSITORY"];
+  // GitHub Actions sets the last two; run by hand, set GITHUB_API_URL=https://api.github.com.
+  const api = process.env["GITHUB_API_URL"];
+  if (!token || !repository || !api) {
+    console.error("public-text: set GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_API_URL.");
+    return 2;
+  }
+  const days = Number(process.env["SINCE_DAYS"] || "0");
+  if (!Number.isFinite(days) || days < 0) {
+    console.error("public-text: SINCE_DAYS is not a number of days.");
+    return 2;
+  }
+  const since = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
+  const terms = parseTerms(process.env["PRIVATE_TERMS"]);
+  const request = async (pathAndQuery) => {
+    const response = await fetch(`${api}${pathAndQuery}`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+    });
+    if (!response.ok) throw new Error(`GitHub answered ${response.status} for a listing`);
+    return response.json();
+  };
+  const findings = await scanPublicText({
+    request,
+    repository,
+    since,
+    privateTerms: termMatcher(terms),
+  });
+  const scope = since ? `changed since ${since}` : "all";
+  const termsNote = terms.length > 0 ? `${terms.length} private terms` : "no private terms";
+  if (findings.length === 0) {
+    console.log(
+      `public-text: no private details in issues and pull requests (${scope}, ${termsNote}).`,
+    );
+    return 0;
+  }
+  for (const entry of reportLines(findings)) console.error(entry);
+  console.error(
+    `public-text: ${findings.length} finding(s) (${scope}, ${termsNote}). Edit them on GitHub; GitHub keeps the earlier revisions, which only the owner or GitHub Support can remove (docs/permissions.md, Public text).`,
+  );
+  return 1;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().then(
+    (status) => process.exit(status),
+    (error) => {
+      console.error(`public-text: ${error.message}`);
+      process.exit(2);
+    },
+  );
+}

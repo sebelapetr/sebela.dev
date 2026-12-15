@@ -30,10 +30,17 @@
 // VERSION, dated today in UTC (or DATE), to CHANGELOG_FILE (CHANGELOG.md by default). `changelog`
 // writes CHANGELOG_FILE again from every version tag and its commits; RELEASES_FILE may give, per
 // version, what git does not know: `date`, the deployed `tags`, the `built` services and a `note`.
+//
+//   ssh … 2>&1 | node scripts/release/deployment.mjs public-log
+//
+// `public-log` copies its input to its output line by line with every absolute path replaced by
+// `<path>`: the remote command's output reaches the public log of the "Deploy to production" job
+// only through it (docs/release-workflow.md, "Deployment"; docs/permissions.md, Public text).
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import readline from "node:readline";
 
 import { SERVICES, imageName } from "./images.mjs";
 import { releaseFileNames } from "./release-files.mjs";
@@ -580,8 +587,25 @@ function changelogCommand() {
   fs.writeFileSync(changelogFile, changelogDocument({ releases, repository }));
 }
 
+// An absolute path: a slash that starts a word — not after a letter, a digit, `_`, `.`, `/`, `~`,
+// `-` or a backslash, so URLs, image references and relative paths stay — followed by a name, up
+// to a space, a quote, a bracket or one of `<>|;,`. infra/scripts/deploy.sh applies the same rule
+// on the server.
+const ABSOLUTE_PATH = /(^|[^\p{L}\p{N}_./~\\-])\/[\p{L}\p{N}_.@+-][^\s'"`<>|;,:()[\]{}]*/gu;
+
+/** `line` with every absolute path replaced by `<path>`. */
+export function publicLogLine(line) {
+  return line.replace(ABSOLUTE_PATH, "$1<path>");
+}
+
+async function publicLogCommand() {
+  const lines = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  for await (const line of lines) process.stdout.write(`${publicLogLine(line)}\n`);
+}
+
 const COMMANDS = {
   input: inputCommand,
+  "public-log": publicLogCommand,
   notes: notesCommand,
   "changelog-entry": changelogEntryCommand,
   changelog: changelogCommand,

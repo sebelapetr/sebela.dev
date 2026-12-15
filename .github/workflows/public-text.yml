@@ -1,0 +1,43 @@
+# Scan of what is already public: the titles and bodies of issues and pull requests, their
+# comments, review comments and reviews changed since the last weekly run, for the details that
+# never go into public text (docs/permissions.md, Public text): Claude Code session links, public
+# IPv4 addresses, local services beside production, home and scratch paths, and the private terms
+# of the repository secret. A finding is reported by number and comment or review ID only, never
+# with the matched text, because this log is public; the job fails so the owner notices. It edits
+# nothing. Run by hand with `days` 0 to scan everything.
+name: Public text
+
+on:
+  schedule:
+    - cron: "40 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Scan what changed in this many days (0 scans everything)
+        required: false
+        default: "8"
+
+permissions: {}
+
+jobs:
+  scan:
+    name: Public text scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # A week and a day, so a late or skipped schedule leaves no gap.
+      - run: node scripts/checks/public-text.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SINCE_DAYS: ${{ inputs.days || '8' }}
+          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}

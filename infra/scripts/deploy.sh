@@ -66,6 +66,27 @@
 set -euo pipefail
 set -f
 
+# --- The public log ----------------------------------------------------------------------------
+
+# The output of a deployment is the public log of the release job, and the programs this script
+# runs (git, Compose, the backup script, bash itself) name absolute paths in their errors. Both
+# streams therefore pass through a filter that replaces every absolute path with `<path>`, the rule
+# of scripts/release/deployment.mjs `public-log`, which the release job applies again: a slash that
+# starts a word followed by a name, up to a space, a quote, a bracket or one of `<>|;,:`. The filter
+# runs line by line where sed can (`-u`), and never holds the lock's descriptor, so the re-executed
+# script can take the lock again.
+public_log_sed=(sed -E)
+if sed -u -E 's/x/x/' </dev/null >/dev/null 2>&1; then public_log_sed=(sed -u -E); fi
+# Runs in the subshell of a process substitution, which it replaces with sed after closing the
+# lock's descriptor.
+public_log() {
+  exec 9>&-
+  exec "${public_log_sed[@]}" \
+    "s#(^|[^[:alnum:]_./~\\\\-])/[[:alnum:]_.@+-][^][[:space:]'\"\`<>|;,:(){}]*#\\1<path>#g"
+}
+exec 2> >(public_log >&2)
+exec > >(public_log)
+
 SERVICES=(api web mcp-admin ai-service)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECKOUT="$(cd "$SCRIPT_DIR/../.." && pwd)"
