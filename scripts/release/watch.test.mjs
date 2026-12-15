@@ -1,5 +1,5 @@
 // Behaviour of the production checker infra/scripts/watch.sh (infra/README.md, "Watching
-// production"): its settings, the thresholds of the app, stack, disk and chat groups just over and
+// production"): its settings, the rehearsal of each group's alert, the thresholds of the app, stack, disk and chat groups just over and
 // just under, the chat report's 15-minute cadence, the last deployment's outcome, the two-run rule, the reminders, the skip while a
 // deployment holds its lock, and what a heartbeat ping carries. The real script runs with a fake docker, df, curl and date first on PATH
 // (fixtures/fake-watch-tools/) in a sandbox with a state folder and an nginx access log
@@ -17,6 +17,7 @@ import {
   createSandbox,
   HEARTBEAT_IDS,
   healthyContainers,
+  heartbeatUrl,
 } from "./fixtures/watch-sandbox.mjs";
 
 const HOUR = 3600;
@@ -1446,6 +1447,172 @@ describe("the chat group without its heartbeat address", () => {
     assert.deepEqual(result.pings, HEALTHY);
     assert.equal(touchesChat(result), true);
     assert.equal(result.stderr.includes("chat group skipped"), false);
+  });
+});
+
+describe("rehearsal", () => {
+  const GROUPS = ["app", "stack", "disk", "chat", "backup"];
+  const rehearse = (group, options = {}) => watch({ ...options, args: ["rehearse", group] });
+  /** The curl calls of a run, as the address requested and the body sent. */
+  const requested = (result) =>
+    result.calls.map(({ tool, url, body }) => ({ tool, url: url ?? null, body: body ?? null }));
+  const files = () =>
+    Object.fromEntries(
+      fs
+        .readdirSync(sandbox.stateDir)
+        .map((name) => [name, fs.readFileSync(path.join(sandbox.stateDir, name), "utf8")]),
+    );
+
+  for (const group of GROUPS) {
+    it(`rehearses ${group}: one /fail marked as a rehearsal, then one healthy ping, nothing else`, async () => {
+      const result = await rehearse(group);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(requested(result), [
+        { tool: "curl", url: `${heartbeatUrl(group)}/fail`, body: "rehearsal=1" },
+        { tool: "curl", url: heartbeatUrl(group), body: null },
+      ]);
+      assertNoSecret(result);
+    });
+  }
+
+  it("leaves the watch state, its lock and the state folder untouched", async () => {
+    const state = path.join(sandbox.stateDir, "watch-state");
+    fs.writeFileSync(state, "group app 12\nreport 30\nrun 34\n");
+    const before = files();
+    for (const group of GROUPS) {
+      const result = await rehearse(group);
+      assert.equal(result.status, 0, result.stderr);
+    }
+    assert.deepEqual(files(), before);
+  });
+
+  const FAILING = { app: "api_5xx", stack: "deploy_failed", disk: "disk_low", chat: "chat_failed" };
+  const REFUSED = (group) =>
+    `watch: ${group} is failing in the checker's state: rehearse it once its heartbeat is healthy`;
+
+  for (const [group, code] of Object.entries(FAILING)) {
+    it(`refuses to rehearse ${group} while the checker's state shows it failing, changing nothing`, async () => {
+      const state = path.join(sandbox.stateDir, "watch-state");
+      fs.writeFileSync(state, `condition ${code} 1 0\nrun 34\n`);
+      const before = files();
+      const result = await rehearse(group);
+      assert.notEqual(result.status, 0);
+      assert.deepEqual(result.stderr.trim().split("\n"), [REFUSED(group)]);
+      assert.deepEqual(result.calls, []);
+      assert.deepEqual(files(), before);
+    });
+  }
+
+  it("rehearses a group while another group is failing", async () => {
+    fs.writeFileSync(
+      path.join(sandbox.stateDir, "watch-state"),
+      "condition disk_critical 3 1\ncondition chat_failed 2 1\n",
+    );
+    const result = await rehearse("app");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.pings.length, 2);
+  });
+
+  it("rehearses backup whatever the checker's state says", async () => {
+    const codes = Object.values(FAILING).map((code) => `condition ${code} 2 1\n`);
+    fs.writeFileSync(path.join(sandbox.stateDir, "watch-state"), codes.join(""));
+    const result = await rehearse("backup");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.pings.length, 2);
+  });
+
+  it("goes ahead when the state folder does not exist", async () => {
+    const result = await rehearse("disk", {
+      env: { DEPLOY_STATE_DIR: path.join(sandbox.dir, "absent") },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.pings.length, 2);
+  });
+
+  it("ignores a damaged state line", async () => {
+    fs.writeFileSync(
+      path.join(sandbox.stateDir, "watch-state"),
+      "condition api_5xx 9x 0\ncondition api_5xx 1 0 extra\n",
+    );
+    const result = await rehearse("app");
+    assert.equal(result.status, 0, result.stderr);
+  });
+
+  it("needs neither the state folder nor the checker's other settings", async () => {
+    sandbox.settings({ WATCH_NGINX_ACCESS_LOG: undefined, WATCH_STACK_HEARTBEAT_URL: undefined });
+    const result = await rehearse("app", { env: { DEPLOY_STATE_DIR: "" } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.pings, [
+      { group: "app", fail: true, body: "rehearsal=1" },
+      { group: "app", fail: false },
+    ]);
+  });
+
+  for (const [label, value] of [
+    ["unset", undefined],
+    ["empty", ""],
+  ]) {
+    it(`refuses to rehearse chat while its address is ${label}, saying the group is not watched`, async () => {
+      sandbox.settings({ WATCH_CHAT_HEARTBEAT_URL: value });
+      const result = await rehearse("chat");
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /WATCH_CHAT_HEARTBEAT_URL/);
+      assert.match(result.stderr, /not watched/);
+      assert.deepEqual(result.calls, []);
+    });
+  }
+
+  for (const [group, name] of [
+    ["app", "WATCH_APP_HEARTBEAT_URL"],
+    ["stack", "WATCH_STACK_HEARTBEAT_URL"],
+    ["disk", "WATCH_DISK_HEARTBEAT_URL"],
+    ["backup", "BACKUP_HEARTBEAT_URL"],
+  ]) {
+    it(`refuses to rehearse ${group} without ${name}, or with a placeholder, naming it`, async () => {
+      for (const value of [undefined, "replace-with-something"]) {
+        sandbox.settings({ [name]: value });
+        const result = await rehearse(group);
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, new RegExp(name));
+        assert.deepEqual(result.calls, []);
+      }
+    });
+  }
+
+  it("refuses without the environment file", async () => {
+    const result = await rehearse("app", { env: { DEPLOY_ENV_FILE: "" } });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /DEPLOY_ENV_FILE/);
+    assert.deepEqual(result.calls, []);
+  });
+
+  for (const args of [["rehearse"], ["rehearse", "web"], ["rehearse", "app", "disk"]]) {
+    it(`refuses \`${args.join(" ")}\` with its usage`, async () => {
+      const result = await watch({ args });
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /usage: watch\.sh rehearse <app\|stack\|disk\|chat\|backup>/);
+      assert.deepEqual(result.calls, []);
+    });
+  }
+
+  it("still sends the healthy ping, and exits non-zero, when the heartbeat refuses", async () => {
+    sandbox.scenario({ pingStatus: 500 });
+    const result = await rehearse("disk");
+    assert.notEqual(result.status, 0);
+    assert.deepEqual(result.pings, [
+      { group: "disk", fail: true, body: "rehearsal=1" },
+      { group: "disk", fail: false },
+    ]);
+    assert.match(result.stderr, /HTTP 500/);
+    assertNoSecret(result);
+  });
+
+  it("exits non-zero when the heartbeat cannot be reached", async () => {
+    sandbox.scenario({ pingStatus: 0 });
+    const result = await rehearse("stack");
+    assert.notEqual(result.status, 0);
+    assert.equal(result.pings.length, 2);
+    assertNoSecret(result);
   });
 });
 

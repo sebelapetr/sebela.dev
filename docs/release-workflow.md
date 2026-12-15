@@ -96,6 +96,18 @@ The `deploy` job of `.github/workflows/release.yml` runs after the images are pu
 - **Extensions.** The dump leaves extensions out, because they belong to the superuser; `restore.sh into` creates `vector` itself. A later phase that adds another extension must add it to `restore.sh` too.
 - **No secret in logs.** The scripts print no password, key or heartbeat address.
 
+## Monitoring
+
+Production failures that leave the site up are alerted to the owner through Better Stack, by e-mail and its mobile app ([decision 0035](decisions/0035-production-alerts-by-a-checker-on-a-timer.md)).
+
+- **Uptime.** Better Stack's two uptime monitors request `/` and `/health` from outside.
+- **The production checker.** `infra/scripts/watch.sh` runs every 5 minutes from `infra/crons.txt` as `deploy` and reports four groups to their own heartbeats: `app` (the API's and the website's 5xx rates, unhandled exceptions), `stack` (the containers' health and restarts, the last deployment's outcome), `disk` (free space) and `chat` (model spend, failed and refused turns; optional until its heartbeat's address is set). A failure carries fixed condition codes and counts only; it opens after 2 runs in a row (critical disk and a deployment's outcome at once) and is repeated only as a reminder every 6 hours. While a deployment holds its lock, the container and 5xx checks and the chat report are skipped.
+- **Backups and deployments.** The backup's own heartbeat alerts on a missing backup and, through `/fail`, on a failed one (Backups). A failed deploy job is reported by GitHub's notifications, and its outcome (`failed`, `fallback`, `rollback`) keeps the `stack` group failing until the next successful deployment (Deployment, Last outcome).
+- **Rehearsal.** `watch.sh rehearse <app|stack|disk|chat|backup>` sends one `/fail` with the body `rehearsal=1`, then a healthy ping, without touching the checker's state; it refuses a group the checker's state shows failing, so a real incident is not resolved by it. The owner rehearses each group before relying on it, the backup right after a nightly backup, since its healthy ping restarts the heartbeat's daily period.
+- **Runbook.** What to read over SSH and when to roll back, for each condition: `infra/README.md`, What to do when an alert arrives.
+- **Not for alerting.** The chat's LangSmith traces are best-effort and metadata only; they help investigate an alert but never raise one.
+- **Verified in CI** by `scripts/release/watch.test.mjs` against a faked Docker, df, curl and clock (`docs/testing.md`, CI).
+
 ## Restore
 
 `infra/scripts/restore.sh` lists and fetches the encrypted backups. The owner decrypts a backup on their own machine and streams the dump back over SSH into a chosen database, which `restore.sh into` creates for the application role, restores in one transaction and compares table by table with the source's row counts, failing on any difference. Every destructive step needs the database's name repeated after `--confirm`; an existing database is replaced only with `--replace`, and `drop` removes only a rehearsal database.
