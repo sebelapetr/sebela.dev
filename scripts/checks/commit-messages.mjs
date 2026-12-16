@@ -18,6 +18,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { checkCommitMessage } from "../../harness/lib/commit-message.mjs";
+import { SESSION_LINK } from "./public-text.mjs";
 
 const ZERO = /^0+$/;
 const FIELD = "\x1f";
@@ -114,11 +115,14 @@ function main() {
   }
   const lines = problems.map(({ commit, header, errors }) => {
     const label = commit === null ? "pull request title" : commit.slice(0, 12);
-    return `${label} ${header}\n${errors.map((error) => `  - ${error}\n`).join("")}`;
+    // The log is public: a session link is never printed, not even in a header.
+    const shown = SESSION_LINK.test(header) ? "<header with a session link>" : header;
+    return `${label} ${shown}\n${errors.map((error) => `  - ${error}\n`).join("")}`;
   });
   process.stderr.write(
     `Checked ${checked} commit(s) of ${plan.base}..${plan.head}${titleNote}; ` +
-      `${problems.length} do(es) not follow Conventional Commits (docs/git-workflow.md):\n` +
+      `${problems.length} do(es) not follow Conventional Commits or carry a session link ` +
+      "(docs/git-workflow.md, Commits):\n" +
       lines.join(""),
   );
   return 1;

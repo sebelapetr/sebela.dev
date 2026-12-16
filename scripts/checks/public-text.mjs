@@ -17,7 +17,7 @@ import { parseTerms, termMatcher } from "./private-terms.mjs";
 
 // A real session ID follows the prefix, in any case; a placeholder (`session_…`, `session_<id>`)
 // does not.
-const SESSION_LINK = /claude\.ai\/code\/session_[a-z0-9]/i;
+export const SESSION_LINK = /claude\.ai\/code\/session_[a-z0-9]/i;
 // Four dotted numbers, unless the text marks them as a version: right after `v` (part of the
 // word) or after "version" or "versions". Nothing else does: an account before it (`deploy@…`)
 // or "from … to …" is exactly how a server's address is written.

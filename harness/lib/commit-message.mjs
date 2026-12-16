@@ -7,6 +7,13 @@
 // (scripts/checks/commit-messages.mjs): `autosquash: false` refuses `fixup!`, `squash!` and
 // `amend!` where no squash merge will remove them, and `merge: false` refuses `Merge …` for a
 // pull request title that becomes the squash commit's header.
+//
+// Every message, also one Git writes itself, is refused when it carries a `Claude-Session`
+// trailer or a Claude Code session link with a real ID (docs/permissions.md, Public text): a
+// branch made outside the guard hook is caught here and in CI before it is merged. The errors
+// never quote the link, because the CI log is public.
+
+import { SESSION_LINK } from "../../scripts/checks/public-text.mjs";
 
 export const COMMIT_TYPES = ["feat", "fix", "docs", "refactor", "test", "chore", "ci"];
 
@@ -17,6 +24,7 @@ const MERGE = /^Merge /;
 const REVERT = /^Revert "/;
 const AUTOSQUASH = /^(fixup|squash|amend)! /;
 const SCISSORS = /^# -+ >8 -+$/m;
+const SESSION_TRAILER = /^Claude-Session\s*:/im;
 
 // What Git keeps of the message with the default cleanup: no comment lines, nothing below the
 // scissors line, no trailing blank lines.
@@ -31,24 +39,45 @@ function cleanMessage(text) {
     .replace(/^\n+|\n+$/g, "");
 }
 
+function sessionErrors(message) {
+  const errors = [];
+  if (SESSION_TRAILER.test(message)) {
+    errors.push(
+      "The message carries a Claude-Session trailer; remove it. Attribution is the Co-Authored-By " +
+        "trailer only (docs/git-workflow.md, Commits; docs/permissions.md, Public text).",
+    );
+  }
+  if (SESSION_LINK.test(message)) {
+    errors.push(
+      "The message holds a Claude Code session link; remove it. The link is private and is never " +
+        "published (docs/permissions.md, Public text).",
+    );
+  }
+  return errors;
+}
+
 // Returns { valid, errors }; each error is one sentence a developer can act on.
 export function checkCommitMessage(text, { autosquash = true, merge = true } = {}) {
   const message = cleanMessage(String(text ?? ""));
   if (!message) return { valid: false, errors: ["The commit message is empty."] };
+  const session = sessionErrors(message);
   const [header, second] = message.split("\n");
-  if (REVERT.test(header) || (merge && MERGE.test(header))) return { valid: true, errors: [] };
+  if (REVERT.test(header) || (merge && MERGE.test(header))) {
+    return { valid: session.length === 0, errors: session };
+  }
   if (AUTOSQUASH.test(header)) {
-    if (autosquash) return { valid: true, errors: [] };
+    if (autosquash) return { valid: session.length === 0, errors: session };
     return {
       valid: false,
       errors: [
+        ...session,
         `"${header}" is an autosquash commit; only an issue branch is squash-merged, so fold it ` +
           "into the commit it amends (git rebase --autosquash) before it reaches this branch.",
       ],
     };
   }
 
-  const errors = [];
+  const errors = [...session];
   const match = header.match(HEADER);
   if (!match) {
     errors.push(

@@ -1154,7 +1154,15 @@ const GH_UNREADABLE_REASON =
 const RUN_RERUN_REASON =
   "The phase loop does not rerun a workflow run: a rerun of the model-eval workflow is a paid run, and every paid CI run is the owner's (docs/testing.md, Running paid evals; docs/permissions.md). Report the failed run with `gh run view <run-id> --log-failed` and let the owner rerun it.";
 const MERGE_UNKNOWN_REASON =
-  "Only the orchestrator merges, only a pull request of this repository named by its number in plain text, only into a phase branch and with --squash: `gh pr merge <number> --squash --delete-branch`, with no flag before `merge` (docs/git-workflow.md).";
+  "Only the orchestrator merges, only a pull request of this repository named by its number in plain text, only into a phase branch, with --squash and an explicit body: `gh pr merge <number> --squash --delete-branch --subject '<title> (#<number>)' --body-file <file>`, with no flag before `merge` (docs/git-workflow.md).";
+
+// A squash merge's message is public text. Without an explicit body GitHub builds it from the
+// branch's commit messages, which the guard never sees (issue #672), so the body is always given:
+// `--body`, `-b`, `--body-file` or `-F`, also with the value attached or after other short
+// switches (`-sbText`, `-sd -F file`).
+const MERGE_BODY_OPTION = /^(?:--body(?:-file)?(?:=|$)|-[a-zA-Z]*[bF])/;
+const SQUASH_BODY_REASON =
+  "A squash merge passes its message explicitly: `gh pr merge <number> --squash --subject '<pull request title> (#<number>)' --body-file <file>` (or `--body`), without trailers other than Co-Authored-By. Without a body GitHub writes the branch's commit messages into the commit, unchecked (docs/git-workflow.md; docs/permissions.md, Public text).";
 
 const isPhaseBranch = (name) => /^(?:[^:/\s]+:)?phase\/\S+$/.test(name ?? "");
 
@@ -1373,6 +1381,7 @@ function checkGhMerge(args, { flaggedVerb, otherRepository, isSubagent, lookupPr
   if (!args.some((word) => word === "--squash" || /^-[a-z]*s[a-z]*$/.test(word))) {
     return deny("Issue pull requests are merged into the phase branch with --squash.");
   }
+  if (!args.some((word) => MERGE_BODY_OPTION.test(word))) return deny(SQUASH_BODY_REASON);
   return null;
 }
 
@@ -1404,21 +1413,25 @@ function checkGhApi(words, { refuse, headOf, elsewhere }) {
   const merged = words
     .map((word) => /(?:^|\/)pulls\/(\d+)\/merge(?:\?.*)?$/.exec(word)?.[1])
     .find(Boolean);
-  if (merged && method() === "PUT") {
-    const head = elsewhere ? null : headOf(merged);
-    if (!head) return refuse(PHASE_PR_UNKNOWN);
-    return isPhaseBranch(head) ? refuse(PHASE_PR_REASON) : null;
-  }
-  const number = words
-    .map((word) => /(?:^|\/)(?:pulls|issues)\/(\d+)(?:\?.*)?$/.exec(word)?.[1])
-    .find(Boolean);
-  if (!number) return null;
   const fields = [];
   for (let i = 0; i < words.length; i += 1) {
     const inline = /^(?:-f|-F|--field|--raw-field)=?(.+)$/.exec(words[i])?.[1];
     if (inline) fields.push(inline);
     else if (/^(?:-f|-F|--field|--raw-field)$/.test(words[i])) fields.push(words[i + 1] ?? "");
   }
+  if (merged && method() === "PUT") {
+    const head = elsewhere ? null : headOf(merged);
+    if (!head) return refuse(PHASE_PR_UNKNOWN);
+    if (isPhaseBranch(head)) return refuse(PHASE_PR_REASON);
+    // As `gh pr merge`: a squash with its message given, in fields the guard can read.
+    const squash = fields.includes("merge_method=squash");
+    const message = fields.some((field) => field.startsWith("commit_message="));
+    return squash && message && !words.includes("--input") ? null : deny(SQUASH_BODY_REASON);
+  }
+  const number = words
+    .map((word) => /(?:^|\/)(?:pulls|issues)\/(\d+)(?:\?.*)?$/.exec(word)?.[1])
+    .find(Boolean);
+  if (!number) return null;
   const changesState =
     fields.some((field) => /^(?:state|draft)=/.test(field)) || words.includes("--input");
   if (!changesState) return null;

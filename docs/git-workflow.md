@@ -118,17 +118,17 @@ Issues of a phase depend on each other. The owner reviews at the end of a phase,
 - Summary in the imperative, lower case, no trailing period.
 - The types are `feat`, `fix`, `docs`, `refactor`, `test`, `chore` and `ci`; `!` before the colon marks a breaking change (`feat(api)!: drop the legacy profile route`). The scope is optional and in lower case. A body follows one blank line.
 - Attribution is copied, not composed: the session that dispatches an agent states in the brief the exact attribution lines (the `Co-Authored-By` trailer for commits, the "Generated with Claude Code" line for pull request bodies), and the agent appends them verbatim. It never writes its own model name there. Without such lines in the brief, an agent adds no attribution trailer.
-- No Claude Code session link and no `Claude-Session` trailer, in a commit, a pull request or anywhere else on GitHub: the link is private and of no use to a reader (the owner's decision in #521; [Public text](permissions.md#public-text)). The guard hook refuses a commit message or GitHub text that holds one. Commits made before this rule keep theirs; history is not rewritten.
+- No Claude Code session link and no `Claude-Session` trailer, in a commit, a pull request or anywhere else on GitHub: the link is private and of no use to a reader (the owner's decision in #521; [Public text](permissions.md#public-text)). The guard hook refuses a commit message or GitHub text that holds one, the `commit-msg` hook and the CI commit-message check refuse a commit message that does, and a squash merge always passes its message explicitly (`--subject` and `--body` or `--body-file`), so GitHub does not copy the branch's commit messages into it ([Public text](permissions.md#public-text)). Commits made before this rule keep theirs; history is not rewritten.
 - Commits on an issue branch may be small and frequent; they are squashed when the issue is merged. Where test-first is mandatory, the test commit comes before the implementation commit so the reviewer can see the order.
 
 ### Local hooks
 
 `pnpm install` enables the repository's Git hooks: the root `prepare` script (`harness/git-hooks/install.mjs`) sets `core.hooksPath` to `harness/git-hooks`. The path is relative, so Git resolves it in the worktree a commit is made in: every worktree runs the hooks it checked out, with its own installed tools, and one setting serves all worktrees of the repository. pnpm runs `prepare` only when it installs something; in a checkout that was installed before, run `pnpm run prepare`.
 
-| Hook         | What it does                                                                                                                                                                                                          |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pre-commit` | Formats the staged files with Prettier and lints the staged JavaScript and TypeScript files with ESLint, both with the shared configuration of the checkout. Any failure stops the commit and prints the tool output. |
-| `commit-msg` | Checks the message against the rules above and stops the commit with what to change. Messages Git writes itself (`Merge …`, `Revert "…"`, `fixup!`, `squash!`, `amend!`) pass.                                        |
+| Hook         | What it does                                                                                                                                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pre-commit` | Formats the staged files with Prettier and lints the staged JavaScript and TypeScript files with ESLint, both with the shared configuration of the checkout. Any failure stops the commit and prints the tool output.       |
+| `commit-msg` | Checks the message against the rules above and stops the commit with what to change. Messages Git writes itself (`Merge …`, `Revert "…"`, `fixup!`, `squash!`, `amend!`) pass, unless they carry a session link or trailer. |
 
 - **What is checked is what is committed.** A file whose working copy equals its staged content is formatted in place and staged again. A partially staged file is formatted from its staged content directly into the index; its working copy, with the unstaged edits, stays exactly as it was. Lint reads the staged content too. Other unstaged and untracked files are never touched.
 - **Paths are data.** File names go to Git separated by NUL bytes and to the tools after `--` or as an option value, never through a shell or as a pattern, so spaces, brackets, a leading dash or non-ASCII characters are safe.
@@ -151,6 +151,7 @@ The `Commit messages` workflow (`.github/workflows/commit-messages.yml`, `script
 - **Autosquash markers are folded before they reach a shared branch.** On an issue branch the squash merge removes them; a phase branch and `master` keep every commit, so a `fixup!` there fails the check.
 - **The phase merge commit.** GitHub's default header `Merge pull request #N from …` passes as a message Git writes; a custom header for that merge commit must be in Conventional form.
 - `Revert "…"` passes everywhere.
+- **No session link and no `Claude-Session` trailer, in any commit of the range.** Every commit the event brings is refused when its message carries a `Claude-Session:` trailer (any case) or a Claude Code session link with a real ID, whatever kind of commit it is, so a branch made outside the guard hook — on another machine, with Claude Code's own attribution switched on — fails before it is merged. The log names the commit and the kind of problem, never the link.
 
 ## Issue pull requests
 
@@ -181,7 +182,7 @@ Orchestrated by: <agent>
 - A phase pull request also starts with a `## Summary` section: one paragraph on what the phase delivers.
 - UI changes attach the screenshots at 360, 768 and 1280 px in both themes.
 - A change in behaviour or structure includes the documentation update.
-- Merged by the orchestrator with a **squash merge** when the reviewer has approved and CI is green on the pull request. The result is one commit per issue on the phase branch.
+- Merged by the orchestrator with a **squash merge** when the reviewer has approved and CI is green on the pull request, always with an explicit message: `gh pr merge <number> --squash --delete-branch --subject '<pull request title> (#<number>)' --body-file <file>` (or `--body`), whose body summarises the change and ends with the `Co-Authored-By` trailer only. Without a body GitHub would write every branch commit message into the squash commit, unchecked; the guard refuses a squash merge without one, and a `--merge` or `--rebase` merge, which would keep the branch's commits as they are, in every session. The result is one commit per issue on the phase branch.
 - `Closes #<issue>` only closes issues on merges into `master`, so after the merge the orchestrator closes the issue itself, with a comment naming the pull request, and deletes the local issue branch.
 
 ## Phase pull request
