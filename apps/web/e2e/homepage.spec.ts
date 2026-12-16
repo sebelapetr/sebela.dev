@@ -166,6 +166,56 @@ test.describe("homepage read from the API", () => {
     expect(duration).toBeLessThan(0.001);
   });
 
+  test("loads the chat entry without the chat's code, and nothing moves when it hydrates", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    // The entry's box as the server's HTML lays it out, before any script runs.
+    const serverOnly = await browser.newContext({
+      ...(baseURL === undefined ? {} : { baseURL }),
+      javaScriptEnabled: false,
+    });
+    const serverPage = await serverOnly.newPage();
+    await serverPage.goto("/");
+    const painted = await serverPage.getByTestId("hero-chat-entry").boundingBox();
+    await serverOnly.close();
+    expect(painted).not.toBeNull();
+
+    // Every layout shift from the first paint on, as Lighthouse's CLS counts them.
+    await page.addInitScript(() => {
+      const shifts: number[] = [];
+      (window as unknown as { shifts: number[] }).shifts = shifts;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          shifts.push((entry as unknown as { value: number }).value);
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const scripts: Promise<string>[] = [];
+    page.on("response", (response) => {
+      if (response.request().resourceType() === "script") scripts.push(response.text());
+    });
+
+    // Every script has loaded and run once the network is quiet; then two frames for React's commit.
+    await page.goto("/", { waitUntil: "networkidle" });
+    const entry = page.getByTestId("hero-chat-entry");
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+
+    expect(await entry.boundingBox()).toEqual(painted);
+    expect(await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts)).toEqual(
+      [],
+    );
+    // The Ask page's transport and person check stay on the Ask page.
+    const bodies = await Promise.all(scripts);
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const body of bodies) {
+      expect(body).not.toContain("/api/chat");
+      expect(body).not.toContain("challenges.cloudflare.com");
+    }
+  });
+
   test("places the chat entry between the bio and the calls to action", async ({ page }) => {
     await page.goto("/");
     const entry = page.getByTestId("hero-chat-entry");

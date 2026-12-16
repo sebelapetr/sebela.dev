@@ -7,11 +7,8 @@ import { ArrowUp } from "lucide-react";
 import { Button } from "@sebela/ui/components/button";
 import { Input } from "@sebela/ui/components/input";
 
-import { chatQuestionMaxLength } from "@sebela/contracts";
-
-import { handOffHref } from "../data/address";
 import { heroSuggestions } from "../data/suggestions";
-import { handOff } from "../hooks/use-conversation";
+import { handOff } from "../stores/hand-off";
 
 /**
  * The hero's way into the chat: one input line with its submit and its four suggested questions
@@ -19,9 +16,16 @@ import { handOff } from "../hooks/use-conversation";
  * A question, typed or suggested, is handed off under a random address to the Ask page, which asks
  * it once in the visitor's conversation; the question is carried there in this tab, never in the
  * address. Sends once however often it is pressed. A suggestion's short label is its accessible
- * name; the full question it sends is its visually hidden description.
+ * name; the full question it sends is its visually hidden description. `maxLength` is the chat's
+ * question limit, given by the server so the homepage loads none of the chat's contract code.
  */
-export function HeroChatEntry({ name }: { readonly name: string }) {
+export function HeroChatEntry({
+  name,
+  maxLength,
+}: {
+  readonly name: string;
+  readonly maxLength: number;
+}) {
   const router = useRouter();
   const describedBy = useId();
   const [question, setQuestion] = useState("");
@@ -30,11 +34,11 @@ export function HeroChatEntry({ name }: { readonly name: string }) {
 
   function ask(text: string): void {
     if (sent.current) return;
-    const id = handOff(text);
-    if (id === null) return;
+    const href = handOff(text, maxLength);
+    if (href === null) return;
     sent.current = true;
     setSending(true);
-    router.push(handOffHref(id));
+    router.push(href);
   }
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>): void {
@@ -54,7 +58,7 @@ export function HeroChatEntry({ name }: { readonly name: string }) {
           type="text"
           autoComplete="off"
           enterKeyHint="send"
-          maxLength={chatQuestionMaxLength}
+          maxLength={maxLength}
           placeholder="Ask about my work or skills"
           value={question}
           onChange={(event) => {
