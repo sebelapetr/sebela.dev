@@ -233,3 +233,89 @@ describe("this repository", () => {
     );
   });
 });
+
+describe("review of #666", () => {
+  it("reduces headings as GitHub renders them: reference links, emphasis, strike-through, entities", () => {
+    const anchors = markdownAnchors(
+      [
+        "## [Referenced][ref] heading",
+        "## [Collapsed][] and [shortcut] links",
+        "## _Emphasis_ and __strong__ and ~~struck~~ text",
+        "## snake_case_name stays",
+        "## Fish &amp; chips &#39;n&#x27; peas",
+      ].join("\n"),
+    );
+    for (const expected of [
+      "referenced-heading",
+      "collapsed-and-shortcut-links",
+      "emphasis-and-strong-and-struck-text",
+      "snake_case_name-stays",
+      "fish--chips-n-peas",
+    ]) {
+      assert.ok(anchors.has(expected), `missing ${expected}: ${[...anchors].join(", ")}`);
+    }
+  });
+
+  it("sees a fence indented inside a list item as code", () => {
+    const markdown = [
+      "- Item:",
+      "",
+      "    ```md",
+      "    [x](missing.md)",
+      "    ```",
+      "",
+      "[y](y.md)",
+    ].join("\n");
+    assert.deepEqual(extractLinks(markdown), [{ target: "y.md", line: 7 }]);
+    assert.ok(
+      !markdownAnchors(["  ```", "  # Not a heading", "  ```"].join("\n")).has("not-a-heading"),
+    );
+  });
+
+  it("recognises single-quoted and unquoted HTML attributes", () => {
+    assert.deepEqual(
+      extractLinks(`<a href='one.md'>1</a> <a href=two.md>2</a> <img src="three.png">`),
+      [
+        { target: "one.md", line: 1 },
+        { target: "two.md", line: 1 },
+        { target: "three.png", line: 1 },
+      ],
+    );
+    assert.ok(markdownAnchors("<a id='single'></a>").has("single"));
+  });
+
+  it("does not check a line anchor or the anchor of a link with a query", () => {
+    const contents = {
+      "README.md": ["[plain](docs/a.md?plain=1#L5)", "[lines](docs/a.md#L5-L9)"].join("\n"),
+      "docs/a.md": "# A\n",
+    };
+    assert.deepEqual(
+      checkLinks({
+        files: ["README.md"],
+        tracked: Object.keys(contents),
+        read: (file) => contents[file],
+      }),
+      [],
+    );
+  });
+
+  it("extracts links in time linear in the length of a line", () => {
+    const line = (count) => "[a](b ](".repeat(count) + "`x ".repeat(count) + "<a ".repeat(count);
+    const cpu = (count) => {
+      let best = Infinity;
+      for (let run = 0; run < 3; run += 1) {
+        const text = line(count);
+        const start = process.cpuUsage();
+        extractLinks(text);
+        markdownAnchors(`# ${text}`);
+        const used = process.cpuUsage(start);
+        best = Math.min(best, used.user + used.system);
+      }
+      return best;
+    };
+    const quarter = Math.max(cpu(1500), 1000);
+    const whole = cpu(6000);
+    // Linear work stays near four times the quarter; quadratic work reaches sixteen.
+    assert.ok(whole < quarter * 8, `quarter ${quarter} µs, whole ${whole} µs`);
+  });
+});

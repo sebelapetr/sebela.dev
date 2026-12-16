@@ -281,3 +281,71 @@ describe("the repository's policy", () => {
     assert.deepEqual(result.problems, []);
   });
 });
+
+describe("review of #666", () => {
+  const policy = {
+    allowed: ["MIT", "Apache-2.0"],
+    aliases: { "OSI Approved :: MIT License": "MIT" },
+    resolutions: [],
+    exceptions: [
+      {
+        ecosystem: "python",
+        name: "typing-extensions",
+        licence: "PSF-2.0",
+        reason: "Permissive.",
+      },
+    ],
+  };
+  const pkg = (ecosystem, name, declared) => ({ ecosystem, name, version: "1.0.0", declared });
+
+  it("keeps the grouping of a parenthesised AND, so a disallowed part is refused", () => {
+    assert.equal(
+      normalise("(MIT OR Apache-2.0) AND (GPL-2.0-only)", {}),
+      "(MIT OR Apache-2.0) AND (GPL-2.0-only)",
+    );
+    const result = evaluate(
+      [pkg("npm", "mixed", "(MIT OR Apache-2.0) AND (GPL-2.0-only)")],
+      policy,
+    );
+    assert.deepEqual(result.problems, [
+      "npm mixed@1.0.0: (MIT OR Apache-2.0) AND (GPL-2.0-only) is outside the allow-list and has no exception",
+    ]);
+  });
+
+  it("keeps the grouping of classifier aliases joined with AND", () => {
+    assert.equal(
+      normalise("(OSI Approved :: MIT License) AND (OSI Approved :: MIT License)", policy.aliases),
+      "(MIT) AND (MIT)",
+    );
+  });
+
+  it("matches Python names the PyPI way: case, dots, hyphens and underscores alike", () => {
+    for (const name of ["typing_extensions", "Typing.Extensions", "typing--extensions"]) {
+      const result = evaluate([pkg("python", name, "PSF-2.0")], policy);
+      assert.deepEqual(result.problems, [], name);
+      assert.equal(result.packages[0].status, "exception");
+    }
+    const npm = evaluate([pkg("npm", "typing_extensions", "PSF-2.0")], {
+      ...policy,
+      exceptions: [{ ...policy.exceptions[0], ecosystem: "npm" }],
+    });
+    assert.equal(npm.packages[0].status, "refused", "npm names are compared exactly");
+  });
+});
+
+describe("the repository's policy, after review", () => {
+  const policy = JSON.parse(fs.readFileSync(policyFile, "utf8"));
+
+  it("names lightningcss's platform packages exactly, not by a pattern", () => {
+    const names = policy.exceptions
+      .map((entry) => entry.name)
+      .filter((name) => name.startsWith("lightningcss"));
+    assert.ok(names.includes("lightningcss-linux-x64-gnu"));
+    assert.ok(names.includes("lightningcss-linux-arm64-gnu"));
+    for (const name of names) assert.ok(!name.includes("*"), name);
+  });
+
+  it("says the allow-list awaits the owner's approval", () => {
+    assert.match(policy.$comment, /proposed; owner approval pending in #411/);
+  });
+});
