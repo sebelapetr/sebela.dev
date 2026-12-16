@@ -429,6 +429,21 @@ test("a squash merge needs an explicit body, which is checked like other public 
     ),
     /session link/,
   );
+  fs.writeFileSync(path.join(bodies, "trailer.md"), "Adds the thing.\n\nClaude-Session: <id>\n");
+  assert.match(
+    refusedPublic("gh pr merge 51 --squash --subject 'feat: thing' --body-file bodies/trailer.md", {
+      terms: null,
+      subagent: false,
+    }),
+    /Claude-Session trailer/,
+  );
+  assert.match(
+    refusedPublic(
+      "gh pr merge 51 --squash --subject 'feat: thing' --body \"Adds it.\n\nClaude-Session: <id>\"",
+      { terms: null, subagent: false },
+    ),
+    /Claude-Session trailer/,
+  );
   allowed("gh pr merge 51 --squash --subject 'feat: thing' --body-file bodies/clean.md", {
     terms: null,
     subagent: false,

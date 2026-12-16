@@ -153,6 +153,34 @@ test("refuses a Claude-Session trailer or a session link, without quoting the li
       message,
     );
     assert.ok(!errors.join("\n").includes("session_EXAMPLE"), "the error never quotes the link");
+    assert.ok(
+      errors.some((error) => /A branch with session trailers/.test(error)),
+      "the error points to the way out",
+    );
+  }
+});
+
+// Review of #674: the other errors quote the header, the summary or the title; with a link in the
+// message they name only the kind of problem.
+test("no error quotes a message that holds a session link", () => {
+  const link = "https://claude.ai/code/session_EXAMPLE";
+  for (const [message, options, kind] of [
+    [`Link ${link}`, {}, /Conventional Commits form/],
+    [`fix: Link ${link}`, {}, /lower case/],
+    [`fix: link ${link}.`, {}, /period/],
+    [`fixup! fix: link ${link}`, { autosquash: false }, /autosquash/],
+    [`Merge ${link}`, { merge: false }, /Conventional Commits form/],
+    [`Bad header\n\nsee ${link}`, {}, /Conventional Commits form/],
+    [`fix: Link here\n\nsee ${link}`, {}, /lower case/],
+  ]) {
+    const { valid, errors } = checkCommitMessage(message, options);
+    assert.equal(valid, false, message);
+    assert.ok(
+      errors.some((error) => kind.test(error)),
+      `${message}: ${errors.join(" | ")}`,
+    );
+    assert.ok(!errors.join("\n").includes("session_EXAMPLE"), message);
+    assert.ok(!errors.join("\n").includes("Link"), `${message} is not quoted`);
   }
 });
 

@@ -171,6 +171,26 @@ describe("commit-message check: session links on pull request commits (issue #67
     assert.doesNotMatch(result.output, /session_EXAMPLE/);
   });
 
+  it("never prints a link from a commit header or the title, whatever else is wrong", (t) => {
+    const repo = issueBranch(t);
+    repo.commit("fix: Link https://claude.ai/code/session_EXAMPLE");
+    const head = repo.commit("Implemented https://claude.ai/code/session_EXAMPLE.");
+    const result = check(
+      t,
+      repo.root,
+      "pull_request",
+      pullRequest({
+        base: repo.base,
+        head,
+        headRef: "feat/20-x",
+        title: "Fix: Link https://claude.ai/code/session_EXAMPLE.",
+      }),
+    );
+    assert.equal(result.status, 1, result.output);
+    assert.doesNotMatch(result.output, /session_EXAMPLE/);
+    assert.match(result.output, /A branch with session trailers/);
+  });
+
   it("fails a phase pull request whose commits hold a session link", (t) => {
     const repo = repository(t);
     const base = repo.commit("Phase 0: plan the project");

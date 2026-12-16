@@ -37,11 +37,35 @@ test("a Claude Code session link is a problem; a placeholder is not", () => {
   ]);
   assert.deepEqual(kinds("Claude-Session: https://claude.ai/code/session_x1"), [
     "a Claude Code session link",
+    "a Claude-Session trailer",
   ]);
   assert.deepEqual(kinds("links like `https://claude.ai/code/session_…` are dropped"), []);
   assert.deepEqual(kinds("https://claude.ai/code/session_<id>"), []);
   // Case does not hide it.
   assert.deepEqual(kinds("HTTPS://CLAUDE.AI/CODE/SESSION_01ABCD"), ["a Claude Code session link"]);
+});
+
+// Review of #674: the trailer form is refused even with a placeholder, as a merge body or a commit
+// message would carry it; a mention of the trailer's name is not.
+test("a Claude-Session trailer is a problem, also with a placeholder", () => {
+  for (const text of [
+    "Adds the thing.\n\nClaude-Session: <id>",
+    "claude-session: https://claude.ai/code/session_<id>",
+    "  Claude-Session : x",
+    '--body "Claude-Session: x"',
+    "--body='Claude-Session: x'",
+    "--body=Claude-Session:x",
+  ]) {
+    assert.ok(kinds(text).includes("a Claude-Session trailer"), text);
+  }
+  for (const text of [
+    "No `Claude-Session` trailer and no session link.",
+    "the `Claude-Session:` trailer is refused",
+    "a Claude-Session trailer",
+    "X-Claude-Session: y",
+  ]) {
+    assert.deepEqual(kinds(text), [], text);
+  }
 });
 
 test("a public IPv4 address is a problem; loopback, private and documentation ranges are not", () => {
