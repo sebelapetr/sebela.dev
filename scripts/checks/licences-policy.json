@@ -1,5 +1,5 @@
 {
-  "$comment": "Licence policy of the dependency licence check, scripts/checks/licences.mjs (docs/testing.md, CI). `allowed`: permissive, OSI-approved licences compatible with the repository's MIT licence, approved by the owner. `aliases`: non-SPDX values found in package metadata mapped to SPDX (null: too vague to decide). `resolutions`: the licence of a package whose metadata names none usable. `exceptions`: a package accepted with exactly this licence outside the allow-list. Every resolution and exception has a reason; `name` may use `*` for platform variants.",
+  "$comment": "Licence policy of the dependency licence check, scripts/checks/licences.mjs (docs/testing.md, CI). `allowed`: permissive, OSI-approved licences compatible with the repository's MIT licence, proposed; owner approval pending in #411. `aliases`: non-SPDX values found in package metadata mapped to SPDX (null: too vague to decide). `resolutions`: the licence of a package whose metadata names none usable. `exceptions`: a package accepted with exactly this licence outside the allow-list. Every resolution and exception has a reason; `name` may use `*` (for `@img/sharp-libvips-*`, whose platform packages all carry libvips); Python names are compared as PyPI compares them.",
   "allowed": [
     "0BSD",
     "Apache-2.0",
@@ -78,9 +78,27 @@
     },
     {
       "ecosystem": "npm",
-      "name": "lightningcss-*",
+      "name": "lightningcss-darwin-arm64",
       "licence": "MPL-2.0",
-      "reason": "The platform binary of lightningcss (see there). Build time only, unmodified."
+      "reason": "The platform binary of lightningcss (see there) for Linux (CI, the image builds) or macOS (a contributor's machine). Build time only, unmodified."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "lightningcss-darwin-x64",
+      "licence": "MPL-2.0",
+      "reason": "The platform binary of lightningcss (see there) for Linux (CI, the image builds) or macOS (a contributor's machine). Build time only, unmodified."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "lightningcss-linux-arm64-gnu",
+      "licence": "MPL-2.0",
+      "reason": "The platform binary of lightningcss (see there) for Linux (CI, the image builds) or macOS (a contributor's machine). Build time only, unmodified."
+    },
+    {
+      "ecosystem": "npm",
+      "name": "lightningcss-linux-x64-gnu",
+      "licence": "MPL-2.0",
+      "reason": "The platform binary of lightningcss (see there) for Linux (CI, the image builds) or macOS (a contributor's machine). Build time only, unmodified."
     },
     {
       "ecosystem": "npm",

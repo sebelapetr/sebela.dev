@@ -102,8 +102,9 @@ export function normalise(raw, aliases) {
       ? value.slice(1, -1).split(") AND (")
       : null;
   if (grouped) {
+    // Each part keeps its parentheses: "(A OR B) AND (C)" must not become "A OR B AND C".
     const parts = grouped.map((part) => normalise(part, aliases));
-    return parts.every(Boolean) ? parts.join(" AND ") : null;
+    return parts.every(Boolean) ? parts.map((part) => `(${part})`).join(" AND ") : null;
   }
   try {
     parse(value);
@@ -181,10 +182,22 @@ export function npmPackages(list) {
   return packages;
 }
 
-/** Whether a policy entry's name (`*` matches any run of characters) names the package. */
-function names(pattern, name) {
-  const expression = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
-  return new RegExp(`^${expression}$`).test(name);
+/** A Python distribution name as PyPI compares it (PEP 503): lower case, runs of `-`, `_`, `.` as `-`. */
+function pypiName(name) {
+  return name.toLowerCase().replace(/[-_.]+/g, "-");
+}
+
+/**
+ * Whether a policy entry names the package: `*` matches any run of characters, and Python names
+ * are compared as PyPI compares them.
+ */
+function names(entry, pkg) {
+  if (entry.ecosystem !== pkg.ecosystem) return false;
+  const normal = pkg.ecosystem === "python" ? pypiName : (name) => name;
+  const expression = normal(entry.name)
+    .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/\*/g, ".*");
+  return new RegExp(`^${expression}$`).test(normal(pkg.name));
 }
 
 const describeEntry = (kind, entry) =>
@@ -214,9 +227,7 @@ export function evaluate(packages, policy) {
     let licence = normalise(pkg.declared, policy.aliases);
     let resolution = null;
     if (!licence) {
-      resolution = policy.resolutions.find(
-        (entry) => entry.ecosystem === pkg.ecosystem && names(entry.name, pkg.name),
-      );
+      resolution = policy.resolutions.find((entry) => names(entry, pkg));
       if (!resolution) {
         problems.push(
           `${label}: no licence in its metadata (declared: ${pkg.declared ?? "none"}); add a resolution with a reason`,
@@ -229,10 +240,7 @@ export function evaluate(packages, policy) {
     if (admits(licence, policy.allowed))
       return { ...pkg, licence, status: "allowed", reason: resolution?.reason };
     const exception = policy.exceptions.find(
-      (entry) =>
-        entry.ecosystem === pkg.ecosystem &&
-        names(entry.name, pkg.name) &&
-        entry.licence === licence,
+      (entry) => names(entry, pkg) && entry.licence === licence,
     );
     if (!exception) {
       problems.push(`${label}: ${licence} is outside the allow-list and has no exception`);
