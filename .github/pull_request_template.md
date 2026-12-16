@@ -2,6 +2,8 @@
 Title: Conventional Commits, for example `feat(api): add experience endpoints`.
 An issue pull request is squash-merged, so its title becomes the commit message.
 Rules: docs/git-workflow.md. Delete sections that do not apply.
+Public text: no session links, local paths, production state, unfixed weaknesses or unapproved
+third-party words (docs/permissions.md, Public text).
 -->
 
 Closes #<!-- issue number; "Part of #N" when this does not finish it -->

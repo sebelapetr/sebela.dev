@@ -1062,3 +1062,110 @@ describe("the transition from the previous script", () => {
     assert.equal(releases().at(-1), `api=${B} web=${B} mcp-admin=${B} ai-service=${C}`);
   });
 });
+
+// The output of a deployment is the public log of the "Deploy to production" job: what the script
+// and the programs it runs print never names an absolute path of the server (#521).
+describe("the public log", () => {
+  const noPath = (result) => {
+    for (const stream of ["stdout", "stderr"]) {
+      assert.equal(
+        result[stream].includes(dir),
+        false,
+        `${stream} names no path: ${result[stream]}`,
+      );
+      assert.doesNotMatch(result[stream], /(^|[\s'"=:(])\/(tmp|home|var|srv|opt|mnt|root)\//m);
+    }
+  };
+
+  it("hides the paths in git's error when origin cannot be fetched", () => {
+    record(line(A));
+    fs.renameSync(path.join(dir, "origin.git"), path.join(dir, "moved.git"));
+    const result = deploy(deployInput(B), { ssh: true });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /cannot fetch origin; nothing changed/);
+    assert.match(result.stderr, /<path>/, "git's own message is kept, without the path");
+    noPath(result);
+  });
+
+  it("hides the paths in Compose's error", () => {
+    record(line(A));
+    scenario({ migrations: MIGRATIONS, failPull: true });
+    const result = deploy(deployInput(B), { ssh: true });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /fake docker: open <path>: permission denied/);
+    assert.match(result.stderr, /pulling the images failed; nothing changed/);
+    noPath(result);
+  });
+
+  it("hides the paths the backup script prints, on either stream", () => {
+    fs.writeFileSync(
+      path.join(dir, "loud-backup.sh"),
+      `#!/bin/sh\necho "dumping to ${dir}/dump"\necho "cannot write ${dir}/dump" >&2\nexit 3\n`,
+      { mode: 0o755 },
+    );
+    record(line(A));
+    scenario({ migrations: { [A]: ["0001.sql"], [B]: ["0001.sql", "0002.sql"] } });
+    const result = deploy(deployInput(B), { ssh: true, backup: "loud-backup.sh" });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /cannot write <path>/);
+    assert.match(result.stdout, /dumping to <path>/);
+    assert.match(result.stderr, /the backup failed; nothing changed/);
+    noPath(result);
+  });
+
+  // The re-executed script inherits fd 9, the first run's lock. A filter it started itself would
+  // inherit it too, and could still hold the lock when the script takes it again ("another
+  // deployment is running" at random). So the filter is set up once, before the lock exists, and
+  // the re-executed script keeps it: a fake sed first on PATH counts the filters that start.
+  it("sets the filter up once, before the lock: the re-executed script starts none", () => {
+    const fakeSed = path.join(dir, "fake-sed");
+    fs.mkdirSync(fakeSed);
+    const realSed = spawnSync("sh", ["-c", "command -v sed"], { encoding: "utf8" }).stdout.trim();
+    const filters = path.join(dir, "filters");
+    fs.writeFileSync(
+      path.join(fakeSed, "sed"),
+      `#!/bin/sh\ncase "$*" in *'<path>'*) if [ -e /proc/self/fd/9 ]; then echo with-lock >> "${filters}"; else echo start >> "${filters}"; fi ;; esac\nexec "${realSed}" "$@"\n`,
+      { mode: 0o755 },
+    );
+    record(line(A));
+    scenario({ migrations: MIGRATIONS });
+    const result = deploy(deployInput(B), {
+      ssh: true,
+      env: {
+        PATH: `${fakeSed}${path.delimiter}${FAKE_DOCKER}${path.delimiter}${process.env.PATH}`,
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(starts(), ["old", "release"], "the script re-executed once");
+    const started = fs.readFileSync(filters, "utf8").split("\n").filter(Boolean);
+    assert.deepEqual(started, ["start", "start"], "one filter per stream, none holding the lock");
+  });
+
+  it("hides a path written after a short option or as a file URL", () => {
+    fs.writeFileSync(
+      path.join(dir, "loud-backup.sh"),
+      `#!/bin/sh\necho "running -f${dir}/dump and file://${dir}/dump" >&2\nexit 3\n`,
+      { mode: 0o755 },
+    );
+    record(line(A));
+    scenario({ migrations: { [A]: ["0001.sql"], [B]: ["0001.sql", "0002.sql"] } });
+    const result = deploy(deployInput(B), { ssh: true, backup: "loud-backup.sh" });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /running -f<path> and file:\/\/<path>/);
+    noPath(result);
+  });
+
+  it("keeps every line of a healthy deployment, in order, after the re-execution", () => {
+    record(line(A));
+    scenario({ migrations: MIGRATIONS });
+    const result = deploy(deployInput(B), { ssh: true });
+    assert.equal(result.status, 0, result.stderr);
+    const said = result.stderr.split("\n").filter((entry) => entry.startsWith("deploy: "));
+    assert.deepEqual(said, [
+      `deploy: the checkout is at the release commit ${repo.commits.release}`,
+      `deploy: deploying ${line(B)}`,
+      `deploy: healthy: ${line(B)}`,
+    ]);
+    noPath(result);
+  });
+});

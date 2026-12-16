@@ -1,0 +1,43 @@
+{
+  "comment": "Sample text for the public-text rule (scripts/checks/public-text.test.mjs, harness/hooks/pre-tool-use.test.mjs). Kept as data: the hard-coded configuration check reads executable files only, and these are text, not configuration.",
+  "nonPublicAddresses": [
+    "127.0.0.1",
+    "10.1.2.3",
+    "172.16.0.1",
+    "172.31.255.255",
+    "192.168.1.1",
+    "169.254.1.1",
+    "100.64.0.1",
+    "0.0.0.0",
+    "192.0.2.10",
+    "198.51.100.7",
+    "203.0.113.200",
+    "255.255.255.0",
+    "224.0.0.1"
+  ],
+  "localServiceBesideProduction": [
+    "The production API answers on 127.0.0.1:4100",
+    "open a tunnel to localhost:5432 in prod",
+    "PRODUCTION database at [::1]:5432",
+    "open a tunnel to localhost:5432 on the server",
+    "the server on 127.0.0.1:4100",
+    "ssh -L 5432:127.0.0.1:5432 <account>@<host> on the server",
+    "the API servers answer on localhost:4000",
+    "the dev server on localhost:3000 and the server on localhost:4100"
+  ],
+  "localServiceElsewhere": [
+    "The website runs on localhost:3000 in your worktree",
+    "localhost:3000\n\nThe production site is fine.",
+    "the production server listens on localhost",
+    "The dev server runs on localhost:3001",
+    "the development server on localhost:3000",
+    "a test server at localhost:4000",
+    "the e2e server on localhost:4100",
+    "webServer: localhost:3000",
+    "a server component fetches localhost:4000"
+  ],
+  "refusedAtFirstVersion": [
+    "The production API answers on 127.0.0.1:4100",
+    "open a tunnel to localhost:5432 on the server"
+  ]
+}

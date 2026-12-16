@@ -14,6 +14,8 @@
 //               `compose config --services` then lists it, and `compose up` that names it starts it
 //   chmodOnUp   path -> octal mode, applied when `compose up` succeeds: a state folder or record
 //               that stops being writable after the script checked it
+//   failPull    true: `compose pull` fails with an error that names the environment file and the
+//               Compose files by their absolute paths, as Compose does
 //
 // Any other call fails, so the script under test cannot do anything the tests do not expect.
 
@@ -45,7 +47,13 @@ const tagOf = (reference) => reference.slice(reference.lastIndexOf(":") + 1);
 
 if (args[0] === "compose") {
   const command = args.find((arg) => ["pull", "run", "up", "config", "stop"].includes(arg));
-  if (command === "pull") process.exit(0);
+  if (command === "pull") {
+    if (scenario.failPull) {
+      const envFile = args[args.indexOf("--env-file") + 1];
+      fail(`open ${envFile}: permission denied (files ${process.env.COMPOSE_FILE ?? ""})`);
+    }
+    process.exit(0);
+  }
   if (command === "stop") process.exit(0);
   if (command === "config") {
     const services = ["postgres", "migrate", "api", "web", "mcp-admin"];
