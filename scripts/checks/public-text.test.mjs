@@ -270,7 +270,11 @@ test("the scheduled workflow reads with least privilege and passes the private t
 test("what the first version refused is still refused", () => {
   const probes = [
     ["Session: https://claude.ai/code/session_01AbCdEfGh", "a Claude Code session link"],
-    ["Claude-Session: https://claude.ai/code/session_x1", "a Claude Code session link"],
+    // Since #672 the trailer form is a kind of its own too.
+    [
+      "Claude-Session: https://claude.ai/code/session_x1",
+      ["a Claude Code session link", "a Claude-Session trailer"],
+    ],
     ["reached 8.8.4.4.", "a public IPv4 address"],
     ["reached 1.2.3.4.", "a public IPv4 address"],
     ["reached 151.101.1.1.", "a public IPv4 address"],
@@ -286,7 +290,7 @@ test("what the first version refused is still refused", () => {
       "a path into a Claude Code scratch folder",
     ],
   ];
-  for (const [text, kind] of probes) assert.deepEqual(kinds(text), [kind], text);
+  for (const [text, kind] of probes) assert.deepEqual(kinds(text), [kind].flat(), text);
   for (const text of SAMPLES.refusedAtFirstVersion) {
     assert.deepEqual(
       kinds(text),

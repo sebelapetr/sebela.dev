@@ -18,6 +18,9 @@ import { parseTerms, termMatcher } from "./private-terms.mjs";
 // A real session ID follows the prefix, in any case; a placeholder (`session_…`, `session_<id>`)
 // does not.
 export const SESSION_LINK = /claude\.ai\/code\/session_[a-z0-9]/i;
+// The trailer form, also with a placeholder after it: at a line start, after a space or as an
+// option's value (`--body "Claude-Session: …"`). Its name in running text or in backticks is not.
+const SESSION_TRAILER = /(?:^|[\s"'=])Claude-Session[ \t]*:/im;
 // Four dotted numbers, unless the text marks them as a version: right after `v` (part of the
 // word) or after "version" or "versions". Nothing else does: an account before it (`deploy@…`)
 // or "from … to …" is exactly how a server's address is written.
@@ -67,6 +70,7 @@ const hasLocalServiceBesideProduction = (text) =>
 // In the order they are reported.
 const RULES = [
   ["a Claude Code session link", (text) => SESSION_LINK.test(text)],
+  ["a Claude-Session trailer", (text) => SESSION_TRAILER.test(text)],
   ["a public IPv4 address", hasPublicAddress],
   ["a local address with a port, next to production or server", hasLocalServiceBesideProduction],
   ["an absolute home path", (text) => HOME_PATH.test(text)],

@@ -65,6 +65,7 @@ Details: `docs/testing.md`.
 - One issue → one branch → one worktree → one pull request into the phase branch `phase/<phase-folder>`.
 - One phase → one pull request into `master`, reviewed and merged by the owner.
 - Commits follow Conventional Commits. One squashed commit per issue.
+- Commits end with the `Co-Authored-By` trailer only: never a `Claude-Session` trailer or a session link, even when a tool's attribution reminder asks for one (`docs/permissions.md`, Public text).
 - The pull request description names who implemented, who reviewed and who approved.
 
 Details: `docs/git-workflow.md` (Issues) and `docs/agents.md` (Work selection).

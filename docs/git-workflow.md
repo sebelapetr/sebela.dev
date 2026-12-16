@@ -139,7 +139,7 @@ Issues of a phase depend on each other. The owner reviews at the end of a phase,
 
 ### What CI validates
 
-The `Commit messages` workflow (`.github/workflows/commit-messages.yml`, `scripts/checks/commit-messages.mjs`) applies the rules of the `commit-msg` hook, from the same module (`harness/lib/commit-message.mjs`), to what reaches GitHub. It runs on every pull request, again whenever a pull request's title is edited, and on pushes to `master` and `phase/**`.
+The `Commit messages` workflow (`.github/workflows/commit-messages.yml`, `scripts/checks/commit-messages.mjs`) applies the rules of the `commit-msg` hook, from the same module (`harness/lib/commit-message.mjs`), to what reaches GitHub. It runs on every pull request, again whenever a pull request's title is edited, and on pushes to `master`. Pushes to a phase branch are not checked on their own: the phase pull request checks its commits.
 
 | Event                                              | Commits checked                                 | Merge commits | `fixup!`, `squash!`, `amend!` | Title                                                                                                                              |
 | -------------------------------------------------- | ----------------------------------------------- | ------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -151,7 +151,17 @@ The `Commit messages` workflow (`.github/workflows/commit-messages.yml`, `script
 - **Autosquash markers are folded before they reach a shared branch.** On an issue branch the squash merge removes them; a phase branch and `master` keep every commit, so a `fixup!` there fails the check.
 - **The phase merge commit.** GitHub's default header `Merge pull request #N from …` passes as a message Git writes; a custom header for that merge commit must be in Conventional form.
 - `Revert "…"` passes everywhere.
-- **No session link and no `Claude-Session` trailer, in any commit of the range.** Every commit the event brings is refused when its message carries a `Claude-Session:` trailer (any case) or a Claude Code session link with a real ID, whatever kind of commit it is, so a branch made outside the guard hook — on another machine, with Claude Code's own attribution switched on — fails before it is merged. The log names the commit and the kind of problem, never the link.
+- **No session link and no `Claude-Session` trailer, in any commit of the range.** Every commit the event brings is refused when its message carries a `Claude-Session:` trailer (any case) or a Claude Code session link with a real ID, whatever kind of commit it is, so a branch made outside the guard hook — on another machine, with Claude Code's own attribution switched on — fails before it is merged. The log names the commit and the kind of problem, never the link: when a message or the title holds a session link, no error quotes it.
+
+### A branch with session trailers
+
+A pushed branch whose commits carry a `Claude-Session` trailer or a session link fails the check above. History on a shared branch is not rewritten (no force-push, no amend of pushed commits), so the work is rebuilt as one clean commit on a new branch instead:
+
+1. Check first whether the new pull request would start a paid eval run. Only a phase pull request (head `phase/<phase-folder>`) into `master` starts one, when it is opened, reopened or marked ready and is not a draft (`.github/workflows/model-evals.yml`); pushes and every other pull request start none. A branch that is itself a phase branch is the owner's decision: ask before rebuilding it, and open any replacement phase pull request as a draft.
+2. `git fetch origin`, then create the new branch from the base the old pull request targets: `git switch -c <type>/<issue-number>-<slug>-clean origin/<base>` (for an issue pull request the phase branch, otherwise `master`).
+3. `git merge --squash origin/<old-branch>`, then `git commit` with a clean Conventional message that ends with the `Co-Authored-By` trailer only. Where test-first matters, make the test commit and the implementation commit again by hand instead of one commit.
+4. Push the new branch and open a replacement pull request with the same description; it names the old one.
+5. Close the old pull request with a comment linking the replacement (`gh pr close <old> --comment "Replaced by #<new>, rebuilt without session trailers."`). The guard puts the close of a phase pull request to the owner. Delete the old remote branch only on the owner's instruction.
 
 ## Issue pull requests
 

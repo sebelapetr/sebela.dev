@@ -1157,10 +1157,11 @@ const MERGE_UNKNOWN_REASON =
   "Only the orchestrator merges, only a pull request of this repository named by its number in plain text, only into a phase branch, with --squash and an explicit body: `gh pr merge <number> --squash --delete-branch --subject '<title> (#<number>)' --body-file <file>`, with no flag before `merge` (docs/git-workflow.md).";
 
 // A squash merge's message is public text. Without an explicit body GitHub builds it from the
-// branch's commit messages, which the guard never sees (issue #672), so the body is always given:
-// `--body`, `-b`, `--body-file` or `-F`, also with the value attached or after other short
-// switches (`-sbText`, `-sd -F file`).
-const MERGE_BODY_OPTION = /^(?:--body(?:-file)?(?:=|$)|-[a-zA-Z]*[bF])/;
+// branch's commit messages, which the guard never sees (issue #672), so a body that is not empty
+// is always given: `--body`, `-b`, `--body-file` or `-F`.
+const MERGE_BODY_OPTIONS = new Set(["-b", "--body", "-F", "--body-file"]);
+// `gh pr merge`'s short options that take a value; its other short options are switches.
+const MERGE_VALUE_SHORTS = "AbFt";
 const SQUASH_BODY_REASON =
   "A squash merge passes its message explicitly: `gh pr merge <number> --squash --subject '<pull request title> (#<number>)' --body-file <file>` (or `--body`), without trailers other than Co-Authored-By. Without a body GitHub writes the branch's commit messages into the commit, unchecked (docs/git-workflow.md; docs/permissions.md, Public text).";
 
@@ -1294,7 +1295,7 @@ function checkGh(fullCommand, facts) {
     }
 
     if (group === "api") {
-      const verdict = checkGhApi(rest, { refuse, headOf, elsewhere });
+      const verdict = checkGhApi(rest, { refuse, headOf, elsewhere, isSubagent, lookupPrBase });
       if (verdict) return verdict;
       continue;
     }
@@ -1355,38 +1356,83 @@ function checkGh(fullCommand, facts) {
   return null;
 }
 
-// `gh pr merge` in its parsed form: only the orchestrator, only this repository's pull request
-// by number, only into a phase branch, only with --squash.
-function checkGhMerge(args, { flaggedVerb, otherRepository, isSubagent, lookupPrBase }) {
-  if (isSubagent) return deny("Only the orchestrator merges, and only into a phase branch.");
-  if (flaggedVerb || otherRepository || args.some((word) => /^https?:\/\//.test(word))) {
-    return deny(MERGE_UNKNOWN_REASON);
+// The words of `gh pr merge` read as gh reads them: its switches, the values of its options
+// (an option's value is never an option itself: `--subject -b` gives no body) and its other words.
+function readMergeArgs(args) {
+  const switches = new Set();
+  const values = [];
+  const positional = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const word = args[i];
+    if (word === "--") {
+      positional.push(...args.slice(i + 1));
+      break;
+    }
+    if (word.startsWith("--")) {
+      const [name, inline] = word.split(/=(.*)/s);
+      if (PR_MERGE_OPTIONS_WITH_VALUE.has(name)) {
+        values.push({ option: name, value: inline ?? args[(i += 1)] ?? "" });
+      } else switches.add(name);
+      continue;
+    }
+    if (word.startsWith("-") && word.length > 1) {
+      for (let j = 1; j < word.length; j += 1) {
+        const short = `-${word[j]}`;
+        if (!MERGE_VALUE_SHORTS.includes(word[j])) {
+          switches.add(short);
+          continue;
+        }
+        const rest = word.slice(j + 1).replace(/^=/, "");
+        values.push({ option: short, value: rest || (args[(i += 1)] ?? "") });
+        break;
+      }
+      continue;
+    }
+    positional.push(word);
   }
-  let selector = null;
-  for (let i = 0; i < args.length && selector === null; i += 1) {
-    if (PR_MERGE_OPTIONS_WITH_VALUE.has(args[i])) i += 1;
-    else if (!args[i].startsWith("-")) selector = args[i];
-  }
-  if (selector === null || !/^\d+$/.test(selector)) return deny(MERGE_UNKNOWN_REASON);
+  return { switches, values, positional };
+}
+
+// Whether a merge is refused for its base: a base that cannot be confirmed, or master.
+function mergeBaseReason(number, lookupPrBase) {
   let base;
   try {
-    base = lookupPrBase(Number(selector));
+    base = lookupPrBase(Number(number));
   } catch {
     base = null;
   }
-  if (!base) return deny(`Could not confirm the base branch of #${selector}; not merging.`);
-  if (PROTECTED_BRANCHES.has(base)) {
-    return deny("Pull requests into master are merged by the owner only.");
+  if (!base) return `Could not confirm the base branch of #${number}; not merging.`;
+  if (PROTECTED_BRANCHES.has(base))
+    return "Pull requests into master are merged by the owner only.";
+  return null;
+}
+
+const SUBAGENT_MERGE_REASON = "Only the orchestrator merges, and only into a phase branch.";
+
+// `gh pr merge` in its parsed form: only the orchestrator, only this repository's pull request
+// by number, only into a phase branch, only with --squash and a body that is not empty.
+function checkGhMerge(args, { flaggedVerb, otherRepository, isSubagent, lookupPrBase }) {
+  if (isSubagent) return deny(SUBAGENT_MERGE_REASON);
+  if (flaggedVerb || otherRepository || args.some((word) => /^https?:\/\//.test(word))) {
+    return deny(MERGE_UNKNOWN_REASON);
   }
-  if (!args.some((word) => word === "--squash" || /^-[a-z]*s[a-z]*$/.test(word))) {
+  const { switches, values, positional } = readMergeArgs(args);
+  const selector = positional[0] ?? null;
+  if (selector === null || !/^\d+$/.test(selector)) return deny(MERGE_UNKNOWN_REASON);
+  const baseReason = mergeBaseReason(selector, lookupPrBase);
+  if (baseReason) return deny(baseReason);
+  if (!switches.has("--squash") && !switches.has("-s")) {
     return deny("Issue pull requests are merged into the phase branch with --squash.");
   }
-  if (!args.some((word) => MERGE_BODY_OPTION.test(word))) return deny(SQUASH_BODY_REASON);
+  const body = values.some(
+    ({ option, value }) => MERGE_BODY_OPTIONS.has(option) && value.trim() !== "",
+  );
+  if (!body) return deny(SQUASH_BODY_REASON);
   return null;
 }
 
 // `gh api …` from its words: a state change of a pull request through REST or GraphQL.
-function checkGhApi(words, { refuse, headOf, elsewhere }) {
+function checkGhApi(words, { refuse, headOf, elsewhere, isSubagent, lookupPrBase }) {
   const has = (pattern) => words.some((word) => pattern.test(word));
   const method = () => {
     for (let i = 0; i < words.length; i += 1) {
@@ -1423,9 +1469,13 @@ function checkGhApi(words, { refuse, headOf, elsewhere }) {
     const head = elsewhere ? null : headOf(merged);
     if (!head) return refuse(PHASE_PR_UNKNOWN);
     if (isPhaseBranch(head)) return refuse(PHASE_PR_REASON);
-    // As `gh pr merge`: a squash with its message given, in fields the guard can read.
+    // The rules of `gh pr merge`: only the orchestrator, never into master, and a squash with a
+    // message that is not empty, in fields the guard can read.
+    if (isSubagent) return deny(SUBAGENT_MERGE_REASON);
+    const baseReason = mergeBaseReason(merged, lookupPrBase);
+    if (baseReason) return deny(baseReason);
     const squash = fields.includes("merge_method=squash");
-    const message = fields.some((field) => field.startsWith("commit_message="));
+    const message = fields.some((field) => /^commit_message=\s*\S/.test(field));
     return squash && message && !words.includes("--input") ? null : deny(SQUASH_BODY_REASON);
   }
   const number = words
