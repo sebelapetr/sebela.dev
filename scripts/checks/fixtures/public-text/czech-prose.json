@@ -1,0 +1,25 @@
+{
+  "comment": "Sample text for the Czech-prose rule of the public-text check (scripts/checks/public-text.test.mjs, harness/hooks/pre-tool-use.test.mjs). A sentence or line is Czech prose when at least `threshold` of its lowercase words are Czech: a word of two or more letters with a Czech diacritic, or a common Czech function word. Capitalised words (names, places, a sentence start) never count. All text is made up.",
+  "threshold": 3,
+  "czechProse": [
+    "Nasazení proběhlo v pořádku a zálohy jsou hotové.",
+    "Tohle je jen test a nic víc",
+    "U každé odpovědi dáš tři známky, kde 5 je nejlepší.",
+    "Fixed the login.\nOpravil jsem přihlášení, ale ještě to chce kontrolu.",
+    "| Language | Je to správný jazyk a zní přirozeně? |",
+    "The owner said: rozhodl jsem se pro variantu B, protože je levnější.",
+    "Prosím, zkontroluj to a dej vědět, jestli je to hotové",
+    "Jak hodnotit odpovědi když je odpověď mimo"
+  ],
+  "notCzechProse": [
+    "Petr Šebela reviewed the release in Brno.",
+    "Thanks to Jiří Dvořák, Šárka Nováková and Petr Šebela for the review.",
+    "The guidance titled \"Jak hodnotit odpovědi\" stays in Czech.",
+    "The heading `Přirozená čeština` is shown in Czech.",
+    "Slugs fold the letters ě, š, č, ř and ž to ASCII.",
+    "A naïve café résumé is still English.",
+    "The demo seed uses Ústí nad Labem, Plzeň and České Budějovice as places.",
+    "Two Czech words such as životopis and více stay below the threshold.",
+    "Run `pnpm test` and see docs/permissions.md for the rule."
+  ]
+}

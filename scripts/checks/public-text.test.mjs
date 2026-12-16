@@ -8,7 +8,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { parseTerms, termMatcher } from "./private-terms.mjs";
-import { publicTextProblems, reportLines, scanPublicText } from "./public-text.mjs";
+import {
+  CZECH_PROSE_THRESHOLD,
+  publicTextProblems,
+  reportLines,
+  scanPublicText,
+} from "./public-text.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const kinds = (text, options) => publicTextProblems(text, options);
@@ -17,6 +22,13 @@ const kinds = (text, options) => publicTextProblems(text, options);
 const SAMPLES = JSON.parse(
   fs.readFileSync(
     path.join(import.meta.dirname, "fixtures", "public-text", "local-addresses.json"),
+    "utf8",
+  ),
+);
+// Czech sample text and the threshold of the Czech-prose rule, kept as data beside the samples.
+const CZECH = JSON.parse(
+  fs.readFileSync(
+    path.join(import.meta.dirname, "fixtures", "public-text", "czech-prose.json"),
     "utf8",
   ),
 );
@@ -159,6 +171,67 @@ test("a private term is a problem when terms are given, and is never echoed", ()
   for (const kind of all) assert.ok(!/acmehost|8\.8|alice|01Ab/i.test(kind));
 });
 
+// Issue #677: a model provider's request or message ID (`req_…`, `msg_…` and a long base62 tail)
+// is refused like a session link. The provider's documented IDs carry 24 base62 characters after
+// the prefix, other providers 24 to 48; the rule takes 20 or more with at least one digit, so
+// identifiers such as `req_body` or `msg_count` and placeholders pass. The IDs here are made up.
+test("a provider request or message ID is a problem; identifiers and placeholders are not", () => {
+  for (const text of [
+    "the run failed with request-id req_011FictionalRequest0000",
+    "request_id: req_0000000000Fictional00000",
+    "message msg_01FictionalMessageId00000 was cut off",
+    "(msg_01FictionalMessageId00000)",
+    "id=req_0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+    "MSG: msg_00000000000000000000000000000000000000000000Fict",
+  ]) {
+    assert.deepEqual(kinds(text), ["a model provider request or message ID"], text);
+  }
+  for (const text of [
+    "reads req_body and msg_count",
+    "req_headers_too_large and msg_id",
+    "the request ID (`req_…`) and the message ID (`msg_<id>`)",
+    "req_01Short and msg_0123456789abcdefghi",
+    "msg_aVeryLongCamelCaseIdentifierName",
+    "a_req_0000000000Fictional00000 and req_0000000000Fictional00000_x",
+    "a requestId and a messageId",
+  ]) {
+    assert.deepEqual(kinds(text), [], text);
+  }
+});
+
+// Issue #677: the repository is written in English. A sentence or line with a run of Czech prose
+// is refused; names, places and a single quoted Czech term pass. The fixture holds the threshold
+// and the cases on both sides of it.
+test("a run of Czech prose is a problem; names and a quoted Czech term are not", () => {
+  assert.equal(CZECH_PROSE_THRESHOLD, CZECH.threshold);
+  for (const text of CZECH.czechProse) {
+    assert.deepEqual(kinds(text), ["Czech prose"], text);
+  }
+  for (const text of CZECH.notCzechProse) {
+    assert.deepEqual(kinds(text), [], text);
+  }
+});
+
+// The Czech-prose rule is for text sent to GitHub. A tracked file may keep a Czech passage on
+// purpose (the recorded grading guidance), and no tracked-file check applies the public-text
+// patterns: only the scan and the guard hook use them.
+test("the Czech-prose rule is not applied to tracked files", () => {
+  const criteria = fs.readFileSync(path.join(ROOT, "docs/evals/grading-criteria.md"), "utf8");
+  assert.ok(kinds(criteria).includes("Czech prose"), "the recorded guidance is Czech prose");
+  const users = [];
+  for (const folder of ["scripts/checks", "scripts/release", "harness/lib", "harness/hooks"]) {
+    for (const name of fs.readdirSync(path.join(ROOT, folder))) {
+      if (!name.endsWith(".mjs") || name.endsWith(".test.mjs")) continue;
+      const source = fs.readFileSync(path.join(ROOT, folder, name), "utf8");
+      if (/\bpublicTextProblems\b/.test(source)) users.push(`${folder}/${name}`);
+    }
+  }
+  assert.deepEqual(users.sort(), [
+    "harness/hooks/pre-tool-use.mjs",
+    "scripts/checks/public-text.mjs",
+  ]);
+});
+
 // --- the scheduled scan ----------------------------------------------------------------------
 
 // A fake of the REST endpoints the scan reads, keyed by path; it records every request.
@@ -182,6 +255,8 @@ test("the scan reports issues, pull requests, comments and reviews by number and
       { number: 1, title: "Clean", body: "nothing here" },
       { number: 2, title: "Deploy to 8.8.4.4", body: LEAK },
       { number: 3, title: "A pull request", body: "fine", pull_request: {} },
+      { number: 4, title: "Paid run", body: "failed: req_011FictionalRequest0000" },
+      { number: 5, title: "Note", body: "Nasazení proběhlo v pořádku a zálohy jsou hotové." },
     ],
     "/repos/owner/repo/issues/comments": [
       { id: 501, issue_url: "https://api.example/repos/owner/repo/issues/1", body: "ok" },
@@ -215,6 +290,8 @@ test("the scan reports issues, pull requests, comments and reviews by number and
     { number: 3, where: "issue comment 502", problems: ["an absolute home path"] },
     { number: 3, where: "review comment 601", problems: ["a Claude Code session link"] },
     { number: 3, where: "review 702", problems: ["a private infrastructure term"] },
+    { number: 4, where: "body", problems: ["a model provider request or message ID"] },
+    { number: 5, where: "body", problems: ["Czech prose"] },
   ]);
   // Only what changed since the last run is read, and reviews only of changed pull requests.
   for (const listing of ["issues", "issues/comments", "pulls/comments"]) {
