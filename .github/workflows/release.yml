@@ -352,15 +352,20 @@ jobs:
       # the `production` environment is `true`, which the owner sets after the first release that
       # carries the new deploy script: the script on the server validates the input before it
       # checks the release out, and the previous one refuses the longer input.
+      # This log is public: the remote command's output, both streams, reaches it only through
+      # `public-log`, which replaces absolute paths of the server with `<path>` (the server's
+      # script does the same; this also covers the script that runs before the checkout reaches
+      # the release, and ssh's own messages). pipefail keeps the remote exit status.
       - name: Deploy the verified tag set
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_AI_SERVICE_INPUT: ${{ vars.DEPLOY_AI_SERVICE_INPUT }}
         run: |
+          set -o pipefail
           input="$(node scripts/release/deployment.mjs input)"
           ssh -i "$SSH_DIR/key" -o IdentitiesOnly=yes -o BatchMode=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$SSH_DIR/known_hosts" \
-            "deploy@$HOST" "$input"
+            "deploy@$HOST" "$input" 2>&1 | node scripts/release/deployment.mjs public-log
       - name: Remove the SSH key
         if: ${{ always() }}
         run: rm -rf "$SSH_DIR"

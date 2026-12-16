@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseTerms, termMatcher } from "../../scripts/checks/private-terms.mjs";
+import { PRIVATE_TERM, publicTextProblems } from "../../scripts/checks/public-text.mjs";
 import { evaluateToolCall, publishedSources } from "../lib/guard.mjs";
 import { secretsEnvironment } from "../with-secrets.mjs";
 import { mainRootFrom } from "../worktree.mjs";
@@ -89,14 +90,17 @@ function realpath(target) {
 }
 
 const PRIVATE_TERMS_RULE = "docs/permissions.md, Private infrastructure details";
+const PUBLIC_TEXT_RULE = "docs/permissions.md, Public text";
 
 // Text a command sends to GitHub or into Git history — issues, pull requests, comments, reviews,
-// releases, gists, `gh api` fields and input, commit, tag and notes messages — must not name a
-// private infrastructure detail: GitHub keeps every revision, and Git history is not rewritten.
-// The terms are PRIVATE_TERMS of the main checkout's secrets file, or of the environment, as the
-// CI check reads them. Without terms nothing is checked. A refusal names where the term is, never
-// the term or the text around it.
-function checkPrivateTerms(command, { cwd, mainRoot }) {
+// releases, gists, `gh api` fields and input, commit, tag and notes messages — must not hold a
+// private detail (scripts/checks/public-text.mjs): a Claude Code session link, a public IPv4
+// address, a local service beside production, a home or scratch path, or a private infrastructure
+// term. GitHub keeps every revision, and Git history is not rewritten. The terms are PRIVATE_TERMS
+// of the main checkout's secrets file, or of the environment, as the CI check reads them; without
+// them the other patterns are still checked. A refusal names where the detail is and its kind,
+// never the detail or the text around it.
+function checkPublishedText(command, { cwd, mainRoot }) {
   if (!/\bg(?:h|it)\b/.test(command)) return null;
   let sources;
   try {
@@ -106,12 +110,21 @@ function checkPrivateTerms(command, { cwd, mainRoot }) {
     sources = { text: command, files: [] };
   }
   if (!sources) return null;
-  const matcher = termMatcher(parseTerms(secretsEnvironment({ cwd: mainRoot }).PRIVATE_TERMS));
-  if (!matcher) return null;
-  const named = (source) => ({
-    reason: `${source} names a private infrastructure detail — the hosting provider, its panel, the server's name, address or paths — and would be published: GitHub keeps every revision of what is sent and Git history is not rewritten (${PRIVATE_TERMS_RULE}). Describe it generically ("the server", "its hosting panel", "the data volume") and try again. If the detail is only a path the command works in, use a relative path or run the publishing command on its own.`,
-  });
-  if (matcher.test(sources.text)) return named("The command text");
+  const privateTerms = termMatcher(parseTerms(secretsEnvironment({ cwd: mainRoot }).PRIVATE_TERMS));
+  const verdict = (source, text) => {
+    const problems = publicTextProblems(text, { privateTerms });
+    if (problems.includes(PRIVATE_TERM)) {
+      return {
+        reason: `${source} names a private infrastructure detail — the hosting provider, its panel, the server's name, address or paths — and would be published: GitHub keeps every revision of what is sent and Git history is not rewritten (${PRIVATE_TERMS_RULE}). Describe it generically ("the server", "its hosting panel", "the data volume") and try again. If the detail is only a path the command works in, use a relative path or run the publishing command on its own.`,
+      };
+    }
+    if (problems.length === 0) return null;
+    return {
+      reason: `${source} contains ${problems.join(", ")}, and would be published: GitHub keeps every revision of what is sent and Git history is not rewritten (${PUBLIC_TEXT_RULE}). Leave session links out (attribution is the Co-Authored-By trailer and the "Generated with Claude Code" line only), write placeholders (\`/home/<user>/…\`, \`<scratch>/…\`, an address from 192.0.2.0/24), write a four-part version as \`v1.2.3.4\` or after the word "version", name a local development address as the dev server's, and describe production ports and services generically, then try again. If the detail is only a path the command works in, use a relative path or run the publishing command on its own.`,
+    };
+  };
+  const fromText = verdict("The command text", sources.text);
+  if (fromText) return fromText;
   for (const { option, path: file } of sources.files) {
     let text = null;
     try {
@@ -121,10 +134,11 @@ function checkPrivateTerms(command, { cwd, mainRoot }) {
     }
     if (text === null) {
       return {
-        reason: `The file passed as ${option} could not be read, so it could not be checked for private infrastructure details before it is published (${PRIVATE_TERMS_RULE}). Name an existing file in plain text, not from a variable or a substitution.`,
+        reason: `The file passed as ${option} could not be read, so it could not be checked for private details before it is published (${PUBLIC_TEXT_RULE}; ${PRIVATE_TERMS_RULE}). Name an existing file in plain text, not from a variable or a substitution.`,
       };
     }
-    if (matcher.test(text)) return named(`The file passed as ${option}`);
+    const fromFile = verdict(`The file passed as ${option}`, text);
+    if (fromFile) return fromFile;
   }
   return null;
 }
@@ -153,10 +167,10 @@ try {
     const command = String(input.tool_input?.command ?? "");
     let privacy;
     try {
-      privacy = checkPrivateTerms(command, { cwd, mainRoot });
+      privacy = checkPublishedText(command, { cwd, mainRoot });
     } catch (error) {
       privacy = {
-        reason: `Could not check this command for private infrastructure details (${error.message}), so it is not run (${PRIVATE_TERMS_RULE}).`,
+        reason: `Could not check this command for private details (${error.message}), so it is not run (${PUBLIC_TEXT_RULE}; ${PRIVATE_TERMS_RULE}).`,
       };
     }
     if (privacy) verdict = privacy;

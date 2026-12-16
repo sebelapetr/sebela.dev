@@ -117,7 +117,8 @@ Issues of a phase depend on each other. The owner reviews at the end of a phase,
 - [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <summary>`. The scope is the app or package, for example `feat(api): add experience endpoints`.
 - Summary in the imperative, lower case, no trailing period.
 - The types are `feat`, `fix`, `docs`, `refactor`, `test`, `chore` and `ci`; `!` before the colon marks a breaking change (`feat(api)!: drop the legacy profile route`). The scope is optional and in lower case. A body follows one blank line.
-- Attribution is copied, not composed: the session that dispatches an agent states in the brief the exact trailer lines (`Co-Authored-By` and `Claude-Session` for commits, the "Generated with" line and the session link for pull request bodies), and the agent appends them verbatim. It never writes its own model name there. Without such lines in the brief, an agent adds no attribution trailer.
+- Attribution is copied, not composed: the session that dispatches an agent states in the brief the exact attribution lines (the `Co-Authored-By` trailer for commits, the "Generated with Claude Code" line for pull request bodies), and the agent appends them verbatim. It never writes its own model name there. Without such lines in the brief, an agent adds no attribution trailer.
+- No Claude Code session link and no `Claude-Session` trailer, in a commit, a pull request or anywhere else on GitHub: the link is private and of no use to a reader (the owner's decision in #521; [Public text](permissions.md#public-text)). The guard hook refuses a commit message or GitHub text that holds one. Commits made before this rule keep theirs; history is not rewritten.
 - Commits on an issue branch may be small and frequent; they are squashed when the issue is merged. Where test-first is mandatory, the test commit comes before the implementation commit so the reviewer can see the order.
 
 ### Local hooks

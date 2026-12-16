@@ -30,10 +30,17 @@
 // VERSION, dated today in UTC (or DATE), to CHANGELOG_FILE (CHANGELOG.md by default). `changelog`
 // writes CHANGELOG_FILE again from every version tag and its commits; RELEASES_FILE may give, per
 // version, what git does not know: `date`, the deployed `tags`, the `built` services and a `note`.
+//
+//   ssh … 2>&1 | node scripts/release/deployment.mjs public-log
+//
+// `public-log` copies its input to its output line by line with every absolute path replaced by
+// `<path>`: the remote command's output reaches the public log of the "Deploy to production" job
+// only through it (docs/release-workflow.md, "Deployment"; docs/permissions.md, Public text).
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import readline from "node:readline";
 
 import { SERVICES, imageName } from "./images.mjs";
 import { releaseFileNames } from "./release-files.mjs";
@@ -580,8 +587,42 @@ function changelogCommand() {
   fs.writeFileSync(changelogFile, changelogDocument({ releases, repository }));
 }
 
+// An absolute path: a slash that starts a word — not after a letter, a digit, `_`, `.`, `/`, `~`,
+// `-` or a backslash, so URLs, image references and relative paths stay — or that follows a short
+// option (`-f/x`) or `file://`, followed by a name, up to a space, a quote (curly ones included),
+// a bracket or one of `<>|;,:`. infra/scripts/deploy.sh applies the same rule on the server. A
+// path with a space in it is replaced only up to the space.
+const PATH_TAIL = String.raw`[\p{L}\p{N}_.@+-][^\s'"\u2018\u2019\u201c\u201d\x60<>|;,:()[\]{}]*`;
+const FILE_URL = new RegExp(String.raw`file:\/\/\/${PATH_TAIL}`, "gu");
+const AFTER_SHORT_OPTION = new RegExp(String.raw`(^|\s)(-\p{L})\/${PATH_TAIL}`, "gu");
+const ABSOLUTE_PATH = new RegExp(String.raw`(^|[^\p{L}\p{N}_./~\\-])\/${PATH_TAIL}`, "gu");
+
+/** `line` with every absolute path replaced by `<path>`. */
+export function publicLogLine(line) {
+  return line
+    .replace(FILE_URL, "file://<path>")
+    .replace(AFTER_SHORT_OPTION, "$1$2<path>")
+    .replace(ABSOLUTE_PATH, "$1<path>");
+}
+
+// The release job pipes the remote command's output through this. Should it stop reading early,
+// ssh would get SIGPIPE on its next write and the job would lose the deployment's output, while
+// the script on the server might be stopped half way by its own broken pipe. So it reads to the
+// end of its input whatever happens: a line it cannot write is dropped, never a reason to stop.
+async function publicLogCommand() {
+  let writable = true;
+  process.stdout.on("error", () => {
+    writable = false;
+  });
+  const lines = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  for await (const line of lines) {
+    if (writable) process.stdout.write(`${publicLogLine(line)}\n`);
+  }
+}
+
 const COMMANDS = {
   input: inputCommand,
+  "public-log": publicLogCommand,
   notes: notesCommand,
   "changelog-entry": changelogEntryCommand,
   changelog: changelogCommand,
