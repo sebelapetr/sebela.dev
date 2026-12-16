@@ -22,7 +22,7 @@ The open-source engineering behind Petr Šebela's professional website.
 </div>
 
 > [!NOTE]
-> **Live at [sebela.dev](https://sebela.dev) with the owner's real content.** A merge into `master` that changes a service deploys automatically, and each healthy deployment is published as a GitHub release. The website serves the profile, CV, case studies and AI Engineering Roadmap from the content API; the owner maintains that content through MCP Admin, and it never enters this repository, which holds only the fictional demo seed. A private knowledge base indexes portfolio content and approved documents behind an authenticated search route. Visitors can ask the assistant from the homepage and the Ask page: a paid model answers from the public profile data behind a security gateway, a deterministic output guard, spend budgets and a Turnstile person check, and AI traces go to LangSmith (EU) as metadata only. Heartbeats watch production and alert the owner when it fails while still up. Search engines may index the public pages (`WEB_INDEXING` is on); the Ask page stays `noindex`. [Phase 07 specification](.plan/done/07-ai-service/prd.md)
+> **Live at [sebela.dev](https://sebela.dev) with the owner's real content.** A merge into `master` that changes a service deploys automatically, and each healthy deployment is published as a GitHub release. The website serves the profile, CV, case studies and AI Engineering Roadmap from the content API; the owner maintains that content through MCP Admin, and it never enters this repository, which holds only the fictional demo seed. A private knowledge base indexes portfolio content and approved documents behind an authenticated search route. Visitors can ask the assistant from the homepage and the Ask page: a paid model answers from the public profile data behind a security gateway, a deterministic output guard, spend budgets and a Turnstile person check, and AI traces go to LangSmith (EU) as metadata only. A production checker runs every 5 minutes and alerts the owner when production fails while still up, with a runbook entry for each alert ([decision 0035](docs/decisions/0035-production-alerts-by-a-checker-on-a-timer.md)). Search engines may index the public pages (`WEB_INDEXING` is on); the Ask page stays `noindex`. [Phase 07 specification](.plan/done/07-ai-service/prd.md)
 
 ## The idea
 
@@ -73,23 +73,23 @@ Read the [architecture](docs/architecture.md), [package boundaries](docs/reposit
 
 ### Stack
 
-| Area             | Technology                                                                       | Status                                                                                                                                    |
-| ---------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Workspace        | TypeScript, pnpm workspaces, Turborepo, ESLint, Prettier                         | Delivered                                                                                                                                 |
-| Website          | Next.js, Tailwind CSS v4, shadcn/ui on Base UI, Geist, Lucide                    | Delivered, including the live chat on the Ask page and content pages                                                                      |
-| API & contracts  | Hono, Zod, OpenAPI, generated clients                                            | Delivered; the TypeScript and Python clients are generated                                                                                |
-| Data & retrieval | PostgreSQL, Drizzle, pgvector, vector similarity + full-text search              | Delivered, with private retrieval behind an authenticated route (phase 9); public search follows in phase 9.1                             |
-| AI service       | Python, FastAPI, LangGraph, LangChain model integrations, Pydantic               | Delivered (phase 7): the guarded chat behind the API, with the paid model                                                                 |
-| Verification     | Node's test runner, Vitest with fast-check property tests, Playwright, Promptfoo | Delivered: deterministic checks, pytest and Python agent evals (phases 6–7), MCP Admin Promptfoo evals.                                   |
-| Observability    | LangSmith for metadata-only AI traces and cost                                   | Delivered: metadata-only traces ([decision 0034](docs/decisions/0034-langsmith-trace-store.md)); Better Stack heartbeats watch production |
-| Delivery         | Docker Compose, GitHub Actions, deployment to a VPS                              | Delivered: merges into `master` deploy automatically, with rollback and backups, then a release (phase 10).                               |
+| Area             | Technology                                                                     | Status                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace        | TypeScript, pnpm workspaces, Turborepo, ESLint, Prettier                       | Delivered                                                                                                                                                                                                                                                                                                                                                     |
+| Website          | Next.js, Tailwind CSS v4, shadcn/ui on Base UI, Geist, Lucide                  | Delivered, including the live chat on the Ask page and content pages                                                                                                                                                                                                                                                                                          |
+| API & contracts  | Hono, Zod, OpenAPI, generated clients                                          | Delivered; the TypeScript and Python clients are generated                                                                                                                                                                                                                                                                                                    |
+| Data & retrieval | PostgreSQL, Drizzle, pgvector, Voyage AI embeddings, vector + full-text search | Delivered, with private retrieval behind an authenticated route (phase 9); public search follows in phase 9.1                                                                                                                                                                                                                                                 |
+| AI service       | Python, FastAPI, LangGraph, LangChain model integrations, Pydantic             | Delivered (phase 7): the guarded chat behind the API, with the paid model                                                                                                                                                                                                                                                                                     |
+| Verification     | Node's test runner, Vitest with fast-check, pytest, Playwright, Promptfoo      | Delivered: deterministic checks, pytest and Python agent evals (phases 6–7), MCP Admin Promptfoo evals.                                                                                                                                                                                                                                                       |
+| Observability    | LangSmith for metadata-only AI traces and cost; Better Stack heartbeats        | Delivered: metadata-only traces ([decision 0034](docs/decisions/0034-langsmith-trace-store.md)); a checker every 5 minutes alerts on errors, containers, deployments and disk; chat-spend alerts start once their heartbeat is configured; a command rehearses each alert ([decision 0035](docs/decisions/0035-production-alerts-by-a-checker-on-a-timer.md)) |
+| Delivery         | Docker Compose, GitHub Actions, deployment to a VPS                            | Delivered: merges into `master` deploy automatically, with rollback and backups, then a release (phase 10).                                                                                                                                                                                                                                                   |
 
 The visual direction is editorial and monochrome: strong typography, generous whitespace, light and dark themes. See [design](docs/design.md).
 
 ## AI & MCP
 
 > [!NOTE]
-> **The visitor assistant, MCP Admin and the private knowledge base are available.** Visitors ask the assistant on the Ask page; the owner's agents update profile content, upload media and log learning sessions; portfolio content and approved documents are indexed for authenticated search. The public MCP server (phase 8) and retrieval in the assistant and public search (phase 9.1) are next.
+> **The visitor assistant, MCP Admin and the private knowledge base are available.** Visitors ask the assistant from the homepage or the Ask page; the owner's agents update profile content, upload media and log learning sessions; portfolio content and approved documents are indexed for authenticated search. The public MCP server (phase 8) and retrieval in the assistant and public search (phase 9.1) are next.
 
 ### The visitor assistant
 
@@ -126,7 +126,7 @@ Portfolio API content and owner-approved extra documents are chunked, embedded a
 
 ## Roadmap
 
-Phases 00–07, 09, 10 and 15 have merged into `master`, and the site is deployed at [sebela.dev](https://sebela.dev) with the owner's real content. Phases 07.1, 08, 09.1 and 09.2 are open and next; phases 11–14 follow.
+Phases 00–07, 09, 10 and 15 have merged into `master`, and the site is deployed at [sebela.dev](https://sebela.dev) with the owner's real content. Phases 07.1, 08 and 09.2 are open and may start, 09.1 follows phase 08, and phases 11–14 come after them.
 
 | Phase                       | Deliverable                                                                        | Specification                                                                      |
 | --------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -157,12 +157,13 @@ The local demo runs the website and content API against PostgreSQL with fictiona
 
 ### Prerequisites
 
-| Tool                                | Version                                                                                                                                 |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Git                                 | Any current version with `git worktree`                                                                                                 |
-| [Node.js](https://nodejs.org/)      | 26, the current LTS line (`.nvmrc`). Installation fails on another version.                                                             |
-| [pnpm](https://pnpm.io/)            | 12.29.0 (`packageManager` in `package.json`). Install it directly, for example `npm install --global pnpm@12.29.0`; see the note below. |
-| Docker with the Compose plugin (v2) | A version that supports `docker compose up --wait`                                                                                      |
+| Tool                                | Version                                                                                                                                      |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Git                                 | Any current version with `git worktree`                                                                                                      |
+| [Node.js](https://nodejs.org/)      | 26, the current LTS line (`.nvmrc`). Installation fails on another version.                                                                  |
+| [pnpm](https://pnpm.io/)            | 12.29.0 (`packageManager` in `package.json`). Install it directly, for example `npm install --global pnpm@12.29.0`; see the note below.      |
+| Docker with the Compose plugin (v2) | A version that supports `docker compose up --wait`                                                                                           |
+| [uv](https://docs.astral.sh/uv/)    | Only for the Python members; version in [toolchain and workspace](docs/repository-structure.md#toolchain-and-workspace). uv provides Python. |
 
 An older global pnpm, such as pnpm 10, cannot switch itself to the native pnpm 12 executable and fails instead, so install pnpm 12.29.0 itself. Corepack is not needed.
 
@@ -172,6 +173,7 @@ An older global pnpm, such as pnpm 10, cannot switch itself to the native pnpm 1
 git clone https://github.com/sebelapetr/sebela.dev.git
 cd sebela.dev
 pnpm install --frozen-lockfile
+uv sync --locked --all-packages   # only for the Python members
 ```
 
 Installation needs no configuration. It installs exactly what `pnpm-lock.yaml` records and enables the Git hooks that format and lint staged files and check commit messages ([local hooks](docs/git-workflow.md#local-hooks)). In a checkout installed before, `pnpm run prepare` enables the hooks.
@@ -183,7 +185,7 @@ cp .env.example .env
 cp .env.secrets.example .env.secrets && chmod 600 .env.secrets   # only when you run the paid model evals
 ```
 
-There are two files because agents may see one and never the other. `.env` holds the **settings**: ports, addresses, limits and the local database passwords; worktrees get their own generated `.env.local` from the same example, which their agents read and change. `.env.secrets` holds the **owner's keys for paid outside services**, today `ANTHROPIC_API_KEY` for the model evals (use a separate key with a low spend limit). It exists only in the main checkout: no worktree gets a copy, agents may not read it, and the commands that need a key load it themselves through `node harness/with-secrets.mjs -- <command>` ([environment files](docs/permissions.md#environment-files)). Never export the key in the shell that runs Claude Code or the phase loop: it would bill the agent sessions to it.
+There are two files because agents may see one and never the other. `.env` holds the **settings**: ports, addresses, limits and the local database passwords; worktrees get their own generated `.env.local` from the same example, which their agents read and change. `.env.secrets` holds the **owner's keys for paid outside services**, today `ANTHROPIC_API_KEY` for the model evals and `VOYAGE_API_KEY` for the retrieval embeddings (use separate keys with low spend limits), and the private infrastructure terms the public-text checks read. It exists only in the main checkout: no worktree gets a copy, agents may not read it, and the commands that need a key load it themselves through `node harness/with-secrets.mjs -- <command>` ([environment files](docs/permissions.md#environment-files)). Never export `ANTHROPIC_API_KEY` in the shell that runs Claude Code or the phase loop: it would bill the agent sessions to it.
 
 Then replace the placeholder `POSTGRES_PASSWORD` in `.env` with a local password of your own, and set `DATABASE_USER` and `DATABASE_PASSWORD` to the role the main checkout's code connects as: no script creates one for it, so it uses `POSTGRES_USER` and that password. `.env.example` documents every setting; its other values are the main checkout's ports, the Postgres address and port and the user and database names. Compose reads `.env` next to `compose.yaml`; a variable set in your shell takes precedence. Environment files are ignored by Git — never commit them.
 
@@ -201,6 +203,7 @@ To run the API and the website in containers as well, from the main checkout:
 pnpm stack:up                                  # build the images, migrate, then start the API and the website
 pnpm stack:seed                                # load the fictional demo seed (explicit, never automatic)
 pnpm --silent stack:api-keys create my-laptop  # print the first API key once; store it yourself
+pnpm stack:logs                                # print the containers' logs and exit
 pnpm stack:down                                # stop and remove the API, website and AI service containers; Postgres keeps running
 ```
 
@@ -217,13 +220,13 @@ Connect a client to the host's loopback endpoint, or use an SSH tunnel for remot
 ### 4. Run the quality checks
 
 ```sh
-pnpm lint       # ESLint, import boundaries and the hard-coded configuration check
+pnpm lint       # ESLint, import boundaries, the hard-coded configuration check and the format check
 pnpm typecheck
 pnpm test       # package tests, harness tests and check tests
 pnpm build
 ```
 
-CI runs root checks and checks the packages affected by each change. It also exercises worktree provisioning and the containerised API. When the website is affected, CI runs its Playwright suite and tests two complete stacks side by side. [Testing policy](docs/testing.md)
+CI runs root checks and checks the packages affected by each change. It also runs the Python members' checks, exercises worktree provisioning and the containerised API, and starts the production composition from built images with the demo seed. When the website is affected, CI runs its Playwright suite and tests two complete stacks side by side. [Testing policy](docs/testing.md)
 
 ### 5. Work in an isolated worktree
 
@@ -298,6 +301,7 @@ The website reads content only through the public API routes and never holds an 
 - **The chat is real.** Ask talks to the guarded chat through the API, with conversation storage, rate limits and a budget; while the chat is switched off it shows a calm chat-off state ([extension points](apps/web/AGENTS.md#extension-points)).
 - **AI Engineering Roadmap.** Browse learning areas, modules and resources at `/ai-roadmap`. Follow logged sessions in the diary and statistics, explore the bookshelf and reading guide, or find events at `/ai-roadmap/events`. The Ask page can show current learning activity from the API.
 - **Analytics are optional.** Without the analytics settings the website sends nothing.
+- **Content pages and discovery.** Simple pages written through MCP Admin are served at `/<slug>` and listed in the footer when marked for it; the site serves `/sitemap.xml`, `/llms.txt`, `/robots.txt` and `/.well-known/security.txt` ([`apps/web/AGENTS.md`](apps/web/AGENTS.md)).
 - **Deployed with real content.** [sebela.dev](https://sebela.dev) runs the owner's real profile, loaded through the API from outside the repository; search-engine indexing is on for the public pages ([release workflow](docs/release-workflow.md)).
 
 The visual direction is binding in [design](docs/design.md). The HTML prototype under [`.plan/done/03-web/prototype/`](.plan/done/03-web/prototype/) and other wireframes or mock-ups are illustrative only; where they differ from `docs/design.md` or the implementation, they are not authoritative.
@@ -325,8 +329,10 @@ Completed phase → phase PR → owner review → merge into master
 | **AI developer**       | Implement MCP, retrieval and the Python service, evals-first.                                           |
 | **Reviewer**           | Check acceptance criteria, boundaries, security and verification evidence without editing code.         |
 | **Docs keeper**        | Keep documentation and agent instructions aligned with implementation.                                  |
+| **Steward**            | Watch an unattended run for health and spend; may stop the loop. Has no tools.                          |
+| **Retrospective**      | Suggest from a finished phase's report what to promote into docs or fix. Has no tools.                  |
 
-The owner runs a phase unattended with `harness/run-phase.sh <phase-folder>`. The loop is sequential: one issue per iteration, each with a fresh agent context, and its state held in GitHub. It skips issues that need a human decision and bounds retries on failing work. Hooks back the rules: a guard refuses the forbidden actions it recognises, such as editing code in the main checkout or reading other environment files, edited files are formatted, a developer's handoff is refused while lint or typecheck fail, and creating or removing a worktree sets up or drops its database. The guard is a safety net against an agent's mistakes, not a sandbox; branch protection and CI stand behind it ([permissions](docs/permissions.md#how-it-is-enforced)). The orchestrator squash-merges reviewed issue pull requests into the phase branch; **only the owner merges into `master`.**
+The owner runs a phase unattended with `harness/run-phase.sh <phase-folder>`. The loop is sequential: one issue per iteration, each with a fresh agent context, and its state held in GitHub. It skips issues that need a human decision and bounds retries on failing work. Hooks back the rules: a guard refuses the forbidden actions it recognises, such as editing code in the main checkout, reading other environment files or publishing GitHub or commit text that holds a session link, a home path, a public address or a private term ([public text](docs/permissions.md#public-text)), edited files are formatted, a developer's handoff is refused while lint or typecheck fail, and creating or removing a worktree sets up or drops its database. The guard is a safety net against an agent's mistakes, not a sandbox; branch protection and CI stand behind it ([permissions](docs/permissions.md#how-it-is-enforced)). The orchestrator squash-merges reviewed issue pull requests into the phase branch; **only the owner merges into `master`.**
 
 See [agent orchestration](docs/agents.md), [permissions](docs/permissions.md) and [git workflow](docs/git-workflow.md).
 
