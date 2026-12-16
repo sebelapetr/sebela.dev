@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // The public-text rule (docs/permissions.md, Public text): what text sent to GitHub — issues, pull
-// requests, reviews, comments, commit messages — never contains. `publicTextProblems` names the
+// requests, reviews, comments, commit messages — never contains. It is for text sent to GitHub,
+// not for tracked files: no tracked-file check applies it, and a tracked file may keep a Czech
+// passage on purpose. `publicTextProblems` names the
 // kinds of private detail a text holds, never the matched text; the guard hook applies it before
 // a command publishes (harness/hooks/pre-tool-use.mjs), and this script's scan applies it to what
 // is already public. Plain Node, no dependencies.
@@ -19,7 +21,8 @@ import { parseTerms, termMatcher } from "./private-terms.mjs";
 // does not.
 export const SESSION_LINK = /claude\.ai\/code\/session_[a-z0-9]/i;
 // The trailer form, also with a placeholder after it: at a line start, after a space or as an
-// option's value (`--body "Claude-Session: …"`). Its name in running text or in backticks is not.
+// option's value (`--body "Claude-Session: …"`), so also in prose ("remove the Claude-Session:
+// line"). Its name without a colon is not, nor the name and colon in backticks.
 const SESSION_TRAILER = /(?:^|[\s"'=])Claude-Session[ \t]*:/im;
 // Four dotted numbers, unless the text marks them as a version: right after `v` (part of the
 // word) or after "version" or "versions". Nothing else does: an account before it (`deploy@…`)
@@ -36,6 +39,42 @@ const DEVELOPMENT_SERVER =
 const HOME_PATH =
   /(?<![\w.~-])\/(?:(?:home|Users)\/(?!runner(?![\w.-]))[A-Za-z0-9._-]+|root(?![\w.-]))/;
 const SCRATCH_PATH = /(?<![\w.~-])\/tmp\/claude-\d+(?!\d)/;
+
+// A model provider's request or message ID: `req_` or `msg_` and a base62 tail. The provider's
+// documented IDs carry 24 characters after the prefix, other providers' 24 to 48; 20 or more with
+// at least one digit catches them, while identifiers (`req_body`, `msg_count`, a long camelCase
+// name) and placeholders (`req_…`, `msg_<id>`) pass.
+const PROVIDER_ID = /(?<![\w])(?:req|msg)_(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{20,}(?!\w)/;
+
+// Czech prose: a sentence or line with at least CZECH_PROSE_THRESHOLD lowercase Czech words — a
+// word of two or more letters with a Czech diacritic, or a common Czech function word that is not
+// also an English word. Capitalised words never count, so names and places (people, cities, the
+// owner's name) and a sentence's first word pass, and so does a single quoted Czech term.
+// scripts/checks/fixtures/public-text/czech-prose.json holds the cases on both sides.
+export const CZECH_PROSE_THRESHOLD = 3;
+const CZECH_LETTER = /[áčďéěíňóřšťúůýž]/;
+const CZECH_FUNCTION_WORDS = new Set(
+  (
+    "je jsou jsem jsme jste jsi není se si na ve ze že nebo aby když kde který která které " +
+    "také taky jen už ještě bude byl byla bylo byly protože proto jako podle než ani jestli " +
+    "tady tohle toto tento tato nic něco prosím díky ano mezi při před přes musí bych"
+  ).split(" "),
+);
+const SENTENCE_BREAK = /[.!?;:\n]+/;
+
+function hasCzechProse(text) {
+  for (const sentence of text.split(SENTENCE_BREAK)) {
+    let czech = 0;
+    for (const [word] of sentence.matchAll(/\p{L}+/gu)) {
+      if (word !== word.toLowerCase()) continue;
+      if ((word.length >= 2 && CZECH_LETTER.test(word)) || CZECH_FUNCTION_WORDS.has(word)) {
+        czech += 1;
+        if (czech >= CZECH_PROSE_THRESHOLD) return true;
+      }
+    }
+  }
+  return false;
+}
 
 // Loopback, private, shared, link-local, documentation, benchmark and reserved ranges.
 function isPublicAddress([a, b, c, d]) {
@@ -67,6 +106,8 @@ const hasLocalServiceBesideProduction = (text) =>
         LOCAL_SERVICE.test(line) && PRODUCTION_WORD.test(line.replace(DEVELOPMENT_SERVER, " ")),
     );
 
+export const PROVIDER_ID_KIND = "a model provider request or message ID";
+export const CZECH_PROSE = "Czech prose";
 // In the order they are reported.
 const RULES = [
   ["a Claude Code session link", (text) => SESSION_LINK.test(text)],
@@ -75,6 +116,8 @@ const RULES = [
   ["a local address with a port, next to production or server", hasLocalServiceBesideProduction],
   ["an absolute home path", (text) => HOME_PATH.test(text)],
   ["a path into a Claude Code scratch folder", (text) => SCRATCH_PATH.test(text)],
+  [PROVIDER_ID_KIND, (text) => PROVIDER_ID.test(text)],
+  [CZECH_PROSE, hasCzechProse],
 ];
 export const PRIVATE_TERM = "a private infrastructure term";
 
@@ -200,7 +243,7 @@ async function main() {
   }
   for (const entry of reportLines(findings)) console.error(entry);
   console.error(
-    `public-text: ${findings.length} finding(s) (${scope}, ${termsNote}). Edit them on GitHub; GitHub keeps the earlier revisions, which only the owner or GitHub Support can remove (docs/permissions.md, Public text).`,
+    `public-text: ${findings.length} finding(s) (${scope}, ${termsNote}). Delete a leaking comment and post a clean one; edit a body and delete its earlier revisions, which GitHub keeps (docs/permissions.md, Public text).`,
   );
   return 1;
 }

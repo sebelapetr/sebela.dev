@@ -67,6 +67,9 @@ test("a Claude-Session trailer is a problem, also with a placeholder", () => {
     '--body "Claude-Session: x"',
     "--body='Claude-Session: x'",
     "--body=Claude-Session:x",
+    // #677: with its colon, also in prose or quotes; backticks are the way to name it.
+    "Remove the Claude-Session: line",
+    'the "Claude-Session:" line',
   ]) {
     assert.ok(kinds(text).includes("a Claude-Session trailer"), text);
   }

@@ -1,0 +1,23 @@
+name: Owner task
+description: A step only the owner can take, such as a decision or an operation on the server.
+labels: ["hitl"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public: no local paths, session links, production details or unapproved quotes (`docs/permissions.md`, Public text).
+        **Outcome only.** For an operation on the server (a rehearsal, a restore, a setup), record only the outcome and the decision. Never the procedure, accounts, privileges, file names or database names: the procedure stays in the private runbook.
+  - type: textarea
+    id: what
+    attributes:
+      label: What
+      description: 'The step and why it needs the owner, described generically: "Owner action: <what>, see the private runbook".'
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome and decision
+      description: "Filled in when done: what happened and what was decided, nothing about how."
+      placeholder: |
+        The restore rehearsal passed; backups stay daily.
