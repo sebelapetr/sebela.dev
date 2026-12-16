@@ -133,3 +133,35 @@ test("can refuse merge headers, for a title that becomes a squash commit", () =>
     [],
   );
 });
+
+// Issue #672: a session link is private (docs/permissions.md, Public text). Placeholder IDs only.
+const SESSION = "https://claude.ai/code/session_EXAMPLE";
+
+test("refuses a Claude-Session trailer or a session link, without quoting the link", () => {
+  for (const message of [
+    `feat(harness): check commit messages\n\nClaude-Session: ${SESSION}`,
+    `feat(harness): check commit messages\n\nclaude-session: ${SESSION}`,
+    "feat(harness): check commit messages\n\nClaude-Session: see the transcript",
+    `fix: trim the summary\n\nDetails in ${SESSION}.`,
+    `Merge branch 'feat/1-x'\n\nClaude-Session: ${SESSION}`,
+    `fixup! fix: trim the summary\n\n${SESSION}`,
+  ]) {
+    const { valid, errors } = checkCommitMessage(message);
+    assert.equal(valid, false, message);
+    assert.ok(
+      errors.some((error) => /session/i.test(error)),
+      message,
+    );
+    assert.ok(!errors.join("\n").includes("session_EXAMPLE"), "the error never quotes the link");
+  }
+});
+
+test("a mention of the trailer or a placeholder link is no session link", () => {
+  for (const message of [
+    "fix(harness): refuse the Claude-Session trailer in CI",
+    "docs: no session links\n\nA `Claude-Session` trailer and claude.ai/code/session_<id> are refused.",
+    "docs: no session links\n\nNever write claude.ai/code/session_… in a commit.",
+  ]) {
+    assert.deepEqual(errorsOf(message), [], message);
+  }
+});

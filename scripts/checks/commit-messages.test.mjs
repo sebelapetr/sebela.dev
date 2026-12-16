@@ -149,6 +149,47 @@ describe("commit-message check: issue pull requests, squash-merged into the phas
   });
 });
 
+describe("commit-message check: session links on pull request commits (issue #672)", () => {
+  it("fails a pull request whose commits carry a Claude-Session trailer, without printing the link", (t) => {
+    const repo = issueBranch(t);
+    repo.commit("test(checks): cover the commit range");
+    const tagged = repo.commit(
+      "feat(checks): check the commit range\n\nClaude-Session: https://claude.ai/code/session_EXAMPLE",
+    );
+    const head = repo.commit("docs: describe the check");
+
+    const result = check(
+      t,
+      repo.root,
+      "pull_request",
+      pullRequest({ base: repo.base, head, headRef: "feat/20-x", title: "ci: add the check" }),
+    );
+
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, new RegExp(tagged.slice(0, 12)));
+    assert.match(result.output, /Claude-Session/);
+    assert.doesNotMatch(result.output, /session_EXAMPLE/);
+  });
+
+  it("fails a phase pull request whose commits hold a session link", (t) => {
+    const repo = repository(t);
+    const base = repo.commit("Phase 0: plan the project");
+    repo.git("switch", "--quiet", "-c", "phase/01-foundation");
+    const head = repo.commit(
+      "feat(config): bootstrap the workspace (#63)\n\nhttps://claude.ai/code/session_EXAMPLE",
+    );
+    const result = check(
+      t,
+      repo.root,
+      "pull_request",
+      pullRequest({ base, head, headRef: "phase/01-foundation", title: "Phase 1: Foundation" }),
+    );
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /session link/);
+    assert.doesNotMatch(result.output, /session_EXAMPLE/);
+  });
+});
+
 describe("commit-message check: phase pull requests, merged into master with a merge commit", () => {
   it("does not check the title and refuses autosquash markers among the commits", (t) => {
     const repo = repository(t);
