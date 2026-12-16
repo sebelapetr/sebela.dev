@@ -4,7 +4,7 @@
 
 **One profile. A website, a CV, an AI Roadmap — and the tools to ask about all of it.**
 
-The open-source engineering behind Petr Šebela's next professional website.
+The open-source engineering behind Petr Šebela's professional website.
 
 [![Latest release](https://img.shields.io/github/v/release/sebelapetr/sebela.dev?style=flat-square&label=release)](https://github.com/sebelapetr/sebela.dev/releases)
 [![Live: sebela.dev](https://img.shields.io/badge/live-sebela.dev-525252?style=flat-square)](https://sebela.dev)
@@ -17,25 +17,12 @@ The open-source engineering behind Petr Šebela's next professional website.
 
 [The idea](#the-idea) · [Architecture](#architecture) · [AI & MCP](#ai--mcp) · [Roadmap](#roadmap) · [Getting started](#working-on-the-project) · [Documentation](#documentation)
 
-<img src="docs/images/readme-preview.svg" alt="Website preview placeholder. Replace with a screenshot of the homepage in light and dark mode." width="100%">
-
 <sub>A professional profile for people. Structured public knowledge for agents.</sub>
 
 </div>
 
 > [!NOTE]
-> **Live at [sebela.dev](https://sebela.dev) with the fictional demo content.** A merge into `master` that changes a service deploys automatically, and each healthy deployment is published as a GitHub release; the site stays `noindex` until the launch with real content. The website serves the profile, CV and AI Engineering Roadmap from the content API, and the owner maintains that content through MCP Admin. A private knowledge base indexes portfolio content and approved documents behind an authenticated search route. Visitors can ask the assistant on the Ask page: a paid model answers from the public profile data behind a security gateway, an output guard, spend budgets and a Turnstile person check, and AI traces go to LangSmith (EU) as metadata only. Heartbeats watch production and alert the owner when it fails while still up. [Phase 07 specification](.plan/done/07-ai-service/prd.md)
-
-<details>
-<summary><strong>For the owner: replace the preview image</strong></summary>
-
-Add a **1600 × 900 px** PNG or WebP to `docs/images/`, for example `readme-preview.webp`, and update the image path above.
-
-Use a side-by-side capture of the homepage in **light and dark mode**, showing the hero and the beginning of Selected work. Keep the text readable, crop out browser chrome and use the fictional demo profile for a reusable repository screenshot. Follow the monochrome direction in [the design guide](docs/design.md).
-
-The current SVG is an intentional placeholder. Remove this note when the real preview is ready.
-
-</details>
+> **Live at [sebela.dev](https://sebela.dev) with the owner's real content.** A merge into `master` that changes a service deploys automatically, and each healthy deployment is published as a GitHub release. The website serves the profile, CV, case studies and AI Engineering Roadmap from the content API; the owner maintains that content through MCP Admin, and it never enters this repository, which holds only the fictional demo seed. A private knowledge base indexes portfolio content and approved documents behind an authenticated search route. Visitors can ask the assistant from the homepage and the Ask page: a paid model answers from the public profile data behind a security gateway, a deterministic output guard, spend budgets and a Turnstile person check, and AI traces go to LangSmith (EU) as metadata only. Heartbeats watch production and alert the owner when it fails while still up. Search-engine indexing is a separate switch (`WEB_INDEXING`); until it is on, pages send `noindex`. [Phase 07 specification](.plan/done/07-ai-service/prd.md)
 
 ## The idea
 
@@ -111,13 +98,15 @@ The browser reaches the assistant through the website and API. The API owns conv
 1. **Check access and cost.** The API verifies conversation ownership, applies rate limits and bot checks, and checks the available budget before a model call.
 2. **Guard the input.** A small model checks for off-topic requests, manipulation and abuse.
 3. **Find evidence.** Structured tools answer exact questions from the API first. Phase 9.1 adds measured retrieval for open questions and approved extra documents; API facts retain priority.
-4. **Validate and deliver.** Progress may be sent immediately; the draft is buffered until deterministic structure/source/link/status checks pass, then approved content is delivered through the API to the website.
+4. **Validate and deliver.** Progress may be sent immediately; the draft is buffered until deterministic structure, source and link checks pass, then approved content is delivered through the API to the website; cards are built in code from the cited records. These checks are code, so a failed check is reproducible, but no code checks a stated fact: whether the prose is true is measured by the evals and their judge ([threat model](docs/threat-model.md), rows 5 and 6).
 
-Answers include typed blocks such as experience, services, roadmap items and sources. Missing evidence leads to an explicit “I don't know” and a contact option. Built, tested and designed work must retain its recorded status.
+Answers include typed blocks such as experience, services, roadmap items and sources. When evidence is missing, the agent is instructed to say “I don't know” and offer a contact option, and built, tested and designed work must keep its recorded status; critical eval cases check both.
 
 The design has three stages (Security Gateway, Main Agent and deterministic Output Guard), with set models, spending limits and evaluation thresholds. The Python library is `packages/llm-agent`; `apps/ai-service` runs it behind the API. Runtime traces go to LangSmith as metadata only, never visitor text ([decision 0034](docs/decisions/0034-langsmith-trace-store.md)). [LLM agent specification](.plan/done/06-llm-agent/prd.md) · [AI service specification](.plan/done/07-ai-service/prd.md)
 
 What the evals measured, what failed on the way and what they do not test: [phase 06 report](docs/evals/06-llm-agent.md) · [phase 07 report](docs/evals/07-ai-service.md).
+
+The phase 06 report is the accepted baseline of 2026-11-21: 80 cases in English and Czech, 120/120 critical case-runs and every gate met. The catalogue has grown since (148 cases, 58 of them critical). The latest joint full run, on 2026-12-11 with 144 cases × 3 repeats, passed 174/174 critical case-runs, 571/576 supported citations and 0/258 false blocks, but missed the 90 % useful-answer floor (EN 89.9 %, CS 85.3 %); the owner merged that batch as a recorded exception ([#589](https://github.com/sebelapetr/sebela.dev/issues/589)), as for the run reported on 2026-12-10 (EN 88.4 %, CS 86.0 %, [#586](https://github.com/sebelapetr/sebela.dev/issues/586)). The floor itself is unchanged. The paid runs and their recorded spend are in the agent's [eval records](packages/llm-agent/AGENTS.md#evals).
 
 ### Two servers, two responsibilities
 
@@ -133,11 +122,11 @@ MCP Admin supports Streamable HTTP with a bearer key. The owner's content skills
 
 ### Retrieval
 
-Portfolio API content and owner-approved extra documents are chunked, embedded and indexed in a separate schema of the existing PostgreSQL/pgvector. Terminal ingest accepts Markdown, TXT and text-layer PDF, with local sensitivity checks and owner approval before external embedding calls/public indexing. Originals stay in private Bunny Storage or a private local root through the existing drivers. Measure full-text/vector/hybrid variants with known-source questions; rebuild from API data and retained approved originals. Phase 9.1 connects it to the assistant and public MCP. Graph and ontology extend this knowledge base after launch; visitor history stays a separate API responsibility.
+Portfolio API content and owner-approved extra documents are chunked, embedded and indexed in a separate schema of the existing PostgreSQL/pgvector. Terminal ingest accepts Markdown, TXT and text-layer PDF, with local sensitivity checks and owner approval before external embedding calls/public indexing. Originals stay in private Bunny Storage or a private local root through the existing drivers. Measure full-text/vector/hybrid variants with known-source questions; rebuild from API data and retained approved originals. Phase 9.1 connects it to the assistant and public MCP. Graph and ontology extend this knowledge base in phases 11–12; visitor history stays a separate API responsibility.
 
 ## Roadmap
 
-Phases 00–07, 09, 10 and 15 have merged into `master`, and the site is deployed at [sebela.dev](https://sebela.dev) with the fictional demo content. Phases 07.1, 08, 09.1 and 09.2 are open and next; the public launch with real content is the last step of phase 09.1. Phases 11–14 follow the launch.
+Phases 00–07, 09, 10 and 15 have merged into `master`, and the site is deployed at [sebela.dev](https://sebela.dev) with the owner's real content. Phases 07.1, 08, 09.1 and 09.2 are open and next; phases 11–14 follow.
 
 | Phase                       | Deliverable                                                                        | Specification                                                                      |
 | --------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -245,7 +234,7 @@ node harness/worktree.mjs create feat/12-profile-api --base master   # prints th
 node harness/worktree.mjs list                                       # slots in use
 ```
 
-- **Isolation.** The worktree takes the lowest free slot (1 to 9) and gets its own database in the shared Postgres, named after its folder (`wt_feat_12_profile_api_<hash>`), and its own database role of the same name. The role owns that database, may create temporary databases for tests and cannot connect to another worktree's database. Its ports are the main checkout's ports plus ten times the slot, so its ports, its database and its credentials are its own; the Postgres container is shared.
+- **Isolation.** The worktree takes the lowest free slot (1 to 9) and gets its own database in the shared Postgres, named after its folder (`wt_feat_12_profile_api_<hash>`), and its own database role of the same name. The role owns that database, may create temporary databases for tests and cannot connect to another worktree's database. Its ports are the main checkout's ports plus ten times the slot, so its ports, its database and its credentials are its own; the Postgres container is shared. A worktree separates checkouts, ports and data, not permissions: it is not a security sandbox ([how the rules are enforced](docs/permissions.md#how-it-is-enforced)).
 - **Generated configuration.** `create` writes the worktree's `.env.local` itself: `WORKTREE_SLOT`, the ports of its slot, `DATABASE_NAME`, `DATABASE_USER` and `DATABASE_PASSWORD` with a random password it never prints, `STORAGE_WORKTREE` (its own storage folder) and `STORAGE_PUBLIC_BASE_URL` (its own API's file route). The base ports come from your process environment and otherwise from `.env.example`. Running `create` again reuses the slot, the database and the password and never overwrites an existing `.env.local`; delete the file and run `create` again to regenerate it, with a new password for the role. The Postgres superuser password stays in the main checkout's `.env`.
 - **Ready to work.** `create` then installs the worktree's dependencies, applies its migrations, prepares its storage folder and loads the fictional demo seed into its empty profile, so its API serves content right away. A failing stage stops `create` with the stage's name and keeps the worktree; run `create` again to retry. An older `.env.local` without `STORAGE_WORKTREE` is never changed: delete it and run `create` again.
 - **Running setup again.** `create` on an existing worktree applies pending migrations and reuses its storage folder, but does not seed a profile that already holds content, so edits are kept. To refresh the content from the seed on purpose, run `pnpm --silent --filter @sebela/api seed` in the worktree; it overwrites the records the seed names. Details: [worktree backend setup](docs/repository-structure.md#worktree-backend-setup).
@@ -309,7 +298,7 @@ The website reads content only through the public API routes and never holds an 
 - **The chat is real.** Ask talks to the guarded chat through the API, with conversation storage, rate limits and a budget; while the chat is switched off it shows a calm chat-off state ([extension points](apps/web/AGENTS.md#extension-points)).
 - **AI Engineering Roadmap.** Browse learning areas, modules and resources at `/ai-roadmap`. Follow logged sessions in the diary and statistics, explore the bookshelf and reading guide, or find events at `/ai-roadmap/events`. The Ask page can show current learning activity from the API.
 - **Analytics are optional.** Without the analytics settings the website sends nothing.
-- **Deployed with demo content.** [sebela.dev](https://sebela.dev) runs the fictional demo profile and sends `noindex` until the launch with real content ([release workflow](docs/release-workflow.md)).
+- **Deployed with real content.** [sebela.dev](https://sebela.dev) runs the owner's real profile, loaded through the API from outside the repository; pages send `noindex` until search-engine indexing is switched on ([release workflow](docs/release-workflow.md)).
 
 The visual direction is binding in [design](docs/design.md). The HTML prototype under [`.plan/done/03-web/prototype/`](.plan/done/03-web/prototype/) and other wireframes or mock-ups are illustrative only; where they differ from `docs/design.md` or the implementation, they are not authoritative.
 
@@ -337,7 +326,7 @@ Completed phase → phase PR → owner review → merge into master
 | **Reviewer**           | Check acceptance criteria, boundaries, security and verification evidence without editing code.         |
 | **Docs keeper**        | Keep documentation and agent instructions aligned with implementation.                                  |
 
-The owner runs a phase unattended with `harness/run-phase.sh <phase-folder>`. The loop is sequential: one issue per iteration, each with a fresh agent context, and its state held in GitHub. It skips issues that need a human decision and bounds retries on failing work. Hooks keep agents inside the rules: a guard refuses forbidden actions such as editing code in the main checkout or reading other environment files, edited files are formatted, a developer's handoff is refused while lint or typecheck fail, and creating or removing a worktree sets up or drops its database. The orchestrator squash-merges reviewed issue pull requests into the phase branch; **only the owner merges into `master`.**
+The owner runs a phase unattended with `harness/run-phase.sh <phase-folder>`. The loop is sequential: one issue per iteration, each with a fresh agent context, and its state held in GitHub. It skips issues that need a human decision and bounds retries on failing work. Hooks back the rules: a guard refuses the forbidden actions it recognises, such as editing code in the main checkout or reading other environment files, edited files are formatted, a developer's handoff is refused while lint or typecheck fail, and creating or removing a worktree sets up or drops its database. The guard is a safety net against an agent's mistakes, not a sandbox; branch protection and CI stand behind it ([permissions](docs/permissions.md#how-it-is-enforced)). The orchestrator squash-merges reviewed issue pull requests into the phase branch; **only the owner merges into `master`.**
 
 See [agent orchestration](docs/agents.md), [permissions](docs/permissions.md) and [git workflow](docs/git-workflow.md).
 
@@ -352,20 +341,20 @@ The Python agent and AI service have paid model evals with fictional fixtures an
 
 ## Documentation
 
-| Read this                                                                                            | For                                                                          |
-| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [Overview PRD](.plan/00-overview/prd.md)                                                             | Product scope, audiences and phase boundaries                                |
-| [Architecture](docs/architecture.md) · [Decisions](docs/decisions/README.md)                         | Data flow, trust boundary and engineering tradeoffs                          |
-| [Threat model](docs/threat-model.md)                                                                 | What a visitor may try against the chatbot and public MCP, and what stops it |
-| [Repository structure](docs/repository-structure.md)                                                 | Target layout, allowed imports and worktree isolation                        |
-| [Glossary](GLOSSARY.md) · [Domain context](docs/domain-context.md)                                   | Canonical terms, entity relationships and access rules                       |
-| [Design](docs/design.md)                                                                             | Visual direction, themes and responsive requirements                         |
-| [Evaluation reports](docs/evals/06-llm-agent.md) · [Infrastructure](infra/README.md)                 | What the model evals measured, and how production is run and watched         |
-| [Code standards](docs/code-standards.md) · [Testing](docs/testing.md)                                | Implementation and verification expectations                                 |
-| [Git workflow](docs/git-workflow.md) · [Agents](docs/agents.md) · [Permissions](docs/permissions.md) | Branches, reviews, roles and automation boundaries                           |
-| [Release workflow](docs/release-workflow.md)                                                         | Deployment, releases, backups and rollback                                   |
-| [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)                                     | How to help, and how to report a vulnerability privately                     |
-| [Changelog](CHANGELOG.md)                                                                            | What each released version brought                                           |
+| Read this                                                                                                                      | For                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| [Overview PRD](.plan/00-overview/prd.md)                                                                                       | Product scope, audiences and phase boundaries                                |
+| [Architecture](docs/architecture.md) · [Decisions](docs/decisions/README.md)                                                   | Data flow, trust boundary and engineering tradeoffs                          |
+| [Threat model](docs/threat-model.md)                                                                                           | What a visitor may try against the chatbot and public MCP, and what stops it |
+| [Repository structure](docs/repository-structure.md)                                                                           | Target layout, allowed imports and worktree isolation                        |
+| [Glossary](GLOSSARY.md) · [Domain context](docs/domain-context.md)                                                             | Canonical terms, entity relationships and access rules                       |
+| [Design](docs/design.md)                                                                                                       | Visual direction, themes and responsive requirements                         |
+| [Evaluation reports](docs/evals/06-llm-agent.md) ([phase 07](docs/evals/07-ai-service.md)) · [Infrastructure](infra/README.md) | What the model evals measured, and how production is run and watched         |
+| [Code standards](docs/code-standards.md) · [Testing](docs/testing.md)                                                          | Implementation and verification expectations                                 |
+| [Git workflow](docs/git-workflow.md) · [Agents](docs/agents.md) · [Permissions](docs/permissions.md)                           | Branches, reviews, roles and automation boundaries                           |
+| [Release workflow](docs/release-workflow.md)                                                                                   | Deployment, releases, backups and rollback                                   |
+| [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)                                                               | How to help, and how to report a vulnerability privately                     |
+| [Changelog](CHANGELOG.md)                                                                                                      | What each released version brought                                           |
 
 ## License
 
