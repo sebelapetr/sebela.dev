@@ -120,6 +120,10 @@ The phase 06 report is the accepted baseline of 2026-11-21: 80 cases in English 
 
 MCP Admin supports Streamable HTTP with a bearer key. The owner's content skills cover profile and CV updates, diary entries and events. [Client setup](apps/mcp-admin/AGENTS.md#connecting-a-client) · [Tool reference](apps/mcp-admin/AGENTS.md#tools)
 
+[![MCP Observatory risk grade](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev/badge.svg)](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev/security) [![MCP Observatory: MCP tools](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev/badge/tools.svg)](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev) [![MCP Observatory: known vulnerabilities](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev/badge/vulns.svg)](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev/security)
+
+An outside static scan of MCP Admin's source by [MCP Observatory](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev): it reads the repository and does not connect to the server, which is private (internal or through an SSH tunnel, every write behind an API key).
+
 ### Retrieval
 
 Portfolio API content and owner-approved extra documents are chunked, embedded and indexed in a separate schema of the existing PostgreSQL/pgvector. Terminal ingest accepts Markdown, TXT and text-layer PDF, with local sensitivity checks and owner approval before external embedding calls/public indexing. Originals stay in private Bunny Storage or a private local root through the existing drivers. Measure full-text/vector/hybrid variants with known-source questions; rebuild from API data and retained approved originals. Phase 9.1 connects it to the assistant and public MCP. Graph and ontology extend this knowledge base in phases 11–12; visitor history stays a separate API responsibility.
