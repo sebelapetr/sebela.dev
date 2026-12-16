@@ -34,8 +34,9 @@ export function CvSection({
 /**
  * A row's title line with the row's logo, when it has one: small, its dark-theme variant in the
  * dark theme on screen and the logo itself in print, at the end of the line's first text line,
- * both in the same box, so it adds no height and the CV keeps its length. Without a logo the title
- * renders exactly as it does without the logo switch.
+ * both in the same box, so it adds no height and the CV keeps its length. On screen the line keeps
+ * the readable measure, so the logo stays near its title on the wide page frame; in print it spans
+ * the page. Without a logo the title renders exactly as it does without the logo switch.
  */
 function TitleWithLogo({
   logo,
@@ -48,7 +49,7 @@ function TitleWithLogo({
 }) {
   if (logo === null) return children;
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex max-w-prose items-start gap-3 print:max-w-none">
       <div className="min-w-0 flex-1">{children}</div>
       <span className="mt-1 flex shrink-0">
         <EntityLogo logo={logo} logoDark={logoDark} size="cv" slot="cv-logo" decorative />
@@ -192,7 +193,7 @@ function SkillLine({
   return (
     <div className="flex flex-col gap-1 sm:flex-row sm:gap-6 print:flex-row print:gap-6">
       <dt className="type-label shrink-0 sm:w-24 print:w-24">{label}</dt>
-      <dd className="text-pretty">{names.join(", ")}</dd>
+      <dd className="max-w-prose text-pretty print:max-w-none">{names.join(", ")}</dd>
     </div>
   );
 }
