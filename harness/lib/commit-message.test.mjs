@@ -133,3 +133,63 @@ test("can refuse merge headers, for a title that becomes a squash commit", () =>
     [],
   );
 });
+
+// Issue #672: a session link is private (docs/permissions.md, Public text). Placeholder IDs only.
+const SESSION = "https://claude.ai/code/session_EXAMPLE";
+
+test("refuses a Claude-Session trailer or a session link, without quoting the link", () => {
+  for (const message of [
+    `feat(harness): check commit messages\n\nClaude-Session: ${SESSION}`,
+    `feat(harness): check commit messages\n\nclaude-session: ${SESSION}`,
+    "feat(harness): check commit messages\n\nClaude-Session: see the transcript",
+    `fix: trim the summary\n\nDetails in ${SESSION}.`,
+    `Merge branch 'feat/1-x'\n\nClaude-Session: ${SESSION}`,
+    `fixup! fix: trim the summary\n\n${SESSION}`,
+  ]) {
+    const { valid, errors } = checkCommitMessage(message);
+    assert.equal(valid, false, message);
+    assert.ok(
+      errors.some((error) => /session/i.test(error)),
+      message,
+    );
+    assert.ok(!errors.join("\n").includes("session_EXAMPLE"), "the error never quotes the link");
+    assert.ok(
+      errors.some((error) => /A branch with session trailers/.test(error)),
+      "the error points to the way out",
+    );
+  }
+});
+
+// Review of #674: the other errors quote the header, the summary or the title; with a link in the
+// message they name only the kind of problem.
+test("no error quotes a message that holds a session link", () => {
+  const link = "https://claude.ai/code/session_EXAMPLE";
+  for (const [message, options, kind] of [
+    [`Link ${link}`, {}, /Conventional Commits form/],
+    [`fix: Link ${link}`, {}, /lower case/],
+    [`fix: link ${link}.`, {}, /period/],
+    [`fixup! fix: link ${link}`, { autosquash: false }, /autosquash/],
+    [`Merge ${link}`, { merge: false }, /Conventional Commits form/],
+    [`Bad header\n\nsee ${link}`, {}, /Conventional Commits form/],
+    [`fix: Link here\n\nsee ${link}`, {}, /lower case/],
+  ]) {
+    const { valid, errors } = checkCommitMessage(message, options);
+    assert.equal(valid, false, message);
+    assert.ok(
+      errors.some((error) => kind.test(error)),
+      `${message}: ${errors.join(" | ")}`,
+    );
+    assert.ok(!errors.join("\n").includes("session_EXAMPLE"), message);
+    assert.ok(!errors.join("\n").includes("Link"), `${message} is not quoted`);
+  }
+});
+
+test("a mention of the trailer or a placeholder link is no session link", () => {
+  for (const message of [
+    "fix(harness): refuse the Claude-Session trailer in CI",
+    "docs: no session links\n\nA `Claude-Session` trailer and claude.ai/code/session_<id> are refused.",
+    "docs: no session links\n\nNever write claude.ai/code/session_… in a commit.",
+  ]) {
+    assert.deepEqual(errorsOf(message), [], message);
+  }
+});
