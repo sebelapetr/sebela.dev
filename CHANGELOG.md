@@ -2,6 +2,36 @@
 
 All notable changes to sebela.dev, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are counted from the Conventional Commits since the previous version (docs/release-workflow.md, Versions). From v0.3.0 on, each section is byte for byte the notes of its GitHub release, added by the release workflow after a healthy deployment; the sections of v0.1.0 to v0.2.1 were rendered again in this format from the same commits, so they differ from the older notes of their releases. There is no Unreleased section, because every merge into master that builds an image is deployed.
 
+## [v0.25.0] - 2026-12-16
+
+### Features
+
+- **harness**
+  - keep private details out of public text and the deploy log ([#665](https://github.com/sebelapetr/sebela.dev/pull/665))
+- **web**
+  - put /cv and /experience on the full page frame ([#669](https://github.com/sebelapetr/sebela.dev/pull/669))
+
+### Fixes
+
+- **docker**
+  - upgrade login.defs and passwd past the base image for CVE-2026-150246 ([#670](https://github.com/sebelapetr/sebela.dev/pull/670))
+
+### Other changes
+
+- **readme:** say search-engine indexing is on ([#668](https://github.com/sebelapetr/sebela.dev/pull/668))
+- **readme:** describe the live site and current eval results precisely ([#667](https://github.com/sebelapetr/sebela.dev/pull/667))
+
+**Full Changelog**: [v0.24.1...v0.25.0](https://github.com/sebelapetr/sebela.dev/compare/v0.24.1...v0.25.0)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:69639177740b2837f628caaac3c96dc219dcbd7d`, built for this release: `sebela-api-v0.25.0.spdx.json` and `sebela-api-v0.25.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-web:69639177740b2837f628caaac3c96dc219dcbd7d`, built for this release: `sebela-web-v0.25.0.spdx.json` and `sebela-web-v0.25.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:69639177740b2837f628caaac3c96dc219dcbd7d`, built for this release: `sebela-mcp-admin-v0.25.0.spdx.json` and `sebela-mcp-admin-v0.25.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-ai-service:69639177740b2837f628caaac3c96dc219dcbd7d`, built for this release: `sebela-ai-service-v0.25.0.spdx.json` and `sebela-ai-service-v0.25.0.intoto.jsonl` are attached.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
 ## [v0.24.1] - 2026-12-15
 
 ### Other changes
@@ -1126,6 +1156,7 @@ No changes since v0.2.0; re-release of the same commit.
 - `ghcr.io/sebelapetr/sebela-web:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 - `ghcr.io/sebelapetr/sebela-mcp-admin:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 
+[v0.25.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.25.0
 [v0.24.1]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.24.1
 [v0.24.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.24.0
 [v0.23.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.23.0
