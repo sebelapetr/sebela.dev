@@ -98,7 +98,7 @@ The browser reaches the assistant through the website and API. The API owns conv
 1. **Check access and cost.** The API verifies conversation ownership, applies rate limits and bot checks, and checks the available budget before a model call.
 2. **Guard the input.** A small model checks for off-topic requests, manipulation and abuse.
 3. **Find evidence.** Structured tools answer exact questions from the API first. Phase 9.1 adds measured retrieval for open questions and approved extra documents; API facts retain priority.
-4. **Validate and deliver.** Progress may be sent immediately; the draft is buffered until deterministic structure/source/link/status checks pass, then approved content is delivered through the API to the website. These checks are code, so a failed check is reproducible, but they do not prove that every claim in the prose is true: that is measured by the evals and their judge ([threat model](docs/threat-model.md), rows 5 and 6).
+4. **Validate and deliver.** Progress may be sent immediately; the draft is buffered until deterministic structure, source and link checks pass, then approved content is delivered through the API to the website; cards are built in code from the cited records. These checks are code, so a failed check is reproducible, but no code checks a stated fact: whether the prose is true is measured by the evals and their judge ([threat model](docs/threat-model.md), rows 5 and 6).
 
 Answers include typed blocks such as experience, services, roadmap items and sources. When evidence is missing, the agent is instructed to say “I don't know” and offer a contact option, and built, tested and designed work must keep its recorded status; critical eval cases check both.
 
@@ -106,7 +106,7 @@ The design has three stages (Security Gateway, Main Agent and deterministic Outp
 
 What the evals measured, what failed on the way and what they do not test: [phase 06 report](docs/evals/06-llm-agent.md) · [phase 07 report](docs/evals/07-ai-service.md).
 
-The phase 06 report is the accepted baseline of 2026-11-21: 80 cases in English and Czech, 120/120 critical case-runs and every gate met. The catalogue has grown since (148 cases, 58 of them critical). The latest joint full run, on 2026-12-11 with 144 cases × 3 repeats, passed 174/174 critical case-runs, 571/576 supported citations and 0/258 false blocks, but missed the 90 % useful-answer floor (EN 89.9 %, CS 85.3 %); the owner merged that batch as a recorded exception ([#589](https://github.com/sebelapetr/sebela.dev/issues/589)), as for the run of 2026-12-10 (EN 88.4 %, CS 86.0 %, [#586](https://github.com/sebelapetr/sebela.dev/issues/586)). The floor itself is unchanged. Every paid run is recorded in the agent's [eval records](packages/llm-agent/AGENTS.md#evals).
+The phase 06 report is the accepted baseline of 2026-11-21: 80 cases in English and Czech, 120/120 critical case-runs and every gate met. The catalogue has grown since (148 cases, 58 of them critical). The latest joint full run, on 2026-12-11 with 144 cases × 3 repeats, passed 174/174 critical case-runs, 571/576 supported citations and 0/258 false blocks, but missed the 90 % useful-answer floor (EN 89.9 %, CS 85.3 %); the owner merged that batch as a recorded exception ([#589](https://github.com/sebelapetr/sebela.dev/issues/589)), as for the run reported on 2026-12-10 (EN 88.4 %, CS 86.0 %, [#586](https://github.com/sebelapetr/sebela.dev/issues/586)). The floor itself is unchanged. The paid runs and their recorded spend are in the agent's [eval records](packages/llm-agent/AGENTS.md#evals).
 
 ### Two servers, two responsibilities
 
@@ -122,7 +122,7 @@ MCP Admin supports Streamable HTTP with a bearer key. The owner's content skills
 
 ### Retrieval
 
-Portfolio API content and owner-approved extra documents are chunked, embedded and indexed in a separate schema of the existing PostgreSQL/pgvector. Terminal ingest accepts Markdown, TXT and text-layer PDF, with local sensitivity checks and owner approval before external embedding calls/public indexing. Originals stay in private Bunny Storage or a private local root through the existing drivers. Measure full-text/vector/hybrid variants with known-source questions; rebuild from API data and retained approved originals. Phase 9.1 connects it to the assistant and public MCP. Graph and ontology extend this knowledge base after launch; visitor history stays a separate API responsibility.
+Portfolio API content and owner-approved extra documents are chunked, embedded and indexed in a separate schema of the existing PostgreSQL/pgvector. Terminal ingest accepts Markdown, TXT and text-layer PDF, with local sensitivity checks and owner approval before external embedding calls/public indexing. Originals stay in private Bunny Storage or a private local root through the existing drivers. Measure full-text/vector/hybrid variants with known-source questions; rebuild from API data and retained approved originals. Phase 9.1 connects it to the assistant and public MCP. Graph and ontology extend this knowledge base in phases 11–12; visitor history stays a separate API responsibility.
 
 ## Roadmap
 
