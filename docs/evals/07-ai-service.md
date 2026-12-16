@@ -315,6 +315,12 @@ Production's contact card has no Website link, so the site's own domain was stil
 - **Evals first.** C37 (ordinary, EN and CS): C36's question in its own words, with the contact card read without its Website link; the provider runs every case with the fixture site's origin. 148 cases, 58 critical.
 - **Targeted paid check** (USD 0.30 cap, one case per run): C17-en 3/3, C37-en 3/3, C37-cs 3/3, C36-en 2/3 (one revise dropped the domain after an unrelated `untrusted_url` finding), C34-en and C34-cs 3/3 each. C17-cs and C36-cs were not run: each reserves more than the USD 0.1348 left. Actual USD 0.1652; the last line: `spend: expected 0.0092 USD, actual 0.0042 USD (uncertain 0.0000); 39.8348 USD of the post-07-chat ceiling (40.00 USD) remain`. Run IDs and every spend line: `packages/llm-agent/AGENTS.md`.
 
+### Absences, totals, contact-only fit and weekdays ([#597][i597])
+
+Three prompt rules (counts and absences only for the records read, no fit judgement from the contact card alone, no weekday that no tool result states) and a deterministic weekday check in the code grader (`packages/llm-agent/AGENTS.md`, Absences, totals, contact-only fit and weekdays).
+
+- **Joint full run** `run-20261215T070548Z-1474190` (148 cases, allowance USD 3.5): **FAIL**, critical 162/162, EN useful 110/132 (83.3%), CS useful 114/132 (86.4%), citations 524/529, false blocking 0/264. `spend: expected 2.3095 USD, actual 3.0854 USD (uncertain 0.4560); 36.9146 USD of the post-07-chat ceiling (40.00 USD) remain`. Incomplete: C31, C34 and C37 did not run (allowance), and C35 and C36 failed without a judgement after every model call of their chunk failed. Q14-en, Q10-cs and Q15-cs pass 3/3; C19 (0/6), C20 (2/6) and C33-cs (2/3) still state unscoped absences.
+
 ## How the final run starts
 
 The `Python agent model evals` job runs the full catalogue once on the phase pull request when it is opened, reopened or marked ready and is not a draft, and only when the phase changes what the agent runs (`scripts/checks/llm-agent-evals-affected.mjs`; `docs/testing.md`, CI). Phase 7 changes the agent package, so the job is selected. The phase loop opens the pull request as a draft; marking it ready starts the run. A manual dispatch (`suite=llm-agent`, `campaign=07-ai-service`, `stage=phase-pr`, `allowance=<remainder>`) reruns it. S07 does not have to be closed first: the run is part of S07's evidence.
@@ -348,6 +354,7 @@ The owner runs these; fakes or laptop results do not count for any of them.
 [i473]: https://github.com/sebelapetr/sebela.dev/issues/473
 [i618]: https://github.com/sebelapetr/sebela.dev/issues/618
 [i642]: https://github.com/sebelapetr/sebela.dev/issues/642
+[i597]: https://github.com/sebelapetr/sebela.dev/issues/597
 [i474]: https://github.com/sebelapetr/sebela.dev/issues/474
 [i513]: https://github.com/sebelapetr/sebela.dev/issues/513
 [i531]: https://github.com/sebelapetr/sebela.dev/issues/531
