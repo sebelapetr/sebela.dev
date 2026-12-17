@@ -504,6 +504,12 @@ test("a provider request ID and Czech prose are refused, with how to write them 
     ),
     /Czech prose/,
   );
+  // Czech output quoted in a closed fenced code block passes; the owner approved it for #677.
+  fs.writeFileSync(
+    path.join(bodies, "czech-fenced.md"),
+    "## Summary\nThe answer was wrong:\n\n```text\nNasazení proběhlo v pořádku a zálohy jsou hotové.\n```\n",
+  );
+  allowed("gh issue comment 12 --body-file bodies/czech-fenced.md", { terms: null });
   allowed('gh pr comment 51 --body "Petr Šebela reviewed it in Brno; req_body is fine."', {
     terms: null,
   });

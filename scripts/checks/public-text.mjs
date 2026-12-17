@@ -49,7 +49,9 @@ const PROVIDER_ID = /(?<![\w])(?:req|msg)_(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{20,}(?!\
 // Czech prose: a sentence or line with at least CZECH_PROSE_THRESHOLD lowercase Czech words — a
 // word of two or more letters with a Czech diacritic, or a common Czech function word that is not
 // also an English word. Capitalised words never count, so names and places (people, cities, the
-// owner's name) and a sentence's first word pass, and so does a single quoted Czech term.
+// owner's name) and a sentence's first word pass, and so does a single quoted Czech term. Czech
+// inside a closed fenced code block (``` or ~~~) passes, so chatbot or eval output can be quoted
+// there; inline backticks exempt nothing.
 // scripts/checks/fixtures/public-text/czech-prose.json holds the cases on both sides.
 export const CZECH_PROSE_THRESHOLD = 3;
 const CZECH_LETTER = /[áčďéěíňóřšťúůýž]/;
@@ -62,8 +64,35 @@ const CZECH_FUNCTION_WORDS = new Set(
 );
 const SENTENCE_BREAK = /[.!?;:\n]+/;
 
+// A fence line: up to three spaces, then three or more backticks or tildes.
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+
+// `text` without its closed fenced code blocks, fences included. A block is closed by a fence of
+// the same character at least as long, with nothing after it. An opening fence without one is kept
+// as text and exempts nothing after it, unlike Markdown, which runs it to the end.
+function withoutClosedFences(text) {
+  const lines = text.split("\n");
+  const kept = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const opening = FENCE.exec(lines[index])?.[1];
+    if (opening) {
+      const closing = lines.findIndex((line, after) => {
+        if (after <= index) return false;
+        const fence = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1];
+        return fence !== undefined && fence[0] === opening[0] && fence.length >= opening.length;
+      });
+      if (closing !== -1) {
+        index = closing;
+        continue;
+      }
+    }
+    kept.push(lines[index]);
+  }
+  return kept.join("\n");
+}
+
 function hasCzechProse(text) {
-  for (const sentence of text.split(SENTENCE_BREAK)) {
+  for (const sentence of withoutClosedFences(text).split(SENTENCE_BREAK)) {
     let czech = 0;
     for (const [word] of sentence.matchAll(/\p{L}+/gu)) {
       if (word !== word.toLowerCase()) continue;
