@@ -56,6 +56,9 @@ jobs:
           node-version-file: .nvmrc
       - run: node --test scripts/
       - run: node scripts/checks/hardcoded-config.mjs
+      # Links inside the repository from the documentation (docs/testing.md, CI); outside links
+      # are checked weekly by links.yml.
+      - run: node scripts/checks/doc-links.mjs
       # The private terms are a repository secret, never in the repository (docs/permissions.md).
       - run: node scripts/checks/private-terms.mjs
         env:
@@ -102,6 +105,17 @@ jobs:
           version-file: pyproject.toml
           resolution-strategy: lowest
       - run: uv sync --locked --all-packages
+      # Every installed npm and Python dependency, transitive and development ones included,
+      # against the allow-list and exceptions of scripts/checks/licences-policy.json; the report
+      # goes to the job summary (docs/testing.md, CI).
+      - name: Dependency licences
+        env:
+          REPORT: ${{ runner.temp }}/licences.md
+        run: |
+          status=0
+          node scripts/checks/licences.mjs --report "$REPORT" || status=$?
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
       - name: Postgres for the integration tests
         run: docker compose --env-file .env.example up --detach --wait
       # Documentation is no change of an app or package (docs/testing.md, CI): from here on
@@ -113,7 +127,7 @@ jobs:
           echo "TURBO_SCM_HEAD=$head" >> "$GITHUB_ENV"
       - name: Affected packages and why
         run: pnpm exec turbo query affected --packages
-      - name: Root checks (root lint, hard-coded configuration, formatting, harness and check tests)
+      - name: Root checks (root lint, hard-coded configuration, formatting, documentation links, harness and check tests)
         run: pnpm ci:root
       - name: Affected package tasks (lint, typecheck, test, build)
         run: pnpm ci:affected

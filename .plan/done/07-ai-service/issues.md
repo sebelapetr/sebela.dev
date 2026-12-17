@@ -1,8 +1,8 @@
 # Phase 7 — Issues
 
-Source: [AI service and real web chat PRD](prd.md) and [evaluation specification](evals.md), approved and owner-merged in [PR #209](https://github.com/sebelapetr/sebela.dev/pull/209). The owner explicitly approved the generated issue file and immediate GitHub publication on 2026-11-20 using the repository-local [to-issues skill](../../.claude/skills/to-issues/SKILL.md), with a target of at most seven issues. No further draft-approval round is required.
+Source: [AI service and real web chat PRD](prd.md) and [evaluation specification](evals.md), approved and owner-merged in [PR #209](https://github.com/sebelapetr/sebela.dev/pull/209). The owner explicitly approved the generated issue file and immediate GitHub publication on 2026-11-20 using the repository-local [to-issues skill](../../../.claude/skills/to-issues/SKILL.md), with a target of at most seven issues. No further draft-approval round is required.
 
-Eval cost controls amended on 2026-11-21 ([decision 0026](../../docs/decisions/0026-eval-cost-controls-for-later-phases.md)); the affected issue bodies were updated and commented on the same day.
+Eval cost controls amended on 2026-11-21 ([decision 0026](../../../docs/decisions/0026-eval-cost-controls-for-later-phases.md)); the affected issue bodies were updated and commented on the same day.
 
 Published on 2026-11-20: **7 issues, 6 AFK and 1 HITL**. All carry `phase:07-ai-service`, `ready-for-agent` and exactly one `afk`/`hitl` type. The older `phase:07-llm-agent` label belongs to the obsolete numbering and is not reused. Readiness does not waive blockers or the owner's merge/acceptance gates. Publication starts no implementation, paid eval or phase loop.
 
