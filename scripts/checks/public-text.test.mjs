@@ -215,6 +215,22 @@ test("a run of Czech prose is a problem; names and a quoted Czech term are not",
   }
 });
 
+// Review of #684: removing closed fences is linear, so many fences that never close are fast.
+test("the fence handling stays fast on hostile text", () => {
+  for (const text of [
+    "```x\n".repeat(13_000),
+    "```\n".repeat(13_000) + "Tohle je jen test a nic víc",
+    "````\n```\n".repeat(7_000),
+    "~~~\n```\n".repeat(7_000),
+    "it's café ".repeat(100_000),
+  ]) {
+    const started = performance.now();
+    kinds(text);
+    const took = performance.now() - started;
+    assert.ok(took < 1_000, `${text.slice(0, 10)}… took ${Math.round(took)} ms`);
+  }
+});
+
 // The Czech-prose rule is for text sent to GitHub. A tracked file may keep a Czech passage on
 // purpose (the recorded grading guidance), and no tracked-file check applies the public-text
 // patterns: only the scan and the guard hook use them.

@@ -46,15 +46,19 @@ const SCRATCH_PATH = /(?<![\w.~-])\/tmp\/claude-\d+(?!\d)/;
 // name) and placeholders (`req_…`, `msg_<id>`) pass.
 const PROVIDER_ID = /(?<![\w])(?:req|msg)_(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{20,}(?!\w)/;
 
-// Czech prose: a sentence or line with at least CZECH_PROSE_THRESHOLD lowercase Czech words — a
-// word of two or more letters with a Czech diacritic, or a common Czech function word that is not
-// also an English word. Capitalised words never count, so names and places (people, cities, the
-// owner's name) and a sentence's first word pass, and so does a single quoted Czech term. Czech
-// inside a closed fenced code block (``` or ~~~) passes, so chatbot or eval output can be quoted
-// there; inline backticks exempt nothing.
+// Czech prose: a sentence or line of the NFC-normalised text with at least CZECH_PROSE_THRESHOLD
+// Czech words, one of them a strong sign. A Czech word is a lowercase word of two or more letters
+// with a Czech diacritic, an all-caps one with a diacritic, or a lowercase Czech function word that
+// is not also English. A strong sign is a function word or a word with a Czech-only letter, so
+// accented loanwords alone ("café", "résumé") pass. Capitalised words never count, so names and
+// places (people, cities, the owner's name) and a sentence's first word pass, and so does a single
+// quoted Czech term; nor does a word right after an apostrophe (English "we've"). Czech inside a
+// closed fenced code block (``` or ~~~) passes, so chatbot or eval output can be quoted there;
+// inline backticks exempt nothing.
 // scripts/checks/fixtures/public-text/czech-prose.json holds the cases on both sides.
 export const CZECH_PROSE_THRESHOLD = 3;
 const CZECH_LETTER = /[áčďéěíňóřšťúůýž]/;
+const CZECH_ONLY_LETTER = /[čďěňřšťůž]/;
 const CZECH_FUNCTION_WORDS = new Set(
   (
     "je jsou jsem jsme jste jsi není se si na ve ze že nebo aby když kde který která které " +
@@ -63,43 +67,70 @@ const CZECH_FUNCTION_WORDS = new Set(
   ).split(" "),
 );
 const SENTENCE_BREAK = /[.!?;:\n]+/;
+const APOSTROPHE = /^['\u2019]$/;
 
-// A fence line: up to three spaces, then three or more backticks or tildes.
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+// An opening fence: up to three spaces, then three or more tildes, or three or more backticks with
+// no backtick after them on the line (CommonMark). A closing fence: the same character, at least
+// as long, with nothing after it.
+const OPENING_FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
+const CLOSING_FENCE = /^ {0,3}(`{3,}|~{3,})\s*$/;
 
-// `text` without its closed fenced code blocks, fences included. A block is closed by a fence of
-// the same character at least as long, with nothing after it. An opening fence without one is kept
-// as text and exempts nothing after it, unlike Markdown, which runs it to the end.
+// `text` without its closed fenced code blocks, fences included. An opening fence without a
+// closing one is kept as text and exempts nothing after it, unlike Markdown, which runs it to the
+// end. Linear: the longest closing fence of each character after a line is known in advance, so
+// an opening fence that cannot be closed is passed over without a search, and a search that
+// succeeds consumes the lines it reads.
 function withoutClosedFences(text) {
   const lines = text.split("\n");
+  const closers = lines.map((line) => CLOSING_FENCE.exec(line)?.[1] ?? "");
+  // longestAfter[i]: the longest closing fence of each character in lines i and later.
+  const longestAfter = new Array(lines.length + 1);
+  longestAfter[lines.length] = { "`": 0, "~": 0 };
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const next = { ...longestAfter[index + 1] };
+    const fence = closers[index];
+    if (fence) next[fence[0]] = Math.max(next[fence[0]], fence.length);
+    longestAfter[index] = next;
+  }
   const kept = [];
   for (let index = 0; index < lines.length; index += 1) {
-    const opening = FENCE.exec(lines[index])?.[1];
-    if (opening) {
-      const closing = lines.findIndex((line, after) => {
-        if (after <= index) return false;
-        const fence = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1];
-        return fence !== undefined && fence[0] === opening[0] && fence.length >= opening.length;
-      });
-      if (closing !== -1) {
-        index = closing;
-        continue;
+    const match = OPENING_FENCE.exec(lines[index]);
+    const opening = match ? (match[1] ?? match[2]) : "";
+    if (opening && longestAfter[index + 1][opening[0]] >= opening.length) {
+      let closing = index + 1;
+      while (!(closers[closing][0] === opening[0] && closers[closing].length >= opening.length)) {
+        closing += 1;
       }
+      index = closing;
+      continue;
     }
     kept.push(lines[index]);
   }
   return kept.join("\n");
 }
 
+function czechWord(word) {
+  const lower = word.toLowerCase();
+  if (word === lower) {
+    return (lower.length >= 2 && CZECH_LETTER.test(lower)) || CZECH_FUNCTION_WORDS.has(lower);
+  }
+  // All caps: only a word with a diacritic, so acronyms ("API", "NA") never count.
+  return word === word.toUpperCase() && lower.length >= 2 && CZECH_LETTER.test(lower);
+}
+
 function hasCzechProse(text) {
-  for (const sentence of withoutClosedFences(text).split(SENTENCE_BREAK)) {
+  const normalised = withoutClosedFences(text.normalize("NFC"));
+  for (const sentence of normalised.split(SENTENCE_BREAK)) {
     let czech = 0;
-    for (const [word] of sentence.matchAll(/\p{L}+/gu)) {
-      if (word !== word.toLowerCase()) continue;
-      if ((word.length >= 2 && CZECH_LETTER.test(word)) || CZECH_FUNCTION_WORDS.has(word)) {
-        czech += 1;
-        if (czech >= CZECH_PROSE_THRESHOLD) return true;
-      }
+    let strong = false;
+    for (const match of sentence.matchAll(/\p{L}+/gu)) {
+      const word = match[0];
+      if (APOSTROPHE.test(sentence[match.index - 1] ?? "")) continue;
+      if (!czechWord(word)) continue;
+      const lower = word.toLowerCase();
+      czech += 1;
+      strong ||= CZECH_ONLY_LETTER.test(lower) || CZECH_FUNCTION_WORDS.has(lower);
+      if (czech >= CZECH_PROSE_THRESHOLD && strong) return true;
     }
   }
   return false;
@@ -272,7 +303,7 @@ async function main() {
   }
   for (const entry of reportLines(findings)) console.error(entry);
   console.error(
-    `public-text: ${findings.length} finding(s) (${scope}, ${termsNote}). Delete a leaking comment and post a clean one; edit a body and delete its earlier revisions, which GitHub keeps (docs/permissions.md, Public text).`,
+    `public-text: ${findings.length} finding(s) (${scope}, ${termsNote}). Delete a leaking comment and post a clean one; edit a leaking body, then the owner deletes its earlier revisions, which GitHub keeps (or GitHub Support does) (docs/permissions.md, Public text).`,
   );
   return 1;
 }

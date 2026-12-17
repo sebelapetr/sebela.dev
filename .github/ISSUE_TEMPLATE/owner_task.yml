@@ -1,6 +1,7 @@
 name: Owner task
 description: A step only the owner can take, such as a decision or an operation on the server.
 labels: ["hitl"]
+assignees: ["sebelapetr"]
 body:
   - type: markdown
     attributes:
