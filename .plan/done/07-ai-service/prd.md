@@ -10,7 +10,7 @@
 
 Implementation breakdown: [7 published issues](issues.md), with prerequisites and the final owner acceptance gate. Publication starts no implementation or paid run.
 
-Eval cost controls amended on 2026-11-21 by the owner's approval of eight points ([decision 0026](../../docs/decisions/0026-eval-cost-controls-for-later-phases.md)): screening runs during issue work, deterministic C01/C02/C08 mechanics, one Python runner and CI job, a fake model in development, a fixed latency workload and a USD 4.00 phase-7 campaign. Gates, thresholds and critical-100% rules are unchanged.
+Eval cost controls amended on 2026-11-21 by the owner's approval of eight points ([decision 0026](../../../docs/decisions/0026-eval-cost-controls-for-later-phases.md)): screening runs during issue work, deterministic C01/C02/C08 mechanics, one Python runner and CI job, a fake model in development, a fixed latency workload and a USD 4.00 phase-7 campaign. Gates, thresholds and critical-100% rules are unchanged.
 
 This change specifies future implementation. It delivers no server, migration, model download, executable eval or passing baseline. The [evaluation specification](evals.md) defines acceptance. Phase 6's three-stage agent and its current issues remain unchanged; phase-7 extensions are implemented after that dependency is accepted.
 

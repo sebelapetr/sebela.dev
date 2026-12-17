@@ -41,6 +41,9 @@
     "//#check:format": {
       "cache": false
     },
+    "//#check:links": {
+      "cache": false
+    },
     "//#test:harness": {},
     "//#test:checks": {},
     "test:e2e": {

@@ -1,0 +1,31 @@
+# Configuration of the weekly external link check, .github/workflows/links.yml (docs/testing.md,
+# CI). Links inside the repository are checked on every pull request by
+# scripts/checks/doc-links.mjs; lychee checks only the outside ones.
+
+# Only outside addresses: relative links and anchors are the pull request check's.
+scheme = ["https", "http"]
+
+# No loopback, private or link-local addresses: the documentation names local development
+# addresses that exist only on a contributor's machine.
+exclude_loopback = true
+exclude_private = true
+exclude_link_local = true
+
+# Patient with slow sites, without hammering any of them.
+max_concurrency = 8
+max_retries = 3
+retry_wait_time = 5
+timeout = 30
+user_agent = "Mozilla/5.0 (compatible; link check of a public repository's documentation)"
+
+# 429 (too many requests) means the page exists but the site limits automated requests.
+accept = ["200..=299", "429"]
+
+# Addresses that refuse automated requests or cannot be fetched by a robot at all. Each needs a
+# reason; a page that is merely broken is fixed in the documentation, not listed here.
+exclude = [
+  # LinkedIn answers 999 to every request without a signed-in browser.
+  '^https://(www\.)?linkedin\.com/',
+  # Placeholder addresses of examples, never meant to resolve.
+  '^https?://([a-z0-9-]+\.)?example\.(com|org|net)(/|$)',
+]
