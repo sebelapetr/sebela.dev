@@ -346,6 +346,6 @@ describe("the repository's policy, after review", () => {
   });
 
   it("says the allow-list awaits the owner's approval", () => {
-    assert.match(policy.$comment, /proposed; owner approval pending in #411/);
+    assert.match(policy.$comment, /approved by the owner in #411/);
   });
 });
