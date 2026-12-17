@@ -5,7 +5,12 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseTerms, termMatcher } from "../../scripts/checks/private-terms.mjs";
-import { PRIVATE_TERM, publicTextProblems } from "../../scripts/checks/public-text.mjs";
+import {
+  CZECH_PROSE,
+  PRIVATE_TERM,
+  PROVIDER_ID_KIND,
+  publicTextProblems,
+} from "../../scripts/checks/public-text.mjs";
 import { evaluateToolCall, publishedSources } from "../lib/guard.mjs";
 import { secretsEnvironment } from "../with-secrets.mjs";
 import { mainRootFrom } from "../worktree.mjs";
@@ -95,8 +100,8 @@ const PUBLIC_TEXT_RULE = "docs/permissions.md, Public text";
 // Text a command sends to GitHub or into Git history — issues, pull requests, comments, reviews,
 // releases, gists, `gh api` fields and input, commit, tag and notes messages — must not hold a
 // private detail (scripts/checks/public-text.mjs): a Claude Code session link, a public IPv4
-// address, a local service beside production, a home or scratch path, or a private infrastructure
-// term. GitHub keeps every revision, and Git history is not rewritten. The terms are PRIVATE_TERMS
+// address, a local service beside production, a home or scratch path, a model provider's request
+// or message ID, a run of Czech prose, or a private infrastructure term. GitHub keeps every revision, and Git history is not rewritten. The terms are PRIVATE_TERMS
 // of the main checkout's secrets file, or of the environment, as the CI check reads them; without
 // them the other patterns are still checked. A refusal names where the detail is and its kind,
 // never the detail or the text around it.
@@ -119,8 +124,19 @@ function checkPublishedText(command, { cwd, mainRoot }) {
       };
     }
     if (problems.length === 0) return null;
+    const advice = [];
+    if (problems.includes(PROVIDER_ID_KIND)) {
+      advice.push(
+        "Summarise a paid run's error output instead of pasting it, without its request or message IDs.",
+      );
+    }
+    if (problems.includes(CZECH_PROSE)) {
+      advice.push(
+        "The repository is written in English: write an English paraphrase of the Czech text (names and a single quoted Czech term may stay).",
+      );
+    }
     return {
-      reason: `${source} contains ${problems.join(", ")}, and would be published: GitHub keeps every revision of what is sent and Git history is not rewritten (${PUBLIC_TEXT_RULE}). Leave session links out (attribution is the Co-Authored-By trailer and the "Generated with Claude Code" line only), write placeholders (\`/home/<user>/…\`, \`<scratch>/…\`, an address from 192.0.2.0/24), write a four-part version as \`v1.2.3.4\` or after the word "version", name a local development address as the dev server's, and describe production ports and services generically, then try again. If the detail is only a path the command works in, use a relative path or run the publishing command on its own.`,
+      reason: `${source} contains ${problems.join(", ")}, and would be published: GitHub keeps every revision of what is sent and Git history is not rewritten (${PUBLIC_TEXT_RULE}). ${advice.map((line) => `${line} `).join("")}Leave session links out (attribution is the Co-Authored-By trailer and the "Generated with Claude Code" line only), write placeholders (\`/home/<user>/…\`, \`<scratch>/…\`, an address from 192.0.2.0/24), write a four-part version as \`v1.2.3.4\` or after the word "version", name a local development address as the dev server's, and describe production ports and services generically, then try again. If the detail is only a path the command works in, use a relative path or run the publishing command on its own.`,
     };
   };
   const fromText = verdict("The command text", sources.text);

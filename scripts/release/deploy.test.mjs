@@ -1113,6 +1113,24 @@ describe("the public log", () => {
     noPath(result);
   });
 
+  // Issue #677: the backup object names backup.sh prints become `<backup>`.
+  it("hides the backup object names the backup script prints", () => {
+    fs.writeFileSync(
+      path.join(dir, "loud-backup.sh"),
+      `#!/bin/sh\necho "backup: uploaded postgres/20261216T031500Z.dump.age"\necho "backup: removing the expired backup 20261101T031500Z.dump.age" >&2\nexit 3\n`,
+      { mode: 0o755 },
+    );
+    record(line(A));
+    scenario({ migrations: { [A]: ["0001.sql"], [B]: ["0001.sql", "0002.sql"] } });
+    const result = deploy(deployInput(B), { ssh: true, backup: "loud-backup.sh" });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout, /backup: uploaded postgres\/<backup>/);
+    assert.match(result.stderr, /removing the expired backup <backup>/);
+    for (const stream of [result.stdout, result.stderr]) {
+      assert.doesNotMatch(stream, /\d{8}T\d{6}Z\.dump\.age/);
+    }
+  });
+
   // The re-executed script inherits fd 9, the first run's lock. A filter it started itself would
   // inherit it too, and could still hold the lock when the script takes it again ("another
   // deployment is running" at random). So the filter is set up once, before the lock exists, and

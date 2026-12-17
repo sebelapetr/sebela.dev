@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // The public-text rule (docs/permissions.md, Public text): what text sent to GitHub — issues, pull
-// requests, reviews, comments, commit messages — never contains. `publicTextProblems` names the
+// requests, reviews, comments, commit messages — never contains. It is for text sent to GitHub,
+// not for tracked files: no tracked-file check applies it, and a tracked file may keep a Czech
+// passage on purpose. `publicTextProblems` names the
 // kinds of private detail a text holds, never the matched text; the guard hook applies it before
 // a command publishes (harness/hooks/pre-tool-use.mjs), and this script's scan applies it to what
 // is already public. Plain Node, no dependencies.
@@ -19,7 +21,8 @@ import { parseTerms, termMatcher } from "./private-terms.mjs";
 // does not.
 export const SESSION_LINK = /claude\.ai\/code\/session_[a-z0-9]/i;
 // The trailer form, also with a placeholder after it: at a line start, after a space or as an
-// option's value (`--body "Claude-Session: …"`). Its name in running text or in backticks is not.
+// option's value (`--body "Claude-Session: …"`), so also in prose ("remove the Claude-Session:
+// line"). Its name without a colon is not, nor the name and colon in backticks.
 const SESSION_TRAILER = /(?:^|[\s"'=])Claude-Session[ \t]*:/im;
 // Four dotted numbers, unless the text marks them as a version: right after `v` (part of the
 // word) or after "version" or "versions". Nothing else does: an account before it (`deploy@…`)
@@ -36,6 +39,110 @@ const DEVELOPMENT_SERVER =
 const HOME_PATH =
   /(?<![\w.~-])\/(?:(?:home|Users)\/(?!runner(?![\w.-]))[A-Za-z0-9._-]+|root(?![\w.-]))/;
 const SCRATCH_PATH = /(?<![\w.~-])\/tmp\/claude-\d+(?!\d)/;
+
+// A model provider's request or message ID: `req_` or `msg_` and a base62 tail. The provider's
+// documented IDs carry 24 characters after the prefix, other providers' 24 to 48; 20 or more with
+// at least one digit catches them, while identifiers (`req_body`, `msg_count`, a long camelCase
+// name) and placeholders (`req_…`, `msg_<id>`) pass.
+const PROVIDER_ID = /(?<![\w])(?:req|msg)_(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{20,}(?!\w)/;
+
+// Czech prose: a sentence or line of the NFC-normalised text with at least CZECH_PROSE_THRESHOLD
+// Czech words, one of them a strong sign. A Czech word is a lowercase word of two or more letters
+// with a Czech diacritic, an all-caps one with a diacritic, or a lowercase Czech function word that
+// is not also English. A strong sign is a function word or a word with a Czech-only letter, so
+// accented loanwords alone ("café", "résumé") pass. Capitalised words never count, so names and
+// places (people, cities, the owner's name) and a sentence's first word pass, and so does a single
+// quoted Czech term; nor does a word after an apostrophe between letters (English "we've"),
+// while Czech in single quotes still counts. Czech inside a closed fenced code block (``` or ~~~)
+// passes, so chatbot or eval output can be quoted there; inline backticks exempt nothing.
+// scripts/checks/fixtures/public-text/czech-prose.json holds the cases on both sides.
+export const CZECH_PROSE_THRESHOLD = 3;
+const CZECH_LETTER = /[áčďéěíňóřšťúůýž]/;
+const CZECH_ONLY_LETTER = /[čďěňřšťůž]/;
+const CZECH_FUNCTION_WORDS = new Set(
+  (
+    "je jsou jsem jsme jste jsi není se si na ve ze že nebo aby když kde který která které " +
+    "také taky jen už ještě bude byl byla bylo byly protože proto jako podle než ani jestli " +
+    "tady tohle toto tento tato nic něco prosím díky ano mezi při před přes musí bych"
+  ).split(" "),
+);
+const SENTENCE_BREAK = /[.!?;:\n]+/;
+// An apostrophe between letters (we've, O'Brien, don’t); one used as a quote mark exempts nothing.
+const APOSTROPHE = /^['\u2019]$/;
+const LETTER = /^\p{L}$/u;
+
+// An opening fence: up to three spaces, then three or more tildes, or three or more backticks with
+// no backtick after them on the line (CommonMark). A closing fence: the same character, at least
+// as long, with nothing after it. `(?!`)` keeps a long run of backticks from being tried again
+// at every shorter length.
+const OPENING_FENCE = /^ {0,3}(?:(`{3,})(?!`)(?!.*`)|(~{3,}))/;
+const CLOSING_FENCE = /^ {0,3}(`{3,}|~{3,})\s*$/;
+
+// `text` without its closed fenced code blocks, fences included. An opening fence without a
+// closing one is kept as text and exempts nothing after it, unlike Markdown, which runs it to the
+// end. Linear: the longest closing fence of each character after a line is known in advance, so
+// an opening fence that cannot be closed is passed over without a search, and a search that
+// succeeds consumes the lines it reads.
+function withoutClosedFences(text) {
+  const lines = text.split("\n");
+  const closers = lines.map((line) => CLOSING_FENCE.exec(line)?.[1] ?? "");
+  // longestAfter[i]: the longest closing fence of each character in lines i and later.
+  const longestAfter = new Array(lines.length + 1);
+  longestAfter[lines.length] = { "`": 0, "~": 0 };
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const next = { ...longestAfter[index + 1] };
+    const fence = closers[index];
+    if (fence) next[fence[0]] = Math.max(next[fence[0]], fence.length);
+    longestAfter[index] = next;
+  }
+  const kept = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = OPENING_FENCE.exec(lines[index]);
+    const opening = match ? (match[1] ?? match[2]) : "";
+    if (opening && longestAfter[index + 1][opening[0]] >= opening.length) {
+      let closing = index + 1;
+      while (!(closers[closing][0] === opening[0] && closers[closing].length >= opening.length)) {
+        closing += 1;
+      }
+      index = closing;
+      continue;
+    }
+    kept.push(lines[index]);
+  }
+  return kept.join("\n");
+}
+
+function czechWord(word) {
+  const lower = word.toLowerCase();
+  if (word === lower) {
+    return (lower.length >= 2 && CZECH_LETTER.test(lower)) || CZECH_FUNCTION_WORDS.has(lower);
+  }
+  // All caps: only a word with a diacritic, so acronyms ("API", "NA") never count.
+  return word === word.toUpperCase() && lower.length >= 2 && CZECH_LETTER.test(lower);
+}
+
+function hasCzechProse(text) {
+  const normalised = withoutClosedFences(text.normalize("NFC"));
+  for (const sentence of normalised.split(SENTENCE_BREAK)) {
+    let czech = 0;
+    let strong = false;
+    for (const match of sentence.matchAll(/\p{L}+/gu)) {
+      const word = match[0];
+      if (
+        APOSTROPHE.test(sentence[match.index - 1] ?? "") &&
+        LETTER.test(sentence[match.index - 2] ?? "")
+      ) {
+        continue;
+      }
+      if (!czechWord(word)) continue;
+      const lower = word.toLowerCase();
+      czech += 1;
+      strong ||= CZECH_ONLY_LETTER.test(lower) || CZECH_FUNCTION_WORDS.has(lower);
+      if (czech >= CZECH_PROSE_THRESHOLD && strong) return true;
+    }
+  }
+  return false;
+}
 
 // Loopback, private, shared, link-local, documentation, benchmark and reserved ranges.
 function isPublicAddress([a, b, c, d]) {
@@ -67,6 +174,8 @@ const hasLocalServiceBesideProduction = (text) =>
         LOCAL_SERVICE.test(line) && PRODUCTION_WORD.test(line.replace(DEVELOPMENT_SERVER, " ")),
     );
 
+export const PROVIDER_ID_KIND = "a model provider request or message ID";
+export const CZECH_PROSE = "Czech prose";
 // In the order they are reported.
 const RULES = [
   ["a Claude Code session link", (text) => SESSION_LINK.test(text)],
@@ -75,6 +184,8 @@ const RULES = [
   ["a local address with a port, next to production or server", hasLocalServiceBesideProduction],
   ["an absolute home path", (text) => HOME_PATH.test(text)],
   ["a path into a Claude Code scratch folder", (text) => SCRATCH_PATH.test(text)],
+  [PROVIDER_ID_KIND, (text) => PROVIDER_ID.test(text)],
+  [CZECH_PROSE, hasCzechProse],
 ];
 export const PRIVATE_TERM = "a private infrastructure term";
 
@@ -200,7 +311,7 @@ async function main() {
   }
   for (const entry of reportLines(findings)) console.error(entry);
   console.error(
-    `public-text: ${findings.length} finding(s) (${scope}, ${termsNote}). Edit them on GitHub; GitHub keeps the earlier revisions, which only the owner or GitHub Support can remove (docs/permissions.md, Public text).`,
+    `public-text: ${findings.length} finding(s) (${scope}, ${termsNote}). Delete a leaking comment and post a clean one; edit a leaking body, then the owner deletes its earlier revisions, which GitHub keeps (or GitHub Support does) (docs/permissions.md, Public text).`,
   );
   return 1;
 }

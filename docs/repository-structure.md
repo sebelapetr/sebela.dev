@@ -56,7 +56,7 @@ Where things live in this monorepo and why. This is the target layout; the numbe
 │   ├── scorecard.yml        OpenSSF Scorecard maintainer annotations: why Code-Review and Packaging cannot be met or detected (not a workflow)
 │   ├── CODEOWNERS           the owner as code owner of everything (review requested, not required)
 │   ├── dependabot.yml       dependency updates: GitHub Actions and the images' pnpm monthly, the npm workspace and base images weekly
-│   ├── ISSUE_TEMPLATE/      issue forms (bug report, idea) and links to private security reporting and Discussions
+│   ├── ISSUE_TEMPLATE/      issue forms (bug report, idea, owner task) and links to private security reporting and Discussions
 │   └── pull_request_template.md  sections of a pull request description, with the roles
 ├── compose.yaml             base stack: postgres [1]; profile `api`: migrate, api [2]; profile `web`: web [3]; profile `mcp-admin`: mcp-admin; profile `ai-service`: ai-service [7]; later mcp
 ├── infra/                   production definition, see infra/README.md [10]

@@ -477,6 +477,44 @@ test("public addresses, local services beside production, home and scratch paths
   allowed('gh pr comment 51 --body "Looks good"', { terms: null });
 });
 
+// Issue #677: a provider request ID and a run of Czech prose are refused too, with a reason that
+// says how to write it instead. Made-up values only.
+test("a provider request ID and Czech prose are refused, with how to write them instead", () => {
+  const id = refusedPublic('gh issue comment 12 --body "failed: req_011FictionalRequest0000"', {
+    terms: null,
+  });
+  assert.match(id, /request or message ID/);
+  assert.match(id, /summar/i);
+  assert.ok(!id.includes("FictionalRequest"), "the refusal never echoes the text");
+  fs.writeFileSync(
+    path.join(bodies, "czech.md"),
+    "## Summary\nNasazení proběhlo v pořádku a zálohy jsou hotové.\n",
+  );
+  const czech = refusedPublic("gh pr create --draft --title x --body-file bodies/czech.md", {
+    terms: null,
+  });
+  assert.match(czech, /Czech prose/);
+  assert.match(czech, /English paraphrase/);
+  assert.match(
+    refusedPublic(
+      'git commit -m "fix: thing" -m "Opravil jsem přihlášení, ale ještě to chce kontrolu."',
+      {
+        terms: null,
+      },
+    ),
+    /Czech prose/,
+  );
+  // Czech output quoted in a closed fenced code block passes; the owner approved it for #677.
+  fs.writeFileSync(
+    path.join(bodies, "czech-fenced.md"),
+    "## Summary\nThe answer was wrong:\n\n```text\nNasazení proběhlo v pořádku a zálohy jsou hotové.\n```\n",
+  );
+  allowed("gh issue comment 12 --body-file bodies/czech-fenced.md", { terms: null });
+  allowed('gh pr comment 51 --body "Petr Šebela reviewed it in Brno; req_body is fine."', {
+    terms: null,
+  });
+});
+
 test("the folders a publishing command works in are not its text for the patterns either", () => {
   const place = path.join(bodies, "home", "alice");
   fs.mkdirSync(place, { recursive: true });

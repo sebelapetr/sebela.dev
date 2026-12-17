@@ -34,7 +34,7 @@
 //   ssh … 2>&1 | node scripts/release/deployment.mjs public-log
 //
 // `public-log` copies its input to its output line by line with every absolute path replaced by
-// `<path>`: the remote command's output reaches the public log of the "Deploy to production" job
+// `<path>` and every backup object name by `<backup>`: the remote command's output reaches the public log of the "Deploy to production" job
 // only through it (docs/release-workflow.md, "Deployment"; docs/permissions.md, Public text).
 
 import { execFileSync } from "node:child_process";
@@ -597,12 +597,17 @@ const FILE_URL = new RegExp(String.raw`file:\/\/\/${PATH_TAIL}`, "gu");
 const AFTER_SHORT_OPTION = new RegExp(String.raw`(^|\s)(-\p{L})\/${PATH_TAIL}`, "gu");
 const ABSOLUTE_PATH = new RegExp(String.raw`(^|[^\p{L}\p{N}_./~\\-])\/${PATH_TAIL}`, "gu");
 
-/** `line` with every absolute path replaced by `<path>`. */
+// A backup object name as infra/scripts/backup.sh prints it (`<UTC time>.dump.age`,
+// BACKUP_NAME_PATTERN in backup-common.sh), replaced after the paths.
+const BACKUP_NAME = /(^|[^\p{L}\p{N}])\d{8}T\d{6}Z\.dump\.age/gu;
+
+/** `line` with every absolute path replaced by `<path>` and every backup name by `<backup>`. */
 export function publicLogLine(line) {
   return line
     .replace(FILE_URL, "file://<path>")
     .replace(AFTER_SHORT_OPTION, "$1$2<path>")
-    .replace(ABSOLUTE_PATH, "$1<path>");
+    .replace(ABSOLUTE_PATH, "$1<path>")
+    .replace(BACKUP_NAME, "$1<backup>");
 }
 
 // The release job pipes the remote command's output through this. Should it stop reading early,

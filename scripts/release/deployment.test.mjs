@@ -974,6 +974,24 @@ describe("the public log of a deployment", () => {
     assert.equal(publicLogLine("cannot open \u2018/srv/x\u2019"), "cannot open \u2018<path>\u2019");
   });
 
+  // Issue #677: the backup object names backup.sh prints (`<UTC time>.dump.age`) become
+  // `<backup>`, also inside a path or after the storage folder.
+  it("replaces backup object names", () => {
+    assert.equal(
+      publicLogLine("backup: uploaded postgres/20261216T031500Z.dump.age"),
+      "backup: uploaded postgres/<backup>",
+    );
+    assert.equal(
+      publicLogLine("backup: removing the expired backup 20261101T031500Z.dump.age"),
+      "backup: removing the expired backup <backup>",
+    );
+    assert.equal(publicLogLine("wrote /srv/x/20261216T031500Z.dump.age"), "wrote <path>");
+    // Not a backup name: another extension or a shorter stamp.
+    for (const line of ["20261216T031500Z.dump", "release 20261216T0315Z.dump.age"]) {
+      assert.equal(publicLogLine(line), line);
+    }
+  });
+
   it("runs as a pipe: paths replaced, a missing final newline added, the status kept", () => {
     const script = path.resolve(import.meta.dirname, "deployment.mjs");
     const result = spawnSync(

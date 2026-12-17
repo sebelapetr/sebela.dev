@@ -73,7 +73,9 @@ set -f
 # streams therefore pass through a filter that replaces every absolute path with `<path>`, the rule
 # of scripts/release/deployment.mjs `public-log`, which the release job applies again: a slash that
 # starts a word, or follows a short option (`-f/x`) or `file://`, followed by a name, up to a space,
-# a quote, a bracket or one of `<>|;,:`. The filter runs line by line where sed can (`-u`).
+# a quote, a bracket or one of `<>|;,:`. It then replaces the backup object names backup.sh prints
+# (`<UTC time>.dump.age`, BACKUP_NAME_PATTERN in backup-common.sh) with `<backup>`. The filter runs
+# line by line where sed can (`-u`).
 #
 # It is set up once, here, before the lock is opened, so no filter ever holds the lock's
 # descriptor. The release's script that checkout_release re-executes inherits the filtered streams
@@ -89,7 +91,8 @@ if [[ "${DEPLOY_PUBLIC_LOG:-}" != filtered ]]; then
     "${public_log_sed[@]}" \
       -e "s#file://(/[^[:space:]'\"\`<>|;,(){}]*)#file://<path>#g" \
       -e "s#(^|[[:space:]])(-[[:alpha:]])/[[:alnum:]_.@+-][^][[:space:]'\"\`<>|;,:(){}]*#\\1\\2<path>#g" \
-      -e "s#(^|[^[:alnum:]_./~\\\\-])/[[:alnum:]_.@+-][^][[:space:]'\"\`<>|;,:(){}]*#\\1<path>#g"
+      -e "s#(^|[^[:alnum:]_./~\\\\-])/[[:alnum:]_.@+-][^][[:space:]'\"\`<>|;,:(){}]*#\\1<path>#g" \
+      -e "s#(^|[^[:alnum:]])[0-9]{8}T[0-9]{6}Z\\.dump\\.age#\\1<backup>#g"
   }
   exec 2> >(public_log >&2)
   exec > >(public_log)
