@@ -223,6 +223,7 @@ test("the fence handling stays fast on hostile text", () => {
     "````\n```\n".repeat(7_000),
     "~~~\n```\n".repeat(7_000),
     "it's café ".repeat(100_000),
+    `${"`".repeat(65_000)}x\``,
   ]) {
     const started = performance.now();
     kinds(text);

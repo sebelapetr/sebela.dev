@@ -52,9 +52,9 @@ const PROVIDER_ID = /(?<![\w])(?:req|msg)_(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{20,}(?!\
 // is not also English. A strong sign is a function word or a word with a Czech-only letter, so
 // accented loanwords alone ("café", "résumé") pass. Capitalised words never count, so names and
 // places (people, cities, the owner's name) and a sentence's first word pass, and so does a single
-// quoted Czech term; nor does a word right after an apostrophe (English "we've"). Czech inside a
-// closed fenced code block (``` or ~~~) passes, so chatbot or eval output can be quoted there;
-// inline backticks exempt nothing.
+// quoted Czech term; nor does a word after an apostrophe between letters (English "we've"),
+// while Czech in single quotes still counts. Czech inside a closed fenced code block (``` or ~~~)
+// passes, so chatbot or eval output can be quoted there; inline backticks exempt nothing.
 // scripts/checks/fixtures/public-text/czech-prose.json holds the cases on both sides.
 export const CZECH_PROSE_THRESHOLD = 3;
 const CZECH_LETTER = /[áčďéěíňóřšťúůýž]/;
@@ -67,12 +67,15 @@ const CZECH_FUNCTION_WORDS = new Set(
   ).split(" "),
 );
 const SENTENCE_BREAK = /[.!?;:\n]+/;
+// An apostrophe between letters (we've, O'Brien, don’t); one used as a quote mark exempts nothing.
 const APOSTROPHE = /^['\u2019]$/;
+const LETTER = /^\p{L}$/u;
 
 // An opening fence: up to three spaces, then three or more tildes, or three or more backticks with
 // no backtick after them on the line (CommonMark). A closing fence: the same character, at least
-// as long, with nothing after it.
-const OPENING_FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
+// as long, with nothing after it. `(?!`)` keeps a long run of backticks from being tried again
+// at every shorter length.
+const OPENING_FENCE = /^ {0,3}(?:(`{3,})(?!`)(?!.*`)|(~{3,}))/;
 const CLOSING_FENCE = /^ {0,3}(`{3,}|~{3,})\s*$/;
 
 // `text` without its closed fenced code blocks, fences included. An opening fence without a
@@ -125,7 +128,12 @@ function hasCzechProse(text) {
     let strong = false;
     for (const match of sentence.matchAll(/\p{L}+/gu)) {
       const word = match[0];
-      if (APOSTROPHE.test(sentence[match.index - 1] ?? "")) continue;
+      if (
+        APOSTROPHE.test(sentence[match.index - 1] ?? "") &&
+        LETTER.test(sentence[match.index - 2] ?? "")
+      ) {
+        continue;
+      }
       if (!czechWord(word)) continue;
       const lower = word.toLowerCase();
       czech += 1;

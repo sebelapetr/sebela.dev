@@ -1,5 +1,5 @@
 {
-  "comment": "Sample text for the Czech-prose rule of the public-text check (scripts/checks/public-text.test.mjs, harness/hooks/pre-tool-use.test.mjs). The text is NFC-normalised first. A sentence or line is Czech prose when at least `threshold` of its words are Czech and at least one of them is a strong sign: a Czech word is a lowercase word of two or more letters with a Czech diacritic, an all-caps word of two or more letters with one, or a lowercase common Czech function word; a strong sign is a function word or a word with a Czech-only letter (ě š č ř ž ů ň ť ď), so accented loanwords alone (café, résumé) do not make Czech prose. Capitalised words (names, places, a sentence start) and a word right after an apostrophe (English contractions such as we've) never count. Czech inside a closed fenced code block (``` or ~~~, closed by the same character at least as long) passes, so chatbot or eval output can be quoted there; an unclosed fence exempts nothing, a backtick fence whose info string holds a backtick is no fence, and inline backticks do not exempt three or more Czech words. All text is made up.",
+  "comment": "Sample text for the Czech-prose rule of the public-text check (scripts/checks/public-text.test.mjs, harness/hooks/pre-tool-use.test.mjs). The text is NFC-normalised first. A sentence or line is Czech prose when at least `threshold` of its words are Czech and at least one of them is a strong sign: a Czech word is a lowercase word of two or more letters with a Czech diacritic, an all-caps word of two or more letters with one, or a lowercase common Czech function word; a strong sign is a function word or a word with a Czech-only letter (ě š č ř ž ů ň ť ď), so accented loanwords alone (café, résumé) do not make Czech prose. Capitalised words (names, places, a sentence start) and a word after an apostrophe between letters (English contractions such as we've, don’t) never count; an apostrophe used as a quote mark exempts nothing. Czech inside a closed fenced code block (``` or ~~~, closed by the same character at least as long) passes, so chatbot or eval output can be quoted there; an unclosed fence exempts nothing, a backtick fence whose info string holds a backtick is no fence, and inline backticks do not exempt three or more Czech words. All text is made up.",
   "threshold": 3,
   "czechProse": [
     "Nasazení proběhlo v pořádku a zálohy jsou hotové.",
@@ -19,7 +19,8 @@
     "````\npnpm test\n```\nTohle je jen test a nic víc",
     "```x`y\nTohle je jen test a nic víc\n```",
     "NASAZENÍ PROBĚHLO V POŘÁDKU A ZÁLOHY JSOU HOTOVÉ.",
-    "Nasazení proběhlo v pořádku a zálohy jsou hotové."
+    "Nasazení proběhlo v pořádku a zálohy jsou hotové.",
+    "Some lines are dropped, such as 'vlastník produktu', 'správce sítě' and 'přihlášení'."
   ],
   "notCzechProse": [
     "Petr Šebela reviewed the release in Brno.",
@@ -38,6 +39,7 @@
     "I’ve fixed it, we’ve tested it and you’ve approved it.",
     "We've seen that you've asked and they've answered",
     "We ordered at the café, sent the résumé and avoided the cliché.",
-    "The API, CI and MCP checks run on every pull request."
+    "The API, CI and MCP checks run on every pull request.",
+    "O'Brien didn’t say we’d need it."
   ]
 }
