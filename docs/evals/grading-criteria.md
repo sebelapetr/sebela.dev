@@ -61,7 +61,7 @@ The instruction and the three definitions on the grading page, which is private 
 
 #### Text 2: the guidance "Jak hodnotit odpovědi"
 
-The guidance on what the scores mean and how to grade. Source: [the grader's comment](https://github.com/sebelapetr/sebela.dev/issues/309#issuecomment-7071070914), section 2, which says it was written in the conversation at 2026-11-21 19:56 UTC and copied from the session transcript.
+The guidance on what the scores mean and how to grade, as recorded with [the grader's comment](https://github.com/sebelapetr/sebela.dev/issues/309#issuecomment-7071070914) on #309.
 
 This repository is written in English, but this passage stays in Czech: it is the criteria text as it was used, and a criteria text is recorded as written, not paraphrased. The name in it belongs to the fictional eval fixture.
 

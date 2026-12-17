@@ -193,7 +193,7 @@ test("text for an issue, a pull request, a release or a gist that names a privat
     "gh pr edit 51 --title 'acmehost migration'",
     'gh pr comment 51 -b "ACMEHOST"',
     'gh pr review 51 --comment --body "on acmehost"',
-    'gh pr merge 51 --squash --subject "move to acmehost"',
+    'gh pr merge 51 --squash --subject "move to acmehost" --body "Moved."',
     'gh release create v1.0.0 --notes "acmehost"',
     "gh release edit v1.0.0 --notes 'acmehost'",
     'gh gist create --desc "acmehost notes" notes.md',
@@ -207,7 +207,7 @@ test("the same calls without a private term are allowed", () => {
   for (const command of [
     'gh issue create --title "Deploy" --body "Runs on the server now"',
     'gh pr comment 51 --body "Looks good"',
-    "gh pr merge 51 --squash --subject 'feat: thing'",
+    "gh pr merge 51 --squash --subject 'feat: thing' --body 'Adds the thing.'",
     'gh release create v1.0.0 --notes "First release"',
   ]) {
     allowed(command, { subagent: false });
@@ -402,6 +402,52 @@ test("--body-file, gh api --input and -f body= are checked for the patterns", ()
   refusedPublic("gh api repos/o/r/pulls/1/reviews -F body=@bodies/home.md", { terms: null });
   allowed("gh issue comment 12 -F bodies/placeholder.md", { terms: null });
   allowed("gh api repos/o/r/issues/1/comments --input bodies/fields.json", { terms: null });
+});
+
+// Issue #672: a squash merge's message is public text too. Without an explicit body GitHub builds
+// it from the branch's commit messages, which the hook cannot see.
+test("a squash merge needs an explicit body, which is checked like other public text", () => {
+  // In an interactive main session, where the merge rules let the orchestrator merge: refused,
+  // not put to the owner.
+  const output = publishVerdict("gh pr merge 51 --squash --delete-branch", {
+    terms: null,
+    subagent: false,
+  });
+  assert.equal(output.permissionDecision, "deny");
+  assert.match(output.permissionDecisionReason, /--body/);
+  assert.match(
+    refusedPublic("gh pr merge 51 --squash --subject 'feat: thing' --body-file bodies/session.md", {
+      terms: null,
+      subagent: false,
+    }),
+    /the file passed as --body-file/i,
+  );
+  assert.match(
+    refusedPublic(
+      'gh pr merge 51 --squash --subject "feat: thing" --body "Claude-Session: https://claude.ai/code/session_EXAMPLE"',
+      { terms: null, subagent: false },
+    ),
+    /session link/,
+  );
+  fs.writeFileSync(path.join(bodies, "trailer.md"), "Adds the thing.\n\nClaude-Session: <id>\n");
+  assert.match(
+    refusedPublic("gh pr merge 51 --squash --subject 'feat: thing' --body-file bodies/trailer.md", {
+      terms: null,
+      subagent: false,
+    }),
+    /Claude-Session trailer/,
+  );
+  assert.match(
+    refusedPublic(
+      "gh pr merge 51 --squash --subject 'feat: thing' --body \"Adds it.\n\nClaude-Session: <id>\"",
+      { terms: null, subagent: false },
+    ),
+    /Claude-Session trailer/,
+  );
+  allowed("gh pr merge 51 --squash --subject 'feat: thing' --body-file bodies/clean.md", {
+    terms: null,
+    subagent: false,
+  });
 });
 
 test("public addresses, local services beside production, home and scratch paths are refused", () => {

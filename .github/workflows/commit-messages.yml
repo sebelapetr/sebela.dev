@@ -1,6 +1,7 @@
 # Conventional Commits in CI: the commits a pull request or a push brings, and the title of an issue
-# pull request, which becomes its squash commit. Its own workflow, so that editing a pull request's
-# title re-runs only this check. Rules: docs/git-workflow.md ("What CI validates").
+# pull request, which becomes its squash commit. Any of those commits with a Claude-Session
+# trailer or a Claude Code session link fails too. Its own workflow, so that editing a pull
+# request's title re-runs only this check. Rules: docs/git-workflow.md ("What CI validates").
 name: Commit messages
 
 on:

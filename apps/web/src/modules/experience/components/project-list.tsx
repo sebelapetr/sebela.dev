@@ -25,7 +25,7 @@ export function ProjectList({ projects }: { readonly projects: readonly Timeline
             <h3 className="type-item">{project.name}</h3>
             <p className="type-label text-balance">{project.period}</p>
           </div>
-          <div className="text-muted-foreground [&>*+*]:mt-3">
+          <div className="max-w-prose text-muted-foreground [&>*+*]:mt-3">
             <ProseMarkdown>{project.summary}</ProseMarkdown>
           </div>
           {project.caseStudy === null ? (
@@ -39,11 +39,14 @@ export function ProjectList({ projects }: { readonly projects: readonly Timeline
   );
 }
 
-/** Problem, solution and result, each labelled, then the project's own technologies. */
+/**
+ * Problem, solution and result, each labelled (stacked, and side by side across the frame from
+ * `lg`), then the project's own technologies.
+ */
 function Evidence({ project }: { readonly project: TimelineEvidenceProject }) {
   return (
     <>
-      <dl className="flex flex-col gap-4">
+      <dl className="grid gap-4 lg:grid-cols-3 lg:gap-8">
         <Part label="Problem">
           <ProseMarkdown>{project.problem}</ProseMarkdown>
         </Part>
@@ -72,7 +75,7 @@ function Part({ label, children }: { readonly label: string; readonly children: 
   return (
     <div className="flex flex-col gap-1">
       <dt className="type-label">{label}</dt>
-      <dd className="[&>*+*]:mt-3">{children}</dd>
+      <dd className="max-w-prose [&>*+*]:mt-3">{children}</dd>
     </div>
   );
 }

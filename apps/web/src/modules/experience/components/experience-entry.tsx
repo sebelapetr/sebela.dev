@@ -50,12 +50,12 @@ export function ExperienceEntry({ entry }: { readonly entry: TimelineEntry }) {
         </TimelineTrigger>
       </h2>
       <TimelineContent>
-        <div className="flex max-w-prose flex-col gap-6 text-pretty">
-          <div className="text-muted-foreground [&>*+*]:mt-3">
+        <div className="flex flex-col gap-6 text-pretty">
+          <div className="max-w-prose text-muted-foreground [&>*+*]:mt-3">
             <ProseMarkdown>{entry.summary}</ProseMarkdown>
           </div>
           {entry.responsibilities.length === 0 ? null : (
-            <ul aria-label="Responsibilities" className="list-disc space-y-2 pl-6">
+            <ul aria-label="Responsibilities" className="max-w-prose list-disc space-y-2 pl-6">
               {entry.responsibilities.map((responsibility) => (
                 <li key={responsibility}>{responsibility}</li>
               ))}
@@ -80,7 +80,9 @@ export function ExperienceEntry({ entry }: { readonly entry: TimelineEntry }) {
             </p>
           )}
           {entry.testimonials.map((testimonial) => (
-            <TestimonialFigure key={testimonial.slug} variant="entry" testimonial={testimonial} />
+            <div key={testimonial.slug} className="max-w-prose">
+              <TestimonialFigure variant="entry" testimonial={testimonial} />
+            </div>
           ))}
         </div>
       </TimelineContent>

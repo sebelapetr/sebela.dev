@@ -259,7 +259,7 @@ test("pushing an issue or phase branch is allowed", () => {
 const lookup = (bases) => (number) => bases[number] ?? null;
 
 test("the orchestrator may squash-merge into a phase branch", () => {
-  const result = bash("gh pr merge 41 --squash --delete-branch", {
+  const result = bash("gh pr merge 41 --squash --body x --delete-branch", {
     lookupPrBase: lookup({ 41: "phase/02-api-db" }),
   });
   assert.equal(result, null);
@@ -274,12 +274,12 @@ test("merging without --squash into a phase branch is refused", () => {
 });
 
 test("merging without a pull request number is refused", () => {
-  assert.ok(bash("gh pr merge --squash", { lookupPrBase: lookup({}) }));
+  assert.ok(bash("gh pr merge --squash --body x", { lookupPrBase: lookup({}) }));
 });
 
 test("merging when the base cannot be confirmed is refused", () => {
   assert.ok(
-    bash("gh pr merge 43 --squash", {
+    bash("gh pr merge 43 --squash --body x", {
       lookupPrBase: () => {
         throw new Error("offline");
       },
@@ -289,9 +289,149 @@ test("merging when the base cannot be confirmed is refused", () => {
 
 test("subagents never merge", () => {
   assert.ok(
-    bash("gh pr merge 41 --squash", {
+    bash("gh pr merge 41 --squash --body x", {
       isSubagent: true,
       lookupPrBase: lookup({ 41: "phase/02-api-db" }),
+    }),
+  );
+});
+
+// Issue #672: without an explicit body GitHub builds the squash message from the branch's commit
+// messages, which the guard never sees, so a session trailer on an older branch reached master.
+test("a squash merge without an explicit body is refused in every session", () => {
+  const lookupPrBase = lookup({ 41: "phase/02-api-db" });
+  for (const session of [{}, { unattended: true }]) {
+    for (const command of [
+      "gh pr merge 41 --squash --delete-branch",
+      "gh pr merge 41 -s -d",
+      "gh pr merge 41 --squash --subject 'feat: thing (#41)' --delete-branch",
+      "gh pr merge 41 -s -t 'feat: thing (#41)'",
+      "gh pr checks 41 --watch && gh pr merge 41 --squash --delete-branch",
+    ]) {
+      const verdict = bash(command, { ...session, lookupPrBase });
+      assert.ok(verdict, command);
+      assert.notEqual(verdict.decision, "ask", `the owner is not asked: ${command}`);
+      assert.match(verdict.reason, /--body/, command);
+    }
+  }
+});
+
+test("a squash merge with an explicit body, in any spelling, is allowed", () => {
+  const lookupPrBase = lookup({ 41: "phase/02-api-db" });
+  for (const session of [{}, { unattended: true }]) {
+    for (const command of [
+      "gh pr merge 41 --squash --subject 'feat: thing (#41)' --body 'Adds the thing.' --delete-branch",
+      "gh pr merge 41 --squash --body='Adds the thing.'",
+      "gh pr merge 41 -s -b 'Adds the thing.'",
+      "gh pr merge 41 -s -bText",
+      "gh pr merge 41 -sdbText",
+      "gh pr merge 41 -sdb 'Adds the thing.'",
+      "gh pr merge 41 --squash --subject 'feat: thing (#41)' -b 'Adds the thing.'",
+      "gh pr merge 41 --squash --body-file .tmp/merge-body.md",
+      "gh pr merge 41 --squash --body-file=.tmp/merge-body.md",
+      "gh pr merge 41 -s -F .tmp/merge-body.md",
+      "gh pr merge 41 -sd -F .tmp/merge-body.md",
+    ]) {
+      assert.equal(bash(command, { ...session, lookupPrBase }), null, command);
+    }
+  }
+});
+
+test("a merge or rebase merge, which keeps the branch's commits, stays refused", () => {
+  const lookupPrBase = lookup({ 41: "phase/02-api-db" });
+  for (const command of [
+    "gh pr merge 41 --merge --body 'Adds the thing.'",
+    "gh pr merge 41 --rebase --body 'Adds the thing.'",
+    "gh pr merge 41 -m -b x",
+    "gh pr merge 41 -r -b x",
+  ]) {
+    assert.ok(bash(command, { lookupPrBase }), command);
+  }
+});
+
+// Review of #674: option values are not options, and an empty body lets GitHub fall back to the
+// generated message.
+test("a body option given as another option's value, or an empty body, is no body", () => {
+  const lookupPrBase = lookup({ 41: "phase/02-api-db" });
+  for (const command of [
+    "gh pr merge 41 --squash --subject -b",
+    "gh pr merge 41 --squash -t -b",
+    "gh pr merge 41 --squash --match-head-commit -b",
+    "gh pr merge 41 --squash --match-head-commit -F",
+    "gh pr merge 41 --squash --author-email -b",
+    "gh pr merge 41 --squash --body ''",
+    "gh pr merge 41 --squash --body=",
+    "gh pr merge 41 --squash --body '   '",
+    "gh pr merge 41 -s -b ''",
+    "gh pr merge 41 --squash --body-file ''",
+  ]) {
+    const verdict = bash(command, { lookupPrBase });
+    assert.ok(verdict, command);
+    assert.match(verdict.reason, /--body/, command);
+  }
+});
+
+const restBases = lookup({ 51: "phase/07-ai-service", 52: "master" });
+// The head lookup as `heads` below builds it, written out here because it is declared later.
+const restHeads = (selector) => {
+  const table = { 50: "phase/07-ai-service", 51: "feat/12-thing", 52: "feat/13-other" };
+  if (!(selector in table)) throw new Error("no such pull request");
+  return table[selector];
+};
+const CLEAN_REST =
+  "-f merge_method=squash -f commit_title='feat: thing (#51)' -f commit_message='Adds the thing.'";
+
+test("a merge through the REST endpoint needs a squash and an explicit commit message", () => {
+  const owner = { lookupPrHead: restHeads, lookupPrBase: restBases };
+  const loop = { ...owner, unattended: true };
+  for (const session of [owner, loop]) {
+    for (const command of [
+      "gh api -X PUT repos/sebelapetr/sebela.dev/pulls/51/merge",
+      "gh api -X PUT repos/sebelapetr/sebela.dev/pulls/51/merge -f merge_method=squash",
+      "gh api -X PUT repos/sebelapetr/sebela.dev/pulls/51/merge -f commit_message=x",
+      "gh api -X PUT repos/sebelapetr/sebela.dev/pulls/51/merge -f merge_method=merge -f commit_message=x",
+      "gh api -X PUT repos/sebelapetr/sebela.dev/pulls/51/merge -f merge_method=squash -f commit_message=",
+      "gh api -X PUT repos/sebelapetr/sebela.dev/pulls/51/merge -f merge_method=squash -f 'commit_message= '",
+      "gh api -X PUT repos/sebelapetr/sebela.dev/pulls/51/merge --input .tmp/merge.json",
+    ]) {
+      const verdict = bash(command, session);
+      assert.ok(verdict, command);
+      assert.notEqual(verdict.decision, "ask", command);
+      assert.ok(verdict.reason, command);
+    }
+  }
+  // The owner's interactive session; the loop refuses gh api altogether.
+  assert.equal(
+    bash(`gh api -X PUT repos/sebelapetr/sebela.dev/pulls/51/merge ${CLEAN_REST}`, owner),
+    null,
+  );
+});
+
+test("a merge through the REST endpoint follows the merge rules of gh pr merge", () => {
+  const owner = { lookupPrHead: restHeads, lookupPrBase: restBases };
+  // Subagents never merge, also not through the endpoint.
+  assert.match(
+    bash(`gh api -X PUT repos/sebelapetr/sebela.dev/pulls/51/merge ${CLEAN_REST}`, {
+      ...owner,
+      isSubagent: true,
+    })?.reason ?? "",
+    /orchestrator merges/,
+  );
+  // A pull request into master is merged by the owner only.
+  const intoMaster = bash(
+    `gh api -X PUT repos/sebelapetr/sebela.dev/pulls/52/merge ${CLEAN_REST}`,
+    owner,
+  );
+  assert.ok(intoMaster);
+  assert.notEqual(intoMaster.decision, "ask");
+  assert.match(intoMaster.reason, /owner only/);
+  // A base that cannot be confirmed is no phase branch.
+  assert.ok(
+    bash(`gh api -X PUT repos/sebelapetr/sebela.dev/pulls/51/merge ${CLEAN_REST}`, {
+      lookupPrHead: restHeads,
+      lookupPrBase: () => {
+        throw new Error("offline");
+      },
     }),
   );
 });
@@ -348,15 +488,19 @@ test("a bare or HEAD push is refused when the branch it pushes cannot be known",
 
 test("a merge that redirects gh to another repository through the environment is refused", () => {
   const lookupPrBase = lookup({ 41: "phase/02-api-db" });
-  assert.ok(bash("GH_REPO=someone/else gh pr merge 41 --squash", { lookupPrBase }));
-  assert.ok(bash("export GH_HOST=evil.example; gh pr merge 41 --squash", { lookupPrBase }));
+  assert.ok(bash("GH_REPO=someone/else gh pr merge 41 --squash --body x", { lookupPrBase }));
+  assert.ok(
+    bash("export GH_HOST=evil.example; gh pr merge 41 --squash --body x", { lookupPrBase }),
+  );
 });
 
 test("merging a pull request of another repository is refused", () => {
   const lookupPrBase = lookup({ 41: "phase/02-api-db" });
-  assert.ok(bash("gh pr merge 41 --squash --repo someone/else", { lookupPrBase }));
-  assert.ok(bash("gh pr merge 41 --squash -R someone/else", { lookupPrBase }));
-  assert.ok(bash("gh pr merge https://github.com/someone/else/pull/41 --squash", { lookupPrBase }));
+  assert.ok(bash("gh pr merge 41 --squash --body x --repo someone/else", { lookupPrBase }));
+  assert.ok(bash("gh pr merge 41 --squash --body x -R someone/else", { lookupPrBase }));
+  assert.ok(
+    bash("gh pr merge https://github.com/someone/else/pull/41 --squash --body x", { lookupPrBase }),
+  );
 });
 
 test("search tools cannot be pointed at environment files by pattern", () => {
@@ -1028,7 +1172,7 @@ test("the loop's normal pull request steps still work", () => {
     assert.equal(bash(command, session), null, command);
   }
   assert.equal(
-    bash("gh pr merge 41 --squash --delete-branch", {
+    bash("gh pr merge 41 --squash --body x --delete-branch", {
       ...inLoop,
       lookupPrBase: lookup({ 41: "phase/07-ai-service" }),
     }),
@@ -1168,7 +1312,7 @@ test("a guarded gh call with a flag before its subcommand asks the owner interac
     "gh -R sebelapetr/sebela.dev workflow run model-evals.yml",
     "gh --hostname github.com api graphql -f query='mutation{closePullRequest(input:{pullRequestId:\"PR_x\"}){clientMutationId}}'",
     "gh -R sebelapetr/sebela.dev variable set LLM_AGENT_EVAL_ALLOWANCE_USD --body 9",
-    "gh -R sebelapetr/sebela.dev pr merge 50 --squash",
+    "gh -R sebelapetr/sebela.dev pr merge 50 --squash --body x",
   ]) {
     assert.equal(bash(command, interactive)?.decision, "ask", command);
   }
@@ -1214,31 +1358,36 @@ test("a gh subcommand that cannot be read is refused", () => {
 
 test("flags before pr or before merge do not get a merge into master past the guard", () => {
   for (const command of [
-    "gh -R sebelapetr/sebela.dev pr merge 50 --squash",
+    "gh -R sebelapetr/sebela.dev pr merge 50 --squash --body x",
     "gh pr -R sebelapetr/sebela.dev merge 50 --squash",
-    "gh --repo=sebelapetr/sebela.dev pr merge 41 --squash --delete-branch",
+    "gh --repo=sebelapetr/sebela.dev pr merge 41 --squash --body x --delete-branch",
     "gh pr --repo sebelapetr/sebela.dev merge 41 --squash",
-    "gh pr merge 50 --squash",
-    "gh pr merge $N --squash",
+    "gh pr merge 50 --squash --body x",
+    "gh pr merge $N --squash --body x",
     "M=merge; gh pr $M 50 --squash",
-    "command gh pr merge 50 --squash",
-    "{ gh pr merge 50 --squash; }",
-    "sh -c 'gh pr merge 50 --squash'",
-    'bash -lc "gh pr merge 50 --squash"',
-    "nohup gh pr merge 50 --squash",
-    "time gh pr merge 50 --squash",
-    "exec gh pr merge 50 --squash",
+    "command gh pr merge 50 --squash --body x",
+    "{ gh pr merge 50 --squash --body x; }",
+    "sh -c 'gh pr merge 50 --squash --body x'",
+    'bash -lc "gh pr merge 50 --squash --body x"',
+    "nohup gh pr merge 50 --squash --body x",
+    "time gh pr merge 50 --squash --body x",
+    "exec gh pr merge 50 --squash --body x",
   ]) {
     assert.ok(bash(command, orchestrator), command);
     assert.ok(bash(command, { ...orchestrator, isSubagent: true }), command);
   }
   // The orchestrator's own step.
-  assert.equal(bash("gh pr merge 41 --squash --delete-branch", orchestrator), null);
+  assert.equal(bash("gh pr merge 41 --squash --body x --delete-branch", orchestrator), null);
   assert.equal(
-    bash("gh pr checks 41 --watch && gh pr merge 41 --squash --delete-branch", orchestrator),
+    bash(
+      "gh pr checks 41 --watch && gh pr merge 41 --squash --body x --delete-branch",
+      orchestrator,
+    ),
     null,
   );
-  assert.ok(bash("gh pr merge 41 --squash --delete-branch", { ...orchestrator, isSubagent: true }));
+  assert.ok(
+    bash("gh pr merge 41 --squash --body x --delete-branch", { ...orchestrator, isSubagent: true }),
+  );
 });
 
 test("a phase pull request cannot be created ready through another spelling", () => {
@@ -1279,7 +1428,7 @@ test("a heredoc body is text, not commands", () => {
     "Closes #12",
     "",
     "gh pr ready 50",
-    "gh pr merge 50 --squash",
+    "gh pr merge 50 --squash --body x",
     "it's done; `gh pr close 50` | more",
     "EOF",
   ].join("\n");
@@ -1323,10 +1472,10 @@ test("the phase-pr stage in quoted text is a mention, in any command position a 
 
 test("a gh call hidden behind a variable, a pipe into a shell or inline code is unidentifiable", () => {
   for (const command of [
-    "G=gh; $G pr merge 50 --squash",
+    "G=gh; $G pr merge 50 --squash --body x",
     'G=gh; "$G" pr ready 50',
     "$(which gh) pr ready 50",
-    "echo 'gh pr merge 50 --squash' | sh",
+    "echo 'gh pr merge 50 --squash --body x' | sh",
     "printf 'gh pr ready 50\\n' | bash -s",
     "sh <<'EOF'\ngh pr ready 50\nEOF",
     "node -e \"require('child_process').execSync('gh pr ready 50')\"",
@@ -1381,7 +1530,9 @@ test("a wrapper's option values do not hide the gh call behind them", () => {
       assert.ok(bash(command, session), command);
     }
   }
-  assert.ok(bash("env -u X gh pr merge 41 --squash", { ...orchestrator, isSubagent: true }));
+  assert.ok(
+    bash("env -u X gh pr merge 41 --squash --body x", { ...orchestrator, isSubagent: true }),
+  );
   assert.ok(bash("timeout -s KILL 10 gh workflow run model-evals.yml", orchestrator));
 });
 
@@ -1408,7 +1559,7 @@ test("a clustered --repo after the verb is another repository", () => {
   for (const command of [
     "gh pr ready 51 -Rsebelapetr/other",
     "gh pr close 51 -Ro/other",
-    "gh pr merge 41 --squash -Ro/other",
+    "gh pr merge 41 --squash --body x -Ro/other",
   ]) {
     assert.ok(bash(command, { ...orchestrator, lookupPrHead: phaseHeads }), command);
   }
