@@ -14,6 +14,7 @@ import {
   blockOutput,
   experienceToolOutput,
   explorationWork,
+  linkOutput,
   projectWork,
   roadmapToolOutput,
   serviceOutput,
@@ -132,9 +133,9 @@ export async function toolResponse(
         shortBio: profile.shortBio,
         careerStartedOn: profile.careerStartedOn,
         experienceSummary: profile.experienceSummary,
-        focusAreas: profile.focusAreas,
+        focusAreas: profile.focusAreas.map(({ title, sentence }) => ({ title, sentence })),
         email: profile.contact.email?.address ?? null,
-        links: profile.contact.links,
+        links: profile.contact.links.map(linkOutput),
       }));
     case "get_experience":
       return fromReadable(await readers.experience(), "content", experienceToolOutput);
@@ -142,7 +143,10 @@ export async function toolResponse(
       return fromReadable(await readers.services(), "content", (content) => ({
         intro: content.intro,
         services: content.services.map(serviceOutput),
-        collaborationSteps: content.collaborationSteps,
+        collaborationSteps: content.collaborationSteps.map(({ title, description }) => ({
+          title,
+          description,
+        })),
         note: content.note,
       }));
     case "get_roadmap":

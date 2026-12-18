@@ -234,7 +234,7 @@ export interface WebsiteOptions {
    * (`WEB_TRUSTED_PROXY_HOPS`); none by default, so the relay names no visitor address.
    */
   readonly trustedProxyHops?: number;
-  /** The WebMCP origin-trial token (`WEBMCP_ORIGIN_TRIAL_TOKEN`); none by default. */
+  /** The WebMCP origin-trial token (`WEB_WEBMCP_ORIGIN_TRIAL_TOKEN`); none by default. */
   readonly webMcpOriginTrialToken?: string;
 }
 
@@ -274,7 +274,7 @@ export async function startWebsite(
       WEB_TURNSTILE_SITE_KEY: chatSiteKey ?? "",
       WEB_CHAT_RELAY_TOKEN: chatRelayToken ?? "",
       WEB_TRUSTED_PROXY_HOPS: trustedProxyHops === undefined ? "" : String(trustedProxyHops),
-      WEBMCP_ORIGIN_TRIAL_TOKEN: webMcpOriginTrialToken ?? "",
+      WEB_WEBMCP_ORIGIN_TRIAL_TOKEN: webMcpOriginTrialToken ?? "",
     },
     url,
     "/favicon.ico",

@@ -497,6 +497,19 @@ function internals(value: unknown, path = "$"): string[] {
   ]);
 }
 
+/** The name of a field the API might add later, for example the identifier of a stored file. */
+const LATER_FIELD = "futureMediaId";
+
+/** `value` with the later field added to every object in it, at every depth. */
+function withLaterField<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withLaterField) as T;
+  if (typeof value !== "object" || value === null) return value;
+  return {
+    ...Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withLaterField(item)])),
+    [LATER_FIELD]: "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b",
+  } as T;
+}
+
 const technologyOutput = {
   slug: "fictional-lang",
   name: "Fictional Lang",
@@ -814,6 +827,31 @@ describe("toolResponse", () => {
       const response = await toolResponse(tool, params(query), readers());
       expect(response.status, tool).toBe(200);
       expect(internals(await body(response)), tool).toEqual([]);
+    }
+  });
+
+  it("answers no field the API adds later, at any depth of any tool's output", async () => {
+    const base = readers();
+    const later: ToolReaders = {
+      homepage: async () => withLaterField(await base.homepage()),
+      experience: async () => withLaterField(await base.experience()),
+      services: async () => withLaterField(await base.services()),
+      roadmap: async () => withLaterField(await base.roadmap()),
+      caseStudy: async (kind, slug) => withLaterField(await base.caseStudy(kind, slug)),
+    };
+    const calls: [string, Record<string, string>][] = [
+      ["get_profile", {}],
+      ["get_experience", {}],
+      ["get_services", {}],
+      ["get_roadmap", {}],
+      ["list_case_studies", {}],
+      ["get_case_study", { kind: "project", slug: "fictional-route-planner" }],
+      ["get_case_study", { kind: "exploration", slug: "fictional-exploration" }],
+    ];
+    for (const [tool, query] of calls) {
+      const response = await toolResponse(tool, params(query), later);
+      expect(response.status, tool).toBe(200);
+      expect(JSON.stringify(await body(response)), tool).not.toContain(LATER_FIELD);
     }
   });
 

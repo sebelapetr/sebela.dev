@@ -1,4 +1,4 @@
-// The WebMCP origin-trial token, from `WEBMCP_ORIGIN_TRIAL_TOKEN`. Chrome enables `document.modelContext`
+// The WebMCP origin-trial token, from `WEB_WEBMCP_ORIGIN_TRIAL_TOKEN`. Chrome enables `document.modelContext`
 // on a page only with a valid token for its origin while WebMCP is an origin trial; the token is
 // public (it appears in every page) and tied to the production origin, so it is optional and unset
 // everywhere else. Unset or blank renders nothing.
@@ -7,6 +7,6 @@
 export function originTrialMeta(
   env: Readonly<Record<string, string | undefined>>,
 ): { readonly httpEquiv: "origin-trial"; readonly content: string } | null {
-  const token = env["WEBMCP_ORIGIN_TRIAL_TOKEN"]?.trim() ?? "";
+  const token = env["WEB_WEBMCP_ORIGIN_TRIAL_TOKEN"]?.trim() ?? "";
   return token === "" ? null : { httpEquiv: "origin-trial", content: token };
 }
