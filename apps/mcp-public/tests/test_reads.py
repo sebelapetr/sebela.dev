@@ -30,6 +30,10 @@ from tests.conftest import (
 
 SPECS = {spec["name"]: spec for spec in READ_CAPABILITY_SPECS}
 TOOLS = list(READ_CAPABILITIES)
+PAGE_BEYOND_TEXT = (
+    "Error: invalid_arguments. The arguments are not valid for this tool, or the page is beyond"
+    " the result; `pageCount` of page 1 says how many pages exist."
+)
 PAGE_SCHEMA = {
     "type": "integer",
     "minimum": 1,
@@ -157,6 +161,8 @@ async def test_a_tool_pages_through_its_result(server: Server, name: str) -> Non
         # A page beyond the result is the read interface's 422, passed on as invalid arguments.
         assert second["isError"] is True
         assert second["structuredContent"] == {"error": {"code": "invalid_arguments"}}
+        # A client model paging past the end learns how to recover from the text alone.
+        assert second["content"][0]["text"] == PAGE_BEYOND_TEXT
     else:
         assert first["pageCount"] == 2
         assert len(first["records"]) == PAGE_RECORDS
@@ -182,6 +188,8 @@ async def test_a_missing_record_is_not_found(server: Server, name: str) -> None:
         result = result_of(await call(client, session, name, arguments))
     assert result["isError"] is True
     assert result["structuredContent"] == {"error": {"code": "not_found"}}
+    # A page beyond the result is invalid arguments, so not found never speaks of pages.
+    assert result["content"][0]["text"] == "Error: not_found. There is no such published record."
     assert len(server.upstream.requests) == 1
 
 
