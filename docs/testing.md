@@ -108,6 +108,15 @@ The pseudonymization corpus of `packages/llm-agent/evals/pii/` measures what the
 - `tests/evals/test_pii_corpus.py` checks the corpus, its checksum, the floors and the scoring with the ordinary tests.
 - The paid C07 cases (`--case C07-en --case C07-cs`) capture the body the AI service would export for each execution and grade it critically: no labelled visitor value in any form, a named degraded reason for a metadata-only export, the owner facts in a content export and the answer's evaluation context. `tests/evals/test_trace_export_graders.py` covers that grading for free (`packages/llm-agent/AGENTS.md`, Trace pseudonymization).
 
+### Public MCP evals
+
+The public MCP evals of `packages/llm-agent/evals/mcp_public/` (`.plan/08-mcp-public/evals.md`; `packages/llm-agent/AGENTS.md`, Public MCP evals) measure an external agent on the public MCP server: tool selection and arguments, supported citations of source IDs, instructions planted in a record and unknown or missing answers, over the chat evals' fictional fixture.
+
+- They were written before the server exists. `pnpm --filter @sebela/llm-agent eval:mcp-public:dry-run` is free: it checks every case and grades the recorded transcripts of `recorded.json`, a passing and a failing one per case, against their labels; the ordinary tests run the graders on the same recordings.
+- A paid run (`eval:mcp-public`, through `harness/with-secrets.mjs`) needs a test endpoint (`--endpoint` or `SEBELA_MCP_PUBLIC_EVAL_URL`), names the campaign `08-mcp-public` and its stage and follows Running paid evals: one allowance in the shared ledger, a reservation before every chunk of at most 6 case-runs and the `spend:` line. Screening modes (1 repeat, with or without the judge) are never a gate pass.
+- The gates are the chat evals' floors: critical cases in 100% of their runs, at least 90% of the other runs, at least 95% supported citations and a complete run with 3 repeats and the judge.
+- They have no CI job of their own yet; the Python agent job does not run them.
+
 ## Knowledge publication and source privacy
 
 - Phase 9 tests the terminal ingest boundary before implementation: supported formats/extraction limits, local sensitivity checks, approval tied to content/version, no external embedding call before approval and no public access to pending/rejected material.
