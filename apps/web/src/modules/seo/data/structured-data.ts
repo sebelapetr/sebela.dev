@@ -71,6 +71,8 @@ export interface StructuredServices {
 export interface StructuredCv {
   readonly name: string;
   readonly headline: string;
+  /** Other spellings of the name, given as the Person's `alternateName`. */
+  readonly alternateNames: readonly string[];
   /** Markdown. */
   readonly shortBio: string;
   readonly contact: HomepageProfile["contact"];
@@ -236,6 +238,7 @@ export function cvStructuredData(origin: string, content: StructuredCv): object 
       mainEntity: { "@id": ids.person },
     },
     personNode(origin, content, {
+      alternateNames: content.alternateNames,
       contact: content.contact,
       experiences: content.experiences,
       skills: [...primary.core, ...primary.aiEngineeringFocus, ...secondary],

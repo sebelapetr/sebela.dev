@@ -194,6 +194,7 @@ describe("each route's metadata and structured data", () => {
   it("agree on the CV", () => {
     const content = {
       name: NAME,
+      alternateNames: [],
       headline: HEADLINE,
       shortBio: BIO,
       contact: PROFILE.contact,
