@@ -83,7 +83,7 @@ describe("sitemapXml", () => {
 });
 
 describe("robotsTxt", () => {
-  it("lets every crawler read the site and points at the sitemap on the configured origin", () => {
+  it("lets every crawler read the site and points at the sitemap and the ARD manifest on the configured origin", () => {
     expect(robotsTxt(ORIGIN)).toBe(
       [
         "# Search engines, AI training crawlers and AI agents acting for a person may all read",
@@ -93,6 +93,7 @@ describe("robotsTxt", () => {
         "Allow: /",
         "",
         "Sitemap: https://site.example.test/sitemap.xml",
+        "Agentmap: https://site.example.test/.well-known/ard.json",
         "",
       ].join("\n"),
     );
@@ -105,7 +106,8 @@ describe("robotsTxt", () => {
 
   it("follows another configured origin", () => {
     expect(robotsTxt("http://other.example.test")).toContain(
-      "Sitemap: http://other.example.test/sitemap.xml",
+      "Sitemap: http://other.example.test/sitemap.xml\n" +
+        "Agentmap: http://other.example.test/.well-known/ard.json\n",
     );
   });
 });
