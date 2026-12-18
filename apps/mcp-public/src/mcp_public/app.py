@@ -6,8 +6,9 @@ rebinding), the Origin check (browsers), the per-client request window, the meth
 rest are refused here, so no event stream is ever opened), a date-shaped `MCP-Protocol-Version`,
 the media types and the declared body size (refused here, since the SDK would open a session
 before refusing them), and the per-client bound on requests in flight. A `POST` body is then read
-here, bounded, and must be one JSON-RPC message with an identifier-shaped method, so the SDK never
-answers with a validation error that quotes the request. Only then does the SDK see the request;
+here, bounded, and must be one JSON-RPC message with an identifier-shaped method and a short id, so
+the SDK never answers with a validation error that quotes the request; an `initialize` (which opens
+a legacy session) also counts against the client's own initialize window. Only then does the SDK see the request;
 its client key travels to the tool handlers in the ASGI scope's state. Every refusal here is a
 JSON-RPC error whose `data.code` is stable; the SDK's own refusals carry its codes.
 """
@@ -20,7 +21,7 @@ import re
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from typing import Any, Final
+from typing import Any, Final, TypeGuard
 from urllib.parse import urlsplit
 
 import httpx2
@@ -51,6 +52,8 @@ SERVER_ERROR: Final = -32000
 _METHOD: Final = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:/[A-Za-z][A-Za-z0-9_]*){0,3}")
 #: The longest method name accepted.
 _METHOD_MAX: Final = 64
+#: The longest string id echoed; integer ids are bounded to 64 bits.
+_ID_MAX: Final = 64
 #: A protocol version the SDK may repeat in an error: a date.
 _VERSION: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -102,6 +105,12 @@ def create_app(
             clock=now,
         ),
         InFlight(per_client=settings.max_in_flight_per_client),
+        RateLimiter(
+            limit=settings.initialize_rate_limit,
+            window=settings.initialize_rate_window_s,
+            max_tracked=settings.rate_max_tracked,
+            clock=now,
+        ),
     )
 
     @asynccontextmanager
@@ -131,11 +140,13 @@ class _Guard:
         sessions: StreamableHTTPSessionManager,
         rate: RateLimiter,
         in_flight: InFlight,
+        initializes: RateLimiter,
     ) -> None:
         self._settings = settings
         self._sessions = sessions
         self._rate = rate
         self._in_flight = in_flight
+        self._initializes = initializes
         self._host = (urlsplit(settings.base_url).netloc or "").lower()
         self._clients = ClientKeys(settings.trusted_proxies)
 
@@ -163,15 +174,25 @@ class _Guard:
         """Reads and checks a `POST` body, then hands the request, with its client key, to the SDK.
 
         The body is read here, bounded, so a message the SDK would refuse with a validation error
-        that quotes it is refused instead with a fixed error that copies none of it.
+        that quotes it is refused instead with a fixed error that copies none of it. An `initialize`
+        opens a legacy session, so it also counts against the client's initialize window: one
+        client then holds at most that window's share of the overall session cap.
         """
         if scope["method"] == "POST":
             body = await _read_body(receive, self._settings.body_limit_bytes)
-            refusal = _payload_too_large() if body is None else _envelope_refusal(body)
-            if refusal is not None:
-                await refusal(scope, receive, send)
+            if body is None:
+                await _payload_too_large()(scope, receive, send)
                 return
-            receive = _replay(body or b"", receive)
+            message = _message(body)
+            if isinstance(message, Response):
+                await message(scope, receive, send)
+                return
+            if message.get("method") == "initialize":
+                limited = self._initializes.admit(client)
+                if limited is not None:
+                    await _refused(limited)(scope, receive, send)
+                    return
+            receive = _replay(body, receive)
         state = {**scope.get("state", {}), server.CLIENT_STATE: client}
         await self._sessions.handle_request({**scope, "state": state}, receive, send)
 
@@ -260,18 +281,21 @@ def _replay(body: bytes, receive: Receive) -> Receive:
     return replayed
 
 
-def _envelope_refusal(body: bytes) -> Response | None:
-    """A fixed refusal of a body that is not one well-formed JSON-RPC message, or None."""
+def _message(body: bytes) -> dict[str, Any] | Response:
+    """The one well-formed JSON-RPC message `body` holds, or a fixed refusal of it.
+
+    Nesting too deep for the decoder is a parse error like any other undecodable body.
+    """
     try:
         message = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         return _failure(400, PARSE_ERROR, "Parse error", {"code": "parse_error"})
     if not _is_message(message):
         return _failure(400, INVALID_REQUEST, "Invalid request", {"code": "invalid_request"})
-    return None
+    return message
 
 
-def _is_message(message: object) -> bool:
+def _is_message(message: object) -> TypeGuard[dict[str, Any]]:
     """One JSON-RPC 2.0 request, notification or response; never a batch."""
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return False
@@ -300,7 +324,10 @@ def _is_message(message: object) -> bool:
 
 
 def _is_id(value: object) -> bool:
-    return isinstance(value, str) or (isinstance(value, int) and not isinstance(value, bool))
+    """A string of at most `_ID_MAX` characters or a 64-bit integer, short enough to echo."""
+    if isinstance(value, str):
+        return len(value) <= _ID_MAX
+    return isinstance(value, int) and not isinstance(value, bool) and -(2**63) <= value < 2**63
 
 
 def _payload_too_large() -> Response:

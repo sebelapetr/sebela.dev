@@ -53,6 +53,7 @@ class Settings:
     #: Requests of any kind one client may make in one window, counted before the body is parsed.
     request_rate_limit: int = 120
     request_rate_window_s: float = 60.0
+    #: `initialize` requests (each opens a legacy session) one client may make in one window.
     initialize_rate_limit: int = 10
     initialize_rate_window_s: float = 60.0
     #: Clients the rate limiter tracks at once; a new client beyond them is refused as busy.
@@ -68,6 +69,9 @@ class Settings:
         """The settings the environment describes; raises ConfigError naming a wrong setting."""
         limit, window = _rate(env, "MCP_PUBLIC_RATE_LIMIT", "30/60")
         request_limit, request_window = _rate(env, "MCP_PUBLIC_REQUEST_RATE_LIMIT", "120/60")
+        initialize_limit, initialize_window = _rate(
+            env, "MCP_PUBLIC_INITIALIZE_RATE_LIMIT", "10/60"
+        )
         return cls(
             host=_required(env, "MCP_PUBLIC_HOST"),
             port=_integer(env, "MCP_PUBLIC_PORT", None, 1, 65_535),
@@ -93,6 +97,8 @@ class Settings:
             rate_window_s=window,
             request_rate_limit=request_limit,
             request_rate_window_s=request_window,
+            initialize_rate_limit=initialize_limit,
+            initialize_rate_window_s=initialize_window,
             rate_max_tracked=_integer(
                 env, "MCP_PUBLIC_RATE_LIMIT_MAX_TRACKED", 10_000, 1, 1_000_000
             ),

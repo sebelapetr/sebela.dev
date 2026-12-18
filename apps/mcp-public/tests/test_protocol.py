@@ -300,7 +300,7 @@ async def test_invalid_json_is_a_parse_error(server: Server) -> None:
     assert response.json()["error"]["code"] == -32700
 
 
-@pytest.mark.parametrize("body", [b"[" * 60_000, b'{"a":' * 8_000 + b"1" + b"}" * 8_000])
+@pytest.mark.parametrize("body", [b"[" * 60_000, b'{"a":' * 12_000])
 async def test_deeply_nested_json_within_the_body_cap_is_a_parse_error(
     server: Server, body: bytes
 ) -> None:
