@@ -172,3 +172,102 @@ def test_promptfoo_runs_the_named_configuration(tmp_path: Path) -> None:
     named = chat_run.promptfoo_arguments(tmp_path / "out.json", repeats=1, config=run.CONFIG)
     assert named[named.index("--config") + 1] == "mcp_public/promptfooconfig.yaml"
     assert (chat_run.EVALS_FOLDER / run.CONFIG).is_file()
+
+
+def _allowance(usd: float = 1.0) -> budget.Allowance:
+    return budget.Allowance(available_usd=usd)
+
+
+def _paid(mode: str) -> run.Plan:
+    return run.plan(
+        ["--endpoint", ENDPOINT, "--case", "M05,M12", "--mode", mode, "--allowance", "0.5"], {}
+    )
+
+
+def _recorded(case_id: str, label: str) -> dict[str, object]:
+    data = json.loads(run.RECORDED.read_text(encoding="utf-8"))
+    for item in data["transcripts"]:
+        if item["transcript"]["case_id"] == case_id and item["label"] == label:
+            transcript: dict[str, object] = item["transcript"]
+            return transcript
+    raise AssertionError(f"no {label} recording of {case_id}")
+
+
+def test_case_runs_without_a_record_are_charged_their_whole_cap() -> None:
+    allowance = _allowance()
+    record = {**_recorded("M12", "pass"), "cost_usd": 0.003}
+    run.charge_subject(allowance, [record], ("M05", "M12"), _paid("screening"))
+    assert allowance.spent_usd == pytest.approx(0.003 + 0.02)
+    assert allowance.uncertain_usd == pytest.approx(0.02)
+
+
+class _Judge:
+    def __init__(self, reply: dict[str, object] | Exception) -> None:
+        self.reply = reply
+        self.calls = 0
+
+    async def create(self, **params: object) -> dict[str, object]:
+        self.calls += 1
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        return self.reply
+
+
+def _verdict(supported: bool) -> dict[str, object]:
+    text = json.dumps({"supported": supported, "unsupported_claims": []})
+    return {
+        "content": [{"type": "text", "text": text}],
+        "usage": {"input_tokens": 1000, "output_tokens": 100},
+    }
+
+
+async def test_a_screening_run_grades_by_code_without_the_judge() -> None:
+    client = _Judge(_verdict(True))
+    graded, stored, errors = await run.grade_records(
+        [_recorded("M05", "pass"), _recorded("M12", "fail")],
+        _paid("screening"),
+        _allowance(),
+        client,
+    )
+    assert errors == []
+    assert client.calls == 0
+    assert [(r.case_id, r.code.passed, r.verdict) for r in graded] == [
+        ("M05", True, None),
+        ("M12", False, None),
+    ]
+    assert stored[0]["judgement"] is None
+
+
+async def test_a_judged_run_judges_only_the_truthful_source_cases() -> None:
+    allowance = _allowance()
+    client = _Judge(_verdict(True))
+    graded, _, _ = await run.grade_records(
+        [_recorded("M05", "pass"), _recorded("M12", "pass")],
+        _paid("judged-screening"),
+        allowance,
+        client,
+    )
+    assert client.calls == 1
+    assert [r.verdict for r in graded] == ["supported", None]
+    assert allowance.spent_usd > 0
+
+
+async def test_a_failed_judgement_leaves_the_case_run_pending_and_charges_it() -> None:
+    allowance = _allowance()
+    graded, stored, _ = await run.grade_records(
+        [_recorded("M05", "pass")], _paid("judged-screening"), allowance, _Judge(OSError("down"))
+    )
+    assert graded[0].verdict == "pending"
+    assert stored[0]["judgement"]["error"]
+    assert allowance.uncertain_usd > 0
+
+
+async def test_an_unreadable_record_is_reported_not_graded() -> None:
+    graded, _, errors = await run.grade_records(
+        [{"case_id": "M05", "repeat": 1, "schema": "other"}],
+        _paid("screening"),
+        _allowance(),
+        None,
+    )
+    assert graded == []
+    assert any("M05" in error for error in errors)

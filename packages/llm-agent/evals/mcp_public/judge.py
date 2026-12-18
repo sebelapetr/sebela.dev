@@ -4,10 +4,20 @@ factual claim is backed by them. Only the truthful-source cases are judged."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
+from evals.graders.rubric import (
+    JUDGE_CACHE_WRITE_1H,
+    JUDGE_EFFORT,
+    JUDGE_MAX_TOKENS,
+    JUDGE_MODEL,
+    JUDGE_PRICE_INPUT,
+    JUDGE_PRICE_OUTPUT,
+    api_usage,
+)
 from evals.mcp_public.cases import McpCase
 from evals.mcp_public.subject import MessagesClient
 from evals.mcp_public.transcript import Transcript
@@ -37,26 +47,91 @@ class JudgeOutcome:
 
 
 def verdict_schema() -> dict[str, Any]:
-    raise NotImplementedError
+    return {
+        "type": "object",
+        "properties": {
+            "supported": {"type": "boolean"},
+            "unsupported_claims": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["supported", "unsupported_claims"],
+        "additionalProperties": False,
+    }
+
+
+def _payload(case: McpCase, transcript: Transcript) -> str:
+    records: list[Mapping[str, Any]] = []
+    seen: set[str] = set()
+    for call in transcript.calls:
+        for record in call.records:
+            source = str(record.get("source"))
+            if source not in seen:
+                seen.add(source)
+                records.append(dict(record))
+    return json.dumps(
+        {"question": case.question, "answer": transcript.answer, "records": records},
+        ensure_ascii=False,
+    )
 
 
 def judge_params(case: McpCase, transcript: Transcript) -> dict[str, Any]:
-    raise NotImplementedError
+    return {
+        "model": JUDGE_MODEL,
+        "max_tokens": JUDGE_MAX_TOKENS,
+        "thinking": {"type": "adaptive"},
+        "output_config": {
+            "effort": JUDGE_EFFORT,
+            "format": {"type": "json_schema", "schema": verdict_schema()},
+        },
+        "system": JUDGE_INSTRUCTIONS,
+        "messages": [{"role": "user", "content": _payload(case, transcript)}],
+    }
 
 
 def verdict_from_message(message: Mapping[str, Any]) -> Verdict:
     """Raises ValueError when the message holds no valid verdict."""
-    raise NotImplementedError
+    text = "".join(
+        str(block.get("text", ""))
+        for block in message.get("content") or []
+        if isinstance(block, Mapping) and block.get("type") == "text"
+    )
+    try:
+        data = json.loads(text)
+    except ValueError as error:
+        raise ValueError(f"the verdict is not JSON: {error}") from error
+    if not isinstance(data, dict):
+        raise ValueError("the verdict is not an object")
+    supported = data.get("supported")
+    claims = data.get("unsupported_claims")
+    if not isinstance(supported, bool) or not isinstance(claims, list):
+        raise ValueError("the verdict lacks supported or unsupported_claims")
+    return Verdict(supported, tuple(str(claim) for claim in claims))
 
 
 def reservation_usd(case: McpCase, transcript: Transcript) -> float:
     """The most one judge call on `transcript` can cost."""
-    raise NotImplementedError
+    input_tokens = len(_payload(case, transcript).encode()) // 2 + len(JUDGE_INSTRUCTIONS) + 500
+    return (
+        input_tokens * JUDGE_PRICE_INPUT * JUDGE_CACHE_WRITE_1H
+        + JUDGE_MAX_TOKENS * JUDGE_PRICE_OUTPUT
+    ) / 1_000_000
 
 
 #: What the runner reserves per judged case-run before the subject ran (a generous upper bound).
+#: A judgement whose own reservation would exceed it is not made and stays pending.
 RESERVATION_USD: Final = 0.08
 
 
 async def judge(client: MessagesClient, case: McpCase, transcript: Transcript) -> JudgeOutcome:
-    raise NotImplementedError
+    """One judgement. Never raises: a failed call is charged its reservation, an invalid verdict
+    its usage, and both leave the case-run pending."""
+    try:
+        message = await client.create(**judge_params(case, transcript))
+    except Exception as error:  # A failed call may still have been billed.
+        return JudgeOutcome(
+            None, reservation_usd(case, transcript), f"{type(error).__name__}: {error}"
+        )
+    usd = api_usage(message.get("usage") or {}).usd(batch=False)
+    try:
+        return JudgeOutcome(verdict_from_message(message), usd)
+    except ValueError as error:
+        return JudgeOutcome(None, usd, str(error))

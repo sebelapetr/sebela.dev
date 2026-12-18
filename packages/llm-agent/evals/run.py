@@ -637,13 +637,13 @@ def promptfoo_values(
 def promptfoo_arguments(
     output: Path, *, repeats: int = REPEATS, config: str = "promptfooconfig.yaml"
 ) -> list[str]:
-    del config  # Red-test stub: the configuration is not passed on yet.
+    """Promptfoo's command line for `config` (relative to EVALS_FOLDER, where it runs)."""
     return [
         "dlx",
         PROMPTFOO,
         "eval",
         "--config",
-        "promptfooconfig.yaml",
+        config,
         "--repeat",
         str(repeats),
         "--max-concurrency",
@@ -656,13 +656,19 @@ def promptfoo_arguments(
     ]
 
 
-async def run_promptfoo(output: Path, env: Mapping[str, str], *, repeats: int = REPEATS) -> None:
+async def run_promptfoo(
+    output: Path,
+    env: Mapping[str, str],
+    *,
+    repeats: int = REPEATS,
+    config: str = "promptfooconfig.yaml",
+) -> None:
     pnpm = shutil.which("pnpm")
     if pnpm is None:
         raise RuntimeError("pnpm is not on PATH")
     process = await asyncio.create_subprocess_exec(
         pnpm,
-        *promptfoo_arguments(output, repeats=repeats),
+        *promptfoo_arguments(output, repeats=repeats, config=config),
         cwd=EVALS_FOLDER,
         env=dict(env),
         stdin=subprocess.DEVNULL,

@@ -7,6 +7,7 @@ tool). There is no extended thinking."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Protocol
@@ -14,7 +15,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol
 from evals.comparison import SONNET_PRICES
 from evals.graders.rubric import JUDGE_MODEL
 from evals.mcp_public.cases import McpCase
-from evals.mcp_public.transcript import Transcript
+from evals.mcp_public.transcript import ToolCall, Transcript
 from llm_agent.models.config import HAIKU, HAIKU_PRICES, Prices
 
 if TYPE_CHECKING:
@@ -81,16 +82,57 @@ class ToolSession(Protocol):
 
 def anthropic_tools(tools: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """The MCP tools as Messages API tools; the last one carries the cache breakpoint."""
-    raise NotImplementedError
+    mapped: list[dict[str, Any]] = []
+    for tool in tools:
+        entry: dict[str, Any] = {
+            "name": str(tool["name"]),
+            "input_schema": dict(tool.get("inputSchema") or {"type": "object"}),
+        }
+        if tool.get("description"):
+            entry["description"] = str(tool["description"])
+        mapped.append(entry)
+    if mapped:
+        mapped[-1]["cache_control"] = {"type": "ephemeral"}
+    return mapped
 
 
 def call_bound_usd(params: Mapping[str, Any], prices: Prices) -> float:
     """The most a call with `params` can cost: its input as a cache write plus its output cap."""
-    raise NotImplementedError
+    input_tokens = len(json.dumps(params)) / 3 + 200
+    output_tokens = int(params.get("max_tokens", MAX_OUTPUT_TOKENS))
+    return (input_tokens * prices.cache_write + output_tokens * prices.output) / 1_000_000
 
 
 def usage_usd(usage: Mapping[str, Any], prices: Prices) -> float:
-    raise NotImplementedError
+    def tokens(key: str) -> int:
+        return int(usage.get(key) or 0)
+
+    return (
+        tokens("input_tokens") * prices.input
+        + tokens("output_tokens") * prices.output
+        + tokens("cache_creation_input_tokens") * prices.cache_write
+        + tokens("cache_read_input_tokens") * prices.cache_read
+    ) / 1_000_000
+
+
+def _replayed(block: Mapping[str, Any]) -> dict[str, Any] | None:
+    """An assistant content block as it goes back to the model: only the fields the API reads."""
+    if block.get("type") == "text":
+        return {"type": "text", "text": str(block.get("text", ""))}
+    if block.get("type") == "tool_use":
+        return {
+            "type": "tool_use",
+            "id": block["id"],
+            "name": block["name"],
+            "input": dict(block.get("input") or {}),
+        }
+    return None
+
+
+def _answer(content: Sequence[Mapping[str, Any]]) -> str:
+    return "\n".join(
+        str(block.get("text", "")) for block in content if block.get("type") == "text"
+    ).strip()
 
 
 async def run_case(
@@ -101,4 +143,76 @@ async def run_case(
     *,
     repeat: int = 1,
 ) -> Transcript:
-    raise NotImplementedError
+    """One case-run: the question, then model calls and tool calls until the model answers, the
+    turn limit is reached, the next call could cross the cap, or something fails. Never raises for
+    a model or tool failure; the transcript records why the run stopped and what it cost. A failed
+    model call is charged its upper bound and marks the cost uncertain."""
+    tools = anthropic_tools(await session.list_tools())
+    messages: list[dict[str, Any]] = [{"role": "user", "content": case.question}]
+    calls: list[ToolCall] = []
+    spent = 0.0
+    uncertain = False
+    answer = ""
+    stopped: str | None = "turn_limit"
+
+    for _ in range(MAX_TURNS):
+        params: dict[str, Any] = {
+            "model": subject.model,
+            "max_tokens": MAX_OUTPUT_TOKENS,
+            "system": SYSTEM_PROMPT,
+            "tools": tools,
+            "messages": list(messages),
+        }
+        bound = call_bound_usd(params, subject.prices)
+        if spent + bound > subject.cap_usd:
+            stopped = "cost_cap"
+            break
+        try:
+            reply = await client.create(**params)
+        except Exception as error:  # Any failure ends the run, charged its bound.
+            spent += bound
+            uncertain = True
+            stopped = f"error: {type(error).__name__}: {error}"
+            break
+        spent += usage_usd(reply.get("usage") or {}, subject.prices)
+        content: list[Mapping[str, Any]] = list(reply.get("content") or [])
+        uses = [block for block in content if block.get("type") == "tool_use"]
+        if not uses:
+            answer = _answer(content)
+            stopped = None
+            break
+        replayed = [block for block in map(_replayed, content) if block is not None]
+        messages.append({"role": "assistant", "content": replayed})
+        results: list[dict[str, Any]] = []
+        try:
+            for use in uses:
+                arguments = dict(use.get("input") or {})
+                result = await session.call_tool(str(use["name"]), arguments)
+                calls.append(
+                    ToolCall(
+                        str(use["name"]), arguments, result.sources, result.records, result.error
+                    )
+                )
+                entry: dict[str, Any] = {
+                    "type": "tool_result",
+                    "tool_use_id": use["id"],
+                    "content": result.text,
+                }
+                if result.error:
+                    entry["is_error"] = True
+                results.append(entry)
+        except Exception as error:  # A broken server ends the run.
+            stopped = f"error: tool {use.get('name')}: {type(error).__name__}: {error}"
+            break
+        messages.append({"role": "user", "content": results})
+
+    return Transcript(
+        case_id=case.id,
+        repeat=repeat,
+        model=subject.model,
+        calls=tuple(calls),
+        answer=answer,
+        cost_usd=spent,
+        cost_uncertain=uncertain,
+        stopped=stopped,
+    )
