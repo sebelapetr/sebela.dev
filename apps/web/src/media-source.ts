@@ -115,8 +115,9 @@ export function mediaPath(name: string): string {
 }
 
 /**
- * The qualities the optimizer serves: `standard` for photos and logos, `high` for covers and
- * case-study figures, which often show screenshots whose small text blurs at the standard one.
+ * The qualities the optimizer serves: `standard` for logos and small photos, `high` for covers and
+ * case-study figures, which often show screenshots whose small text blurs at the standard one, and
+ * for the homepage portrait, whose face shows blocking at the standard one.
  */
 export const IMAGE_QUALITY = { standard: 75, high: 90 } as const;
 
@@ -140,8 +141,8 @@ export function imageSettings(): ImageConfig {
     dangerouslyAllowLocalIP: false,
     formats: ["image/webp"],
     qualities: [IMAGE_QUALITY.standard, IMAGE_QUALITY.high],
-    // The portrait is at most 360 CSS px wide, a logo 160 and an author photo 48, so two device
-    // pixels per CSS pixel need no source wider than 750 for them. A homepage cover is 520 CSS px
+    // The portrait is at most 384 CSS px wide, a logo 160 and an author photo 48, so two device
+    // pixels per CSS pixel need no source wider than 828 for them. A homepage cover is 520 CSS px
     // wide on a desktop and the full width (about 360 to 430) on a phone; a case-study cover or
     // figure is at most 960, the page frame's content. A 2x display needs 828, 1080 and 2048
     // (for 1920), a 3x display 1290, 1560 and 2880; 2304 fills the gap. The optimizer never
