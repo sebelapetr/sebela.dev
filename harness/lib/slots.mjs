@@ -14,6 +14,7 @@ export const PORT_VARIABLES = Object.freeze([
   "API_PORT",
   "MCP_ADMIN_PORT",
   "LLM_AGENT_PORT",
+  "MCP_PUBLIC_PORT",
 ]);
 
 const HIGHEST_PORT = 2 ** 16 - 1;
