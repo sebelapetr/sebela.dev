@@ -51,7 +51,7 @@ SETTINGS: Final = Settings(
 #: A client of the public endpoint (a documentation address, RFC 5737).
 PEER: Final = ("203.0.113.7", 40000)
 ACCEPT: Final = "application/json, text/event-stream"
-LATEST: Final = "2025-11-25"
+PREFERRED: Final = "2025-11-25"
 
 
 class Clock:
@@ -177,7 +177,7 @@ def headers(session: str | None = None, **extra: str) -> dict[str, str]:
     result = {"Accept": ACCEPT, "Content-Type": "application/json"}
     if session is not None:
         result["Mcp-Session-Id"] = session
-        result["Mcp-Protocol-Version"] = LATEST
+        result["Mcp-Protocol-Version"] = PREFERRED
     result.update(extra)
     return result
 
@@ -188,7 +188,7 @@ async def initialize(client: httpx2.AsyncClient) -> str:
         "/mcp",
         json=rpc(
             "initialize",
-            {"protocolVersion": LATEST, "capabilities": {}, "clientInfo": {"name": "t"}},
+            {"protocolVersion": PREFERRED, "capabilities": {}, "clientInfo": {"name": "t"}},
         ),
         headers=headers(),
     )

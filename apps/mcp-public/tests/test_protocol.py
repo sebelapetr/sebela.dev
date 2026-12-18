@@ -11,7 +11,7 @@ from mcp_public import tools
 from mcp_public.upstream import CAPABILITY_ROUTES
 from tests.conftest import (
     INJECTION,
-    LATEST,
+    PREFERRED,
     PROFILE_RECORD,
     Server,
     headers,
@@ -22,7 +22,7 @@ from tests.conftest import (
 )
 
 INITIALIZE = rpc(
-    "initialize", {"protocolVersion": LATEST, "capabilities": {}, "clientInfo": {"name": "t"}}
+    "initialize", {"protocolVersion": PREFERRED, "capabilities": {}, "clientInfo": {"name": "t"}}
 )
 
 
@@ -31,7 +31,7 @@ async def test_initialize_negotiates_the_version_and_assigns_a_session(server: S
         response = await client.post("/mcp", json=INITIALIZE, headers=headers())
     result = result_of(response)
     assert response.headers["content-type"].startswith("application/json")
-    assert result["protocolVersion"] == LATEST
+    assert result["protocolVersion"] == PREFERRED
     assert result["capabilities"] == {"tools": {"listChanged": False}}
     assert result["serverInfo"]["name"] == "sebela-public"
     session = response.headers["mcp-session-id"]
@@ -55,9 +55,9 @@ async def test_an_older_supported_version_is_echoed_and_any_other_gets_the_prefe
 
     assert await opened("2025-06-18") == "2025-06-18"
     # 2025-03-26 needs JSON-RPC batches, which this server refuses, so it is not offered.
-    assert await opened("2025-03-26") == LATEST
-    assert await opened("2026-07-28") == LATEST
-    assert await opened("1999-01-01") == LATEST
+    assert await opened("2025-03-26") == PREFERRED
+    assert await opened("2026-07-28") == PREFERRED
+    assert await opened("1999-01-01") == PREFERRED
 
 
 async def test_the_one_tool_is_the_profile_read_with_its_shared_schema(server: Server) -> None:
@@ -215,7 +215,7 @@ async def test_a_2026_07_28_request_gets_an_error_a_dual_revision_client_falls_b
     assert body["error"]["data"]["code"] == "unsupported_protocol_version"
     assert "mcp-session-id" not in response.headers
     assert server.upstream.requests == []
-    assert result_of(reopened)["protocolVersion"] == LATEST
+    assert result_of(reopened)["protocolVersion"] == PREFERRED
 
 
 async def test_the_display_name_comes_from_the_site_origin() -> None:

@@ -36,6 +36,18 @@ async def test_an_allowed_origin_passes_and_any_other_is_refused() -> None:
     assert null.status_code == 403
 
 
+async def test_an_allowed_origin_gets_no_cors_answer() -> None:
+    origin = "https://site.example.test"
+    async with serve() as server, server.client() as client:
+        preflight = await client.options(
+            "/mcp", headers={"Origin": origin, "Access-Control-Request-Method": "POST"}
+        )
+        allowed = await client.post("/mcp", json=INITIALIZE, headers=headers(Origin=origin))
+    assert preflight.status_code == 405
+    for response in (preflight, allowed):
+        assert not [name for name in response.headers if name.lower().startswith("access-control-")]
+
+
 async def test_with_no_allowed_origin_any_origin_is_refused_and_none_passes() -> None:
     async with serve(allowed_origins=frozenset()) as server, server.client() as client:
         browser = await client.post(
