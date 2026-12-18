@@ -21,7 +21,8 @@
 #   website and MCP Admin reach the API inside the Compose networks.
 # - Long-running services restart unless stopped; every container logs to rotated json-file logs.
 # - The website's settings, including analytics (WEB_ANALYTICS_SCRIPT_URL and
-#   WEB_ANALYTICS_WEBSITE_ID, off when unset) and indexing (WEB_INDEXING=on), pass through
+#   WEB_ANALYTICS_WEBSITE_ID, off when unset), indexing (WEB_INDEXING=on) and the WebMCP
+#   origin-trial token (WEB_WEBMCP_ORIGIN_TRIAL_TOKEN, none when unset), pass through
 #   compose.yaml unchanged.
 
 # Its own project: the root compose.yaml names its project `sebela`, the development stack that every
