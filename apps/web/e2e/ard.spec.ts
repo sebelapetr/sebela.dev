@@ -1,0 +1,71 @@
+import { expect, test } from "@playwright/test";
+
+import { startApi, startWebsite, type Started } from "./stack";
+
+// The Agentic Resource Discovery manifest (src/modules/ard): both well-known addresses answer with
+// the same ARD document on the canonical origin, and every page points at it in its head and in an
+// HTTP Link header. The canonical origin is a placeholder no test resolves.
+const SITE = "https://site.example.test";
+const MEDIA_TYPE = "application/ai-catalog+json";
+const rule = "public, max-age=0, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400";
+
+interface Manifest {
+  readonly specVersion: string;
+  readonly entries: readonly { readonly identifier: string; readonly url: string }[];
+}
+
+test.describe("the ARD manifest", () => {
+  let api: Started;
+  let website: Started;
+
+  test.beforeAll(async () => {
+    api = await startApi("with-experience");
+    website = await startWebsite(api.url, { siteOrigin: SITE });
+  });
+
+  test.afterAll(async () => {
+    await website.stop();
+    await api.stop();
+  });
+
+  test("both well-known addresses answer with the same manifest on the canonical origin", async ({
+    request,
+  }) => {
+    const bodies: string[] = [];
+    for (const path of ["/.well-known/ard.json", "/.well-known/ai-catalog.json"]) {
+      const response = await request.get(`${website.url}${path}`);
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()["content-type"], path).toBe(MEDIA_TYPE);
+      expect(response.headers()["cache-control"], path).toBe(rule);
+      bodies.push(await response.text());
+    }
+    expect(bodies[1]).toBe(bodies[0]);
+
+    const manifest = JSON.parse(bodies[0] ?? "") as Manifest;
+    expect(manifest.specVersion).toBe("1.0");
+    expect(manifest.entries.map((entry) => entry.url)).toEqual([
+      `${SITE}/`,
+      `${SITE}/llms.txt`,
+      `${SITE}/sitemap.xml`,
+    ]);
+    expect(manifest.entries.map((entry) => entry.identifier)).toEqual([
+      "urn:air:site.example.test:website",
+      "urn:air:site.example.test:llms-txt",
+      "urn:air:site.example.test:sitemap",
+    ]);
+  });
+
+  test("every page points at the manifest in its head and in a Link header", async ({ page }) => {
+    for (const path of ["/", "/experience"]) {
+      const response = await page.goto(`${website.url}${path}`);
+      expect(response?.status(), path).toBe(200);
+      const link = (await response?.headerValue("link")) ?? "";
+      expect(link, path).toContain(`</.well-known/ard.json>; rel="ard"; type="${MEDIA_TYPE}"`);
+      await expect(page.locator('head link[rel="ard"]'), path).toHaveAttribute(
+        "href",
+        "/.well-known/ard.json",
+      );
+      await expect(page.locator('head link[rel="ard"]'), path).toHaveAttribute("type", MEDIA_TYPE);
+    }
+  });
+});
