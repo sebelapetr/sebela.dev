@@ -11,7 +11,10 @@
 // client and calls the real test API through it, so the evals are affected by:
 // - any change under packages/llm-agent/ (code, prompts, evals, datasets and fixtures, package
 //   metadata), except its documentation (Markdown outside src/ and evals/) and its tests/, which
-//   the runner never loads. Markdown in src/ or evals/ counts;
+//   the runner never loads, and the public MCP evals (evals/mcp_public/), a separate suite the
+//   chat runner never loads (the owner's approved scoping of 2026-12-18, decision 0036). Markdown
+//   in src/ or evals/ counts. What the public MCP evals share with the chat evals still counts:
+//   the runner evals/run.py, the package's scripts and metadata, the fixtures;
 // - a change to the generated Python client (packages/api-client-python/) other than its
 //   documentation and its generated operation and model modules (src/sebela_api_client/api/default/
 //   and models/): its runtime, generator configuration and package metadata count. The generated
@@ -49,6 +52,7 @@ const OPENAPI = "packages/api-client/src/generated/openapi.json";
 const AGENT = "packages/llm-agent";
 const CLIENT = "packages/api-client-python";
 const SOURCE_FOLDERS = [`${AGENT}/src`, `${AGENT}/evals`];
+const PUBLIC_MCP_EVALS = `${AGENT}/evals/mcp_public/`;
 const GENERATED = [
   `${CLIENT}/src/sebela_api_client/api/default/`,
   `${CLIENT}/src/sebela_api_client/models/`,
@@ -62,6 +66,7 @@ const PATH_RULES = [
     test: (file) =>
       file.startsWith(`${AGENT}/`) &&
       !file.startsWith(`${AGENT}/tests/`) &&
+      !file.startsWith(PUBLIC_MCP_EVALS) &&
       !isAgentDocumentation(file),
     why: "the Python agent changed",
   },
