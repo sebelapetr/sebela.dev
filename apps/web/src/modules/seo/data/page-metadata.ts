@@ -59,24 +59,30 @@ export interface PageText {
   readonly url: string;
 }
 
+/** A plain-text field on one line: whitespace collapsed to single spaces and trimmed. */
+function oneLine(text: string | null | undefined): string {
+  return (text ?? "").replace(/\s+/g, " ").trim();
+}
+
 /**
  * The page's title (the homepage's search title, or `<name> · <headline>`; `<Page> · <name>`
  * otherwise, within `TITLE_MAX` characters with the name never shortened), its description (the
- * homepage's search description, or the summary's first paragraph as plain text, or the headline,
- * within `DESCRIPTION_MAX`) and its canonical address on `origin`. Only the homepage reads the
- * search fields; a blank one counts as none.
+ * homepage's search description, or the summary's first paragraph as plain text within
+ * `DESCRIPTION_MAX`, or the headline) and its canonical address on `origin`. Only the homepage
+ * reads the search fields, which are plain text, not Markdown: they keep every mark, have their
+ * whitespace collapsed and a blank one counts as none. The contract bounds the description.
  */
 export function pageText(origin: string, page: IndexedPage, facts: PageFacts): PageText {
   const { path, label } = PAGES[page];
   const home = label === null;
-  const searchTitle = home ? (facts.searchTitle?.trim() ?? "") : "";
+  const searchTitle = home ? oneLine(facts.searchTitle) : "";
   const title =
     searchTitle !== ""
       ? ownTitle(searchTitle)
       : home
         ? homepageTitle(facts.name, facts.headline)
         : pageTitle(facts.name, label);
-  const searchDescription = home ? plainText(facts.searchDescription ?? "", DESCRIPTION_MAX) : "";
+  const searchDescription = home ? oneLine(facts.searchDescription) : "";
   const summary = facts.summary == null ? "" : plainText(facts.summary, DESCRIPTION_MAX);
   const description =
     searchDescription !== "" ? searchDescription : summary === "" ? facts.headline : summary;

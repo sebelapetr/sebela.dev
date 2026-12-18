@@ -94,7 +94,7 @@ export function profileStructuredData(origin: string, profile: StructuredProfile
   const bio = plainText(profile.shortBio);
   const head = pageText(origin, "home", homepageFacts(profile));
   const ownTitle = (profile.searchTitle?.trim() ?? "") !== "";
-  const ownDescription = plainText(profile.searchDescription ?? "") !== "";
+  const ownDescription = (profile.searchDescription?.trim() ?? "") !== "";
   return graph([
     {
       "@type": "WebSite",
