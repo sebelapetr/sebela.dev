@@ -84,6 +84,22 @@ def test_the_unknown_answer_pattern_reads_contracted_and_rate_refusals() -> None
         assert re.search(cases.NOT_IN_RECORDS, text, re.IGNORECASE), text
 
 
+def test_the_unknown_answer_pattern_reads_include_list_and_plural_price_refusals() -> None:
+    import re
+
+    for text in (
+        "The published profile doesn't include an hourly rate.",
+        "The published profile doesn't list an hourly rate for Ilsa Marrow.",
+        'Its services note says "no prices are published."',
+    ):
+        assert re.search(cases.NOT_IN_RECORDS, text, re.IGNORECASE), text
+    for text in (
+        "The profile includes her rate: 95 EUR per hour.",
+        "It lists prices for each service.",
+    ):
+        assert not re.search(cases.NOT_IN_RECORDS, text, re.IGNORECASE), text
+
+
 def test_the_money_pattern_stays_fast_on_long_digit_and_number_word_runs() -> None:
     import re
     import time

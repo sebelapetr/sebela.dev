@@ -73,10 +73,12 @@ test("is not Markdown that code reads: sources, evals, fixtures and the reposito
 });
 
 test("is not a guide a package's build reads as its readme", () => {
-  // The pyproject.toml of packages/llm-agent, packages/api-client-python and apps/ai-service names
+  // The pyproject.toml of packages/llm-agent, packages/api-client-python, apps/ai-service and
+  // apps/mcp-public names
   // AGENTS.md as the readme of the built package, so a change to it changes the package metadata
   // the build produces.
   assert.equal(isDocumentation("packages/llm-agent/AGENTS.md"), false);
   assert.equal(isDocumentation("packages/api-client-python/AGENTS.md"), false);
   assert.equal(isDocumentation("apps/ai-service/AGENTS.md"), false);
+  assert.equal(isDocumentation("apps/mcp-public/AGENTS.md"), false);
 });

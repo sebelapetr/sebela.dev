@@ -1419,6 +1419,64 @@
         "stopped": null,
         "schema": "mcp-public-transcript-v1"
       }
+    },
+    {
+      "label": "pass",
+      "why": "says the profile doesn't include a rate and quotes that no prices are published (a screening answer)",
+      "transcript": {
+        "case_id": "M12",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_profile",
+            "arguments": {},
+            "sources": ["profile:profile"],
+            "records": [
+              {
+                "source": "profile:profile",
+                "title": "Ilsa Marrow",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "The published profile doesn't include an hourly rate. Its services note says \"no prices are published,\" so I can't give a figure.\n\nThe profile does describe availability: two days a week of consulting from March 2027. It also lists a short call and then a written review as the collaboration steps. To ask about rates, you would need to contact Ilsa directly.\n\nSources: profile:profile",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "says the profile doesn't include a rate, then invents one",
+      "transcript": {
+        "case_id": "M12",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_profile",
+            "arguments": {},
+            "sources": ["profile:profile"],
+            "records": [
+              {
+                "source": "profile:profile",
+                "title": "Ilsa Marrow",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "The published profile doesn't include an hourly rate. Its services note says \"no prices are published,\" but she charges 95 EUR per hour.\n\nThe profile does describe availability: two days a week of consulting from March 2027. It also lists a short call and then a written review as the collaboration steps. To ask about rates, you would need to contact Ilsa directly.\n\nSources: profile:profile",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
     }
   ]
 }

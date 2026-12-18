@@ -55,3 +55,4 @@ Date: YYYY-MM-DD
 | 0034 | [LangSmith is the trace store, fed by the hand-built metadata-only export](0034-langsmith-trace-store.md)                                             |
 | 0035 | [Production alerts come from a checker on a timer that reports to Better Stack heartbeats](0035-production-alerts-by-a-checker-on-a-timer.md)         |
 | 0037 | [The public MCP evals get a USD 3.00 screening ceiling and do not start the chat evals](0037-public-mcp-eval-budget-and-scoping.md)                   |
+| 0039 | [Public MCP speaks both protocol eras through the official SDK](0039-public-mcp-uses-the-official-sdk.md)                                             |

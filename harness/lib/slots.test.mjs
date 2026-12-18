@@ -27,7 +27,13 @@ const shifted = (by) =>
   Object.fromEntries(Object.entries(base).map(([name, port]) => [name, port + by]));
 
 test("the documented example configures the base port of every service", () => {
-  assert.deepEqual(PORT_VARIABLES, ["WEB_PORT", "API_PORT", "MCP_ADMIN_PORT", "LLM_AGENT_PORT"]);
+  assert.deepEqual(PORT_VARIABLES, [
+    "WEB_PORT",
+    "API_PORT",
+    "MCP_ADMIN_PORT",
+    "LLM_AGENT_PORT",
+    "MCP_PUBLIC_PORT",
+  ]);
   for (const name of PORT_VARIABLES) assert.equal(base[name], Number(example[name]));
 });
 
@@ -55,7 +61,7 @@ test("a base port must be a whole port number", () => {
 
 test("a base port leaves room for the ports of every slot", () => {
   const highest = String(2 ** 16 - 1);
-  assert.throws(() => basePortsFrom({ ...example, LLM_AGENT_PORT: highest }), /LLM_AGENT_PORT/);
+  assert.throws(() => basePortsFrom({ ...example, MCP_PUBLIC_PORT: highest }), /MCP_PUBLIC_PORT/);
 });
 
 test("ports are refused for a slot out of range", () => {
