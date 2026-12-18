@@ -6,7 +6,7 @@
 // from the page's own API read; a property the read does not hold is left out, never emitted empty.
 import { anchorId, plainText } from "../../_shared";
 import type { HomepageProfile } from "../../profile";
-import { pageText, type PageText } from "./page-metadata";
+import { homepageFacts, pageText, type PageText } from "./page-metadata";
 
 /** A role of the person's, as the person's structured data reads it. */
 export interface StructuredRole {
@@ -35,6 +35,12 @@ export interface StructuredProfile {
   readonly contact: HomepageProfile["contact"];
   readonly experiences: readonly StructuredRole[];
   readonly technologies: readonly StructuredSkill[];
+  /** Other spellings of the person's name; empty for none. */
+  readonly alternateNames: readonly string[];
+  /** The homepage's own title for search results, or null. */
+  readonly searchTitle: string | null;
+  /** The homepage's own description for search results, or null. */
+  readonly searchDescription: string | null;
 }
 
 /** What the experience page's structured data rests on. */
@@ -65,6 +71,8 @@ export interface StructuredServices {
 export interface StructuredCv {
   readonly name: string;
   readonly headline: string;
+  /** Other spellings of the name, given as the Person's `alternateName`. */
+  readonly alternateNames: readonly string[];
   /** Markdown. */
   readonly shortBio: string;
   readonly contact: HomepageProfile["contact"];
@@ -86,6 +94,9 @@ export function profileStructuredData(origin: string, profile: StructuredProfile
   const home = `${origin}/`;
   const ids = siteIds(origin);
   const bio = plainText(profile.shortBio);
+  const head = pageText(origin, "home", homepageFacts(profile));
+  const ownTitle = (profile.searchTitle?.trim() ?? "") !== "";
+  const ownDescription = (profile.searchDescription?.trim() ?? "") !== "";
   return graph([
     {
       "@type": "WebSite",
@@ -100,13 +111,23 @@ export function profileStructuredData(origin: string, profile: StructuredProfile
       "@type": "ProfilePage",
       "@id": `${home}#profile-page`,
       url: home,
-      // In full: structured data have no length limit, unlike the page's shortened title.
-      name: profile.headline === "" ? profile.name : `${profile.name} · ${profile.headline}`,
-      ...(bio === "" ? {} : { description: bio }),
+      // The head's search title and description when the profile has them; otherwise the name,
+      // headline and bio in full, which structured data need not shorten like the head does.
+      name: ownTitle
+        ? head.title
+        : profile.headline === ""
+          ? profile.name
+          : `${profile.name} · ${profile.headline}`,
+      ...(ownDescription
+        ? { description: head.description }
+        : bio === ""
+          ? {}
+          : { description: bio }),
       isPartOf: { "@id": ids.website },
       mainEntity: { "@id": ids.person },
     },
     personNode(origin, profile, {
+      alternateNames: profile.alternateNames,
       image: profile.photo === null ? null : new URL(profile.photo.url, home).href,
       contact: profile.contact,
       experiences: profile.experiences,
@@ -217,6 +238,7 @@ export function cvStructuredData(origin: string, content: StructuredCv): object 
       mainEntity: { "@id": ids.person },
     },
     personNode(origin, content, {
+      alternateNames: content.alternateNames,
       contact: content.contact,
       experiences: content.experiences,
       skills: [...primary.core, ...primary.aiEngineeringFocus, ...secondary],
@@ -250,6 +272,7 @@ function webPage(origin: string, page: PageText, mainEntity: string | null): obj
 
 /** What a page states about the person beyond the name and headline; each part is optional. */
 interface PersonFacts {
+  readonly alternateNames?: readonly string[];
   readonly image?: string | null;
   readonly contact?: HomepageProfile["contact"];
   readonly experiences?: readonly StructuredRole[];
@@ -257,7 +280,8 @@ interface PersonFacts {
 }
 
 /**
- * The person: name, headline and the homepage, then only what the page holds — a photo, an email,
+ * The person: name, headline and the homepage, then only what the page holds — the other spellings
+ * of the name (one or a list), a photo, an email,
  * web links, the titles and employers of the current main jobs and own businesses (never side
  * projects or ended roles), each once, and the technologies' names, each once.
  */
@@ -285,6 +309,7 @@ function personNode(
     "@type": "Person",
     "@id": siteIds(origin).person,
     name: person.name,
+    ...oneOrMany("alternateName", unique(facts.alternateNames ?? [])),
     description: person.headline,
     url: `${origin}/`,
     ...(facts.image == null ? {} : { image: facts.image }),

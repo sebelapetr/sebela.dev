@@ -71,6 +71,33 @@ export const AssistantEvidenceSchema = z
       "match the latest accepted evaluation run described in the site's case study.",
   });
 
+const LINE_BREAK_RULE = "Write it on one line, without line breaks.";
+const UNIQUE_NAMES = "List each alternate name once, different from the name, ignoring case.";
+
+/** Plain text on one line: trimmed, non-empty, at most `max` characters, no line break. */
+const oneLine = (max: number) => text(max).regex(/^[^\r\n]*$/, LINE_BREAK_RULE);
+
+/** The comparison key of a name: trimmed and lower-cased. */
+const nameKey = (name: string) => name.trim().toLowerCase();
+
+/**
+ * Each alternate name differs from the earlier ones and from the name, ignoring case. Checked
+ * when the name is in the same body; otherwise only among the alternate names.
+ */
+function distinctAlternateNames(
+  value: { name?: string | undefined; alternateNames?: string[] | undefined },
+  context: z.core.$RefinementCtx,
+) {
+  const seen = new Set(value.name === undefined ? [] : [nameKey(value.name)]);
+  value.alternateNames?.forEach((alternate, index) => {
+    const key = nameKey(alternate);
+    if (seen.has(key)) {
+      context.addIssue({ code: "custom", message: UNIQUE_NAMES, path: ["alternateNames", index] });
+    }
+    seen.add(key);
+  });
+}
+
 /** Required writable fields of the person. */
 const required = {
   name: text(200),
@@ -115,6 +142,31 @@ const optional = {
         "The areas of the person's work the homepage shows under What I do, at most six, in their " +
         "intended order. A list replaces the stored one as a whole; an empty list clears them.",
     }),
+  alternateNames: z
+    .array(oneLine(200))
+    .max(5)
+    .meta({
+      description:
+        "Plain text: other spellings of the person's name that people search for, for example " +
+        "the name without diacritics, at most five, in their intended order. The website gives " +
+        "them to search engines as the Person's alternate names. Each is on one line and differs " +
+        "from the name and from the others, ignoring case. A list replaces the stored one as a " +
+        "whole; an empty list clears them.",
+    }),
+  searchTitle: oneLine(60)
+    .nullable()
+    .meta({
+      description:
+        "Plain text on one line: the homepage's title in search results and link previews, at " +
+        "most 60 characters. Unset, the website uses the name and the headline.",
+    }),
+  searchDescription: oneLine(160)
+    .nullable()
+    .meta({
+      description:
+        "Plain text on one line: the homepage's description in search results and link " +
+        "previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio.",
+    }),
   photoId: mediaReference("The identifier of the person's photo, an uploaded image."),
   cvPdfId: mediaReference(
     "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated.",
@@ -155,10 +207,14 @@ export const PersonCreateSchema = z
     experienceSummary: optional.experienceSummary.default(null),
     assistantEvidence: optional.assistantEvidence.default(null),
     focusAreas: optional.focusAreas.default([]),
+    alternateNames: optional.alternateNames.default([]),
+    searchTitle: optional.searchTitle.default(null),
+    searchDescription: optional.searchDescription.default(null),
     photoId: optional.photoId.default(null),
     cvPdfId: optional.cvPdfId.default(null),
     cvShowLogos: optional.cvShowLogos.default(false),
   })
+  .superRefine(distinctAlternateNames)
   .meta({ id: "PersonCreate" });
 
 /** Body of updating the person: at least one field; only the fields sent are changed. */
@@ -166,6 +222,7 @@ export const PersonUpdateSchema = z
   .strictObject({ ...required, ...optional })
   .partial()
   .refine((change) => Object.keys(change).length > 0, { error: "Change at least one field." })
+  .superRefine(distinctAlternateNames)
   .meta({ id: "PersonUpdate" });
 
 export type PersonLink = z.infer<typeof PersonLinkSchema>;

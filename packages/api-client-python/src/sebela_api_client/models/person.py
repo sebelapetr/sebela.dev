@@ -41,6 +41,14 @@ class Person:
         assistant_evidence (AssistantEvidence | None):
         focus_areas (list[FocusArea]): The areas of the person's work the homepage shows under What I do, at most six,
             in their intended order. A list replaces the stored one as a whole; an empty list clears them.
+        alternate_names (list[str]): Plain text: other spellings of the person's name that people search for, for
+            example the name without diacritics, at most five, in their intended order. The website gives them to search
+            engines as the Person's alternate names. Each is on one line and differs from the name and from the others,
+            ignoring case. A list replaces the stored one as a whole; an empty list clears them.
+        search_title (None | str): Plain text on one line: the homepage's title in search results and link previews, at
+            most 60 characters. Unset, the website uses the name and the headline.
+        search_description (None | str): Plain text on one line: the homepage's description in search results and link
+            previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio.
         photo_id (None | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never
             generated.
@@ -67,6 +75,9 @@ class Person:
     experience_summary: None | str
     assistant_evidence: AssistantEvidence | None
     focus_areas: list[FocusArea]
+    alternate_names: list[str]
+    search_title: None | str
+    search_description: None | str
     photo_id: None | UUID
     cv_pdf_id: None | UUID
     cv_show_logos: bool
@@ -132,6 +143,14 @@ class Person:
             focus_areas_item = focus_areas_item_data.to_dict()
             focus_areas.append(focus_areas_item)
 
+        alternate_names = self.alternate_names
+
+        search_title: None | str
+        search_title = self.search_title
+
+        search_description: None | str
+        search_description = self.search_description
+
         photo_id: None | str
         if isinstance(self.photo_id, UUID):
             photo_id = str(self.photo_id)
@@ -170,6 +189,9 @@ class Person:
                 "experienceSummary": experience_summary,
                 "assistantEvidence": assistant_evidence,
                 "focusAreas": focus_areas,
+                "alternateNames": alternate_names,
+                "searchTitle": search_title,
+                "searchDescription": search_description,
                 "photoId": photo_id,
                 "cvPdfId": cv_pdf_id,
                 "cvShowLogos": cv_show_logos,
@@ -298,6 +320,22 @@ class Person:
 
             focus_areas.append(focus_areas_item)
 
+        alternate_names = cast(list[str], d.pop("alternateNames"))
+
+        def _parse_search_title(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        search_title = _parse_search_title(d.pop("searchTitle"))
+
+        def _parse_search_description(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        search_description = _parse_search_description(d.pop("searchDescription"))
+
         def _parse_photo_id(data: object) -> None | UUID:
             if data is None:
                 return data
@@ -351,6 +389,9 @@ class Person:
             experience_summary=experience_summary,
             assistant_evidence=assistant_evidence,
             focus_areas=focus_areas,
+            alternate_names=alternate_names,
+            search_title=search_title,
+            search_description=search_description,
             photo_id=photo_id,
             cv_pdf_id=cv_pdf_id,
             cv_show_logos=cv_show_logos,

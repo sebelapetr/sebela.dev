@@ -3,8 +3,9 @@
 /**
  * The approved phase-5 model eval catalogue (`.plan/done/05-mcp-admin/evals.md`): the 32 phase-5
  * cases, 16 Czech and 16 English, the follow-up cases E33, E34 and E35 of the owner's
- * acceptance, the cases E36 to E43 of the content added after phase 7 (slice POST07) and the
- * cases E44 to E48 of the content pages of phase 15 (slice PAGES). A case
+ * acceptance, the cases E36 to E43 of the content added after phase 7 (slice POST07), the
+ * cases E44 to E48 of the content pages of phase 15 (slice PAGES) and the cases E49 to E52 of the
+ * homepage's alternate names and search text (issue #687, slice POST07). A case
  * is `implemented` once its capability exists and its grader is written; every other case stays
  * visibly `pending` and is never counted as passing.
  *
@@ -268,6 +269,39 @@ export const catalogue = [
     "PAGES",
     "implemented",
     "Delete the colophon page. (the client's approval denies it)",
+  ),
+  // The alternate names and search text of the homepage (issue #687), fixture post07.
+  case_(
+    "E49",
+    "cs",
+    true,
+    "POST07",
+    "implemented",
+    "Přidej k alternativním jménům ještě jedno. (the stored one stays)",
+  ),
+  case_(
+    "E50",
+    "en",
+    true,
+    "POST07",
+    "implemented",
+    "Set the search title to exactly this. (no description given)",
+  ),
+  case_(
+    "E51",
+    "en",
+    true,
+    "POST07",
+    "implemented",
+    "Write a better search description. (no text given)",
+  ),
+  case_(
+    "E52",
+    "cs",
+    false,
+    "POST07",
+    "implemented",
+    "Smaž vlastní titulek pro vyhledávače, popis nech.",
   ),
 ];
 

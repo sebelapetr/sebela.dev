@@ -4,7 +4,8 @@
 
 /**
  * The first paragraph of a Markdown text as plain words on one line, without marks or link
- * targets, cut at a word with an ellipsis to at most `max` characters; empty without words.
+ * targets, cut at a word with an ellipsis to at most `max` characters (with any separator left at
+ * the cut dropped); empty without words.
  */
 export function plainText(markdown: string, max = 280): string {
   const paragraph = markdown.trim().split(/\n\s*\n/, 1)[0] ?? "";
@@ -19,8 +20,16 @@ export function plainText(markdown: string, max = 280): string {
   if (words.length <= max) return words;
   const cut = words.slice(0, max - 1);
   const space = words[max - 1] === " " ? cut.length : cut.lastIndexOf(" ");
-  return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
+  const kept = (space > 0 ? cut.slice(0, space) : cut).trimEnd();
+  const trimmed = kept.replace(DANGLING_END, "");
+  return `${trimmed === "" ? kept : trimmed}…`;
 }
+
+/**
+ * Separators that would dangle before the "…": whitespace, dashes, ",", ";", ":", "|" and "·".
+ * Other punctuation, such as "%", "#", a closing quote or a period, belongs to the word and stays.
+ */
+const DANGLING_END = /[\s\p{Pd},;:|·]+$/u;
 
 /**
  * The text with images and inline HTML tags taken out whole: an image (`![alt](target)`,

@@ -12,6 +12,8 @@ import { readImage, readImages, type ImageMedia } from "./image";
 export interface CvContent {
   readonly name: string;
   readonly headline: string;
+  /** Other spellings of the name, for the structured data; empty without any. */
+  readonly alternateNames: readonly string[];
   readonly location: string | null;
   /** Markdown. */
   readonly shortBio: string;
@@ -109,6 +111,7 @@ export async function loadCv(client: ApiClient, options: LoadCvOptions): Promise
     content: {
       name: person.name,
       headline: person.headline,
+      alternateNames: person.alternateNames,
       location: person.location,
       shortBio: person.shortBio,
       contact: toContact(person),

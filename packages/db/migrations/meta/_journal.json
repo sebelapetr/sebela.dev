@@ -316,6 +316,13 @@
       "when": 1796716623846,
       "tag": "0044_content_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797588380743,
+      "tag": "0045_person_seo_fields",
+      "breakpoints": true
     }
   ]
 }
