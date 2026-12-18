@@ -29,6 +29,14 @@ export function pageTitle(site: string, page: string, ...context: readonly strin
 }
 
 /**
+ * A title the owner wrote as it is, shortened at a word with an ellipsis when it is longer than
+ * `TITLE_MAX` characters.
+ */
+export function ownTitle(title: string): string {
+  return shorten(title.trim(), TITLE_MAX);
+}
+
+/**
  * The homepage's title: the person's name with the headline as a short descriptor, shortened at a
  * word to fit; only the name when too little of the headline would fit beside it.
  */

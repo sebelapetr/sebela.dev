@@ -8,7 +8,8 @@
 // and the case studies' pages, and the site icon with the web app manifest — on the
 // canonical origin `WEB_SITE_ORIGIN`, from the public profile the API supplies. A profile that is
 // not published answers 404 and one that cannot be read answers 503, never an empty document.
-// Server-only.
+// The homepage's title and description are the profile's own search title and description when it
+// has them, and its Person lists the other spellings of the name. Server-only.
 import "server-only";
 
 import type { Metadata } from "next";
@@ -31,7 +32,9 @@ import { openGraphImage } from "./components/open-graph-image";
 import { llmsTxt } from "./data/llms-txt";
 import { openGraphCard } from "./data/open-graph-card";
 import {
+  homepageFacts,
   pageMetadata as buildPageMetadata,
+  type HomepageFacts,
   type IndexedPage,
   type PageFacts,
 } from "./data/page-metadata";
@@ -68,7 +71,7 @@ export type { CaseStudyPageFacts } from "./data/case-study-page";
 
 export type { RoadmapPageCrumb, RoadmapPageFacts } from "./data/roadmap-page";
 
-export type { IndexedPage, PageFacts } from "./data/page-metadata";
+export type { HomepageFacts, IndexedPage, PageFacts } from "./data/page-metadata";
 
 export type { ContentPageFacts } from "./data/content-pages";
 
@@ -90,6 +93,14 @@ export { notFoundResponse };
  */
 export function pageMetadata(page: IndexedPage, facts: PageFacts): Metadata {
   return buildPageMetadata(siteOrigin(), page, facts);
+}
+
+/**
+ * The homepage's metadata on the canonical origin: the profile's own search title and description
+ * when it has them, otherwise the name, headline and short bio, as `pageMetadata("home", …)`.
+ */
+export function homepageMetadata(profile: HomepageFacts): Metadata {
+  return buildPageMetadata(siteOrigin(), "home", homepageFacts(profile));
 }
 
 /**

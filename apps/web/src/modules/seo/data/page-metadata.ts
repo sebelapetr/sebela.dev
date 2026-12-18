@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 
 import { plainText } from "../../_shared";
 import { OPEN_GRAPH_IMAGE_SIZE, openGraphImageUrl } from "./open-graph-card";
-import { homepageTitle, pageTitle } from "./page-title";
+import { homepageTitle, ownTitle, pageTitle } from "./page-title";
 import { PAGES, type IndexedPage } from "./pages";
 
 export type { IndexedPage } from "./pages";
@@ -35,7 +35,13 @@ export interface HomepageFacts {
 
 /** The homepage's page facts from its read: the short bio as the summary, with the search fields. */
 export function homepageFacts(profile: HomepageFacts): PageFacts {
-  return { name: profile.name, headline: profile.headline, summary: profile.shortBio };
+  return {
+    name: profile.name,
+    headline: profile.headline,
+    summary: profile.shortBio,
+    searchTitle: profile.searchTitle,
+    searchDescription: profile.searchDescription,
+  };
 }
 
 /** The longest description, so a search result shows it whole. */
@@ -54,16 +60,26 @@ export interface PageText {
 }
 
 /**
- * The page's title (`<name> · <headline>` for the homepage, `<Page> · <name>` otherwise, within
- * `TITLE_MAX` characters with the name never shortened), its description (the summary's first
- * paragraph as plain text, or the headline) and its canonical address on `origin`.
+ * The page's title (the homepage's search title, or `<name> · <headline>`; `<Page> · <name>`
+ * otherwise, within `TITLE_MAX` characters with the name never shortened), its description (the
+ * homepage's search description, or the summary's first paragraph as plain text, or the headline,
+ * within `DESCRIPTION_MAX`) and its canonical address on `origin`. Only the homepage reads the
+ * search fields; a blank one counts as none.
  */
 export function pageText(origin: string, page: IndexedPage, facts: PageFacts): PageText {
   const { path, label } = PAGES[page];
+  const home = label === null;
+  const searchTitle = home ? (facts.searchTitle?.trim() ?? "") : "";
   const title =
-    label === null ? homepageTitle(facts.name, facts.headline) : pageTitle(facts.name, label);
+    searchTitle !== ""
+      ? ownTitle(searchTitle)
+      : home
+        ? homepageTitle(facts.name, facts.headline)
+        : pageTitle(facts.name, label);
+  const searchDescription = home ? plainText(facts.searchDescription ?? "", DESCRIPTION_MAX) : "";
   const summary = facts.summary == null ? "" : plainText(facts.summary, DESCRIPTION_MAX);
-  const description = summary === "" ? facts.headline : summary;
+  const description =
+    searchDescription !== "" ? searchDescription : summary === "" ? facts.headline : summary;
   return { title, description, url: pageUrl(origin, path) };
 }
 
