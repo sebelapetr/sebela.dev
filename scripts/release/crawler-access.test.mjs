@@ -5,17 +5,26 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
+import path from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
+import { parseEnv } from "node:util";
 
 import {
   BROWSER_USER_AGENT,
   checkAccess,
   CRAWLERS_FILE,
+  parseArgs,
   readCrawlers,
   readOnlyFetch,
   robotsAllows,
   samplePaths,
 } from "./crawler-access.mjs";
+
+// The loopback address the development settings bind to (`.env.example`, API_HOST), so the test
+// server is reachable from this machine only.
+const LOOPBACK = parseEnv(
+  fs.readFileSync(path.join(import.meta.dirname, "..", "..", ".env.example"), "utf8"),
+).API_HOST;
 
 describe("readCrawlers", () => {
   it("reads every class, token and user agent, skipping comments and blank lines", () => {
@@ -134,10 +143,38 @@ describe("readOnlyFetch", () => {
   });
 });
 
+describe("parseArgs", () => {
+  it("takes the origin and the delay in either order", () => {
+    assert.deepEqual(parseArgs(["https://site.example.test"]), {
+      origin: "https://site.example.test",
+      delayMs: 250,
+    });
+    assert.deepEqual(parseArgs(["--delay-ms", "500", "https://site.example.test"]), {
+      origin: "https://site.example.test",
+      delayMs: 500,
+    });
+    assert.deepEqual(parseArgs(["https://site.example.test", "--delay-ms", "0"]), {
+      origin: "https://site.example.test",
+      delayMs: 0,
+    });
+  });
+
+  it("refuses a missing origin, a delay that is not a whole number and an unknown option", () => {
+    assert.throws(() => parseArgs([]), /usage/);
+    assert.throws(() => parseArgs(["--delay-ms", "500"]), /usage/);
+    assert.throws(() => parseArgs(["site.example.test"]), /usage/);
+    assert.throws(() => parseArgs(["https://site.example.test", "--delay-ms", "-1"]), /whole/);
+    assert.throws(() => parseArgs(["https://site.example.test", "--delay-ms"]), /whole/);
+    assert.throws(() => parseArgs(["https://site.example.test", "--fast"]), /usage/);
+  });
+});
+
 describe("checkAccess", () => {
   let server;
   let origin;
   let behaviour;
+  let inFlight = 0;
+  let mostInFlight = 0;
   const requests = [];
   const crawlers = [
     {
@@ -170,7 +207,12 @@ describe("checkAccess", () => {
   before(async () => {
     server = http.createServer((request, response) => {
       const userAgent = request.headers["user-agent"] ?? "";
-      requests.push({ method: request.method, url: request.url, userAgent });
+      inFlight += 1;
+      mostInFlight = Math.max(mostInFlight, inFlight);
+      response.on("finish", () => {
+        inFlight -= 1;
+      });
+      requests.push({ method: request.method, url: request.url, userAgent, at: performance.now() });
       const pathname = new URL(request.url ?? "/", "http://site").pathname;
       let answer;
       if (pathname === "/robots.txt") {
@@ -190,13 +232,10 @@ describe("checkAccess", () => {
       response.writeHead(status, headers);
       response.end(request.method === "HEAD" ? undefined : body);
     });
-    await new Promise((resolve) => server.listen(0, resolve));
-    const address = server.address();
-    // The test server listens on every interface, so its own address reaches it.
-    const url = new URL(
-      `http://${address.family === "IPv6" ? `[${address.address}]` : address.address}`,
-    );
-    url.port = String(address.port);
+    // The loopback interface only, on a port the system picks.
+    await new Promise((resolve) => server.listen(0, LOOPBACK, resolve));
+    const url = new URL(`http://${LOOPBACK}`);
+    url.port = String(server.address().port);
     origin = url.origin;
   });
 
@@ -205,6 +244,7 @@ describe("checkAccess", () => {
   beforeEach(() => {
     behaviour = { ...site };
     requests.length = 0;
+    mostInFlight = 0;
   });
 
   it("passes an open site and sends only GET or HEAD, with each crawler's user agent", async () => {
@@ -271,6 +311,29 @@ describe("checkAccess", () => {
     assert.ok(
       problems.some((problem) => /^Googlebot \/: .*noindex/.test(problem)),
       problems.join("\n"),
+    );
+  });
+  it("sends one request at a time, the given delay apart", async () => {
+    const delayMs = 15;
+    await checkAccess({ origin, crawlers, delayMs });
+    assert.equal(mostInFlight, 1);
+    const gaps = requests.slice(1).map((request, index) => request.at - requests[index].at);
+    // Timers may fire a millisecond early; the pause comes before every request but the first.
+    assert.ok(Math.min(...gaps) >= delayMs - 2, `shortest gap ${String(Math.min(...gaps))} ms`);
+  });
+
+  it("reports a redirect off the site", async () => {
+    behaviour.page = (_userAgent, pathname) =>
+      pathname === "/experience"
+        ? [302, { location: "https://elsewhere.example.test/experience" }, ""]
+        : site.page();
+    const { problems } = await checkAccess({ origin, crawlers, delayMs: 0 });
+    assert.ok(
+      problems.some((problem) => /^Googlebot \/experience: redirected off the site/.test(problem)),
+      problems.join("\n"),
+    );
+    assert.ok(
+      problems.some((problem) => /^browser \/experience: redirected off the site/.test(problem)),
     );
   });
 });

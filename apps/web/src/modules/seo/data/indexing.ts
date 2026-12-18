@@ -3,8 +3,8 @@
 // change), and robots.txt lets every crawler read the site and points at the sitemap. The crawler
 // policy (decision 0036) allows search engines, AI training crawlers and AI agents acting for a
 // person alike. The chat (and its conversations) and the CV PDF's download and failure pages are
-// never listed; those pages say `noindex` themselves, which crawlers can only read when robots.txt
-// does not block them.
+// never listed. The chat and the failure page say `noindex` themselves, which crawlers can only
+// read when robots.txt does not block them; the PDF download carries no robots header.
 import { routes } from "../../_shared";
 
 /** The pages search engines may index, in the sitemap's order. */

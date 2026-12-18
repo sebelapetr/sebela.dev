@@ -55,12 +55,14 @@ read_logs "$@" | awk -F'"' -v crawlers="$CRAWLERS" '
     }
   }
   {
-    # Field 1 is "<address> - <user> [<time>] ": only the time is taken from it.
-    stamp = $1
-    sub(/^[^[]*\[/, "", stamp)
-    sub(/\].*$/, "", stamp)
-    if (first == "") first = stamp
-    last = stamp
+    # Field 1 is "<address> - <user> [<time>] ": only a bracketed nginx timestamp is taken from
+    # it, so an odd line (no brackets, a truncated or foreign time) never puts its address into the
+    # span; such a line counts as a request but leaves the span alone.
+    if (match($1, /\[[0-9][0-9]\/[A-Z][a-z][a-z]\/[0-9][0-9][0-9][0-9]:[0-9][0-9]:[0-9][0-9]:[0-9][0-9] [-+][0-9][0-9][0-9][0-9]\]/)) {
+      stamp = substr($1, RSTART + 1, RLENGTH - 2)
+      if (first == "") first = stamp
+      last = stamp
+    }
 
     agent = tolower($6)
     found = 0
@@ -86,8 +88,9 @@ read_logs "$@" | awk -F'"' -v crawlers="$CRAWLERS" '
   }
   END {
     if (count == 0) exit 2
-    if (first == "") { print "No requests in the logs read."; exit 0 }
-    printf "From %s to %s\n\n", first, last
+    if (NR == 0) { print "No requests in the logs read."; exit 0 }
+    if (first == "") printf "No line with a timestamp; the time span is unknown.\n\n"
+    else printf "From %s to %s\n\n", first, last
     printf "%-10s %-20s %7s %6s %6s %6s %6s\n", "class", "crawler", "visits", "2xx", "3xx", "4xx", "5xx"
     fflush()
     for (key in visits) {

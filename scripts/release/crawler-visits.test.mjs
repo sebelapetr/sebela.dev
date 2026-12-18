@@ -138,6 +138,32 @@ describe("crawler-visits.sh", () => {
     assert.ok(!stdout.includes("SomeNewCrawler"));
   });
 
+  it("takes the time span only from a bracketed timestamp, never from an odd line", () => {
+    const odd = [
+      "192.0.2.99 - - ",
+      `192.0.2.98 - - [not a time] "GET / HTTP/2.0" 200 1 "-" "${AGENTS.googlebot}"`,
+      "192.0.2.97 [18/Dec/2026:09:00:00 +0000 truncated",
+      line("192.0.2.96", "18/Dec/2026:09:00:01 +0000", "GET /cv HTTP/2.0", 200, AGENTS.googlebot),
+      "192.0.2.95 - -",
+    ].join("\n");
+    const { status, stdout, stderr } = spawnSync("bash", [SCRIPT], {
+      input: `${odd}\n`,
+      encoding: "utf8",
+    });
+    assert.equal(status, 0, stderr);
+    assert.match(stdout, /^From 18\/Dec\/2026:09:00:01 \+0000 to 18\/Dec\/2026:09:00:01 \+0000$/m);
+    assert.ok(!stdout.includes("192.0.2."), stdout);
+  });
+
+  it("says so when no line has a timestamp, and prints no address", () => {
+    const { status, stdout } = spawnSync("bash", [SCRIPT], {
+      input: "192.0.2.99 - - \n",
+      encoding: "utf8",
+    });
+    assert.equal(status, 0);
+    assert.ok(!stdout.includes("192.0.2."), stdout);
+  });
+
   it("reads standard input without a file, and refuses a missing file", () => {
     const piped = spawnSync("bash", [SCRIPT], { input: fs.readFileSync(plain), encoding: "utf8" });
     assert.equal(piped.status, 0, piped.stderr);

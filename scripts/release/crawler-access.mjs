@@ -291,14 +291,34 @@ export function formatMatrix(rows) {
   return lines.join("\n");
 }
 
-async function main(args) {
-  const origin = args.find((arg) => !arg.startsWith("--"));
-  if (origin === undefined || !/^https?:\/\//.test(origin)) {
-    throw new Error("usage: crawler-access.mjs <origin> [--delay-ms <ms>]");
+const USAGE = "usage: crawler-access.mjs <origin> [--delay-ms <ms>]";
+
+/**
+ * The command line: an http(s) origin and an optional `--delay-ms <ms>` (250 by default), in either
+ * order. The delay's value is taken before the origin, so it is never read as one.
+ */
+export function parseArgs(args) {
+  let delayMs = 250;
+  const rest = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === "--delay-ms") {
+      const value = args[index + 1];
+      delayMs = value !== undefined && /^\d+$/.test(value) ? Number(value) : Number.NaN;
+      if (!Number.isInteger(delayMs)) throw new Error("--delay-ms needs a whole number");
+      index += 1;
+    } else {
+      rest.push(args[index]);
+    }
   }
-  const delayIndex = args.indexOf("--delay-ms");
-  const delayMs = delayIndex === -1 ? 250 : Number(args[delayIndex + 1]);
-  if (!Number.isInteger(delayMs) || delayMs < 0) throw new Error("--delay-ms needs a whole number");
+  const [origin, ...extra] = rest;
+  if (origin === undefined || extra.length > 0 || !/^https?:\/\//.test(origin)) {
+    throw new Error(USAGE);
+  }
+  return { origin, delayMs };
+}
+
+async function main(args) {
+  const { origin, delayMs } = parseArgs(args);
   const crawlers = readCrawlers(fs.readFileSync(CRAWLERS_FILE, "utf8"));
   const { paths, rows, problems } = await checkAccess({ origin, crawlers, delayMs });
   process.stdout.write(`Addresses: ${paths.join(" ")}\n\n${formatMatrix(rows)}\n`);
