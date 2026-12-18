@@ -23,6 +23,7 @@ function person(): Person {
   return {
     id: "0b6f4f43-61a4-4c1e-8f0e-6f1c1c5d2a10",
     name: "Robin Example",
+    alternateNames: [],
     headline: "Fictional engineer for tests",
     shortBio: "Robin is **made up** for the tests.",
     longBio: null,
@@ -40,6 +41,8 @@ function person(): Person {
     photoId: null,
     cvPdfId: null,
     cvShowLogos: false,
+    searchTitle: null,
+    searchDescription: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };

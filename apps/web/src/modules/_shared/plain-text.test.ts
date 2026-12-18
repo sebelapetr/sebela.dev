@@ -21,6 +21,22 @@ describe("plainText", () => {
     expect(text.length).toBeLessThanOrEqual(17);
   });
 
+  it("drops a separator left at the cut before the ellipsis", () => {
+    expect(plainText("alpha beta, gamma delta", 13)).toBe("alpha beta…");
+    expect(plainText("alpha beta — gamma delta", 15)).toBe("alpha beta…");
+    expect(plainText("alpha beta: gamma delta", 14)).toBe("alpha beta…");
+    expect(plainText("alpha beta; gamma delta", 14)).toBe("alpha beta…");
+    expect(plainText("alpha beta | gamma delta", 15)).toBe("alpha beta…");
+    expect(plainText("alpha beta · gamma delta", 15)).toBe("alpha beta…");
+  });
+
+  it("keeps a percent sign, hash, closing quote or period that ends the last word", () => {
+    expect(plainText("uses 40% more power", 10)).toBe("uses 40%…");
+    expect(plainText("knows F#. Then more", 11)).toBe("knows F#.…");
+    expect(plainText('says "hi" to all', 11)).toBe('says "hi"…');
+    expect(plainText("ends here. Then more", 12)).toBe("ends here.…");
+  });
+
   it("leaves markup that is not Markdown as plain characters, never as markup", () => {
     expect(plainText("A <script>alert(1)</script> note")).toBe("A <script>alert(1)</script> note");
   });

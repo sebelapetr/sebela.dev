@@ -61,6 +61,12 @@ export interface HomepageProfile {
   readonly assistantEvidence: AssistantEvidence | null;
   /** The kinds of work the person does, in the API's order; empty leaves out What I do. */
   readonly focusAreas: readonly FocusArea[];
+  /** Other spellings of the person's name, for structured data; empty for none. */
+  readonly alternateNames: readonly string[];
+  /** The homepage's own title for search results; null keeps `<name> · <headline>`. */
+  readonly searchTitle: string | null;
+  /** The homepage's own description for search results; null keeps the short bio's. */
+  readonly searchDescription: string | null;
   /** The published experiences in the API's order: current first, then the latest start. */
   readonly experiences: readonly Experience[];
   /**
@@ -190,6 +196,9 @@ export async function loadHomepage(
         experienceSummary: person.experienceSummary,
         assistantEvidence: person.assistantEvidence,
         focusAreas: person.focusAreas,
+        alternateNames: person.alternateNames,
+        searchTitle: person.searchTitle,
+        searchDescription: person.searchDescription,
         experiences: experiences.data,
         projects,
         technologies: technologies.data,

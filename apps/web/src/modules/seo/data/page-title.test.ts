@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { homepageTitle, pageTitle, TITLE_MAX } from "./page-title";
+import { homepageTitle, ownTitle, pageTitle, TITLE_MAX } from "./page-title";
 
 const NAME = "Robin Example";
 
@@ -89,6 +89,14 @@ describe("pageTitle", () => {
     expect(pageTitle(NAME, "A fictional page that is long enough here, so it is cut")).toBe(
       "A fictional page that is long enough here… · Robin Example",
     );
+  });
+
+  it("keeps a percent sign, hash, closing quote or period that ends the last word", () => {
+    const cut = (end: string) =>
+      ownTitle(`A fictional page that is long enough to be cut after ${end} more words`);
+    expect(cut("40%")).toBe("A fictional page that is long enough to be cut after 40%…");
+    expect(cut("F#.")).toBe("A fictional page that is long enough to be cut after F#.…");
+    expect(cut('"x"')).toBe('A fictional page that is long enough to be cut after "x"…');
   });
 
   it("keeps the person's name whole even when it alone is long", () => {
