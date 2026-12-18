@@ -111,10 +111,11 @@ def test_usage_is_priced_per_token_kind() -> None:
 
 
 def test_the_call_bound_prices_the_input_as_a_cache_write_and_the_full_output() -> None:
-    params = {"max_tokens": 1024, "messages": [{"role": "user", "content": "x" * 2999}]}
+    # Half the request's UTF-8 bytes, the chat judge's bound: no tokenizer yields more tokens.
+    params = {"max_tokens": 1024, "messages": [{"role": "user", "content": "ř" * 2999}]}
     import json
 
-    tokens = len(json.dumps(params)) / 3 + 200
+    tokens = len(json.dumps(params, ensure_ascii=False).encode()) / 2 + 200
     expected = (tokens * 0.125 + 1024 * 0.50) / 1_000_000
     assert subject.call_bound_usd(params, HAIKU_PRICES) == pytest.approx(expected)
 

@@ -154,7 +154,8 @@ def test_the_dry_run_reports_a_case_without_both_labels(tmp_path: Path) -> None:
 
 def test_main_dry_run_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     assert run.main(["--dry-run"]) == 0
-    assert "24" in capsys.readouterr().out
+    count = len(json.loads(run.RECORDED.read_text(encoding="utf-8"))["transcripts"])
+    assert f"{count} recordings graded as labelled" in capsys.readouterr().out
 
 
 def test_a_paid_run_without_a_model_key_is_blocked(
