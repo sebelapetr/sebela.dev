@@ -115,6 +115,30 @@ const optional = {
         "The areas of the person's work the homepage shows under What I do, at most six, in their " +
         "intended order. A list replaces the stored one as a whole; an empty list clears them.",
     }),
+  alternateNames: z
+    .array(text(200))
+    .max(5)
+    .meta({
+      description:
+        "Plain text: other spellings of the person's name that people search for, for example " +
+        "the name without diacritics, at most five, in their intended order. The website gives " +
+        "them to search engines as the Person's alternate names. A list replaces the stored one " +
+        "as a whole; an empty list clears them.",
+    }),
+  searchTitle: text(60)
+    .nullable()
+    .meta({
+      description:
+        "Plain text: the homepage's title in search results and link previews, at most 60 " +
+        "characters. Unset, the website uses the name and the headline.",
+    }),
+  searchDescription: text(160)
+    .nullable()
+    .meta({
+      description:
+        "Plain text: the homepage's description in search results and link previews, about 150 " +
+        "and at most 160 characters. Unset, the website uses the start of the short bio.",
+    }),
   photoId: mediaReference("The identifier of the person's photo, an uploaded image."),
   cvPdfId: mediaReference(
     "The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is never generated.",
@@ -155,6 +179,9 @@ export const PersonCreateSchema = z
     experienceSummary: optional.experienceSummary.default(null),
     assistantEvidence: optional.assistantEvidence.default(null),
     focusAreas: optional.focusAreas.default([]),
+    alternateNames: optional.alternateNames.default([]),
+    searchTitle: optional.searchTitle.default(null),
+    searchDescription: optional.searchDescription.default(null),
     photoId: optional.photoId.default(null),
     cvPdfId: optional.cvPdfId.default(null),
     cvShowLogos: optional.cvShowLogos.default(false),

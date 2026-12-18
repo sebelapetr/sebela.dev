@@ -93,6 +93,9 @@ export const persons = profileSchema.table(
     experienceSummary: text("experience_summary"),
     assistantEvidence: jsonb("assistant_evidence").$type<AssistantEvidenceRecord>(),
     focusAreas: jsonb("focus_areas").$type<FocusAreaRecord[]>().notNull().default([]),
+    alternateNames: jsonb("alternate_names").$type<string[]>().notNull().default([]),
+    searchTitle: text("search_title"),
+    searchDescription: text("search_description"),
     photoId: uuid("photo_id").references(() => media.id),
     cvPdfId: uuid("cv_pdf_id").references(() => media.id),
     /** Whether the printable CV shows the organization and education logos. */

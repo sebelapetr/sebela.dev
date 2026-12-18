@@ -23,6 +23,9 @@ const fictional: PersonCreate = {
   experienceSummary: null,
   assistantEvidence: null,
   focusAreas: [],
+  alternateNames: [],
+  searchTitle: null,
+  searchDescription: null,
   photoId: null,
   cvPdfId: null,
   cvShowLogos: false,
@@ -105,6 +108,24 @@ describe("profile service", () => {
     await expect(
       profile.updatePerson({ experienceSummary: null, assistantEvidence: null }),
     ).resolves.toMatchObject({ experienceSummary: null, assistantEvidence: null });
+  });
+
+  it("sets and clears the alternate names and the search title and description", async () => {
+    await profile.createPerson(fictional);
+    const change = {
+      alternateNames: ["Ada Exampel", "A. Example"],
+      searchTitle: "Ada Example – Fictional Engineer",
+      searchDescription: "A made-up engineer of fictional systems for tests.",
+    };
+
+    const set = await profile.updatePerson(change);
+
+    expect(PersonSchema.parse(set)).toEqual(set);
+    expect(set).toMatchObject(change);
+    await expect(profile.getPerson()).resolves.toEqual(set);
+    await expect(
+      profile.updatePerson({ alternateNames: [], searchTitle: null, searchDescription: null }),
+    ).resolves.toMatchObject({ alternateNames: [], searchTitle: null, searchDescription: null });
   });
 
   it("shows no logos on the CV until the switch is turned on", async () => {
