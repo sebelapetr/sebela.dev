@@ -26,10 +26,11 @@ from collections.abc import AsyncIterator, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx2
 import pytest
-from llm_agent import READ_CAPABILITIES, ApiContentReader, read_tool
+from llm_agent import READ_CAPABILITIES, ApiContentReader, read_tool, versions
 from llm_agent.observability.tracing import Tracer
 from llm_agent.reliability.timeouts import Deadline
 from llm_agent.tools.registry import PAGE_TOKENS, TOOLS, Tools
@@ -161,6 +162,27 @@ def _wait_healthy(service: Process, url: str) -> None:
     raise RuntimeError("the AI service did not start:\n" + "\n".join(service.lines[-40:]))
 
 
+def _chat_settings(relay_token: str) -> dict[str, str]:
+    """Every visitor chat setting, which the AI service's address switches on.
+
+    Given here, so the API starts the same with no environment files, as in CI, and whatever a
+    worktree's files say. No test opens a conversation, so Turnstile is never asked.
+    """
+    return {
+        "API_CHAT_ALLOWED_ORIGINS": SITE_ORIGIN,
+        "API_CHAT_COOKIE_SECURE": "false",
+        "API_CHAT_RELAY_TOKEN": relay_token,
+        "API_CHAT_FINGERPRINT_KEY": secrets.token_urlsafe(32),
+        "API_CHAT_RETENTION_DAYS": "",
+        "API_CHAT_MODEL": versions().main_model,
+        "API_CHAT_EFFORT": versions().main_effort,
+        "API_CHAT_PRICING_VERSION": versions().pricing,
+        "API_TURNSTILE_SECRET_KEY": secrets.token_urlsafe(24),
+        "API_TURNSTILE_EXPECTED_HOSTNAME": urlsplit(SITE_ORIGIN).hostname or "",
+        "API_TURNSTILE_VERIFY_URL": "",
+    }
+
+
 @dataclass(frozen=True)
 class Stack:
     api_url: str
@@ -174,6 +196,7 @@ def stack() -> Iterator[Stack]:
     scratch = ROOT / ".tmp" / f"mcp-public-parity-{secrets.token_hex(4)}"
     scratch.mkdir(parents=True)
     token, control_token = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    relay_token = secrets.token_urlsafe(32)
     service_host = setting("AI_SERVICE_HOST")
     service_url = address(service_host, free_port(service_host))
     started: list[Process] = []
@@ -196,6 +219,7 @@ def stack() -> Iterator[Stack]:
                 "API_AI_SERVICE_URL": service_url,
                 "API_AI_SERVICE_TOKEN": token,
                 "API_AI_CONTROL_TOKEN": control_token,
+                **_chat_settings(relay_token),
                 "API_WEB_INVALIDATION_URL": "",
                 "API_WEB_INVALIDATION_SECRET": "",
                 "API_E2E_KEY_FILE": "",
@@ -221,7 +245,7 @@ def stack() -> Iterator[Stack]:
         )
         started.append(service)
         _wait_healthy(service, service_url)
-        yield Stack(api_url, service_url, (token, control_token))
+        yield Stack(api_url, service_url, (token, control_token, relay_token))
     finally:
         for process in reversed(started):
             process.stop()
