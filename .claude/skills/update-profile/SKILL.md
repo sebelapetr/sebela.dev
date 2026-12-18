@@ -60,7 +60,7 @@ The person's `focusAreas` are the homepage's What I do columns, in the order the
 
 ## Search title, description and alternate names
 
-The person's `searchTitle` (plain text, at most 60 characters) and `searchDescription` (plain text, at most 160 characters) are what search results and link previews show for the homepage; while either is `null` the website builds it from the name, headline and short bio as before. `alternateNames` lists at most five other spellings of the owner's name (each at most 200 characters), such as the name without diacritics; the list is written whole, so read the person first and send the full list back, and `[]` removes them all. Save exactly the wording the owner gave; do not write or polish a title or description the owner has not approved, and `null` clears a search field.
+The person's `searchTitle` (plain text on one line, at most 60 characters) and `searchDescription` (plain text on one line, at most 160 characters) are what search results and link previews show for the homepage; while either is `null` the website builds it from the name, headline and short bio as before. `alternateNames` lists at most five other spellings of the owner's name (each at most 200 characters), such as the name without diacritics, each different from the name and from the others ignoring case; the list is written whole, so read the person first and send the full list back, and `[]` removes them all. Save exactly the wording the owner gave; do not write or polish a title or description the owner has not approved, and `null` clears a search field.
 
 ## Assistant evidence
 

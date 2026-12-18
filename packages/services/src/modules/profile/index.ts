@@ -57,6 +57,9 @@ export type {
  * - Create and update refuse, as `validation_failed` naming the field and writing nothing, a
  *   `photoId` that names no media or a PDF and a `cvPdfId` that names no media or an image; `null`
  *   clears either.
+ * - Update refuses, as `validation_failed` on `alternateNames.<n>` and writing nothing, an
+ *   alternate name equal to the name or to an earlier alternate name, ignoring case, judged on
+ *   the stored person with the change applied. The contract judges a single body.
  * - `deletePerson`: removes the person; `not_found` while there is none.
  *
  * It also includes the catalog operations of `CatalogService`, the organization operations of
@@ -87,6 +90,33 @@ export interface ProfileService
 }
 
 const missing = () => new DomainError("not_found", "There is no person yet.");
+
+/** The first alternate name that repeats the name or an earlier one, ignoring case. */
+function repeatedAlternateName(name: string, alternateNames: readonly string[]) {
+  const seen = new Set([name.trim().toLowerCase()]);
+  for (const [index, alternate] of alternateNames.entries()) {
+    const key = alternate.trim().toLowerCase();
+    if (seen.has(key)) return index;
+    seen.add(key);
+  }
+  return null;
+}
+
+/** Refuses a change that leaves an alternate name equal to the name or to another one. */
+async function checkAlternateNames(persistence: ProfilePersistence, changes: PersonUpdate) {
+  if (changes.name === undefined && changes.alternateNames === undefined) return;
+  const stored = await persistence.findPerson();
+  if (stored === null) return;
+  const index = repeatedAlternateName(
+    changes.name ?? stored.name,
+    changes.alternateNames ?? stored.alternateNames,
+  );
+  if (index === null) return;
+  const message = "List each alternate name once, different from the name, ignoring case.";
+  throw new DomainError("validation_failed", message, [
+    { path: `alternateNames.${String(index)}`, message },
+  ]);
+}
 
 export interface ProfileServiceOptions {
   /**
@@ -126,6 +156,7 @@ export function createProfileService(
       return toPerson(result.person);
     },
     async updatePerson(changes) {
+      await checkAlternateNames(persistence, changes);
       const result = await persistence.updatePerson(definedChanges<PersonFields>(changes));
       if (!result.ok) throw isMediaRefusal(result) ? mediaRefused(result) : missing();
       return toPerson(result.person);

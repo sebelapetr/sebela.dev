@@ -44,11 +44,12 @@ class PersonUpdate:
             most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them.
         alternate_names (list[str] | Unset): Plain text: other spellings of the person's name that people search for,
             for example the name without diacritics, at most five, in their intended order. The website gives them to search
-            engines as the Person's alternate names. A list replaces the stored one as a whole; an empty list clears them.
-        search_title (None | str | Unset): Plain text: the homepage's title in search results and link previews, at most
-            60 characters. Unset, the website uses the name and the headline.
-        search_description (None | str | Unset): Plain text: the homepage's description in search results and link
-            previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio.
+            engines as the Person's alternate names. Each is on one line and differs from the name and from the others,
+            ignoring case. A list replaces the stored one as a whole; an empty list clears them.
+        search_title (None | str | Unset): Plain text on one line: the homepage's title in search results and link
+            previews, at most 60 characters. Unset, the website uses the name and the headline.
+        search_description (None | str | Unset): Plain text on one line: the homepage's description in search results
+            and link previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio.
         photo_id (None | Unset | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | Unset | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is
             never generated.

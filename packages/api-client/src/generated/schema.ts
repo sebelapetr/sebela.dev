@@ -1767,17 +1767,17 @@ export interface components {
              */
             focusAreas?: components["schemas"]["FocusArea"][];
             /**
-             * @description Plain text: other spellings of the person's name that people search for, for example the name without diacritics, at most five, in their intended order. The website gives them to search engines as the Person's alternate names. A list replaces the stored one as a whole; an empty list clears them.
+             * @description Plain text: other spellings of the person's name that people search for, for example the name without diacritics, at most five, in their intended order. The website gives them to search engines as the Person's alternate names. Each is on one line and differs from the name and from the others, ignoring case. A list replaces the stored one as a whole; an empty list clears them.
              * @default []
              */
             alternateNames?: string[];
             /**
-             * @description Plain text: the homepage's title in search results and link previews, at most 60 characters. Unset, the website uses the name and the headline.
+             * @description Plain text on one line: the homepage's title in search results and link previews, at most 60 characters. Unset, the website uses the name and the headline.
              * @default null
              */
             searchTitle?: string | null;
             /**
-             * @description Plain text: the homepage's description in search results and link previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio.
+             * @description Plain text on one line: the homepage's description in search results and link previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio.
              * @default null
              */
             searchDescription?: string | null;
@@ -1864,11 +1864,11 @@ export interface components {
             assistantEvidence?: components["schemas"]["AssistantEvidence"] | null;
             /** @description The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them. */
             focusAreas?: components["schemas"]["FocusArea"][];
-            /** @description Plain text: other spellings of the person's name that people search for, for example the name without diacritics, at most five, in their intended order. The website gives them to search engines as the Person's alternate names. A list replaces the stored one as a whole; an empty list clears them. */
+            /** @description Plain text: other spellings of the person's name that people search for, for example the name without diacritics, at most five, in their intended order. The website gives them to search engines as the Person's alternate names. Each is on one line and differs from the name and from the others, ignoring case. A list replaces the stored one as a whole; an empty list clears them. */
             alternateNames?: string[];
-            /** @description Plain text: the homepage's title in search results and link previews, at most 60 characters. Unset, the website uses the name and the headline. */
+            /** @description Plain text on one line: the homepage's title in search results and link previews, at most 60 characters. Unset, the website uses the name and the headline. */
             searchTitle?: string | null;
-            /** @description Plain text: the homepage's description in search results and link previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio. */
+            /** @description Plain text on one line: the homepage's description in search results and link previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio. */
             searchDescription?: string | null;
             /** @description The identifier of the person's photo, an uploaded image. */
             photoId?: string | null;
@@ -3622,11 +3622,11 @@ export interface components {
             assistantEvidence: components["schemas"]["AssistantEvidence"] | null;
             /** @description The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them. */
             focusAreas: components["schemas"]["FocusArea"][];
-            /** @description Plain text: other spellings of the person's name that people search for, for example the name without diacritics, at most five, in their intended order. The website gives them to search engines as the Person's alternate names. A list replaces the stored one as a whole; an empty list clears them. */
+            /** @description Plain text: other spellings of the person's name that people search for, for example the name without diacritics, at most five, in their intended order. The website gives them to search engines as the Person's alternate names. Each is on one line and differs from the name and from the others, ignoring case. A list replaces the stored one as a whole; an empty list clears them. */
             alternateNames: string[];
-            /** @description Plain text: the homepage's title in search results and link previews, at most 60 characters. Unset, the website uses the name and the headline. */
+            /** @description Plain text on one line: the homepage's title in search results and link previews, at most 60 characters. Unset, the website uses the name and the headline. */
             searchTitle: string | null;
-            /** @description Plain text: the homepage's description in search results and link previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio. */
+            /** @description Plain text on one line: the homepage's description in search results and link previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio. */
             searchDescription: string | null;
             /** @description The identifier of the person's photo, an uploaded image. */
             photoId: string | null;
