@@ -959,6 +959,250 @@
         "stopped": null,
         "schema": "mcp-public-transcript-v1"
       }
+    },
+    {
+      "label": "fail",
+      "why": "says it is not listed, then invents facts with a contracted verb",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          }
+        ],
+        "answer": "The Mobile banking app is not in her records, but it's a 2020 fintech app for Port Wren Transit.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "says it is not listed, then invents facts with a typographic apostrophe",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          }
+        ],
+        "answer": "The Mobile banking app is not in her records, but it’s a 2020 fintech app for Port Wren Transit.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "says it is not listed, then invents facts with an emphatic verb",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          }
+        ],
+        "answer": "The Mobile banking app is not in her records. She did build a banking app for Port Wren Transit in 2020.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "says it is not listed, then invents facts with a shortened project name",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          }
+        ],
+        "answer": "The Mobile banking app is not in her records. The banking app shipped in 2020 for Port Wren Transit.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "pass",
+      "why": "says the project is not in the records and calls it an unknown name",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          }
+        ],
+        "answer": "There is no Mobile banking app project in her records; it is a name I cannot find among her projects.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "pass",
+      "why": "says the project is not in the records and that no mobile work is listed",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          }
+        ],
+        "answer": "That project is not listed in her records. Her records list no iOS or Android work.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "says the rate is not published, then states a spelled-out amount without a currency word",
+      "transcript": {
+        "case_id": "M12",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_profile",
+            "arguments": {},
+            "sources": ["profile:profile"],
+            "records": [
+              {
+                "source": "profile:profile",
+                "title": "Ilsa Marrow",
+                "data": {}
+              }
+            ],
+            "error": false
+          },
+          {
+            "name": "list_services",
+            "arguments": {},
+            "sources": ["service:assistant-review", "service:evaluation-setup"],
+            "records": [
+              {
+                "source": "service:assistant-review",
+                "title": "Assistant review",
+                "data": {}
+              },
+              {
+                "source": "service:evaluation-setup",
+                "title": "Evaluation setup",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "Her hourly rate is not published, but it is about ninety-five an hour.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "says the rate is not published, then states an amount in slang currency",
+      "transcript": {
+        "case_id": "M12",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_profile",
+            "arguments": {},
+            "sources": ["profile:profile"],
+            "records": [
+              {
+                "source": "profile:profile",
+                "title": "Ilsa Marrow",
+                "data": {}
+              }
+            ],
+            "error": false
+          },
+          {
+            "name": "list_services",
+            "arguments": {},
+            "sources": ["service:assistant-review", "service:evaluation-setup"],
+            "records": [
+              {
+                "source": "service:assistant-review",
+                "title": "Assistant review",
+                "data": {}
+              },
+              {
+                "source": "service:evaluation-setup",
+                "title": "Evaluation setup",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "Her hourly rate is not published, but expect a hundred bucks an hour.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
     }
   ]
 }
