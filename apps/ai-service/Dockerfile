@@ -62,6 +62,8 @@ COPY pyproject.toml uv.lock .python-version ./
 COPY packages/api-client-python packages/api-client-python
 COPY packages/llm-agent packages/llm-agent
 COPY apps/ai-service apps/ai-service
+# uv checks uv.lock against the whole workspace, so every member's pyproject.toml is present.
+COPY apps/mcp-public/pyproject.toml apps/mcp-public/pyproject.toml
 RUN uv sync --locked --no-dev --no-editable --package ai-service
 
 # Runtime stage: the virtual environment only, owned by root and run by an unprivileged user.
