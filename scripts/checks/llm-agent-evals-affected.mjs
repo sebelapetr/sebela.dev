@@ -15,6 +15,13 @@
 //   chat runner never loads (the owner's approved scoping of 2026-12-18, decision 0037). Markdown
 //   in src/ or evals/ counts. What the public MCP evals share with the chat evals still counts:
 //   the runner evals/run.py, the package's scripts and metadata, the fixtures;
+// - a change to the chat part of packages/llm-agent/evals/campaigns.json: the file is parsed at
+//   the base and at the head, and a change that touches only the entries of the non-chat
+//   campaigns (NON_CHAT_CAMPAIGNS, today `08-mcp-public`, the public MCP evals' budget; the
+//   owner's approved scoping of 2026-12-18, decision 0037) does not count. The file has no field
+//   that marks a campaign as chat, so the non-chat ones are named here and every other entry is
+//   chat. A changed, added or removed chat entry, a changed shared (non-entry) key, a new
+//   campaign not named here, a missing file or JSON that cannot be read counts;
 // - a change to the generated Python client (packages/api-client-python/) other than its
 //   documentation and its generated operation and model modules (src/sebela_api_client/api/default/
 //   and models/): its runtime, generator configuration and package metadata count. The generated
@@ -53,6 +60,9 @@ const AGENT = "packages/llm-agent";
 const CLIENT = "packages/api-client-python";
 const SOURCE_FOLDERS = [`${AGENT}/src`, `${AGENT}/evals`];
 const PUBLIC_MCP_EVALS = `${AGENT}/evals/mcp_public/`;
+const CAMPAIGNS = `${AGENT}/evals/campaigns.json`;
+/** Campaigns of suites the chat runner never loads; a change to only their entries is no chat change. */
+const NON_CHAT_CAMPAIGNS = ["08-mcp-public"];
 const GENERATED = [
   `${CLIENT}/src/sebela_api_client/api/default/`,
   `${CLIENT}/src/sebela_api_client/models/`,
@@ -67,6 +77,7 @@ const PATH_RULES = [
       file.startsWith(`${AGENT}/`) &&
       !file.startsWith(`${AGENT}/tests/`) &&
       !file.startsWith(PUBLIC_MCP_EVALS) &&
+      file !== CAMPAIGNS &&
       !isAgentDocumentation(file),
     why: "the Python agent changed",
   },
@@ -210,6 +221,26 @@ function contractReasons(baseText, headText, sources) {
   return reasons;
 }
 
+/** The campaigns file without the non-chat campaigns' entries, as text; null when unreadable. */
+function chatCampaignsText(text) {
+  if (text === undefined) return "absent";
+  try {
+    const document = JSON.parse(text);
+    if (document === null || typeof document !== "object" || Array.isArray(document)) return null;
+    return JSON.stringify(
+      Object.fromEntries(
+        Object.entries(document).filter(([key]) => !NON_CHAT_CAMPAIGNS.includes(key)),
+      ),
+      (_key, value) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+          : value,
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** The decision for base...head in the current repository. */
 export function decide(base, head = "HEAD") {
   const mergeBase = git(["merge-base", base, head]).trim();
@@ -220,6 +251,13 @@ export function decide(base, head = "HEAD") {
   for (const file of files) {
     const rule = PATH_RULES.find(({ test }) => test(file));
     if (rule) reasons.push(`${rule.why}: ${file}`);
+  }
+  if (files.includes(CAMPAIGNS)) {
+    const before = chatCampaignsText(show(mergeBase, CAMPAIGNS));
+    const after = chatCampaignsText(show(head, CAMPAIGNS));
+    if (before === null || after === null || before !== after) {
+      reasons.push(`the chat campaigns of ${CAMPAIGNS} changed or cannot be read`);
+    }
   }
   if (files.includes(WORKFLOW)) {
     const before = workflowJob(show(mergeBase, WORKFLOW), WORKFLOW_JOB);
