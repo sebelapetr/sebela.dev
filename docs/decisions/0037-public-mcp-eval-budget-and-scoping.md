@@ -1,4 +1,4 @@
-# 0036 — The public MCP evals get a USD 3.00 screening ceiling and do not start the chat evals
+# 0037 — The public MCP evals get a USD 3.00 screening ceiling and do not start the chat evals
 
 Status: accepted
 Date: 2026-12-18

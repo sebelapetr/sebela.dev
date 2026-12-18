@@ -54,4 +54,4 @@ Date: YYYY-MM-DD
 | 0033 | [A detail read is fitted to the room, and a record already read is a short reference](0033-detail-reads-fit-the-room-and-reuse-their-ref.md)          |
 | 0034 | [LangSmith is the trace store, fed by the hand-built metadata-only export](0034-langsmith-trace-store.md)                                             |
 | 0035 | [Production alerts come from a checker on a timer that reports to Better Stack heartbeats](0035-production-alerts-by-a-checker-on-a-timer.md)         |
-| 0036 | [The public MCP evals get a USD 3.00 screening ceiling and do not start the chat evals](0036-public-mcp-eval-budget-and-scoping.md)                   |
+| 0037 | [The public MCP evals get a USD 3.00 screening ceiling and do not start the chat evals](0037-public-mcp-eval-budget-and-scoping.md)                   |

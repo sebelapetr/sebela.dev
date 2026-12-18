@@ -290,7 +290,7 @@ describe("whether a change runs the Python agent model evals", () => {
         "packages/llm-agent/evals/mcp_public/run.py": "CONFIG = None\n",
         "packages/llm-agent/tests/evals/test_mcp_public_run.py": "x = 1\n",
         "packages/llm-agent/AGENTS.md": "# llm-agent, public MCP evals\n",
-        "docs/decisions/0036-public-mcp-eval-budget-and-scoping.md": "# 0036\n",
+        "docs/decisions/0037-public-mcp-eval-budget-and-scoping.md": "# 0037\n",
         ".plan/08-mcp-public/issues.md": "# Issues\n",
       },
     ],

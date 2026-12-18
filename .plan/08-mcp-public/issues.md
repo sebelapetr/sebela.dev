@@ -2,7 +2,7 @@
 
 Source: [Public MCP PRD](prd.md), approved by the owner on 2026-12-18. Tracking issue: [#418](https://github.com/sebelapetr/sebela.dev/issues/418). The owner approved the breakdown on 2026-12-18 and asked for the work to start at once.
 
-Model spend during development: an owner-approved allowance of USD 3 for screening runs (1 repeat, judge only where needed); `packages/llm-agent/evals/campaigns.json` sets the `08-mcp-public` ceiling to USD 3.00 (decision 0036). The full gate run (#698) waits for the owner's renewed model credit and gets its own approval and budget later.
+Model spend during development: an owner-approved allowance of USD 3 for screening runs (1 repeat, judge only where needed); `packages/llm-agent/evals/campaigns.json` sets the `08-mcp-public` ceiling to USD 3.00 (decision 0037). The full gate run (#698) waits for the owner's renewed model credit and gets its own approval and budget later.
 
 | Slice | Issue                                                       | Title                                                                            | Type          | Blocked by                              |
 | ----- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------- | --------------------------------------- |
