@@ -29,7 +29,7 @@ const LIGHTHOUSE_URN = /^urn:air:[a-zA-Z0-9.-]+:[a-zA-Z0-9][a-zA-Z0-9._-]*$/u;
 // RFC 3339 with seconds and an explicit offset.
 const RFC_3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u;
 
-const ORIGINS = ["https://site.example.test", "https://sebela.dev", "http://localhost:3000"];
+const ORIGINS = ["https://site.example.test", "https://sebela.dev", "http://other.example.test"];
 
 describe("ardManifest", () => {
   it("uses the pinned ARD 1.0 schema, unchanged", () => {
