@@ -1,11 +1,16 @@
 // Every indexed route's head and structured data agree: the title and description are the same in
 // the HTML, Open Graph and Twitter tags and the page's JSON-LD node (or the head's is a shortened
 // form of the JSON-LD's), the canonical address is absolute on the configured origin without a
-// query or fragment, and every reference to the person is the one `/#person` node.
+// query or fragment, and every reference to the person is the one `/#person` node. Content pages
+// have no structured data and no Open Graph or Twitter tags of their own, so only their head and
+// canonical address are checked. The routes are checked to build their head from these functions.
+import { readFileSync } from "node:fs";
+
 import type { Metadata } from "next";
 import { describe, expect, it } from "vitest";
 
 import { caseStudyPageMetadata, caseStudyStructuredData } from "./case-study-page";
+import { contentPageMetadata } from "./content-pages";
 import { homepageFacts, pageMetadata } from "./page-metadata";
 import { roadmapPageMetadata, roadmapStructuredData, type RoadmapPageFacts } from "./roadmap-page";
 import {
@@ -218,10 +223,57 @@ describe("each route's metadata and structured data", () => {
     expectAgreement(caseStudyPageMetadata(ORIGIN, facts), caseStudyStructuredData(ORIGIN, facts));
   });
 
+  it("agree on an exploration case study", () => {
+    const facts = {
+      name: NAME,
+      kind: "exploration",
+      title: "A fictional exploration",
+      href: "/case-studies/explorations/fictional",
+      summary: LONG_SUMMARY,
+    } as const;
+    expectAgreement(caseStudyPageMetadata(ORIGIN, facts), caseStudyStructuredData(ORIGIN, facts));
+  });
+
+  it.each([
+    ["with a description", "A fictional page.\n\nMore of it."],
+    ["without a description", "# Only a heading"],
+  ])("give a content page %s a head on its canonical address", (_, body) => {
+    const metadata = contentPageMetadata(ORIGIN, { slug: "fictional-page", title: "Notes", body });
+
+    expect(metadata.title).toBe("Notes");
+    expect(metadata.alternates?.canonical).toBe(`${ORIGIN}/fictional-page`);
+    // No preview tags of its own that could disagree with the head.
+    expect(metadata.openGraph).toBeUndefined();
+    expect(metadata.twitter).toBeUndefined();
+  });
+
   it.each(ROADMAP_PAGES.map((facts) => [facts.kind, facts] as const))(
     "agree on the roadmap's %s page",
     (_, facts) => {
       expectAgreement(roadmapPageMetadata(ORIGIN, facts), roadmapStructuredData(ORIGIN, facts));
     },
   );
+});
+
+describe("the routes' metadata", () => {
+  const APP = new URL("../../../app/", import.meta.url);
+  const source = (file: string) => readFileSync(new URL(file, APP), "utf8");
+
+  it("builds the homepage's head from the profile with homepageMetadata", () => {
+    const page = source("page.tsx");
+
+    expect(page).toMatch(/import \{[^}]*\bhomepageMetadata\b[^}]*\} from "\.\.\/modules\/seo";/);
+    expect(page).toMatch(
+      /export async function generateMetadata\(\)[^{]*\{[^}]*return homepageMetadata\(profile\);/,
+    );
+  });
+
+  it("builds a content page's head with contentPageMetadata", () => {
+    const page = source("[slug]/page.tsx");
+
+    expect(page).toMatch(
+      /import \{[^}]*\bcontentPageMetadata\b[^}]*\} from "\.\.\/\.\.\/modules\/seo";/,
+    );
+    expect(page).toContain("contentPageMetadata(result.page)");
+  });
 });
