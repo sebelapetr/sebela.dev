@@ -1,10 +1,10 @@
 """The subject: a model that reaches the public MCP server's tools in a short Messages API loop.
 
 The model sees only the server's tool list, the instructions the server gave at initialisation (in
-its system prompt, as an MCP host passes them) and the tools' text content. The loop keeps each
-call's returned source IDs and records for grading, stops before a call that could cross the
-case-run's cost cap and after `MAX_TURNS` model calls, and caches the tool list (a breakpoint on
-the last tool). There is no extended thinking."""
+its system prompt, so the eval measures a host that passes server instructions; not every host
+does) and the tools' text content. The loop keeps each call's returned source IDs and records for
+grading, stops before a call that could cross the case-run's cost cap and after `MAX_TURNS` model
+calls, and caches the tool list (a breakpoint on the last tool). There is no extended thinking."""
 
 from __future__ import annotations
 
@@ -86,10 +86,11 @@ class ToolSession(Protocol):
 
 
 def system_prompt(session: ToolSession) -> str:
-    """The subject's system prompt with the server's instructions, as an MCP host adds them.
+    """The subject's system prompt with the server's instructions, as a passing host adds them.
 
-    A host puts the instructions a server gave at initialisation into its model's system prompt,
-    after its own, under a heading with the server's name. Blank or missing instructions leave the
+    The eval measures a host that passes server instructions (not every host does): it puts the
+    instructions a server gave at initialisation into its model's system prompt, after its own,
+    under a heading with the server's name. Blank or missing instructions leave the
     subject's own prompt unchanged.
     """
     if not session.instructions or not session.instructions.strip():
