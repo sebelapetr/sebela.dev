@@ -17,6 +17,8 @@ export const routes = {
   ask: "/ask",
   /** What personal data the website processes; linked from the footer and the chat. */
   privacy: "/privacy",
+  /** How to connect an AI client to the public MCP server; linked from the header, the chat and llms.txt. */
+  mcp: "/mcp",
   /** The case studies' own pages live below it, by kind: `projects/<slug>`, `explorations/<slug>`. */
   caseStudies: "/case-studies",
 } as const;
