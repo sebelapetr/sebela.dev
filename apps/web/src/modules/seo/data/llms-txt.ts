@@ -93,6 +93,11 @@ export function llmsTxt(
           at(cvPdfRoutes.download),
           `The current CV as a PDF, uploaded on ${formatDate(profile.cvPdf.updatedOn)}`,
         ),
+    item(
+      "MCP server",
+      at(routes.mcp),
+      "How to connect an AI client to the public, read-only MCP server",
+    ),
   ];
 
   const experiences = profile.experiences.map((experience) =>

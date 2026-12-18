@@ -1,18 +1,21 @@
 "use client";
 
 import { useId, useRef, useState, type SubmitEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp } from "lucide-react";
+import { ArrowRight, ArrowUp } from "lucide-react";
 
 import { Button } from "@sebela/ui/components/button";
 import { Input } from "@sebela/ui/components/input";
 
+import { routes } from "../../_shared";
 import { heroSuggestions } from "../data/suggestions";
 import { handOff } from "../stores/hand-off";
 
 /**
  * The hero's way into the chat: one input line with its submit and its four suggested questions
- * below it, two by two, each label on one line (a column narrower than 320 px wraps them instead).
+ * below it, two by two, each label on one line (a column narrower than 320 px wraps them instead),
+ * then a 44 px text link to the MCP page for a visitor who would rather ask from their own client.
  * A question, typed or suggested, is handed off under a random address to the Ask page, which asks
  * it once in the visitor's conversation; the question is carried there in this tab, never in the
  * address. Sends once however often it is pressed. A suggestion's short label is its accessible
@@ -99,6 +102,14 @@ export function HeroChatEntry({
           </li>
         ))}
       </ul>
+      <Link
+        href={routes.mcp}
+        prefetch={false}
+        className="inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:underline"
+      >
+        Or connect your AI client over MCP
+        <ArrowRight aria-hidden="true" className="size-4" />
+      </Link>
     </div>
   );
 }

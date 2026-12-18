@@ -1,5 +1,4 @@
-/** Where llms.txt is served (`src/app/llms.txt/route.ts`). */
-const LLMS_TXT_PATH = "/llms.txt";
+import { routes } from "../../_shared";
 
 /**
  * The `<head>` link that points language models at llms.txt, the site's plain-text summary for
@@ -7,5 +6,5 @@ const LLMS_TXT_PATH = "/llms.txt";
  * is not page metadata, since a page's own `alternates` would replace it.
  */
 export function LlmsTxtLink() {
-  return <link rel="alternate" type="text/plain" href={LLMS_TXT_PATH} title="llms.txt" />;
+  return <link rel="alternate" type="text/plain" href={routes.llmsTxt} title="llms.txt" />;
 }

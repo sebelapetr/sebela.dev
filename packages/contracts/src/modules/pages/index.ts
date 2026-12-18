@@ -13,11 +13,11 @@ export const pageTitleMaxLength = 200;
 export const pageBodyMaxLength = 50_000;
 
 /**
- * Top-level website segments in use or planned; no page may take one, because the website serves a
- * page at `/<slug>` and its own routes take precedence. `privacy` is the website's own privacy
- * route, which stays a route of its own. A website test keeps this list equal to the folders of its
- * `src/app` plus the planned `mcp` and `_next`, the framework's own segment, which the slug format
- * already refuses and which is listed so the website can check its routes against one list.
+ * Top-level website segments in use; no page may take one, because the website serves a page at
+ * `/<slug>` and its own routes take precedence. `privacy` is the website's own privacy route, which
+ * stays a route of its own. A website test keeps this list equal to the folders of its `src/app`
+ * plus `_next`, the framework's own segment, which the slug format already refuses and which is
+ * listed so the website can check its routes against one list.
  */
 export const reservedPageSlugs = [
   "ai-roadmap",

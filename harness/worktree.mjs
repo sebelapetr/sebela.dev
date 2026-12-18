@@ -406,6 +406,8 @@ function mcpPublicSettings({ settings, ports }) {
     MCP_PUBLIC_AI_SERVICE_URL: `http://${settings.AI_SERVICE_HOST}:${ports.LLM_AGENT_PORT}`,
     MCP_PUBLIC_BASE_URL: `http://${settings.MCP_PUBLIC_HOST}:${ports.MCP_PUBLIC_PORT}`,
     MCP_PUBLIC_SITE_ORIGIN: `http://${settings.WEB_HOST}:${ports.WEB_PORT}`,
+    // The website's MCP page shows this endpoint and builds each client's setup from it.
+    WEB_PUBLIC_MCP_URL: `http://${settings.MCP_PUBLIC_HOST}:${ports.MCP_PUBLIC_PORT}/mcp`,
   };
 }
 

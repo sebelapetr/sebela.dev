@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import { askRoute, currentNavigationHref, navigationItems } from "./navigation";
 
 describe("navigationItems", () => {
-  it("lists the agreed labels and addresses in the PRD's order", () => {
+  it("lists the agreed labels and addresses in the PRD's order, with the MCP page before Contact", () => {
     expect(navigationItems).toEqual([
       { label: "Experience", href: "/experience" },
       { label: "Services", href: "/services" },
       { label: "AI Roadmap", href: "/ai-roadmap" },
+      { label: "MCP", href: "/mcp" },
       { label: "Contact", href: "/#contact" },
     ]);
   });
@@ -23,6 +24,7 @@ describe("currentNavigationHref", () => {
     expect(currentNavigationHref("/services")).toBe("/services");
     expect(currentNavigationHref("/ai-roadmap")).toBe("/ai-roadmap");
     expect(currentNavigationHref("/ask")).toBe("/ask");
+    expect(currentNavigationHref("/mcp")).toBe("/mcp");
   });
 
   it("marks the homepage through the name, never through Contact", () => {
@@ -39,6 +41,7 @@ describe("currentNavigationHref", () => {
     expect(currentNavigationHref("/cv/pdf/unavailable")).toBeNull();
     expect(currentNavigationHref("/experiences")).toBeNull();
     expect(currentNavigationHref("/servicesx")).toBeNull();
+    expect(currentNavigationHref("/mcpx")).toBeNull();
     expect(currentNavigationHref("/missing")).toBeNull();
     expect(currentNavigationHref(null)).toBeNull();
   });

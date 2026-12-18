@@ -225,6 +225,8 @@ services:
       # the website append to X-Forwarded-For; the relay names the visitor's address from it.
       WEB_CHAT_RELAY_TOKEN: ${WEB_CHAT_RELAY_TOKEN:-}
       WEB_TRUSTED_PROXY_HOPS: ${WEB_TRUSTED_PROXY_HOPS:-}
+      # The public MCP server's endpoint the MCP page shows; empty: no address or setup there.
+      WEB_PUBLIC_MCP_URL: ${WEB_PUBLIC_MCP_URL:-}
     ports:
       - "${WEB_HOST:-}:${WEB_PORT:-}:8080"
     networks: [content]

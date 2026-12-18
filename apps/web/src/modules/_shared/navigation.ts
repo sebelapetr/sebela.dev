@@ -13,6 +13,7 @@ export const navigationItems: readonly NavigationItem[] = [
   { label: "Experience", href: routes.experience },
   { label: "Services", href: routes.services },
   { label: "AI Roadmap", href: routes.aiRoadmap },
+  { label: "MCP", href: routes.mcp },
   { label: "Contact", href: routes.contact },
 ];
 
@@ -27,6 +28,7 @@ const pageEntries: readonly string[] = [
   routes.experience,
   routes.services,
   routes.aiRoadmap,
+  routes.mcp,
   routes.ask,
 ];
 
