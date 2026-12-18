@@ -6,13 +6,14 @@ import "@sebela/ui/globals.css";
 
 import { themeScript } from "../modules/_shared";
 import { Analytics } from "../modules/analytics";
+import { ardHeadLinks } from "../modules/ard";
 import { indexingPageMetadata } from "../modules/indexing";
 import { LlmsTxtLink, siteIconLinks } from "../modules/seo";
 import { WebMcpOriginTrial, WebMcpTools } from "../modules/webmcp";
 
 // Page titles and descriptions come from the API on each page; this is only the fallback. While
 // `WEB_INDEXING` is not on, every page also asks not to be indexed (read per request). Every page
-// names the site icon and the web app manifest.
+// names the site icon and the web app manifest; its head also links llms.txt and the ARD manifest.
 export function generateMetadata(): Metadata {
   return {
     title: "sebela.dev",
@@ -34,6 +35,9 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <LlmsTxtLink />
+        {ardHeadLinks.map((link) => (
+          <link key={link.rel} {...link} />
+        ))}
       </head>
       <body className="flex min-h-dvh flex-col">
         {children}

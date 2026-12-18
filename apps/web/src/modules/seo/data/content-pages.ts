@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 
 import { plainText, withoutImagesAndTags } from "../../_shared";
 import type { PageListResult } from "../../profile";
+import type { DatedPath } from "./indexing";
 import { pageUrl } from "./page-metadata";
 import type { DiscoveryResult } from "./roadmap-discovery";
 
@@ -16,9 +17,9 @@ export interface ContentPageFacts {
   readonly body: string;
 }
 
-/** The sitemap's discovery with the content pages' addresses, or why it cannot be listed. */
+/** The sitemap's discovery with the content pages' dated addresses, or why it cannot be listed. */
 export type SitemapDiscovery =
-  | (Extract<DiscoveryResult, { status: "ready" }> & { readonly pagePaths: readonly string[] })
+  | (Extract<DiscoveryResult, { status: "ready" }> & { readonly pageEntries: readonly DatedPath[] })
   | { readonly status: "missing" }
   | { readonly status: "unavailable" };
 
@@ -83,13 +84,16 @@ export function contentPageMetadata(origin: string, page: ContentPageFacts): Met
   };
 }
 
-/** Every content page's address in the API's order, whether the footer links to it or not. */
-export function contentPagePaths(list: Extract<PageListResult, { status: "ready" }>): string[] {
-  return list.pages.map((page) => `/${page.slug}`);
+/**
+ * Every content page's address with its last change, in the API's order, whether the footer links
+ * to it or not. A content page is one record, so its `updatedAt` is when the page changed.
+ */
+function contentPageEntries(list: Extract<PageListResult, { status: "ready" }>): DatedPath[] {
+  return list.pages.map((page) => ({ path: `/${page.slug}`, lastModified: page.updatedAt }));
 }
 
 /**
- * The discovery with the content pages' addresses. A page list that cannot be read makes the whole
+ * The discovery with the content pages' dated addresses. A page list that cannot be read makes the whole
  * unavailable, so a crawler never keeps a sitemap with pages left out.
  */
 export function withContentPages(
@@ -98,5 +102,5 @@ export function withContentPages(
 ): SitemapDiscovery {
   if (list.status === "unavailable") return { status: "unavailable" };
   if (discovery.status !== "ready") return discovery;
-  return { ...discovery, pagePaths: contentPagePaths(list) };
+  return { ...discovery, pageEntries: contentPageEntries(list) };
 }

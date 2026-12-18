@@ -2,7 +2,7 @@
 
 |            |                                                                                                                                                |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status     | Draft, revised after the owner's architecture discussion; awaiting document approval                                                           |
+| Status     | Approved by the owner on 2026-12-18; issues published (`issues.md`)                                                                            |
 | Date       | 2026-11-17                                                                                                                                     |
 | Parent     | `.plan/00-overview/prd.md`                                                                                                                     |
 | Depends on | Phase 7                                                                                                                                        |

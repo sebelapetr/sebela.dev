@@ -13,8 +13,10 @@ The production definition of sebela.dev (`docs/release-workflow.md`, `.plan/done
 | `scripts/clear-demo.sh`           | Backs up, then clears the fictional demo content, leaving an empty, migrated database                                                                                                      |
 | `scripts/bunny-edge-addresses.sh` | Writes the Bunny CDN edge addresses nginx trusts for the visitor's address, then tests and reloads nginx (root, daily)                                                                     |
 | `scripts/watch.sh`                | The production checker: 5xx rates, exceptions, containers, the last deployment's outcome, free disk and the chat, reported to Better Stack heartbeats every 5 minutes; `rehearse <group>`  |
+| `scripts/crawler-visits.sh`       | Counts crawler visits by class, crawler and route from the site's access log, on demand (Crawler visits)                                                                                   |
 | `scripts/backup-common.sh`        | The settings and storage helpers the three scripts above share (sourced, never run)                                                                                                        |
 | `crons.txt`                       | The server's scheduled jobs, entered once in the hosting panel: the nightly backup, the production checker and, once the chat is on, the daily chat deletion and the hourly trace deletion |
+| `crawlers.tsv`                    | The crawlers of the crawler policy with their class and user agent, read by the access check and the visit report                                                                          |
 | `pnpm/`                           | pnpm for the API, website and MCP Admin images: a manifest and npm lockfile installed with `npm ci` (below)                                                                                |
 
 ## The production stack
@@ -226,6 +228,27 @@ The current counts: `dc exec -T api node dist/cli/chat-maintenance.js report` (o
 
 - **All four heartbeats missing at once.** The checker stopped running: read, from your own account (`deploy` has no sudo), `sudo journalctl --identifier sebela-watch --since -2h`. No lines means cron no longer starts it (check the `crons.txt` line in the hosting panel); a settings error is printed with the setting's name (an address, the access log). A run that exits non-zero because a heartbeat did not take a ping retries with the next run.
 
+## Crawlers
+
+Search crawlers, AI training crawlers and AI agents acting for a person may all read the site ([decision 0036](../docs/decisions/0036-crawlers-are-welcome-and-counted-from-the-access-log.md)); the website's robots.txt, sitemap and robots headers are in `apps/web/AGENTS.md` (Metadata and indexing). `crawlers.tsv` lists the crawlers the policy names, one per line: class (`search`, `training` or `agent`), product token and published user agent (`-` for a token only robots.txt reads, such as Google-Extended).
+
+### Crawler access
+
+```sh
+node scripts/release/crawler-access.mjs https://sebela.dev [--delay-ms 250]
+```
+
+Plain Node, from any checkout. It reads robots.txt and the sitemap, then asks a sample of public addresses (the profile's pages, the AI Roadmap, llms.txt, a preview image, the CV PDF's download, the sitemap's first case study and first content page) as a browser and as every listed crawler with a user agent, one GET at a time 250 ms apart, so it never exceeds the request budget. It sends nothing but GET. It fails, naming the crawler and the address, when a crawler gets another status than the browser, a 401, 403, 429 or 503, a challenge page or a redirect off the site, when robots.txt blocks a listed token, or when a page meant for search carries `X-Robots-Tag: noindex`. The edge and nginx treat every user agent alike; run it after a change to either, or to the CDN's security settings.
+
+### Crawler visits
+
+```sh
+sudo -iu deploy
+<checkout>/infra/scripts/crawler-visits.sh <site access log>.2.gz <site access log>.1 <site access log>
+```
+
+It reads the site's nginx access log, the one `WATCH_NGINX_ACCESS_LOG` names and `deploy` can already read (Watching production), oldest file first, rotated `.gz` files included, or standard input. It prints the time span, then the visits by class and crawler with their 2xx, 3xx, 4xx and 5xx counts, the number of requests not from a crawler, and the visits by class and route (without query strings). A crawler is recognised by the tokens of `crawlers.tsv` in its user agent; any other user agent that names itself a bot, crawler or spider counts as `other-bot`. It writes nothing and prints no address, full user agent or referrer, so the access log stays the only record (the privacy page's access logs). Requests the CDN answers from its cache never reach the log, so the counts are a lower bound; a client that pretends to be a crawler is counted as one.
+
 ## Restore
 
 `scripts/restore.sh` never decrypts. The owner fetches a backup, decrypts it on their own machine with the offline key and brings the decrypted dump back to the server only for the restore: copied to a file only `deploy` can read and deleted right after (Owner's commands over SSH). Every command runs in the owner's `sudo -iu deploy` session with `BACKUP_ENV_FILE=<production environment file>`; below, `restore` stands for `<checkout>/infra/scripts/restore.sh` run there, and `fetch` writes the encrypted backup to standard output so it can be copied to the owner's machine.
@@ -287,7 +310,7 @@ The CDN in front of the site keeps public answers briefly and never private or p
 | Answer                                                                                                                                           | `Cache-Control` at the CDN                                                             | Set by                                                        | A content change shows within                       |
 | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------- |
 | A page: GET or HEAD, status 200, HTML, no cookie set, not a client navigation (`RSC`, `Next-Router-*` headers, `_rsc` argument), not `/ask`      | the public rule                                                                        | nginx (`nginx/sebela.dev.conf`); the website sends `no-store` | about 2 minutes (about 3 if a notification is lost) |
-| `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/.well-known/security.txt` with status 200                                                          | the public rule                                                                        | the website                                                   | about 2 minutes                                     |
+| `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/.well-known/security.txt`, `/.well-known/ard.json`, `/.well-known/ai-catalog.json` with status 200 | the public rule                                                                        | the website                                                   | about 2 minutes                                     |
 | The preview cards `/og/...` with status 200                                                                                                      | the public rule                                                                        | the website                                                   | about 2 minutes                                     |
 | `/media/<file>`, `/_next/image`                                                                                                                  | `public, max-age=300`; the optimizer `public, max-age=<at least 300>, must-revalidate` | the website                                                   | a new image is a new address                        |
 | `/_next/static/...`                                                                                                                              | `public, max-age=31536000, immutable`                                                  | the website                                                   | a new deployment's new file names                   |

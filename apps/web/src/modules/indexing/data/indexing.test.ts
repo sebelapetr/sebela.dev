@@ -34,11 +34,45 @@ describe("createIndexingSettings", () => {
 
 describe("indexingHeaders", () => {
   it("asks search engines not to index or follow anything while indexing is off", () => {
-    expect(indexingHeaders(false)).toEqual({ "X-Robots-Tag": "noindex, nofollow" });
+    for (const path of ["/", "/cv", "/ask", "/api/chat/conversation", "/media/a.png"]) {
+      expect(indexingHeaders(false, path), path).toEqual({ "X-Robots-Tag": "noindex, nofollow" });
+    }
   });
 
-  it("adds nothing while indexing is on", () => {
-    expect(indexingHeaders(true)).toEqual({});
+  it("adds nothing to an indexed page, document, image or download while indexing is on", () => {
+    for (const path of [
+      "/",
+      "/experience",
+      "/cv",
+      "/cv/pdf",
+      "/colophon",
+      "/ai-roadmap/diary/2026-11-02",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/llms.txt",
+      "/og/home",
+      "/media/a.png",
+      "/asking-for-advice",
+      "/healthy-teams",
+      "/apis",
+    ]) {
+      expect(indexingHeaders(true, path), path).toEqual({});
+    }
+  });
+
+  it("says noindex, as their meta tags do, on the pages and answers not meant for search", () => {
+    for (const path of [
+      "/ask",
+      "/ask/",
+      "/ask/4a7b2c9e",
+      "/cv/pdf/unavailable",
+      "/health",
+      "/api/chat/conversation",
+      "/api/chat/operations/1",
+      "/internal/invalidation",
+    ]) {
+      expect(indexingHeaders(true, path), path).toEqual({ "X-Robots-Tag": "noindex" });
+    }
   });
 });
 
