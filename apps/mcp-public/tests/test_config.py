@@ -29,6 +29,8 @@ def test_the_required_settings_and_the_default_bounds() -> None:
     assert settings.trusted_proxies == ()
     assert settings.rate_limit == 30
     assert settings.rate_window_s == 60
+    assert settings.request_rate_limit == 120
+    assert settings.request_rate_window_s == 60
 
 
 def test_the_bounds_and_lists_are_read_from_the_environment() -> None:
@@ -42,6 +44,7 @@ def test_the_bounds_and_lists_are_read_from_the_environment() -> None:
             "MCP_PUBLIC_TIMEOUT_MS": "2500",
             "MCP_PUBLIC_MAX_CONCURRENT": "4",
             "MCP_PUBLIC_RATE_LIMIT": "10/30",
+            "MCP_PUBLIC_REQUEST_RATE_LIMIT": "40/20",
             "MCP_PUBLIC_RATE_LIMIT_MAX_TRACKED": "500",
             "MCP_PUBLIC_MAX_SESSIONS": "50",
             "MCP_PUBLIC_MAX_SESSIONS_PER_CLIENT": "2",
@@ -60,6 +63,7 @@ def test_the_bounds_and_lists_are_read_from_the_environment() -> None:
     assert settings.timeout_s == 2.5
     assert settings.max_concurrent == 4
     assert (settings.rate_limit, settings.rate_window_s) == (10, 30)
+    assert (settings.request_rate_limit, settings.request_rate_window_s) == (40, 20)
     assert settings.rate_max_tracked == 500
     assert settings.max_sessions == 50
     assert settings.max_sessions_per_client == 2
@@ -98,6 +102,8 @@ def test_a_missing_required_setting_is_named(missing: str) -> None:
         ("MCP_PUBLIC_RATE_LIMIT", "30"),
         ("MCP_PUBLIC_RATE_LIMIT", "0/60"),
         ("MCP_PUBLIC_RATE_LIMIT", "30/0"),
+        ("MCP_PUBLIC_REQUEST_RATE_LIMIT", "120"),
+        ("MCP_PUBLIC_REQUEST_RATE_LIMIT", "0/60"),
         ("MCP_PUBLIC_RATE_LIMIT_MAX_TRACKED", "0"),
         ("MCP_PUBLIC_MAX_SESSIONS", "0"),
         ("MCP_PUBLIC_MAX_SESSIONS_PER_CLIENT", "0"),

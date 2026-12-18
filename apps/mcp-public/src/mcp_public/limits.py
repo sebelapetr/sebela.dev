@@ -41,6 +41,16 @@ def client_key(peer: str | None, forwarded: Iterable[str], trusted: tuple[Networ
     return str(address)
 
 
+class ClientKeys:
+    """Stub for the red tests."""
+
+    def __init__(self, trusted: tuple[Network, ...]) -> None:
+        self._trusted = trusted
+
+    def key(self, peer: str | None, forwarded: Iterable[str]) -> str:
+        raise NotImplementedError((peer, forwarded, self._trusted))
+
+
 type _Address = ipaddress.IPv4Address | ipaddress.IPv6Address
 
 

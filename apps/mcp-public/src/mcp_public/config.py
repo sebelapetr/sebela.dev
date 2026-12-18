@@ -50,6 +50,8 @@ class Settings:
     #: Requests one client may make in one rate window.
     rate_limit: int = 30
     rate_window_s: float = 60.0
+    request_rate_limit: int = 0
+    request_rate_window_s: float = 0.0
     #: Clients the rate limiter tracks at once; a new client beyond them is refused as busy.
     rate_max_tracked: int = 10_000
     #: Open sessions overall and per client, and the idle time after which a session closes.

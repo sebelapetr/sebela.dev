@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Final
 
+import pytest
 from llm_agent import READ_CAPABILITY_SPECS
 
+from mcp_public import tools
+from mcp_public.upstream import CAPABILITY_ROUTES
 from tests.conftest import (
     INJECTION,
     LATEST,
@@ -15,6 +18,7 @@ from tests.conftest import (
     initialize,
     result_of,
     rpc,
+    serve,
 )
 
 INITIALIZE = rpc(
@@ -36,22 +40,24 @@ async def test_initialize_negotiates_the_version_and_assigns_a_session(server: S
     assert session.isprintable()
 
 
-async def test_an_older_supported_version_is_echoed_and_an_unknown_one_gets_the_latest(
+async def test_an_older_supported_version_is_echoed_and_any_other_gets_the_preferred_one(
     server: Server,
 ) -> None:
-    async with server.client() as client:
-        older = await client.post(
-            "/mcp",
-            json=rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}}),
-            headers=headers(),
-        )
-        unknown = await client.post(
-            "/mcp",
-            json=rpc("initialize", {"protocolVersion": "1999-01-01", "capabilities": {}}),
-            headers=headers(),
-        )
-    assert result_of(older)["protocolVersion"] == "2025-03-26"
-    assert result_of(unknown)["protocolVersion"] == LATEST
+    async def opened(version: str) -> str:
+        async with server.client() as client:
+            response = await client.post(
+                "/mcp",
+                json=rpc("initialize", {"protocolVersion": version, "capabilities": {}}),
+                headers=headers(),
+            )
+        negotiated: str = result_of(response)["protocolVersion"]
+        return negotiated
+
+    assert await opened("2025-06-18") == "2025-06-18"
+    # 2025-03-26 needs JSON-RPC batches, which this server refuses, so it is not offered.
+    assert await opened("2025-03-26") == LATEST
+    assert await opened("2026-07-28") == LATEST
+    assert await opened("1999-01-01") == LATEST
 
 
 async def test_the_one_tool_is_the_profile_read_with_its_shared_schema(server: Server) -> None:
@@ -143,15 +149,89 @@ async def test_an_unknown_session_is_not_found(server: Server) -> None:
     assert response.status_code == 404
 
 
-async def test_an_unsupported_protocol_version_header_is_refused(server: Server) -> None:
+@pytest.mark.parametrize("version", ["1999-01-01", "2025-03-26"])
+async def test_an_unsupported_protocol_version_header_is_refused_with_the_request_id(
+    server: Server, version: str
+) -> None:
     async with server.client() as client:
         session = await initialize(client)
         response = await client.post(
             "/mcp",
-            json=rpc("tools/list", {}),
-            headers={**headers(session), "Mcp-Protocol-Version": "1999-01-01"},
+            json=rpc("tools/list", {}, id=7),
+            headers={**headers(session), "Mcp-Protocol-Version": version},
         )
     assert response.status_code == 400
+    assert response.json() == {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "error": {
+            "code": -32600,
+            "message": "Unsupported protocol version",
+            "data": {
+                "code": "unsupported_protocol_version",
+                "supported": ["2025-11-25", "2025-06-18"],
+            },
+        },
+    }
+
+
+MODERN: Final = "2026-07-28"
+_MODERN_META: Final = {
+    "io.modelcontextprotocol/protocolVersion": MODERN,
+    "io.modelcontextprotocol/clientInfo": {"name": "t", "version": "1"},
+    "io.modelcontextprotocol/clientCapabilities": {},
+}
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        rpc("server/discover", {"_meta": _MODERN_META}, id="d-1"),
+        rpc(
+            "tools/call",
+            {"name": "get_profile", "arguments": {}, "_meta": _MODERN_META},
+            id="d-1",
+        ),
+    ],
+    ids=["server/discover", "tools/call"],
+)
+async def test_a_2026_07_28_request_gets_an_error_a_dual_revision_client_falls_back_on(
+    server: Server, message: dict[str, Any]
+) -> None:
+    # The 2026-07-28 revision has no initialize and no session; a client that also speaks the
+    # session-based revisions falls back to initialize on a 400 whose body is not a modern error.
+    # -32022 (UnsupportedProtocolVersion) is that modern error and would stop the fallback, so
+    # this legacy-only server answers with a plain Invalid Request instead.
+    async with server.client() as client:
+        response = await client.post(
+            "/mcp", json=message, headers=headers(**{"Mcp-Protocol-Version": MODERN})
+        )
+        reopened = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert response.status_code == 400
+    body = response.json()
+    assert body["id"] == "d-1"
+    assert body["error"]["code"] == -32600
+    assert body["error"]["code"] != -32022
+    assert body["error"]["data"]["code"] == "unsupported_protocol_version"
+    assert "mcp-session-id" not in response.headers
+    assert server.upstream.requests == []
+    assert result_of(reopened)["protocolVersion"] == LATEST
+
+
+async def test_the_display_name_comes_from_the_site_origin() -> None:
+    async with (
+        serve(site_origin="https://marrow.example.test") as server,
+        server.client() as client,
+    ):
+        opened = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    instructions = result_of(opened)["instructions"]
+    assert "published profile of marrow.example.test." in instructions
+    assert "sebela" not in instructions
+
+
+def test_every_tool_has_exactly_one_fixed_read_route() -> None:
+    assert set(tools.TOOL_NAMES) == CAPABILITY_ROUTES.keys()
+    assert set(tools.TOOL_NAMES) <= {spec["name"] for spec in READ_CAPABILITY_SPECS}
 
 
 async def test_delete_ends_the_session(server: Server) -> None:

@@ -138,6 +138,8 @@ class CapabilityReader:
 
 #: The fixed route of each capability this server may read.
 _PATHS: Final = {"get_profile": "profile"}
+#: Each capability this server reads and its fixed route (stub for the red tests).
+CAPABILITY_ROUTES: Final[dict[str, str]] = {}
 
 
 def _refusal(status: int, headers: httpx2.Headers, body: bytes) -> ReadError:

@@ -164,7 +164,9 @@ async def server() -> AsyncIterator[Server]:
         yield running
 
 
-def rpc(method: str, params: Mapping[str, Any] | None = None, *, id: int = 1) -> dict[str, Any]:
+def rpc(
+    method: str, params: Mapping[str, Any] | None = None, *, id: int | str = 1
+) -> dict[str, Any]:
     body: dict[str, Any] = {"jsonrpc": "2.0", "id": id, "method": method}
     if params is not None:
         body["params"] = dict(params)

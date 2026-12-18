@@ -8,7 +8,8 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from tests.conftest import PEER, headers, initialize, result_of, rpc, serve
+from mcp_public.limits import ClientKeys
+from tests.conftest import PEER, call, headers, initialize, result_of, rpc, serve
 
 INITIALIZE = rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}})
 
@@ -46,7 +47,7 @@ async def test_with_no_allowed_origin_any_origin_is_refused_and_none_passes() ->
 
 
 async def test_one_client_over_its_limit_is_refused_while_another_passes() -> None:
-    async with serve(rate_limit=3, rate_window_s=60) as server:
+    async with serve(request_rate_limit=3, request_rate_window_s=60) as server:
         async with server.client(("203.0.113.7", 1)) as first:
             answers = [await first.post("/mcp", json=INITIALIZE, headers=headers()) for _ in "123"]
             limited = await first.post("/mcp", json=INITIALIZE, headers=headers())
@@ -59,8 +60,44 @@ async def test_one_client_over_its_limit_is_refused_while_another_passes() -> No
     assert other.status_code == 200
 
 
+async def test_only_tool_calls_count_against_the_read_limit() -> None:
+    async with serve(rate_limit=2, rate_window_s=60, request_rate_limit=100) as server:
+        async with server.client(("203.0.113.7", 1)) as first:
+            session = await initialize(first)
+            reads = [await call(first, session, id=n) for n in (2, 3)]
+            listed = await first.post("/mcp", json=rpc("tools/list", {}), headers=headers(session))
+            pinged = await first.post("/mcp", json=rpc("ping"), headers=headers(session))
+            limited = await call(first, session, id=9)
+        async with server.client(("203.0.113.8", 1)) as second:
+            other = await call(second, await initialize(second))
+    assert [result_of(read)["isError"] for read in reads] == [False, False]
+    assert result_of(listed)["tools"]
+    assert result_of(pinged) == {}
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "60"
+    assert limited.json()["id"] == 9
+    assert limited.json()["error"]["data"] == {"code": "rate_limited", "retryAfter": 60}
+    assert result_of(other)["isError"] is False
+    # Two reads reached the AI service; the refused one did not.
+    assert len(server.upstream.requests) == 3
+
+
+async def test_every_request_counts_against_its_own_wider_window() -> None:
+    async with serve(rate_limit=30, request_rate_limit=4) as server, server.client() as client:
+        session = await initialize(client)  # initialize and notifications/initialized: two
+        await client.post("/mcp", json=rpc("ping"), headers=headers(session))
+        read = await call(client, session)
+        limited = await client.post("/mcp", json=rpc("ping"), headers=headers(session))
+    assert result_of(read)["isError"] is False
+    assert limited.status_code == 429
+    assert limited.json()["error"]["data"]["code"] == "rate_limited"
+
+
 async def test_the_window_slides() -> None:
-    async with serve(rate_limit=2, rate_window_s=60) as server, server.client() as client:
+    async with (
+        serve(request_rate_limit=2, request_rate_window_s=60) as server,
+        server.client() as client,
+    ):
         await client.post("/mcp", json=INITIALIZE, headers=headers())
         server.clock.advance(30)
         await client.post("/mcp", json=INITIALIZE, headers=headers())
@@ -74,7 +111,7 @@ async def test_the_window_slides() -> None:
 
 
 async def test_a_forwarding_header_from_an_untrusted_peer_is_ignored() -> None:
-    async with serve(rate_limit=1) as server, server.client() as client:
+    async with serve(request_rate_limit=1) as server, server.client() as client:
         first = await client.post(
             "/mcp", json=INITIALIZE, headers=headers(**{"X-Forwarded-For": "198.51.100.1"})
         )
@@ -89,7 +126,7 @@ async def test_the_trusted_proxy_forwards_each_client_address() -> None:
     proxy = ("192.0.2.10", 1)
     trusted = (ipaddress.ip_network("192.0.2.0/24"),)
     async with (
-        serve(rate_limit=1, trusted_proxies=trusted) as server,
+        serve(request_rate_limit=1, trusted_proxies=trusted) as server,
         server.client(proxy) as client,
     ):
         one = await client.post(
@@ -118,7 +155,7 @@ async def test_the_trusted_proxy_forwards_each_client_address() -> None:
 
 
 async def test_ipv6_clients_are_grouped_by_their_64_network() -> None:
-    async with serve(rate_limit=1) as server:
+    async with serve(request_rate_limit=1) as server:
         async with server.client(("2001:db8:0:1::1", 1)) as client:
             first = await client.post("/mcp", json=INITIALIZE, headers=headers())
         async with server.client(("2001:db8:0:1:ffff::2", 1)) as client:
@@ -161,9 +198,41 @@ async def test_sessions_are_capped_per_client_and_overall() -> None:
             await initialize(client)
             overall = await client.post("/mcp", json=INITIALIZE, headers=headers())
     assert per_client.status_code == 429
-    assert per_client.json()["error"]["data"] == {"code": "too_many_sessions"}
+    assert per_client.json()["error"]["data"] == {"code": "too_many_sessions", "retryAfter": 600}
+    assert per_client.headers["retry-after"] == "600"
     assert overall.status_code == 503
     assert overall.json()["error"]["data"] == {"code": "busy"}
+
+
+async def test_too_many_sessions_waits_until_the_first_one_can_close() -> None:
+    async with (
+        serve(max_sessions_per_client=2, session_idle_s=600) as server,
+        server.client() as client,
+    ):
+        first = await initialize(client)
+        server.clock.advance(100)
+        await initialize(client)
+        server.clock.advance(50)
+        refused = await client.post("/mcp", json=INITIALIZE, headers=headers())
+        await client.post("/mcp", json=rpc("ping"), headers=headers(first))
+        server.clock.advance(10)
+        later = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert refused.headers["retry-after"] == "450"
+    # Using the first session keeps it open; the second one is now the first to close.
+    assert later.headers["retry-after"] == "540"
+
+
+def test_client_keys_are_keyed_hashes_that_never_hold_the_address() -> None:
+    keys = ClientKeys(())
+    key = keys.key("203.0.113.7", [])
+    assert key == keys.key("::ffff:203.0.113.7", [])
+    assert key != keys.key("203.0.113.8", [])
+    assert keys.key("2001:db8:0:1::1", []) == keys.key("2001:db8:0:1:ffff::2", [])
+    for text in ("203.0.113.7", "2001:db8"):
+        assert text not in key
+        assert text not in keys.key("2001:db8:0:1::1", [])
+    # Each process draws its own key, so a key cannot be matched against another run.
+    assert ClientKeys(()).key("203.0.113.7", []) != key
 
 
 async def test_an_idle_session_closes_and_frees_its_place() -> None:
@@ -216,7 +285,7 @@ async def test_refusals_are_logged_by_kind_without_the_address(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
-    async with serve(rate_limit=1) as server, server.client() as client:
+    async with serve(request_rate_limit=1) as server, server.client() as client:
         await client.post("/mcp", json=INITIALIZE, headers=headers())
         await client.post("/mcp", json=INITIALIZE, headers=headers())
     assert "rate_limited" in caplog.text
