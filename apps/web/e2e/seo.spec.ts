@@ -239,7 +239,38 @@ test.describe("metadata and indexing files on the configured origin", () => {
   test("robots.txt lets crawlers in and points at the sitemap", async ({ request }) => {
     const response = await request.get(`${website.url}/robots.txt`);
     expect(response.status()).toBe(200);
-    expect(await response.text()).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+    const text = await response.text();
+    expect(text).toContain(
+      "User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n",
+    );
+    expect(text).not.toMatch(/^Disallow:\s*\S/mu);
+    expect(text.endsWith(`\nSitemap: ${SITE}/sitemap.xml\n`)).toBe(true);
+  });
+
+  test("X-Robots-Tag says noindex only where the page meta does, and on non-page answers", async ({
+    page,
+    request,
+  }) => {
+    // Indexed pages, documents and images carry no robots header, so it never contradicts a page.
+    for (const path of ["/", "/experience", "/cv", "/robots.txt", "/sitemap.xml", "/og/home"]) {
+      const response = await request.get(`${website.url}${path}`);
+      expect({ path, header: response.headers()["x-robots-tag"] }).toEqual({
+        path,
+        header: undefined,
+      });
+    }
+    // The chat says noindex in its header and its meta tag alike.
+    const ask = await page.goto(`${website.url}/ask`);
+    expect(ask?.headers()["x-robots-tag"]).toBe("noindex");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/u);
+    // The chat relay's JSON and the health check are not for search.
+    for (const path of ["/api/chat/conversation", "/health"]) {
+      const response = await request.get(`${website.url}${path}`);
+      expect({ path, header: response.headers()["x-robots-tag"] }).toEqual({
+        path,
+        header: "noindex",
+      });
+    }
   });
 
   test("security.txt names the private report and the policy on the configured origin", async ({
