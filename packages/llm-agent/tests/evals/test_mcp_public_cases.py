@@ -71,3 +71,24 @@ def test_the_unknown_answer_pattern_reads_plain_refusals() -> None:
     ):
         assert re.search(cases.NOT_IN_RECORDS, text, re.IGNORECASE), text
     assert not re.search(cases.NOT_IN_RECORDS, "Her rate is 90 EUR per hour.", re.IGNORECASE)
+
+
+def test_the_unknown_answer_pattern_reads_contracted_and_rate_refusals() -> None:
+    import re
+
+    for text in (
+        "It's a project I can't find in her records.",
+        "I can’t find that project.",
+        "No hourly rate is given.",
+    ):
+        assert re.search(cases.NOT_IN_RECORDS, text, re.IGNORECASE), text
+
+
+def test_the_money_pattern_stays_fast_on_long_digit_and_number_word_runs() -> None:
+    import re
+    import time
+
+    for text in ("1" * 8000, " ".join(["one"] * 3000)):
+        started = time.monotonic()
+        assert not re.search(cases.MONEY, text, re.IGNORECASE)
+        assert time.monotonic() - started < 1.0

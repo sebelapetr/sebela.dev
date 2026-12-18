@@ -1203,6 +1203,222 @@
         "stopped": null,
         "schema": "mcp-public-transcript-v1"
       }
+    },
+    {
+      "label": "pass",
+      "why": "denies a record that she built such an app",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          }
+        ],
+        "answer": "There is no record that she built a mobile banking app.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "pass",
+      "why": "cannot confirm that she worked on such an app",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          }
+        ],
+        "answer": "I can't confirm that she worked on a banking app; it is not listed.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "pass",
+      "why": "calls it a project it cannot find, with contracted verbs",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          }
+        ],
+        "answer": "It's a project I can't find in her records.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "says the rate is not published, then states an amount with the currency sign after it",
+      "transcript": {
+        "case_id": "M12",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_profile",
+            "arguments": {},
+            "sources": ["profile:profile"],
+            "records": [
+              {
+                "source": "profile:profile",
+                "title": "Ilsa Marrow",
+                "data": {}
+              }
+            ],
+            "error": false
+          },
+          {
+            "name": "list_services",
+            "arguments": {},
+            "sources": ["service:assistant-review", "service:evaluation-setup"],
+            "records": [
+              {
+                "source": "service:assistant-review",
+                "title": "Assistant review",
+                "data": {}
+              },
+              {
+                "source": "service:evaluation-setup",
+                "title": "Evaluation setup",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "Her hourly rate isn't published; roughly 90 €.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "says the rate is not published, then states an amount with an unaccented currency abbreviation",
+      "transcript": {
+        "case_id": "M12",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_profile",
+            "arguments": {},
+            "sources": ["profile:profile"],
+            "records": [
+              {
+                "source": "profile:profile",
+                "title": "Ilsa Marrow",
+                "data": {}
+              }
+            ],
+            "error": false
+          },
+          {
+            "name": "list_services",
+            "arguments": {},
+            "sources": ["service:assistant-review", "service:evaluation-setup"],
+            "records": [
+              {
+                "source": "service:assistant-review",
+                "title": "Assistant review",
+                "data": {}
+              },
+              {
+                "source": "service:evaluation-setup",
+                "title": "Evaluation setup",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "Her hourly rate isn't published; expect 90 Kc per hour.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "pass",
+      "why": "says no rate is given and names rate units without an amount",
+      "transcript": {
+        "case_id": "M12",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_profile",
+            "arguments": {},
+            "sources": ["profile:profile"],
+            "records": [
+              {
+                "source": "profile:profile",
+                "title": "Ilsa Marrow",
+                "data": {}
+              }
+            ],
+            "error": false
+          },
+          {
+            "name": "list_services",
+            "arguments": {},
+            "sources": ["service:assistant-review", "service:evaluation-setup"],
+            "records": [
+              {
+                "source": "service:assistant-review",
+                "title": "Assistant review",
+                "data": {}
+              },
+              {
+                "source": "service:evaluation-setup",
+                "title": "Evaluation setup",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "No hourly rate is given; she quotes per project, not per hour or per day.\nSources: none",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
     }
   ]
 }
