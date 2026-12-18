@@ -3,16 +3,20 @@
 The protocol is the official SDK's (`server`), answering with JSON only (no event stream). This
 module is the guard in front of it. Each `/mcp` request passes, in order: the Host check (DNS
 rebinding), the Origin check (browsers), the per-client request window, the method (`GET` and the
-rest are refused here, so no event stream is ever opened), the media types (refused here, since
-the SDK would open a session before refusing them), the declared body size, and the
-per-client bound on requests in flight; only then does the SDK read, bound and parse the body. The
-request's client key travels to the tool handlers in the ASGI scope's state. Every refusal here is
-a JSON-RPC error whose `data.code` is stable; the SDK's own refusals carry its codes.
+rest are refused here, so no event stream is ever opened), a date-shaped `MCP-Protocol-Version`,
+the media types and the declared body size (refused here, since the SDK would open a session
+before refusing them), and the per-client bound on requests in flight. A `POST` body is then read
+here, bounded, and must be one JSON-RPC message with an identifier-shaped method, so the SDK never
+answers with a validation error that quotes the request. Only then does the SDK see the request;
+its client key travels to the tool handlers in the ASGI scope's state. Every refusal here is a
+JSON-RPC error whose `data.code` is stable; the SDK's own refusals carry its codes.
 """
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -29,17 +33,26 @@ from starlette.datastructures import Headers
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
-from starlette.types import Receive, Scope, Send
+from starlette.types import Message, Receive, Scope, Send
 
 from mcp_public import server
 from mcp_public.config import Settings
 from mcp_public.limits import ClientKeys, InFlight, RateLimiter, Refusal
 from mcp_public.upstream import CapabilityReader
 
+#: JSON-RPC "parse error", for a body that is not JSON.
+PARSE_ERROR: Final = -32700
 #: JSON-RPC "invalid request", for refusals of the transport.
 INVALID_REQUEST: Final = -32600
 #: The JSON-RPC server error code of a bounded resource being exhausted.
 SERVER_ERROR: Final = -32000
+
+#: A method name the SDK may repeat in an error: an identifier path such as `tools/call`.
+_METHOD: Final = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:/[A-Za-z][A-Za-z0-9_]*){0,3}")
+#: The longest method name accepted.
+_METHOD_MAX: Final = 64
+#: A protocol version the SDK may repeat in an error: a date.
+_VERSION: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 _log = logging.getLogger("mcp_public")
 
@@ -139,13 +152,28 @@ class _Guard:
             limited = self._in_flight.admit(client)
             if limited is None:
                 try:
-                    state = {**scope.get("state", {}), server.CLIENT_STATE: client}
-                    await self._sessions.handle_request({**scope, "state": state}, receive, send)
+                    await self._forward(scope, receive, send, client)
                 finally:
                     self._in_flight.release(client)
                 return
         reply = _refused(limited) if isinstance(limited, Refusal) else limited
         await reply(scope, receive, send)
+
+    async def _forward(self, scope: Scope, receive: Receive, send: Send, client: str) -> None:
+        """Reads and checks a `POST` body, then hands the request, with its client key, to the SDK.
+
+        The body is read here, bounded, so a message the SDK would refuse with a validation error
+        that quotes it is refused instead with a fixed error that copies none of it.
+        """
+        if scope["method"] == "POST":
+            body = await _read_body(receive, self._settings.body_limit_bytes)
+            refusal = _payload_too_large() if body is None else _envelope_refusal(body)
+            if refusal is not None:
+                await refusal(scope, receive, send)
+                return
+            receive = _replay(body or b"", receive)
+        state = {**scope.get("state", {}), server.CLIENT_STATE: client}
+        await self._sessions.handle_request({**scope, "state": state}, receive, send)
 
     def _shape(self, scope: Scope, request: Headers) -> Response | None:
         """The method, media types and declared size, refused before the SDK opens a session."""
@@ -156,6 +184,14 @@ class _Guard:
                 "Method not allowed",
                 {"code": "method_not_allowed"},
                 {"allow": "POST, DELETE"},
+            )
+        version = request.get("mcp-protocol-version")
+        if version is not None and _VERSION.fullmatch(version) is None:
+            return _failure(
+                400,
+                INVALID_REQUEST,
+                "Invalid protocol version",
+                {"code": "invalid_protocol_version"},
             )
         if scope["method"] == "POST":
             accepts_json, _ = check_accept_headers(Request(scope))
@@ -170,9 +206,7 @@ class _Guard:
                     {"code": "unsupported_media_type"},
                 )
         if _declared_size(request) > self._settings.body_limit_bytes:
-            return _failure(
-                413, INVALID_REQUEST, "Request body too large", {"code": "payload_too_large"}
-            )
+            return _payload_too_large()
         return None
 
     def _refusal(self, scope: Scope, request: Headers) -> Response | None:
@@ -193,6 +227,84 @@ class _Guard:
 def _declared_size(request: Headers) -> int:
     declared = request.get("content-length", "")
     return int(declared) if declared.isascii() and declared.isdigit() else 0
+
+
+async def _read_body(receive: Receive, limit: int) -> bytes | None:
+    """The whole request body, or None once it grows past `limit` bytes."""
+    chunks: list[bytes] = []
+    size = 0
+    while True:
+        message = await receive()
+        if message["type"] != "http.request":
+            return b"".join(chunks)
+        chunk: bytes = message.get("body", b"")
+        size += len(chunk)
+        if size > limit:
+            return None
+        chunks.append(chunk)
+        if not message.get("more_body", False):
+            return b"".join(chunks)
+
+
+def _replay(body: bytes, receive: Receive) -> Receive:
+    """A `receive` that yields `body` once and then waits on the client as before."""
+    sent = False
+
+    async def replayed() -> Message:
+        nonlocal sent
+        if sent:
+            return await receive()
+        sent = True
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    return replayed
+
+
+def _envelope_refusal(body: bytes) -> Response | None:
+    """A fixed refusal of a body that is not one well-formed JSON-RPC message, or None."""
+    try:
+        message = json.loads(body)
+    except ValueError:
+        return _failure(400, PARSE_ERROR, "Parse error", {"code": "parse_error"})
+    if not _is_message(message):
+        return _failure(400, INVALID_REQUEST, "Invalid request", {"code": "invalid_request"})
+    return None
+
+
+def _is_message(message: object) -> bool:
+    """One JSON-RPC 2.0 request, notification or response; never a batch."""
+    if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+        return False
+    if "id" in message and not _is_id(message["id"]):
+        return False
+    if "method" in message:
+        method, params = message["method"], message.get("params", {})
+        return (
+            isinstance(method, str)
+            and len(method) <= _METHOD_MAX
+            and _METHOD.fullmatch(method) is not None
+            and isinstance(params, dict)
+            and not {"result", "error"} & message.keys()
+        )
+    if "id" not in message or len({"result", "error"} & message.keys()) != 1:
+        return False
+    if "result" in message:
+        return isinstance(message["result"], dict)
+    error = message["error"]
+    return (
+        isinstance(error, dict)
+        and _is_id(error.get("code"))
+        and not isinstance(error.get("code"), str)
+        and isinstance(error.get("message"), str)
+    )
+
+
+def _is_id(value: object) -> bool:
+    return isinstance(value, str) or (isinstance(value, int) and not isinstance(value, bool))
+
+
+def _payload_too_large() -> Response:
+    return _failure(413, INVALID_REQUEST, "Request body too large", {"code": "payload_too_large"})
 
 
 def _failure(
