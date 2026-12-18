@@ -79,6 +79,9 @@ describe("the person API", () => {
         { title: "Harbour systems", sentence: "Fictional software that keeps ships on time." },
         { title: "Evaluated AI", sentence: "Assistants measured before they ship." },
       ],
+      alternateNames: ["Alex Exampel"],
+      searchTitle: "Alex Example – Fictional Platform Engineer",
+      searchDescription: "Fictional platform engineer building reliable systems and evaluated AI.",
     };
 
     const created = await request("POST", json(full, auth));
@@ -121,6 +124,40 @@ describe("the person API", () => {
       experienceSummary: null,
       assistantEvidence: null,
       focusAreas: [],
+      alternateNames: [],
+      searchTitle: null,
+      searchDescription: null,
+    });
+  });
+
+  it("replaces the alternate names and sets, keeps and clears the search title and description", async () => {
+    await request("POST", json(person, auth));
+    const change = {
+      alternateNames: ["Alex Exampel", "A. Example"],
+      searchTitle: "Alex Example – Fictional Platform Engineer",
+      searchDescription: "Fictional platform engineer building reliable systems.",
+    };
+
+    const set = await request("PATCH", json(change, auth));
+    expect(set.status).toBe(200);
+    expect(await set.json()).toMatchObject(change);
+
+    await request("PATCH", json({ headline: "Another headline" }, auth));
+    expect(await (await request("GET")).json()).toMatchObject(change);
+
+    const cleared = await request(
+      "PATCH",
+      json({ alternateNames: [], searchTitle: null, searchDescription: null }, auth),
+    );
+    expect(await cleared.json()).toMatchObject({
+      alternateNames: [],
+      searchTitle: null,
+      searchDescription: null,
+    });
+    expect(await (await request("GET")).json()).toMatchObject({
+      alternateNames: [],
+      searchTitle: null,
+      searchDescription: null,
     });
   });
 
@@ -175,6 +212,14 @@ describe("the person API", () => {
       "an experience summary over 300 characters",
       { experienceSummary: "x".repeat(301) },
       "experienceSummary",
+    ],
+    ["six alternate names", { alternateNames: ["A", "B", "C", "D", "E", "F"] }, "alternateNames"],
+    ["an empty alternate name", { alternateNames: ["  "] }, "alternateNames.0"],
+    ["a search title over 60 characters", { searchTitle: "x".repeat(61) }, "searchTitle"],
+    [
+      "a search description over 160 characters",
+      { searchDescription: "x".repeat(161) },
+      "searchDescription",
     ],
     [
       "seven focus areas",

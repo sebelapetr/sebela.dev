@@ -346,6 +346,31 @@ describe("describe", () => {
     for (const key of ["title", "sentence"]) expect(area).toContain(key);
   });
 
+  it("describes the person's alternate names and search title and description as optional", async () => {
+    const { client } = await open();
+
+    const outcome = await call(client, "describe", { entity: "person" });
+
+    const description = outcome.json as {
+      create: { properties: Record<string, unknown>; required?: string[] };
+      update: { properties: Record<string, unknown> };
+    };
+    for (const key of ["alternateNames", "searchTitle", "searchDescription"]) {
+      expect(Object.keys(description.create.properties)).toContain(key);
+      expect(Object.keys(description.update.properties)).toContain(key);
+      expect(description.create.required ?? []).not.toContain(key);
+    }
+    expect(JSON.stringify(description.update.properties["alternateNames"])).toContain(
+      '"maxItems":5',
+    );
+    expect(JSON.stringify(description.update.properties["searchTitle"])).toContain(
+      '"maxLength":60',
+    );
+    expect(JSON.stringify(description.update.properties["searchDescription"])).toContain(
+      '"maxLength":160',
+    );
+  });
+
   it("describes both education logo variants as media that several records may share", async () => {
     const { client, api } = await open();
     const before = api.calls.length;
@@ -987,6 +1012,47 @@ describe("updates", () => {
       { focusAreas },
       { focusAreas: [] },
     ]);
+  });
+
+  it("saves and reads the person's alternate names and search title and description", async () => {
+    const { client, api } = await open();
+    const fields = {
+      alternateNames: ["Alex Novarra", "A. Novara"],
+      searchTitle: "Alex Novara – Fictional Harbour Engineer",
+      searchDescription: "Fictional engineer of harbour software and evaluated tide assistants.",
+    };
+
+    const saved = await call(client, "save", { entity: "person", action: "update", fields });
+    const read = await call(client, "get", { entity: "person" });
+    const cleared = await call(client, "save", {
+      entity: "person",
+      action: "update",
+      fields: { alternateNames: [], searchTitle: null, searchDescription: null },
+    });
+
+    expect(saved.isError).toBe(false);
+    expect(read.isError).toBe(false);
+    expect(JSON.stringify(read.json)).toContain("Fictional Harbour Engineer");
+    expect(cleared.isError).toBe(false);
+    const patches = api.calls.filter((entry) => entry.method === "PATCH");
+    expect(patches.map((entry): unknown => JSON.parse(entry.body ?? "null"))).toEqual([
+      fields,
+      { alternateNames: [], searchTitle: null, searchDescription: null },
+    ]);
+  });
+
+  it.each([
+    ["a search title over sixty characters", { searchTitle: "x".repeat(61) }, "searchTitle"],
+    ["six alternate names", { alternateNames: ["A", "B", "C", "D", "E", "F"] }, "alternateNames"],
+  ])("refuses %s before calling the API", async (_name, fields, path) => {
+    const { client, api } = await open();
+    const before = api.calls.length;
+
+    const outcome = await call(client, "save", { entity: "person", action: "update", fields });
+
+    expect(errorOf(outcome)?.code).toBe("field");
+    expect(errorOf(outcome)?.fields).toContainEqual(expect.objectContaining({ path }));
+    expect(work(api, before).filter((entry) => entry.method !== "GET")).toEqual([]);
   });
 
   it.each([
