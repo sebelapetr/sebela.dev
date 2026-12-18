@@ -194,6 +194,7 @@ describe("loadCv", () => {
     const given = cv({
       person: person({
         location: "Fictional City",
+        alternateNames: ["Robin Exämple"],
         email: "robin.example@example.test",
         links: [
           { label: "Code", url: "https://code.example.test/robin" },
@@ -213,6 +214,7 @@ describe("loadCv", () => {
       content: {
         name: "Robin Example",
         headline: "Fictional engineer for tests",
+        alternateNames: ["Robin Exämple"],
         location: "Fictional City",
         shortBio: "Robin is **made up** for the tests.",
         contact: {

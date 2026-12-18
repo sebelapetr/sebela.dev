@@ -421,6 +421,7 @@ function cvContent(overrides: Partial<StructuredCv> = {}): StructuredCv {
   return {
     name: "Robin Example",
     headline: "Fictional engineer for tests",
+    alternateNames: [],
     shortBio: "Robin is **made up** for the tests.",
     contact: {
       email: { address: "robin@example.test", href: "mailto:robin@example.test" },
@@ -470,6 +471,24 @@ describe("cvStructuredData", () => {
       knowsAbout: ["TypeScript", "Evals", "PostgreSQL"],
     });
   });
+
+  it.each([
+    [[], undefined],
+    [["Robin Exämple"], "Robin Exämple"],
+    [
+      ["Robin Exämple", "R. Example"],
+      ["Robin Exämple", "R. Example"],
+    ],
+  ])(
+    "gives the person the same alternate names as the homepage: %j",
+    (alternateNames, expected) => {
+      const person = node(cvStructuredData(ORIGIN, cvContent({ alternateNames })), "Person");
+      expect(person["alternateName"]).toEqual(expected);
+      expect(person["alternateName"]).toEqual(
+        node(profileStructuredData(ORIGIN, profile({ alternateNames })), "Person")["alternateName"],
+      );
+    },
+  );
 
   it("leaves out what the CV does not hold", () => {
     const person = node(
