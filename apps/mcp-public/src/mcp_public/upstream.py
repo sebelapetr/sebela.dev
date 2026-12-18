@@ -13,7 +13,9 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Final, Literal, get_args
 
 import httpx2
@@ -27,6 +29,8 @@ _RECORD_KEYS: Final = frozenset({"kind", "id", "title", "href", "data"})
 _PAGE_KEYS: Final = frozenset({"capability", "page", "pageCount", "records"})
 #: The read interface's page bound.
 MAX_PAGE: Final = 30
+#: Each capability this server reads and the fixed route segment of its read interface route.
+CAPABILITY_ROUTES: Final[Mapping[str, str]] = MappingProxyType({"get_profile": "profile"})
 #: The longest wait passed on from the AI service's `Retry-After`.
 _MAX_RETRY_AFTER: Final = 3_600
 
@@ -121,7 +125,7 @@ class CapabilityReader:
         await self._client.aclose()
 
     async def _get(self, capability: str, page: int) -> tuple[int, httpx2.Headers, bytes]:
-        path = f"/v1/capabilities/{_PATHS[capability]}"
+        path = f"/v1/capabilities/{CAPABILITY_ROUTES[capability]}"
         async with self._client.stream("GET", path, params={"page": page}) as response:
             declared = response.headers.get("content-length", "")
             if declared.isdigit() and int(declared) > self._result_limit:
@@ -134,12 +138,6 @@ class CapabilityReader:
                     raise _TooLarge
                 chunks.append(chunk)
             return response.status_code, response.headers, b"".join(chunks)
-
-
-#: The fixed route of each capability this server may read.
-_PATHS: Final = {"get_profile": "profile"}
-#: Each capability this server reads and its fixed route (stub for the red tests).
-CAPABILITY_ROUTES: Final[dict[str, str]] = {}
 
 
 def _refusal(status: int, headers: httpx2.Headers, body: bytes) -> ReadError:

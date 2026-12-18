@@ -16,16 +16,15 @@ from typing import Any, Final
 
 from mcp_public import tools
 from mcp_public.config import Settings
-from mcp_public.limits import Refusal, Sessions
+from mcp_public.limits import RateLimiter, Refusal, Sessions
 from mcp_public.upstream import CapabilityReader, ReadError
 
-LATEST_VERSION: Final = "2025-11-25"
-SUPPORTED_VERSIONS: Final = frozenset({LATEST_VERSION, "2025-06-18", "2025-03-26"})
+#: The session-based (legacy) revisions this server speaks, the preferred one first. 2025-03-26
+#: is left out because it requires JSON-RPC batches, which this server refuses; the session-less
+#: 2026-07-28 revision is not spoken (see AGENTS.md, Protocol revisions).
+SUPPORTED_VERSIONS: Final = ("2025-11-25", "2025-06-18")
+PREFERRED_VERSION: Final = SUPPORTED_VERSIONS[0]
 SERVER_NAME: Final = "sebela-public"
-INSTRUCTIONS: Final = (
-    "Read-only access to the published profile of sebela.dev. Every record in a result carries"
-    " its source identifier and its canonical URL on the website; cite them. " + tools.MARKING
-)
 
 PARSE_ERROR: Final = -32700
 INVALID_REQUEST: Final = -32600
@@ -80,10 +79,22 @@ def refused(refusal: Refusal, *, id: RequestId = None) -> Reply:
 class Protocol:
     """Answers one JSON-RPC message of one client."""
 
-    def __init__(self, settings: Settings, sessions: Sessions, reader: CapabilityReader) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        sessions: Sessions,
+        reader: CapabilityReader,
+        reads: RateLimiter,
+    ) -> None:
         self._settings = settings
         self._sessions = sessions
         self._reader = reader
+        self._reads = reads
+        self._instructions = (
+            f"Read-only access to the published profile of {tools.site_name(settings.site_origin)}."
+            " Every record in a result carries its source identifier and its canonical URL on the"
+            f" website; cite them. {tools.MARKING}"
+        )
         self._in_flight = 0
         try:
             self._version = metadata.version("mcp-public")
@@ -97,9 +108,20 @@ class Protocol:
         if not _valid_envelope(message):
             return failure(400, INVALID_REQUEST, "Invalid Request")
         assert isinstance(message, dict)
-        if version is not None and version not in SUPPORTED_VERSIONS:
-            return failure(400, INVALID_REQUEST, "Unsupported protocol version")
         id: RequestId = message.get("id")
+        if version is not None and version not in SUPPORTED_VERSIONS:
+            # Not -32022: that is the session-less revision's own error and tells a client that
+            # speaks both eras not to fall back to initialize, which is all this server offers.
+            return failure(
+                400,
+                INVALID_REQUEST,
+                "Unsupported protocol version",
+                id=id,
+                data={
+                    "code": "unsupported_protocol_version",
+                    "supported": list(SUPPORTED_VERSIONS),
+                },
+            )
         method = message.get("method")
         params: dict[str, Any] = message.get("params") or {}
         if method == "initialize" and "id" in message:
@@ -117,7 +139,7 @@ class Protocol:
             case "tools/list":
                 return _answer(id, {"tools": tools.listing()})
             case "tools/call":
-                return await self._call(params, id=id)
+                return await self._call(params, client=client, id=id)
             case _:
                 return failure(200, METHOD_NOT_FOUND, "Method not found", id=id)
 
@@ -132,19 +154,19 @@ class Protocol:
         opened = self._sessions.open(client)
         if isinstance(opened, Refusal):
             return refused(opened, id=id)
-        negotiated = requested if requested in SUPPORTED_VERSIONS else LATEST_VERSION
+        negotiated = requested if requested in SUPPORTED_VERSIONS else PREFERRED_VERSION
         reply = _answer(
             id,
             {
                 "protocolVersion": negotiated,
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {"name": SERVER_NAME, "version": self._version},
-                "instructions": INSTRUCTIONS,
+                "instructions": self._instructions,
             },
         )
         return Reply(reply.status, reply.body, {"mcp-session-id": opened})
 
-    async def _call(self, params: dict[str, Any], *, id: RequestId) -> Reply:
+    async def _call(self, params: dict[str, Any], *, client: str, id: RequestId) -> Reply:
         name = params.get("name")
         if not isinstance(name, str):
             return failure(200, INVALID_PARAMS, "Invalid params", id=id)
@@ -153,6 +175,9 @@ class Protocol:
         page = tools.page_argument(params.get("arguments", {}))
         if page is None:
             return _answer(id, tools.error(ReadError("invalid_arguments")))
+        limited = self._reads.admit(client)
+        if limited is not None:
+            return refused(limited, id=id)
         if self._in_flight >= self._settings.max_concurrent:
             return refused(Refusal("busy", 503), id=id)
         self._in_flight += 1

@@ -2,8 +2,9 @@
 
 The transport is MCP Streamable HTTP answering with JSON only (no event stream). Each `/mcp`
 request passes, in order: the Host check (DNS rebinding), the Origin check (browsers), the
-per-client rate, the method, the content types and the body bound; only then is the body parsed
-and handed to `protocol`. Every refusal is a JSON-RPC error whose `data.code` is stable.
+per-client request window, the method, the content types and the body bound; only then is the body
+parsed and handed to `protocol`, which also holds the narrower per-client limit on tool calls.
+Every refusal is a JSON-RPC error whose `data.code` is stable.
 """
 
 from __future__ import annotations
@@ -24,10 +25,11 @@ from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
 
 from mcp_public.config import Settings
-from mcp_public.limits import RateLimiter, Sessions, client_key
+from mcp_public.limits import ClientKeys, RateLimiter, Sessions
 from mcp_public.protocol import (
     INVALID_REQUEST,
     PARSE_ERROR,
+    SESSION_NOT_FOUND,
     Protocol,
     Reply,
     failure,
@@ -63,10 +65,16 @@ def create_app(
                 clock=now,
             ),
             reader,
+            RateLimiter(
+                limit=settings.rate_limit,
+                window=settings.rate_window_s,
+                max_tracked=settings.rate_max_tracked,
+                clock=now,
+            ),
         ),
         RateLimiter(
-            limit=settings.rate_limit,
-            window=settings.rate_window_s,
+            limit=settings.request_rate_limit,
+            window=settings.request_rate_window_s,
             max_tracked=settings.rate_max_tracked,
             clock=now,
         ),
@@ -93,6 +101,7 @@ class _Endpoint:
         self._protocol = protocol
         self._rate = rate
         self._host = (urlsplit(settings.base_url).netloc or "").lower()
+        self._clients = ClientKeys(settings.trusted_proxies)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         request = Request(scope, receive)
@@ -105,10 +114,9 @@ class _Endpoint:
         origin = request.headers.get("origin")
         if origin is not None and not self._origin_allowed(origin):
             return _forbidden("forbidden_origin")
-        client = client_key(
+        client = self._clients.key(
             request.client.host if request.client else None,
             request.headers.getlist("x-forwarded-for"),
-            self._settings.trusted_proxies,
         )
         refusal = self._rate.admit(client)
         if refusal is not None:
@@ -135,7 +143,7 @@ class _Endpoint:
             return failure(406, INVALID_REQUEST, "Accept must allow application/json")
         body = await self._body(request)
         if body is None:
-            return refused_size()
+            return _too_large()
         try:
             message: Any = json.loads(body)
         except (ValueError, RecursionError):
@@ -146,7 +154,7 @@ class _Endpoint:
         if session is None:
             return failure(400, INVALID_REQUEST, "Missing session")
         if not self._protocol.close(session, client):
-            return failure(404, -32001, "Session not found")
+            return failure(404, SESSION_NOT_FOUND, "Session not found")
         return Reply(204)
 
     async def _body(self, request: Request) -> bytes | None:
@@ -170,7 +178,7 @@ class _Endpoint:
             return False
 
 
-def refused_size() -> Reply:
+def _too_large() -> Reply:
     return failure(
         413, INVALID_REQUEST, "Request body too large", data={"code": "payload_too_large"}
     )

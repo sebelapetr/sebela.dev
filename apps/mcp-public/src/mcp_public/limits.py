@@ -5,13 +5,16 @@ usually holds a whole /64). `X-Forwarded-For` names the client only when the con
 of the configured trusted proxies; then the header is read from the right and the first entry that
 is not itself a trusted proxy is the client. An unreadable header falls back to the peer.
 
-Addresses live only in memory and only while they have requests inside the window or open
-sessions; nothing here writes them anywhere. Every table is bounded: a full rate table refuses a
-new client as busy (fail closed) until entries expire.
+No table holds an address: a client is known by a keyed hash of its address (`ClientKeys`), whose
+key is drawn per process and never leaves memory. A hash stays in memory while its client has
+requests inside a window or open sessions; nothing here writes it anywhere. Every table is bounded:
+a full rate table refuses a new client as busy (fail closed) until entries expire.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import ipaddress
 import math
 import secrets
@@ -22,15 +25,33 @@ from typing import Literal
 
 from mcp_public.config import Network
 
-#: The key of a client whose address cannot be read; all such clients share one budget.
-UNKNOWN_CLIENT = "unknown"
+#: The address of a client whose address cannot be read; all such clients share one budget.
+_UNKNOWN_CLIENT = "unknown"
 
 
-def client_key(peer: str | None, forwarded: Iterable[str], trusted: tuple[Network, ...]) -> str:
-    """The rate and session key of a request from `peer` with its `X-Forwarded-For` values."""
+class ClientKeys:
+    """The rate and session key of each request: a keyed hash of its client's address.
+
+    The hash key is drawn once per instance (one per process), so a key cannot be traced back to
+    an address without the process's memory and cannot be matched against another run.
+    """
+
+    def __init__(self, trusted: tuple[Network, ...]) -> None:
+        self._trusted = trusted
+        self._secret = secrets.token_bytes(32)
+
+    def key(self, peer: str | None, forwarded: Iterable[str]) -> str:
+        """The key of a request from `peer` with its `X-Forwarded-For` values."""
+        client = _client_address(peer, forwarded, self._trusted)
+        return hmac.new(self._secret, client.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _client_address(
+    peer: str | None, forwarded: Iterable[str], trusted: tuple[Network, ...]
+) -> str:
     address = _address(peer)
     if address is None:
-        return UNKNOWN_CLIENT
+        return _UNKNOWN_CLIENT
     if trusted and _is_trusted(address, trusted):
         entries = [entry.strip() for value in forwarded for entry in value.split(",")]
         chosen = _forwarded_client(entries, trusted)
@@ -39,16 +60,6 @@ def client_key(peer: str | None, forwarded: Iterable[str], trusted: tuple[Networ
     if isinstance(address, ipaddress.IPv6Address):
         return str(ipaddress.IPv6Network((address, 64), strict=False))
     return str(address)
-
-
-class ClientKeys:
-    """Stub for the red tests."""
-
-    def __init__(self, trusted: tuple[Network, ...]) -> None:
-        self._trusted = trusted
-
-    def key(self, peer: str | None, forwarded: Iterable[str]) -> str:
-        raise NotImplementedError((peer, forwarded, self._trusted))
 
 
 type _Address = ipaddress.IPv4Address | ipaddress.IPv6Address
@@ -137,7 +148,10 @@ class _Session:
 
 
 class Sessions:
-    """Open sessions, bounded overall and per client, each closed after `idle` seconds unused."""
+    """Open sessions, bounded overall and per client, each closed after `idle` seconds unused.
+
+    A client at its own bound is told how long until its first session closes for being idle.
+    """
 
     def __init__(
         self, *, limit: int, per_client: int, idle: float, clock: Callable[[], float]
@@ -154,7 +168,7 @@ class Sessions:
         now = self._clock()
         self._close_idle(now)
         if self._per_owner.get(owner, 0) >= self._per_client:
-            return Refusal("too_many_sessions", 429)
+            return Refusal("too_many_sessions", 429, self._first_close(owner, now))
         if len(self._open) >= self._limit:
             return Refusal("busy", 503)
         session = secrets.token_urlsafe(32)
@@ -180,10 +194,15 @@ class Sessions:
         self._drop(session)
         return True
 
+    def _first_close(self, owner: str, now: float) -> int:
+        """Whole seconds until the first of `owner`'s sessions closes for being idle."""
+        last_used = min(found.last_used for found in self._open.values() if found.owner == owner)
+        return max(1, math.ceil(last_used + self._idle - now))
+
     def _close_idle(self, now: float) -> None:
         while self._open:
             session, found = next(iter(self._open.items()))
-            if now - found.last_used <= self._idle:
+            if now - found.last_used < self._idle:
                 return
             self._drop(session)
 

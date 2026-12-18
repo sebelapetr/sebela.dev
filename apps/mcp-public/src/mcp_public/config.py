@@ -11,7 +11,7 @@ from __future__ import annotations
 import ipaddress
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final, Self
+from typing import Self
 from urllib.parse import urlsplit
 
 from llm_agent import normalized_site_origin
@@ -47,11 +47,12 @@ class Settings:
     timeout_s: float = 8.0
     #: Tool calls in flight at once across all clients.
     max_concurrent: int = 8
-    #: Requests one client may make in one rate window.
+    #: Tool calls (reads of the AI service) one client may make in one rate window.
     rate_limit: int = 30
     rate_window_s: float = 60.0
-    request_rate_limit: int = 0
-    request_rate_window_s: float = 0.0
+    #: Requests of any kind one client may make in one window, counted before the body is parsed.
+    request_rate_limit: int = 120
+    request_rate_window_s: float = 60.0
     #: Clients the rate limiter tracks at once; a new client beyond them is refused as busy.
     rate_max_tracked: int = 10_000
     #: Open sessions overall and per client, and the idle time after which a session closes.
@@ -62,7 +63,8 @@ class Settings:
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Self:
         """The settings the environment describes; raises ConfigError naming a wrong setting."""
-        limit, window = _rate(env)
+        limit, window = _rate(env, "MCP_PUBLIC_RATE_LIMIT", "30/60")
+        request_limit, request_window = _rate(env, "MCP_PUBLIC_REQUEST_RATE_LIMIT", "120/60")
         settings = cls(
             host=_required(env, "MCP_PUBLIC_HOST"),
             port=_integer(env, "MCP_PUBLIC_PORT", None, 1, 65_535),
@@ -86,6 +88,8 @@ class Settings:
             max_concurrent=_integer(env, "MCP_PUBLIC_MAX_CONCURRENT", 8, 1, 1_000),
             rate_limit=limit,
             rate_window_s=window,
+            request_rate_limit=request_limit,
+            request_rate_window_s=request_window,
             rate_max_tracked=_integer(
                 env, "MCP_PUBLIC_RATE_LIMIT_MAX_TRACKED", 10_000, 1, 1_000_000
             ),
@@ -100,9 +104,6 @@ class Settings:
                 "MCP_PUBLIC_MAX_SESSIONS_PER_CLIENT must not exceed MCP_PUBLIC_MAX_SESSIONS"
             )
         return settings
-
-
-_RATE_LIMIT: Final = "MCP_PUBLIC_RATE_LIMIT"
 
 
 def _required(env: Mapping[str, str], name: str) -> str:
@@ -123,8 +124,8 @@ def _integer(env: Mapping[str, str], name: str, default: int | None, low: int, h
     return int(raw)
 
 
-def _rate(env: Mapping[str, str]) -> tuple[int, float]:
-    raw = env.get(_RATE_LIMIT, "").strip() or "30/60"
+def _rate(env: Mapping[str, str], name: str, default: str) -> tuple[int, float]:
+    raw = env.get(name, "").strip() or default
     count, slash, seconds = raw.partition("/")
     valid = (
         slash
@@ -136,7 +137,7 @@ def _rate(env: Mapping[str, str]) -> tuple[int, float]:
         and 1 <= int(seconds) <= 86_400
     )
     if not valid:
-        raise ConfigError(f"{_RATE_LIMIT} must be <requests>/<seconds>, both at least 1")
+        raise ConfigError(f"{name} must be <requests>/<seconds>, both at least 1")
     return int(count), float(seconds)
 
 
