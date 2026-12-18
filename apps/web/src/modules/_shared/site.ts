@@ -19,6 +19,8 @@ export const routes = {
   privacy: "/privacy",
   /** How to connect an AI client to the public MCP server; linked from the header, the chat and llms.txt. */
   mcp: "/mcp",
+  /** The site's plain-text summary for language models (`src/app/llms.txt/route.ts`). */
+  llmsTxt: "/llms.txt",
   /** The case studies' own pages live below it, by kind: `projects/<slug>`, `explorations/<slug>`. */
   caseStudies: "/case-studies",
 } as const;
