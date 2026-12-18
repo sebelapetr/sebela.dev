@@ -250,8 +250,7 @@ async def test_a_legacy_request_without_a_session_is_refused_before_one_opens(
     extra = {} if version is None else {"Mcp-Protocol-Version": version}
     async with serve(max_sessions=1) as server, server.client() as client:
         refused = [
-            await client.request(url="/mcp", headers=headers(**extra), **request_)
-            for _ in range(3)
+            await client.request(url="/mcp", headers=headers(**extra), **request_) for _ in range(3)
         ]
         opened = await client.post("/mcp", json=INITIALIZE, headers=headers())
     for response in refused:

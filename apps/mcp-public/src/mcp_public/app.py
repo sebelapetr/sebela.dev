@@ -7,10 +7,13 @@ rest are refused here, so no event stream is ever opened), a date-shaped `MCP-Pr
 the media types and the declared body size (refused here, since the SDK would open a session
 before refusing them), and the per-client bound on requests in flight. A `POST` body is then read
 here, bounded, and must be one JSON-RPC message with an identifier-shaped method and a short id, so
-the SDK never answers with a validation error that quotes the request; an `initialize` (which opens
-a legacy session) also counts against the client's own initialize window. Only then does the SDK see the request;
-its client key travels to the tool handlers in the ASGI scope's state. Every refusal here is a
-JSON-RPC error whose `data.code` is stable; the SDK's own refusals carry its codes.
+the SDK never answers with a validation error that quotes the request. A legacy request without a
+session that is not `initialize` is refused here, since the SDK would open a session before
+refusing it; an `initialize` (which opens a legacy session) counts against the client's own
+initialize window, and one asking for a revision that requires batches (`2025-03-26`, `2024-11-05`)
+is answered with `2025-11-25`, since batches are refused here. Only then does the SDK see the
+request; its client key travels to the tool handlers in the ASGI scope's state. Every refusal here
+is a JSON-RPC error whose `data.code` is stable; the SDK's own refusals carry its codes.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ from llm_agent import normalized_site_origin
 from mcp.server.streamable_http import check_accept_headers
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp_types.version import HANDSHAKE_PROTOCOL_VERSIONS
 from starlette.applications import Starlette
 from starlette.datastructures import Headers
 from starlette.requests import Request
@@ -54,6 +58,11 @@ _METHOD: Final = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:/[A-Za-z][A-Za-z0-9_]*){0,
 _METHOD_MAX: Final = 64
 #: The longest string id echoed; integer ids are bounded to 64 bits.
 _ID_MAX: Final = 64
+#: Handshake revisions the SDK would agree to that require JSON-RPC batches, which the guard
+#: refuses: an `initialize` asking for one is answered with `_LATEST_LEGACY`, and a request naming
+#: one in its version header is refused.
+_BATCH_ERA: Final = frozenset({"2024-11-05", "2025-03-26"})
+_LATEST_LEGACY: Final = "2025-11-25"
 #: A protocol version the SDK may repeat in an error: a date.
 _VERSION: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -178,6 +187,14 @@ class _Guard:
         opens a legacy session, so it also counts against the client's initialize window: one
         client then holds at most that window's share of the overall session cap.
         """
+        request = Headers(scope=scope)
+        version = request.get("mcp-protocol-version")
+        sessionless = "mcp-session-id" not in request and (
+            version is None or version in HANDSHAKE_PROTOCOL_VERSIONS
+        )
+        if scope["method"] == "DELETE" and sessionless:
+            await _missing_session()(scope, receive, send)
+            return
         if scope["method"] == "POST":
             body = await _read_body(receive, self._settings.body_limit_bytes)
             if body is None:
@@ -187,11 +204,20 @@ class _Guard:
             if isinstance(message, Response):
                 await message(scope, receive, send)
                 return
-            if message.get("method") == "initialize":
+            initializing = message.get("method") == "initialize" and "id" in message
+            if sessionless and not initializing:
+                # The SDK would open a session for it and then refuse it as missing one.
+                await _missing_session()(scope, receive, send)
+                return
+            if initializing:
                 limited = self._initializes.admit(client)
                 if limited is not None:
                     await _refused(limited)(scope, receive, send)
                     return
+                params = message.get("params")
+                if isinstance(params, dict) and params.get("protocolVersion") in _BATCH_ERA:
+                    params["protocolVersion"] = _LATEST_LEGACY
+                    body = json.dumps(message).encode()
             receive = _replay(body, receive)
         state = {**scope.get("state", {}), server.CLIENT_STATE: client}
         await self._sessions.handle_request({**scope, "state": state}, receive, send)
@@ -207,7 +233,7 @@ class _Guard:
                 {"allow": "POST, DELETE"},
             )
         version = request.get("mcp-protocol-version")
-        if version is not None and _VERSION.fullmatch(version) is None:
+        if version is not None and (_VERSION.fullmatch(version) is None or version in _BATCH_ERA):
             return _failure(
                 400,
                 INVALID_REQUEST,
@@ -328,6 +354,10 @@ def _is_id(value: object) -> bool:
     if isinstance(value, str):
         return len(value) <= _ID_MAX
     return isinstance(value, int) and not isinstance(value, bool) and -(2**63) <= value < 2**63
+
+
+def _missing_session() -> Response:
+    return _failure(400, INVALID_REQUEST, "Missing session", {"code": "missing_session"})
 
 
 def _payload_too_large() -> Response:
