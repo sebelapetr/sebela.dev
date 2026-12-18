@@ -92,6 +92,32 @@ describe("ardManifest", () => {
   });
 });
 
+// The entries as they were when ENTRIES_UPDATED_AT was last set, on a fixed origin and without
+// their updatedAt: changing an entry changes this hash, and the test below then fails until the date
+// is moved on together with it.
+const ENTRIES_SHA256 = "7be16ff4b0931628b4be52b2f05dfe824ded9619aa84a9eb1a2a20d14f7cbf5d";
+const ENTRIES_UPDATED_AT = "2026-12-18T00:00:00Z";
+
+function entriesHash(): string {
+  const entries = ardManifest("https://site.example.test").entries.map((entry) => ({
+    ...entry,
+    updatedAt: undefined,
+  }));
+  return createHash("sha256").update(JSON.stringify(entries)).digest("hex");
+}
+
+describe("the entries' updatedAt", () => {
+  it("moves on whenever an entry changes (bump the date in manifest.ts, then both values here)", () => {
+    const updatedAt = new Set(
+      ardManifest("https://site.example.test").entries.map((e) => e.updatedAt),
+    );
+    expect({ updatedAt: [...updatedAt], entries: entriesHash() }).toEqual({
+      updatedAt: [ENTRIES_UPDATED_AT],
+      entries: ENTRIES_SHA256,
+    });
+  });
+});
+
 describe("ardDocument", () => {
   it("serialises the manifest the same way on every call", () => {
     const document = ardDocument("https://site.example.test");

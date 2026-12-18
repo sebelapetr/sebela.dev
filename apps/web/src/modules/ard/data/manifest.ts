@@ -30,7 +30,8 @@ const SPEC_VERSION = "1.0";
 /**
  * When the entries below last changed. Change it with any entry's definition: a fixed value keeps
  * the two well-known copies and every response identical, and the site's content changing does
- * not change what these resources are.
+ * not change what these resources are. manifest.test.ts pins a hash of the entries beside this
+ * date, so an entry that changes without it fails the test.
  */
 const ENTRIES_UPDATED_AT = "2026-12-18T00:00:00Z";
 
@@ -52,8 +53,11 @@ interface EntryDefinition {
  * path; the media type is the one it is served as.
  *
  * Extension point: phase 8's public MCP server adds its server card here (type
- * `application/mcp-server-card+json`) once it is deployed; a manifest never lists a resource that
- * does not answer.
+ * `application/mcp-server-card+json`) once it is deployed, not before.
+ *
+ * The entries are fixed: the manifest lists llms.txt and the sitemap even while they answer 404
+ * (the profile is not published) or 503 (it cannot be read), because the manifest reads nothing
+ * from the API and says what the site serves, not what it holds at the moment.
  */
 const ENTRIES: readonly EntryDefinition[] = [
   {

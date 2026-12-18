@@ -14,6 +14,7 @@ import "server-only";
 
 import type { Metadata } from "next";
 
+import { ARD_MEDIA_TYPE, ardDocument } from "../ard";
 import { NOT_STORED, PUBLIC_CACHE_CONTROL } from "./data/cache-control";
 import {
   getHomepage,
@@ -45,7 +46,6 @@ import {
 import { caseStudyPaths, discoveredCaseStudies } from "./data/case-study-discovery";
 import { discoveryResult, roadmapPaths, type DiscoveryResult } from "./data/roadmap-discovery";
 import { securityTxt } from "./data/security-txt";
-import { ARD_MEDIA_TYPE, ardDocument } from "../ard";
 import { siteOrigin } from "./data/site-origin";
 import { webManifest } from "./data/site-icon";
 import {
