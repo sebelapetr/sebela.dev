@@ -42,6 +42,13 @@ class PersonUpdate:
         assistant_evidence (AssistantEvidence | None | Unset):
         focus_areas (list[FocusArea] | Unset): The areas of the person's work the homepage shows under What I do, at
             most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them.
+        alternate_names (list[str] | Unset): Plain text: other spellings of the person's name that people search for,
+            for example the name without diacritics, at most five, in their intended order. The website gives them to search
+            engines as the Person's alternate names. A list replaces the stored one as a whole; an empty list clears them.
+        search_title (None | str | Unset): Plain text: the homepage's title in search results and link previews, at most
+            60 characters. Unset, the website uses the name and the headline.
+        search_description (None | str | Unset): Plain text: the homepage's description in search results and link
+            previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio.
         photo_id (None | Unset | UUID): The identifier of the person's photo, an uploaded image.
         cv_pdf_id (None | Unset | UUID): The identifier of the current CV PDF, an uploaded, manually prepared PDF. It is
             never generated.
@@ -65,6 +72,9 @@ class PersonUpdate:
     experience_summary: None | str | Unset = UNSET
     assistant_evidence: AssistantEvidence | None | Unset = UNSET
     focus_areas: list[FocusArea] | Unset = UNSET
+    alternate_names: list[str] | Unset = UNSET
+    search_title: None | str | Unset = UNSET
+    search_description: None | str | Unset = UNSET
     photo_id: None | Unset | UUID = UNSET
     cv_pdf_id: None | Unset | UUID = UNSET
     cv_show_logos: bool | Unset = UNSET
@@ -157,6 +167,22 @@ class PersonUpdate:
                 focus_areas_item = focus_areas_item_data.to_dict()
                 focus_areas.append(focus_areas_item)
 
+        alternate_names: list[str] | Unset = UNSET
+        if not isinstance(self.alternate_names, Unset):
+            alternate_names = self.alternate_names
+
+        search_title: None | str | Unset
+        if isinstance(self.search_title, Unset):
+            search_title = UNSET
+        else:
+            search_title = self.search_title
+
+        search_description: None | str | Unset
+        if isinstance(self.search_description, Unset):
+            search_description = UNSET
+        else:
+            search_description = self.search_description
+
         photo_id: None | str | Unset
         if isinstance(self.photo_id, Unset):
             photo_id = UNSET
@@ -208,6 +234,12 @@ class PersonUpdate:
             field_dict["assistantEvidence"] = assistant_evidence
         if focus_areas is not UNSET:
             field_dict["focusAreas"] = focus_areas
+        if alternate_names is not UNSET:
+            field_dict["alternateNames"] = alternate_names
+        if search_title is not UNSET:
+            field_dict["searchTitle"] = search_title
+        if search_description is not UNSET:
+            field_dict["searchDescription"] = search_description
         if photo_id is not UNSET:
             field_dict["photoId"] = photo_id
         if cv_pdf_id is not UNSET:
@@ -361,6 +393,28 @@ class PersonUpdate:
 
                 focus_areas.append(focus_areas_item)
 
+        alternate_names = cast(list[str], d.pop("alternateNames", UNSET))
+
+        def _parse_search_title(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        search_title = _parse_search_title(d.pop("searchTitle", UNSET))
+
+        def _parse_search_description(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        search_description = _parse_search_description(
+            d.pop("searchDescription", UNSET)
+        )
+
         def _parse_photo_id(data: object) -> None | Unset | UUID:
             if data is None:
                 return data
@@ -413,6 +467,9 @@ class PersonUpdate:
             experience_summary=experience_summary,
             assistant_evidence=assistant_evidence,
             focus_areas=focus_areas,
+            alternate_names=alternate_names,
+            search_title=search_title,
+            search_description=search_description,
             photo_id=photo_id,
             cv_pdf_id=cv_pdf_id,
             cv_show_logos=cv_show_logos,

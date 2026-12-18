@@ -15863,6 +15863,45 @@
             },
             "description": "The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them."
           },
+          "alternateNames": {
+            "default": [],
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Plain text: other spellings of the person's name that people search for, for example the name without diacritics, at most five, in their intended order. The website gives them to search engines as the Person's alternate names. A list replaces the stored one as a whole; an empty list clears them."
+          },
+          "searchTitle": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text: the homepage's title in search results and link previews, at most 60 characters. Unset, the website uses the name and the headline."
+          },
+          "searchDescription": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text: the homepage's description in search results and link previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio."
+          },
           "photoId": {
             "default": null,
             "anyOf": [
@@ -16206,6 +16245,42 @@
               "$ref": "#/components/schemas/FocusArea"
             },
             "description": "The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them."
+          },
+          "alternateNames": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Plain text: other spellings of the person's name that people search for, for example the name without diacritics, at most five, in their intended order. The website gives them to search engines as the Person's alternate names. A list replaces the stored one as a whole; an empty list clears them."
+          },
+          "searchTitle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text: the homepage's title in search results and link previews, at most 60 characters. Unset, the website uses the name and the headline."
+          },
+          "searchDescription": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text: the homepage's description in search results and link previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio."
           },
           "photoId": {
             "anyOf": [
@@ -22363,6 +22438,42 @@
             },
             "description": "The areas of the person's work the homepage shows under What I do, at most six, in their intended order. A list replaces the stored one as a whole; an empty list clears them."
           },
+          "alternateNames": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Plain text: other spellings of the person's name that people search for, for example the name without diacritics, at most five, in their intended order. The website gives them to search engines as the Person's alternate names. A list replaces the stored one as a whole; an empty list clears them."
+          },
+          "searchTitle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text: the homepage's title in search results and link previews, at most 60 characters. Unset, the website uses the name and the headline."
+          },
+          "searchDescription": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text: the homepage's description in search results and link previews, about 150 and at most 160 characters. Unset, the website uses the start of the short bio."
+          },
           "photoId": {
             "anyOf": [
               {
@@ -22421,6 +22532,9 @@
           "experienceSummary",
           "assistantEvidence",
           "focusAreas",
+          "alternateNames",
+          "searchTitle",
+          "searchDescription",
           "photoId",
           "cvPdfId",
           "cvShowLogos",
