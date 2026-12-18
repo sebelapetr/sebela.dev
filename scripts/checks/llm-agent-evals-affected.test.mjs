@@ -144,7 +144,7 @@ function baseFiles() {
 }
 
 /** A repository with the base files committed, then `change` applied and committed as head. */
-function repository(t, change) {
+function repository(t, change, baseCampaigns) {
   fs.mkdirSync(SCRATCH, { recursive: true });
   const root = fs.mkdtempSync(path.join(SCRATCH, "llm-agent-evals-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -178,7 +178,9 @@ function repository(t, change) {
     return git("rev-parse", "HEAD").trim();
   };
   git("init", "-b", "master");
-  write(baseFiles());
+  const files = baseFiles();
+  if (baseCampaigns === null) delete files[CAMPAIGNS];
+  write(files);
   const base = commit();
   write(change);
   commit();
@@ -195,8 +197,8 @@ function decide(root, args) {
 }
 
 /** Commits `change` over the base and returns the decision for base...HEAD. */
-function affected(t, change) {
-  const { root, base } = repository(t, change);
+function affected(t, change, baseCampaigns) {
+  const { root, base } = repository(t, change, baseCampaigns);
   const result = decide(root, [base, "HEAD"]);
   assert.equal(result.status, 0, result.output);
   const verdict = /^llm-agent=(true|false)$/m.exec(result.stdout);
@@ -401,10 +403,23 @@ describe("whether a change runs the Python agent model evals", () => {
       ["a file that is not valid JSON", { [CAMPAIGNS]: "{ not json" }],
       ["a file that is not an object", { [CAMPAIGNS]: "[]\n" }],
       ["a removed file", { [CAMPAIGNS]: null }],
+      ["a file added after the base", { [CAMPAIGNS]: campaignsText(CAMPAIGN_ENTRIES) }, null],
+      [
+        "a public MCP entry with an unknown key",
+        withEntries((e) => {
+          e["08-mcp-public"].extra = 1;
+        }),
+      ],
+      [
+        "a public MCP entry with a non-numeric ceiling",
+        withEntries((e) => {
+          e["08-mcp-public"].ceiling_usd = "3";
+        }),
+      ],
     ];
-    for (const [what, change] of runsFor) {
+    for (const [what, change, baseCampaigns] of runsFor) {
       it(`runs them for ${what}`, (t) => {
-        const result = affected(t, change);
+        const result = affected(t, change, baseCampaigns);
         assert.equal(result.affected, true, result.output);
       });
     }
