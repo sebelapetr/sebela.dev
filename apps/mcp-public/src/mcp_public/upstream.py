@@ -1,7 +1,8 @@
 """Reads one page of a public read capability from the AI service, bounded and validated.
 
-The only requests this module makes are `GET /v1/capabilities/<capability>?page=N` on the AI
-service; the path is fixed per capability and never built from a client's input. Requests carry no
+The only requests this module makes are `GET /v1/capabilities/<route>?<arguments>&page=N` on the
+AI service; the route is fixed per capability and never built from a client's input, and the
+arguments are the ones the tool's schema has already checked. Requests carry no
 client header, credential or cookie and do not follow redirects. An answer is read up to a byte
 bound and then validated record by record: a record whose kind, identifier or site path is not
 what the read interface promises is refused, so a source identifier and a canonical URL in a result
@@ -19,7 +20,7 @@ from types import MappingProxyType
 from typing import Any, Final, Literal, get_args
 
 import httpx2
-from llm_agent import RecordKind
+from llm_agent import READ_CAPABILITIES, RecordKind
 
 #: The site path rule of the AI service's read interface (its `SITE_PATH_PATTERN`).
 _SITE_PATH: Final = re.compile(r"^/(?:[^/\s\\\x00-\x1f\x7f][^\s\\\x00-\x1f\x7f]*)?$")
@@ -29,8 +30,18 @@ _RECORD_KEYS: Final = frozenset({"kind", "id", "title", "href", "data"})
 _PAGE_KEYS: Final = frozenset({"capability", "page", "pageCount", "records"})
 #: The read interface's page bound.
 MAX_PAGE: Final = 30
-#: Each capability this server reads and the fixed route segment of its read interface route.
-CAPABILITY_ROUTES: Final[Mapping[str, str]] = MappingProxyType({"get_profile": "profile"})
+
+
+def _route(capability: str) -> str:
+    """The read interface's route segment: the name without its verb, hyphenated."""
+    return capability.split("_", 1)[1].replace("_", "-")
+
+
+#: Each capability this server reads and the fixed route segment of its read interface route,
+#: derived from the shared registry's names as the AI service derives its routes.
+CAPABILITY_ROUTES: Final[Mapping[str, str]] = MappingProxyType(
+    {name: _route(name) for name in READ_CAPABILITIES}
+)
 #: The longest wait passed on from the AI service's `Retry-After`.
 _MAX_RETRY_AFTER: Final = 3_600
 
@@ -97,11 +108,13 @@ class CapabilityReader:
             headers={"accept": "application/json", "user-agent": "sebela-mcp-public"},
         )
 
-    async def read(self, capability: str, page: int) -> Page | ReadError:
-        """Page `page` of `capability`, or the typed reason it cannot be read."""
+    async def read(
+        self, capability: str, arguments: Mapping[str, str], page: int
+    ) -> Page | ReadError:
+        """Page `page` of `capability` with its checked `arguments`, or why it cannot be read."""
         try:
             async with asyncio.timeout(self._timeout):
-                status, headers, body = await self._get(capability, page)
+                status, headers, body = await self._get(capability, arguments, page)
         except TimeoutError:
             return ReadError("timeout")
         except _TooLarge:
@@ -124,9 +137,12 @@ class CapabilityReader:
     async def close(self) -> None:
         await self._client.aclose()
 
-    async def _get(self, capability: str, page: int) -> tuple[int, httpx2.Headers, bytes]:
+    async def _get(
+        self, capability: str, arguments: Mapping[str, str], page: int
+    ) -> tuple[int, httpx2.Headers, bytes]:
         path = f"/v1/capabilities/{CAPABILITY_ROUTES[capability]}"
-        async with self._client.stream("GET", path, params={"page": page}) as response:
+        params: dict[str, str | int] = {**arguments, "page": page}
+        async with self._client.stream("GET", path, params=params) as response:
             declared = response.headers.get("content-length", "")
             if declared.isdigit() and int(declared) > self._result_limit:
                 raise _TooLarge

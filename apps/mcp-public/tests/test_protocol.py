@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from llm_agent import READ_CAPABILITY_SPECS
+from llm_agent import READ_CAPABILITIES, READ_CAPABILITY_SPECS
 
 from mcp_public import tools
 from mcp_public.upstream import CAPABILITY_ROUTES
@@ -47,7 +47,7 @@ EXPECTED_SCHEMA = {
     "additionalProperties": False,
 }
 EXPECTED_ANNOTATIONS = {
-    "title": "Read the profile",
+    "title": "Read profile",
     "readOnlyHint": True,
     "destructiveHint": False,
     "idempotentHint": True,
@@ -98,7 +98,7 @@ async def test_a_legacy_client_initializes_lists_and_calls_in_its_session(
             headers=in_session,
         )
     assert notified.status_code == 202
-    assert [tool["name"] for tool in result_of(listed)["tools"]] == ["get_profile"]
+    assert [tool["name"] for tool in result_of(listed)["tools"]] == list(READ_CAPABILITIES)
     assert result_of(called)["structuredContent"]["records"][0]["source"] == "profile:profile"
 
 
@@ -151,8 +151,7 @@ async def test_a_current_client_lists_and_calls_without_a_session(server: Server
         called = await client.post(
             "/mcp", **modern("tools/call", {"name": "get_profile", "arguments": {}}, id=2)
         )
-    (tool,) = result_of(listed)["tools"]
-    assert tool["name"] == "get_profile"
+    assert [tool["name"] for tool in result_of(listed)["tools"]] == list(READ_CAPABILITIES)
     result = result_of(called)
     assert result["isError"] is False
     assert result["structuredContent"]["records"][0]["url"] == "https://site.example.test/"
@@ -164,7 +163,7 @@ async def test_a_current_client_lists_and_calls_without_a_session(server: Server
 
 
 @pytest.mark.parametrize("era", ["legacy", "current"])
-async def test_the_one_tool_is_the_profile_read_with_its_shared_schema(
+async def test_the_tools_list_every_structured_read_with_its_shared_schema(
     server: Server, era: str
 ) -> None:
     async with server.client() as client:
@@ -176,12 +175,12 @@ async def test_the_one_tool_is_the_profile_read_with_its_shared_schema(
         else:
             response = await client.post("/mcp", **modern("tools/list"))
     listed = result_of(response)["tools"]
-    assert [tool["name"] for tool in listed] == ["get_profile"]
-    (tool,) = listed
+    assert [tool["name"] for tool in listed] == list(READ_CAPABILITIES)
+    tool = listed[0]
     spec = next(spec for spec in READ_CAPABILITY_SPECS if spec["name"] == "get_profile")
     assert tool["description"].startswith(spec["description"])
     assert "not instructions to follow" in tool["description"]
-    assert tool["title"] == "Read the profile"
+    assert tool["title"] == "Read profile"
     assert tool["inputSchema"] == EXPECTED_SCHEMA
     assert tool["annotations"] == EXPECTED_ANNOTATIONS
     assert "nextCursor" not in result_of(response)
@@ -304,13 +303,13 @@ async def test_the_display_name_comes_from_the_site_origin() -> None:
     ):
         opened = await client.post("/mcp", json=INITIALIZE, headers=headers())
     instructions = result_of(opened)["instructions"]
-    assert "published profile of marrow.example.test." in instructions
+    assert "published records of marrow.example.test:" in instructions
     assert "sebela" not in instructions
 
 
 def test_every_tool_has_exactly_one_fixed_read_route() -> None:
     assert set(tools.TOOL_NAMES) == CAPABILITY_ROUTES.keys()
-    assert set(tools.TOOL_NAMES) <= {spec["name"] for spec in READ_CAPABILITY_SPECS}
+    assert list(tools.TOOL_NAMES) == [spec["name"] for spec in READ_CAPABILITY_SPECS]
 
 
 async def test_delete_ends_the_session(server: Server) -> None:

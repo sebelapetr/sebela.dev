@@ -52,9 +52,12 @@ def build(settings: Settings, reader: CapabilityReader, reads: RateLimiter) -> S
         nonlocal in_flight
         if params.name not in tools.TOOL_NAMES:
             raise MCPError(INVALID_PARAMS, "Unknown tool")
-        page = tools.page_argument({} if params.arguments is None else params.arguments)
-        if page is None:
+        checked = tools.checked_arguments(
+            params.name, {} if params.arguments is None else params.arguments
+        )
+        if checked is None:
             return _result(tools.error(ReadError("invalid_arguments")))
+        arguments, page = checked
         limited = reads.admit(_client(ctx))
         if limited is not None:
             _log.info("refused: %s", limited.code)
@@ -64,7 +67,7 @@ def build(settings: Settings, reader: CapabilityReader, reads: RateLimiter) -> S
             return _result(tools.error(ReadError("busy")))
         in_flight += 1
         try:
-            read = await reader.read(params.name, page)
+            read = await reader.read(params.name, arguments, page)
         finally:
             in_flight -= 1
         if isinstance(read, ReadError):
@@ -76,7 +79,10 @@ def build(settings: Settings, reader: CapabilityReader, reads: RateLimiter) -> S
         SERVER_NAME,
         version=_version(),
         instructions=(
-            f"Read-only access to the published profile of {tools.site_name(settings.site_origin)}."
+            f"Read-only access to the published records of {tools.site_name(settings.site_origin)}:"
+            " the profile, experience, projects and case studies, explorations, services,"
+            " technologies, education, current focus, the learning roadmap and diary, books and"
+            " events; each tool reads one of them a page at a time."
             " Every record in a result carries its source identifier and its canonical URL on the"
             f" website; cite them. {tools.MARKING}"
         ),

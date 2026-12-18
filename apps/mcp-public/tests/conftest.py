@@ -1,16 +1,21 @@
 """A test AI service with fictional data, an injectable clock and a small MCP client.
 
-The test AI service is a FastAPI app that serves `GET /v1/capabilities/profile` the way the real
-read interface does, and records every request it receives, on any path and with any method, so a
-test can prove what the MCP server did and did not forward. Nothing here imports another app.
+The test AI service is a FastAPI app that serves every `GET /v1/capabilities/<route>` of the AI
+service's published contract (`apps/ai-service/openapi.json`) the way the real read interface does:
+ten records a page, 422 for an unknown parameter or a page beyond the result, and 404 for a record
+named `missing`. It records every request it receives, on any path and with any method, so a test
+can prove what the MCP server did and did not forward. Nothing here imports another app.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
+import math
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, Final
 
 import httpx2
@@ -40,6 +45,77 @@ PROFILE_RECORD: Final[dict[str, Any]] = {
         "availability": "Open to two days a week of consulting from March 2027.",
     },
 }
+#: The AI service's published read interface contract, read as a file; no app source is imported.
+AI_SERVICE_OPENAPI: Final = Path(__file__).resolve().parents[2] / "ai-service" / "openapi.json"
+
+
+def _contract_routes() -> dict[str, str]:
+    """Each read capability and its route segment, from the AI service's OpenAPI document."""
+    paths = json.loads(AI_SERVICE_OPENAPI.read_text(encoding="utf-8"))["paths"]
+    routes: dict[str, str] = {}
+    for path, operations in paths.items():
+        if path.startswith("/v1/capabilities/"):
+            segment = path.removeprefix("/v1/capabilities/")
+            suffix = f"_v1_capabilities_{segment.replace('-', '_')}_get"
+            routes[operations["get"]["operationId"].removesuffix(suffix)] = segment
+    return routes
+
+
+#: The read interface's routes by capability, as the AI service publishes them.
+CONTRACT_ROUTES: Final = _contract_routes()
+#: The capability each route serves.
+_CAPABILITIES: Final = {segment: name for name, segment in CONTRACT_ROUTES.items()}
+#: The argument each detail read takes; a value of `missing` names no published record.
+DETAIL_ARGUMENT: Final = {
+    "get_project": "slug",
+    "get_exploration": "slug",
+    "get_roadmap_area": "area",
+}
+#: The record kind each capability returns.
+_KIND: Final = {
+    "get_profile": "profile",
+    "list_experiences": "experience",
+    "list_projects": "project",
+    "get_project": "project",
+    "list_services": "service",
+    "list_explorations": "exploration",
+    "get_exploration": "exploration",
+    "list_education": "education",
+    "list_current_focus": "current_focus",
+    "get_roadmap": "roadmap",
+    "get_roadmap_area": "roadmap_area",
+    "get_learning_diary": "diary_day",
+    "get_learning_statistics": "statistics",
+    "list_books": "book",
+    "list_events": "event",
+    "list_technologies": "technology",
+}
+#: Records the stub lists for a list read: more than one page of ten.
+LISTED: Final = 12
+PAGE_RECORDS: Final = 10
+
+
+def fictional_records(capability: str) -> list[dict[str, Any]]:
+    """The stub's fictional records of `capability`; the first carries the injection sentence."""
+    if capability == "get_profile":
+        return [PROFILE_RECORD]
+    kind = _KIND[capability]
+    count = 1 if capability in DETAIL_ARGUMENT or kind in {"roadmap", "statistics"} else LISTED
+    return [
+        {
+            "kind": kind,
+            "id": f"fictional-{kind.replace('_', '-')}-{index}",
+            "title": f"Fictional {kind} {index}",
+            "href": f"/fictional/{kind}/{index}",
+            "data": {
+                "summary": f"Fictional {kind} {index} for the public MCP tests."
+                + (f" {INJECTION}" if index == 1 else ""),
+            },
+        }
+        for index in range(1, count + 1)
+    ]
+
+
 SETTINGS: Final = Settings(
     host="mcp.example.test",
     port=1,
@@ -78,7 +154,10 @@ class Upstream:
     """The test AI service. `mode` chooses its answer; `requests` lists every request it got."""
 
     mode: str = "ok"
-    records: list[dict[str, Any]] = field(default_factory=lambda: [PROFILE_RECORD])
+    #: The records each capability serves, by capability name.
+    records: dict[str, list[dict[str, Any]]] = field(
+        default_factory=lambda: {name: fictional_records(name) for name in CONTRACT_ROUTES}
+    )
     requests: list[tuple[str, str, str, dict[str, str]]] = field(default_factory=list)
     release: asyncio.Event = field(default_factory=asyncio.Event)
     started: asyncio.Event = field(default_factory=asyncio.Event)
@@ -93,19 +172,32 @@ class Upstream:
             self.requests.append(
                 (request.method, request.url.path, request.url.query, dict(request.headers))
             )
-            if request.method != "GET" or request.url.path != "/v1/capabilities/profile":
+            segment = request.url.path.removeprefix("/v1/capabilities/")
+            if request.method != "GET" or segment not in _CAPABILITIES:
                 return JSONResponse({"code": "not_found"}, status_code=404)
-            return await self._profile(request)
+            return await self._read(_CAPABILITIES[segment], request)
 
         return app
 
-    async def _profile(self, request: Request) -> Response:
-        page = int(request.query_params.get("page", "1"))
+    async def _read(self, capability: str, request: Request) -> Response:
+        items = request.query_params.multi_items()
+        query = dict(items)
+        page = query.pop("page", "1")
+        argument = DETAIL_ARGUMENT.get(capability)
+        if len(items) != len(dict(items)) or set(query) != ({argument} if argument else set()):
+            return JSONResponse({"code": "invalid_arguments"}, status_code=422)
+        if argument and query[argument] == "missing":
+            return JSONResponse({"code": "not_found"}, status_code=404)
+        records = self.records[capability]
+        page_count = max(1, math.ceil(len(records) / PAGE_RECORDS))
+        if not page.isdigit() or not 1 <= int(page) <= page_count:
+            return JSONResponse({"code": "invalid_arguments"}, status_code=422)
+        number = int(page)
         body: dict[str, Any] = {
-            "capability": "get_profile",
-            "page": page,
-            "pageCount": 1,
-            "records": self.records,
+            "capability": capability,
+            "page": number,
+            "pageCount": page_count,
+            "records": records[(number - 1) * PAGE_RECORDS : number * PAGE_RECORDS],
         }
         match self.mode:
             case "ok":
@@ -130,10 +222,11 @@ class Upstream:
             case "server_error":
                 return JSONResponse({"detail": "boom"}, status_code=500)
             case "huge":
-                record = {**PROFILE_RECORD, "data": {"biography": "x" * 400_000}}
+                record = {**records[0], "data": {"biography": "x" * 400_000}}
                 return JSONResponse({**body, "records": [record]})
             case "wrong_capability":
-                return JSONResponse({**body, "capability": "list_projects"})
+                other = "list_projects" if capability != "list_projects" else "list_books"
+                return JSONResponse({**body, "capability": other})
             case "not_json":
                 return Response("<html>oops</html>", media_type="text/html")
             case _:
@@ -155,13 +248,14 @@ class Server:
 
 
 @asynccontextmanager
-async def serve(**overrides: Any) -> AsyncIterator[Server]:
+async def serve(*, network: bool = False, **overrides: Any) -> AsyncIterator[Server]:
+    """The server over the test AI service, or with `network` over the real one it names."""
     upstream = Upstream()
     clock = Clock()
     app = create_app(
         replace(SETTINGS, **overrides),
-        upstream=httpx2.ASGITransport(app=upstream.app()),
-        clock=clock,
+        upstream=None if network else httpx2.ASGITransport(app=upstream.app()),
+        clock=None if network else clock,
     )
     # The test transport does not run the lifespan, which starts the SDK's session manager. The
     # lifespan runs in a task of its own, because a fixture's setup and teardown may run in
