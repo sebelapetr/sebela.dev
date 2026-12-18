@@ -38,8 +38,9 @@ export function CopyButton({ text, label }: { readonly text: string; readonly la
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <p role="status" aria-live="polite" className="text-sm text-muted-foreground empty:hidden">
+    <div className="flex items-center">
+      {/* Always rendered, so the live region exists before it is filled; empty it takes no space. */}
+      <p role="status" aria-live="polite" className="text-sm text-muted-foreground not-empty:pr-2">
         {state === "copied" ? "Copied" : null}
         {state === "failed" ? "Select the text to copy it" : null}
       </p>

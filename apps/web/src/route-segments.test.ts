@@ -14,8 +14,8 @@ const segments = readdirSync(new URL("app", import.meta.url), { withFileTypes: t
   .map((entry) => entry.name)
   .filter((name) => !/^[(_@[]/.test(name));
 
-/** Reserved slugs that name no folder yet: a planned segment and the framework's own. */
-const planned = ["mcp", "_next"];
+/** Reserved slugs that name no folder of `src/app`: the framework's own. */
+const planned = ["_next"];
 
 describe("the slugs a content page may not take", () => {
   it("refuses every top-level route segment of the website as a page's slug", () => {
