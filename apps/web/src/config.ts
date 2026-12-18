@@ -329,3 +329,8 @@ export function readChatRelayConfig(
   }
   return { token, trustedProxyHops: hops };
 }
+
+/** Stub: the public MCP endpoint; implemented in the next commit. */
+export function readPublicMcpUrl(env: Readonly<Record<string, string | undefined>>): string | null {
+  return env.WEB_PUBLIC_MCP_URL === undefined ? null : null;
+}

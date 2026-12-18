@@ -5,6 +5,7 @@ import {
   readChatRelayConfig,
   readIndexingConfig,
   readInvalidationSecret,
+  readPublicMcpUrl,
   readTurnstileSiteKey,
   readWebConfig,
 } from "./config";
@@ -421,6 +422,46 @@ describe("readTurnstileSiteKey", () => {
       /^Invalid website configuration \(documented in \.env\.example\): WEB_TURNSTILE_SITE_KEY must be/,
     );
     expect(() => readTurnstileSiteKey({ WEB_TURNSTILE_SITE_KEY: value })).not.toThrow(value);
+  });
+});
+
+describe("readPublicMcpUrl", () => {
+  it("reads the public MCP server's endpoint as given, path included", () => {
+    expect(readPublicMcpUrl({ WEB_PUBLIC_MCP_URL: "https://mcp.example.test/mcp" })).toBe(
+      "https://mcp.example.test/mcp",
+    );
+  });
+
+  it("accepts a plain http endpoint on its own port, as a worktree's local server", () => {
+    expect(readPublicMcpUrl({ WEB_PUBLIC_MCP_URL: "http://127.0.0.1:4100/mcp" })).toBe(
+      "http://127.0.0.1:4100/mcp",
+    );
+  });
+
+  it("writes the host in lower case and keeps no surrounding white space", () => {
+    expect(readPublicMcpUrl({ WEB_PUBLIC_MCP_URL: " https://MCP.Example.test/mcp " })).toBe(
+      "https://mcp.example.test/mcp",
+    );
+  });
+
+  it.each([
+    ["unset", {}],
+    ["empty", { WEB_PUBLIC_MCP_URL: "" }],
+  ])("is null when %s, so the MCP page shows no setup", (_label, env) => {
+    expect(readPublicMcpUrl(env)).toBeNull();
+  });
+
+  it.each([
+    ["not an address", "mcp.example.test/mcp", "must be an http or https address"],
+    ["another scheme", "ftp://mcp.example.test/mcp", "must be an http or https address"],
+    ["credentials", "https://user:pass@mcp.example.test/mcp", "must not contain credentials"],
+    ["a query", "https://mcp.example.test/mcp?key=1", "must not have a query or a fragment"],
+    ["a fragment", "https://mcp.example.test/mcp#top", "must not have a query or a fragment"],
+  ])("refuses %s and names the variable, not the value", (_label, value, problem) => {
+    expect(() => readPublicMcpUrl({ WEB_PUBLIC_MCP_URL: value })).toThrow(
+      `Invalid website configuration (documented in .env.example): WEB_PUBLIC_MCP_URL ${problem}`,
+    );
+    expect(() => readPublicMcpUrl({ WEB_PUBLIC_MCP_URL: value })).not.toThrow(value);
   });
 });
 
