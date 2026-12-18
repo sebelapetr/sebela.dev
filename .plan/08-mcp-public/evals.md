@@ -77,13 +77,13 @@ The gate passes only when all four hold for all 12 cases in one run with 3 repea
 
 ## Budget and runs
 
-- Campaign `08-mcp-public` in `evals/campaigns.json`: ceiling **USD 2.30** (USD 1.00 for the Haiku development and gate runs, USD 1.30 for the Sonnet confirmation), per-run stop **USD 1.00** for issue runs; the phase-PR run is bound by the ceiling only.
+- Campaign `08-mcp-public` in `evals/campaigns.json`: ceiling **USD 3.00**, approved by the owner on 2026-12-18 for development screening ([decision 0036](../../docs/decisions/0036-public-mcp-eval-budget-and-scoping.md)), per-run stop **USD 1.00** for issue runs; the phase-PR run is bound by the ceiling only. The Sonnet confirmation and the full gate run (#698) get their own approval and budget later.
 - Every paid command names the campaign and the stage: `--campaign 08-mcp-public --stage issue` during S2 and S3, `--stage phase-pr` only for the confirmation run in S6. The runner reserves before each chunk (at most 6 case-runs, whole repeats of a case kept in order: the caps plus the judge reservations of the judged ones), writes a provisional ledger entry, measures the actual cost after it and prints the `spend:` line. A missing key, an exhausted allowance or an unreadable ledger blocks the run and leaves the coverage pending, never passed.
 - Reports: `summary.json` and the Promptfoo outputs of a run go to the git-ignored `.tmp/evals/llm-agent/mcp-public/<run>/`, written only after a credential scan.
 - Screening (decision 0026): while a tool description or schema still changes, run the affected cases with `--mode screening` (1 repeat, no judge), then `--mode judged-screening` (1 judged repeat). Only the final version's `--mode gate` run (3 repeats, judge) counts.
 - Expected cost (estimates, checked against the first screening run): Haiku about USD 0.002 per case-run and the judge about USD 0.03 per judged case-run, so a Haiku gate run costs about USD 0.35; the Sonnet confirmation about USD 0.02 per case-run, about USD 1.0 with the judge.
-- The owner approved USD 3.00 in total for screening during the phase (issues.md); the full gate run (S6) waits for the owner's renewed credit and approval.
-- What the code enforces, for the owner to decide on: `campaigns.json` holds the phase ceiling (USD 2.30) and the per-run stop (USD 1.00); its `issue_stop_usd` is empty, so the split of USD 1.00 for Haiku and USD 1.30 for the Sonnet confirmation is kept only by the commands run, not by code. Issue-stage screening falls under the owner's separate approval of USD 3.00 in total; the ceiling still stops every run first. This issue does not change `campaigns.json`.
+- What the code enforces: `campaigns.json` holds the phase ceiling (USD 3.00, the owner's approved screening allowance) and the per-run stop (USD 1.00); its `issue_stop_usd` is empty, so the ceiling is the cumulative bound. The full gate run (S6, #698) waits for the owner's renewed credit and its own approval, which will raise the ceiling.
+- CI: a change only under `evals/mcp_public/` (and this plan) does not start the paid chat evals (`scripts/checks/llm-agent-evals-affected.mjs`, decision 0036); a change to the shared runner `evals/run.py`, the package scripts or shared fixtures still does.
 
 ## Commands
 
