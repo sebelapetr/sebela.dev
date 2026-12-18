@@ -111,6 +111,11 @@ function baseFiles() {
     "packages/llm-agent/evals/run.py":
       "def check():\n    from sebela_api_client.api.default import get_person\n",
     "packages/llm-agent/evals/README.md": "Cases.\n",
+    "packages/llm-agent/evals/datasets/fixtures/profile.json": "{}\n",
+    "packages/llm-agent/package.json": '{ "name": "@sebela/llm-agent" }\n',
+    "packages/llm-agent/evals/mcp_public/cases.py": "CASES = ()\n",
+    "packages/llm-agent/evals/mcp_public/recorded.json": "[]\n",
+    ".plan/08-mcp-public/evals.md": "# Evals\n",
     // A test imports an operation the agent itself never calls.
     "packages/llm-agent/tests/test_chat.py":
       "from sebela_api_client.api.default import create_conversation\n",
@@ -200,6 +205,18 @@ describe("whether a change runs the Python agent model evals", () => {
     ["its evals", { "packages/llm-agent/evals/run.py": "def check():\n    pass\n" }],
     ["Markdown its evals read", { "packages/llm-agent/evals/README.md": "Other cases.\n" }],
     ["its package metadata", { "packages/llm-agent/pyproject.toml": '[project]\nname = "x"\n' }],
+    ["its package scripts", { "packages/llm-agent/package.json": '{ "name": "x" }\n' }],
+    [
+      "a fixture the chat and public MCP evals share",
+      { "packages/llm-agent/evals/datasets/fixtures/profile.json": '{ "name": "x" }\n' },
+    ],
+    [
+      "the shared runner beside a public MCP eval change",
+      {
+        "packages/llm-agent/evals/run.py": "def check():\n    pass\n",
+        "packages/llm-agent/evals/mcp_public/cases.py": "CASES = (1,)\n",
+      },
+    ],
     [
       "the generated client's runtime",
       { "packages/api-client-python/src/sebela_api_client/client.py": "#\n" },
@@ -256,6 +273,27 @@ describe("whether a change runs the Python agent model evals", () => {
   }
 
   const skips = [
+    // The owner's approved scoping (2026-12-18): the public MCP evals are their own suite; the
+    // chat runner never loads them, so a change only to them runs no chat evals.
+    [
+      "a change only to the public MCP evals and their plan",
+      {
+        "packages/llm-agent/evals/mcp_public/cases.py": "CASES = (1,)\n",
+        "packages/llm-agent/evals/mcp_public/recorded.json": "[1]\n",
+        "packages/llm-agent/evals/mcp_public/subject.py": "MODEL = None\n",
+        ".plan/08-mcp-public/evals.md": "# Evals, more\n",
+      },
+    ],
+    [
+      "the public MCP evals with their own tests, documentation and decision",
+      {
+        "packages/llm-agent/evals/mcp_public/run.py": "CONFIG = None\n",
+        "packages/llm-agent/tests/evals/test_mcp_public_run.py": "x = 1\n",
+        "packages/llm-agent/AGENTS.md": "# llm-agent, public MCP evals\n",
+        "docs/decisions/0037-public-mcp-eval-budget-and-scoping.md": "# 0037\n",
+        ".plan/08-mcp-public/issues.md": "# Issues\n",
+      },
+    ],
     ["the agent's documentation", { "packages/llm-agent/AGENTS.md": "# llm-agent, more\n" }],
     ["the client's documentation", { "packages/api-client-python/AGENTS.md": "# more\n" }],
     ["the agent's tests", { "packages/llm-agent/tests/test_chat.py": "x = 1\n" }],

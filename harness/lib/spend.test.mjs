@@ -41,7 +41,7 @@ test("the campaigns are read from the file the eval runner enforces", () => {
   const campaigns = parseCampaigns(fs.readFileSync(file, "utf8"));
   assert.deepEqual(campaigns["07-ai-service"], { ceilingUsd: 4, issueStopUsd: 1.5, runStopUsd: 1 });
   assert.equal(campaigns["07.1-jev-gateway"].ceilingUsd, 2);
-  assert.equal(campaigns["08-mcp-public"].ceilingUsd, 2.3);
+  assert.equal(campaigns["08-mcp-public"].ceilingUsd, 3);
   assert.equal(campaigns[LEGACY_CAMPAIGN].ceilingUsd, 13);
 });
 

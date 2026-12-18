@@ -143,7 +143,7 @@ def test_a_paid_command_names_its_campaign_and_stage(monkeypatch: pytest.MonkeyP
     named = run.plan([*paid, "--campaign", "08-mcp-public"])
     assert named.campaign == budget.campaign("08-mcp-public")
     # The allowance is checked against the named campaign's ceiling, not a larger one.
-    with pytest.raises(run.UsageError, match=r"2\.30 USD ceiling of the 08-mcp-public"):
+    with pytest.raises(run.UsageError, match=r"3\.00 USD ceiling of the 08-mcp-public"):
         run.plan(["--case", "S01-en", "--allowance", "4", "--campaign", "08-mcp-public"])
     with pytest.raises(run.UsageError, match=r"4\.00 USD ceiling of the 07-ai-service"):
         run.plan(["--case", "S01-en", "--campaign", "07-ai-service", "--allowance", "10"])
