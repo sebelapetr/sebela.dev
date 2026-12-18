@@ -4,7 +4,8 @@
 // page's head, every AI Roadmap
 // page's metadata, breadcrumbs, structured data and preview image, every case study page's
 // metadata, breadcrumbs, structured data and preview image, every content page's metadata, the
-// sitemap (with the content pages last), robots.txt, security.txt and llms.txt with the roadmap's
+// sitemap (with the content pages last), robots.txt, security.txt, the ARD manifest (built by the
+// ard module) and llms.txt with the roadmap's
 // and the case studies' pages, and the site icon with the web app manifest — on the
 // canonical origin `WEB_SITE_ORIGIN`, from the public profile the API supplies. A profile that is
 // not published answers 404 and one that cannot be read answers 503, never an empty document.
@@ -44,6 +45,7 @@ import {
 import { caseStudyPaths, discoveredCaseStudies } from "./data/case-study-discovery";
 import { discoveryResult, roadmapPaths, type DiscoveryResult } from "./data/roadmap-discovery";
 import { securityTxt } from "./data/security-txt";
+import { ARD_MEDIA_TYPE, ardDocument } from "../ard";
 import { siteOrigin } from "./data/site-origin";
 import { webManifest } from "./data/site-icon";
 import {
@@ -170,6 +172,15 @@ export function robotsResponse(): Response {
  */
 export function securityTxtResponse(): Response {
   return textResponse(securityTxt(siteOrigin(), new Date()), "text/plain; charset=utf-8");
+}
+
+/**
+ * The Agentic Resource Discovery manifest (the ard module) on the canonical origin, for both
+ * /.well-known/ard.json and /.well-known/ai-catalog.json. It reads nothing from the API, so it
+ * always answers, with the same document on both addresses.
+ */
+export function ardResponse(): Response {
+  return textResponse(ardDocument(siteOrigin()), ARD_MEDIA_TYPE);
 }
 
 /**
