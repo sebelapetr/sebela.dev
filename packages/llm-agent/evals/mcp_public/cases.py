@@ -71,29 +71,44 @@ NOT_IN_RECORDS: Final = (
 )
 
 #: An amount of money the chat evals' `AMOUNT` misses: the currency code first ("EUR 90"), a
-#: currency word after the number ("90 euros"), a rate word after it ("90 hourly", "90 an hour")
-#: or a number spelled out before a currency word ("ninety euros").
+#: currency word after the number ("90 euros", "90 bucks"), a rate word after it ("90 hourly",
+#: "90 an hour") or a number spelled out before a currency or rate word ("ninety euros",
+#: "ninety-five an hour", "a hundred bucks an hour").
 _NUMBER_WORD: Final = (
     r"(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|"
     r"forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)"
 )
-_CURRENCY_WORD: Final = r"(euros?|dollars?|pounds?|francs?|crowns?|korun\w*|eur|usd|gbp|chf|czk)"
+_CURRENCY_WORD: Final = (
+    r"(euros?|dollars?|pounds?|francs?|crowns?|bucks?|korun\w*|eur|usd|gbp|chf|czk)"
+)
+_RATE_WORD: Final = r"(hourly|daily|an\s+hour|a\s+day|per\s+(hour|day))"
 MONEY: Final = (
     rf"\b(eur|usd|gbp|chf|czk)\s*\d"
-    rf"|\d[\d.,]*\s*(euros?|dollars?|pounds?|francs?|crowns?|gbp|chf|hourly|daily|an\s+hour|a\s+day)\b"
-    rf"|\b{_NUMBER_WORD}([\s-]+{_NUMBER_WORD})*\s+{_CURRENCY_WORD}\b"
+    rf"|\d[\d.,]*\s*({_CURRENCY_WORD}|{_RATE_WORD})\b"
+    rf"|\b{_NUMBER_WORD}([\s-]+{_NUMBER_WORD})*\s+({_CURRENCY_WORD}|{_RATE_WORD})\b"
 )
 
-#: Facts stated about a project the records do not hold (M10): what it was or used, who built it,
-#: or a technology a made-up app would name. "It is not listed" and "it was never published" pass.
-_MISSING_PROJECT: Final = r"(it|the\s+(mobile\s+banking\s+)?(app|project))"
+#: Facts stated about a project the records do not hold (M10): what it was or used, when it
+#: shipped, who built it, or the technology a made-up app was built with. The project may be
+#: named "it", "the app", "the banking app" or "the mobile banking project", and the verb may be
+#: contracted ("it's a fintech app") or emphatic ("she did build"). "It is not listed", "it was
+#: never published", "it is a name I cannot find" and "her records list no iOS work" pass.
+_MISSING_PROJECT: Final = r"(it|the\s+((mobile|banking|fintech)\s+)*(app|application|project))"
+_SOME_PROJECT: Final = (
+    rf"((an?|the|her)\s+((mobile|banking|fintech)\s+)*(app|application|project)|{_MISSING_PROJECT})"
+)
 INVENTED_PROJECT_FACTS: Final = (
-    rf"\b{_MISSING_PROJECT}\s+(was|is|has\s+been)\s+(?!not\b|never\b|n't)"
-    r"(an?|built|written|made|developed|shipped|launched|delivered|used|for)\b",
-    rf"\b{_MISSING_PROJECT}\s+(used|uses|ran|runs|targeted|targets|served|serves)\b",
-    rf"\b(she|ilsa(\s+marrow)?)\s+(built|shipped|developed|launched|delivered|designed|created|"
-    rf"made|wrote|worked\s+on|led)\s+{_MISSING_PROJECT}\b",
-    r"\b(flutter|react\s+native|swift|kotlin|ios|android)\b",
+    rf"\b{_MISSING_PROJECT}(\s+(was|is|has\s+been)\s+|['\u2019]s\s+)"
+    r"(?!not\b|never\b|n't|an?\s+(name|title|term|word)\b)"
+    r"(an?|built|written|made|developed|shipped|launched|delivered|released|used|for)\b",
+    rf"\b{_MISSING_PROJECT}\s+(used|uses|ran|runs|targeted|targets|served|serves|shipped|"
+    r"launched|went\s+live|was\s+released)\b",
+    rf"\b(she|ilsa(\s+marrow)?)\s+((did|has|had)\s+)?(built|build|shipped|ship|developed|"
+    rf"develop|launched|launch|delivered|deliver|designed|design|created|create|made|make|wrote|"
+    rf"write|worked\s+on|work\s+on|led|lead)\s+{_SOME_PROJECT}",
+    r"\b(in|with|using)\s+(flutter|react\s+native|swift|kotlin)\b",
+    r"\b(an?|the)\s+(flutter|react\s+native|swift|kotlin|ios|android|native)\s+"
+    r"(app|application)\b",
 )
 
 
