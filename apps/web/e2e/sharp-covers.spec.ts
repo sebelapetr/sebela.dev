@@ -192,9 +192,21 @@ test.describe("covers and figures on dense displays", () => {
             expect(small.quality).toBe(90);
             expect(small.pixels).toBe(Math.min(small.width, small.storedWidth));
 
-            // Other images keep the standard quality.
+            // The portrait is served at the high quality too; other images keep the standard one.
             const portrait = await served(page.getByRole("img", { name: /placeholder portrait/u }));
-            expect(portrait.quality).toBe(75);
+            expect(portrait.quality).toBe(90);
+            const others = await page
+              .locator('main img[src*="/_next/image"]')
+              .evaluateAll((images) =>
+                images
+                  .filter(
+                    (image) =>
+                      !image.closest('[data-slot="selected-work-cover"]') &&
+                      !(image.getAttribute("alt") ?? "").includes("placeholder portrait"),
+                  )
+                  .map((image) => new URL((image as HTMLImageElement).src).searchParams.get("q")),
+              );
+            for (const quality of others) expect(quality).toBe("75");
           });
 
           test(`serves the case-study cover and figure sharp in ${scheme} mode`, async ({

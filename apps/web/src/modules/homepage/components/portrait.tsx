@@ -14,7 +14,9 @@ function initials(name: string): string {
 /**
  * The person's photo at its own aspect ratio and a fixed width per breakpoint; without a photo, or
  * when its file cannot be loaded, a neutral placeholder of the same shape with the person's
- * initials, hidden from assistive technology because the name is next to it.
+ * initials, hidden from assistive technology because the name is next to it. The photo is the
+ * page's largest image, so it is served at the high quality: at the standard one a face shows
+ * visible blocking.
  */
 export function Portrait({
   photo,
@@ -39,6 +41,7 @@ export function Portrait({
       image={photo}
       preload
       sizes="(min-width: 1024px) 20rem, (min-width: 768px) 14rem, (min-width: 640px) 12rem, 10rem"
+      quality="high"
       className={`${frame} h-auto rounded-xl bg-muted object-cover`}
       fallback={fallback}
     />

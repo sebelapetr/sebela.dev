@@ -24,6 +24,8 @@ export interface PageListEntry {
   readonly slug: string;
   readonly title: string;
   readonly inFooter: boolean;
+  /** When the page last changed in any field, an instant; the sitemap's `lastmod`. */
+  readonly updatedAt: string;
 }
 
 /** Every content page in the API's order (title, then slug), or a list that cannot be read now. */
@@ -71,7 +73,7 @@ export async function loadContentPage(
 }
 
 /**
- * Reads every content page's slug, title and footer flag from the API's public route, in the API's
+ * Reads every content page's slug, title, footer flag and last change from the API's public route, in the API's
  * order (title, then slug), uncached and limited in time. Any failed read makes it unavailable.
  */
 export async function loadPageList(
@@ -83,7 +85,12 @@ export async function loadPageList(
     if (read.data === undefined) return { status: "unavailable" };
     return {
       status: "ready",
-      pages: read.data.map(({ slug, title, inFooter }) => ({ slug, title, inFooter })),
+      pages: read.data.map(({ slug, title, inFooter, updatedAt }) => ({
+        slug,
+        title,
+        inFooter,
+        updatedAt,
+      })),
     };
   } catch {
     return { status: "unavailable" };
