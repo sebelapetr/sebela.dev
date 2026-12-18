@@ -128,6 +128,26 @@ describe("profile service", () => {
     ).resolves.toMatchObject({ alternateNames: [], searchTitle: null, searchDescription: null });
   });
 
+  it("refuses an alternate name equal to the stored name, ignoring case", async () => {
+    await profile.createPerson(fictional);
+
+    await expect(profile.updatePerson({ alternateNames: ["ada EXAMPLE"] })).rejects.toMatchObject({
+      code: "validation_failed",
+      fields: [{ path: "alternateNames.0", message: expect.any(String) as unknown }],
+    });
+    await expect(profile.getPerson()).resolves.toMatchObject({ alternateNames: [] });
+  });
+
+  it("refuses a new name equal to a stored alternate name", async () => {
+    await profile.createPerson({ ...fictional, alternateNames: ["A. Example", "Ada Exampel"] });
+
+    await expect(profile.updatePerson({ name: "Ada Exampel" })).rejects.toMatchObject({
+      code: "validation_failed",
+      fields: [{ path: "alternateNames.1", message: expect.any(String) as unknown }],
+    });
+    await expect(profile.getPerson()).resolves.toMatchObject({ name: fictional.name });
+  });
+
   it("shows no logos on the CV until the switch is turned on", async () => {
     const created = await profile.createPerson(fictional);
     expect(created.cvShowLogos).toBe(false);

@@ -137,6 +137,17 @@ describe("PersonCreateSchema", () => {
       "more than five alternate names",
       { ...minimal, alternateNames: ["A", "B", "C", "D", "E", "F"] },
     ],
+    [
+      "the same alternate name twice, ignoring case",
+      { ...minimal, alternateNames: ["Alex Exampel", "alex EXAMPEL"] },
+    ],
+    ["an alternate name equal to the name", { ...minimal, alternateNames: [" alex example "] }],
+    ["an alternate name with a line break", { ...minimal, alternateNames: ["Alex\nExampel"] }],
+    ["a search title with a line break", { ...minimal, searchTitle: "Alex Example\nEngineer" }],
+    [
+      "a search description with a line break",
+      { ...minimal, searchDescription: "Builds fictional software.\r\nAnd more." },
+    ],
     ["an empty search title", { ...minimal, searchTitle: "  " }],
     ["a search title over 60 characters", { ...minimal, searchTitle: "x".repeat(61) }],
     ["an empty search description", { ...minimal, searchDescription: "  " }],
@@ -319,6 +330,26 @@ describe("PersonUpdateSchema", () => {
     expect(PersonUpdateSchema.parse({ alternateNames: [] })).toEqual({ alternateNames: [] });
   });
 
+  it("refuses the same alternate name twice, ignoring case, and line breaks", () => {
+    for (const change of [
+      { alternateNames: ["Alex Exampel", "ALEX EXAMPEL"] },
+      { alternateNames: ["Alex\rExampel"] },
+      { searchTitle: "Alex\nExample" },
+      { searchDescription: "Line one.\nLine two." },
+    ]) {
+      expect(PersonUpdateSchema.safeParse(change).success, JSON.stringify(change)).toBe(false);
+    }
+  });
+
+  it("refuses an alternate name equal to the name sent with it", () => {
+    const result = PersonUpdateSchema.safeParse({
+      name: "Alex Example",
+      alternateNames: ["Alex Exampel", "ALEX EXAMPLE"],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["alternateNames.1"]);
+  });
+
   it("sets the search title and description at their longest and clears them", () => {
     const change = { searchTitle: "x".repeat(60), searchDescription: "x".repeat(160) };
     expect(PersonUpdateSchema.parse(change)).toEqual(change);
@@ -329,7 +360,7 @@ describe("PersonUpdateSchema", () => {
   });
 
   it("accepts five alternate names at their longest", () => {
-    const alternateNames = Array.from({ length: 5 }, () => "x".repeat(200));
+    const alternateNames = ["a", "b", "c", "d", "e"].map((letter) => letter.repeat(200));
     expect(PersonUpdateSchema.parse({ alternateNames })).toEqual({ alternateNames });
   });
 
