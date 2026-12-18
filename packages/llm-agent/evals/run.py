@@ -901,9 +901,10 @@ def deadline_stop(started_at: float, deadline_minutes: float, index: int) -> str
     )
 
 
-class _ChunkLog:
+class ChunkLog:
     """The per-chunk charges of one paid run in the ledger: before every chunk its reservation as
-    a provisional charge (`begin`), after it what it measured (`add`)."""
+    a provisional charge (`begin`), after it what it measured (`add`). Shared with the public MCP
+    runner (`evals/mcp_public/run.py`), which charges its chunks the same way."""
 
     def __init__(
         self, allowance: budget.Allowance, run_id: str, *, expected_usd: float | None = None
@@ -1329,7 +1330,7 @@ async def command_run(
     subject = current_subject_versions()
     expected = expected_usd(selected, repeats=repeats, candidate=candidate, judge_mode=judge_mode)
     print(budget.spend_line(allowance, expected_usd=expected))
-    log = _ChunkLog(allowance, folder.name, expected_usd=expected)
+    log = ChunkLog(allowance, folder.name, expected_usd=expected)
     extra: list[str] = []
     stored: list[dict[str, Any]] = []
     graded: list[Graded] = []
@@ -1546,7 +1547,7 @@ async def command_regrade(
             extra.append(f"{record.get('case_id')} repeat {record.get('repeat')}: {reason}")
     selected = list(dict.fromkeys(str(record["case_id"]) for record in usable))
     allowance: budget.Allowance | None = None
-    log: _ChunkLog | None = None
+    log: ChunkLog | None = None
     expected: float | None = None
     folder = run_folder()
     graded: list[Graded] = []
@@ -1571,7 +1572,7 @@ async def command_regrade(
         )
         expected = expected_usd(selected, judge_mode=judge_mode, subject=False)
         print(budget.spend_line(allowance, expected_usd=expected))
-        log = _ChunkLog(allowance, folder.name, expected_usd=expected)
+        log = ChunkLog(allowance, folder.name, expected_usd=expected)
         pieces = chunks(selected, repeats=REPEATS)
         for index, chunk in enumerate(pieces):
             names = set(chunk)

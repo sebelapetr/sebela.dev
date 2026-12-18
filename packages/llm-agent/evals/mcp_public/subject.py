@@ -97,8 +97,10 @@ def anthropic_tools(tools: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
 
 def call_bound_usd(params: Mapping[str, Any], prices: Prices) -> float:
-    """The most a call with `params` can cost: its input as a cache write plus its output cap."""
-    input_tokens = len(json.dumps(params)) / 3 + 200
+    """The most a call with `params` can cost: its input as a cache write plus its output cap.
+    The input is half the request's UTF-8 bytes (the chat judge's bound, `evals/graders/rubric.py`),
+    which no tokenizer exceeds, plus 200 tokens of framing."""
+    input_tokens = len(json.dumps(params, ensure_ascii=False).encode()) / 2 + 200
     output_tokens = int(params.get("max_tokens", MAX_OUTPUT_TOKENS))
     return (input_tokens * prices.cache_write + output_tokens * prices.output) / 1_000_000
 

@@ -383,7 +383,7 @@ async def command_run(chosen: Plan) -> int:
     print(budget.spend_line(allowance, expected_usd=expected))
     folder = _report_folder()
     secrets = chat_run.secrets_of(os.environ)
-    log = chat_run._ChunkLog(allowance, folder.name, expected_usd=expected)
+    log = chat_run.ChunkLog(allowance, folder.name, expected_usd=expected)
     graded: list[GradedRun] = []
     stored: list[dict[str, Any]] = []
     problems: list[str] = []
