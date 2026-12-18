@@ -1,0 +1,217 @@
+"""The bounds of the public endpoint: Host and Origin, per-client rates, sessions and body size."""
+
+from __future__ import annotations
+
+import ipaddress
+import logging
+
+import pytest
+
+from tests.conftest import PEER, headers, initialize, result_of, rpc, serve
+
+INITIALIZE = rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}})
+
+
+async def test_a_foreign_host_is_refused() -> None:
+    async with serve() as server, server.client(base_url="http://rebound.example.test") as client:
+        response = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert response.status_code == 403
+    assert response.json()["error"]["data"] == {"code": "forbidden_host"}
+
+
+async def test_an_allowed_origin_passes_and_any_other_is_refused() -> None:
+    async with serve() as server, server.client() as client:
+        allowed = await client.post(
+            "/mcp", json=INITIALIZE, headers=headers(Origin="https://site.example.test")
+        )
+        foreign = await client.post(
+            "/mcp", json=INITIALIZE, headers=headers(Origin="https://evil.example.test")
+        )
+        null = await client.post("/mcp", json=INITIALIZE, headers=headers(Origin="null"))
+    assert allowed.status_code == 200
+    assert foreign.status_code == 403
+    assert foreign.json()["error"]["data"] == {"code": "forbidden_origin"}
+    assert null.status_code == 403
+
+
+async def test_with_no_allowed_origin_any_origin_is_refused_and_none_passes() -> None:
+    async with serve(allowed_origins=frozenset()) as server, server.client() as client:
+        browser = await client.post(
+            "/mcp", json=INITIALIZE, headers=headers(Origin="https://site.example.test")
+        )
+        agent = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert browser.status_code == 403
+    assert agent.status_code == 200
+
+
+async def test_one_client_over_its_limit_is_refused_while_another_passes() -> None:
+    async with serve(rate_limit=3, rate_window_s=60) as server:
+        async with server.client(("203.0.113.7", 1)) as first:
+            answers = [await first.post("/mcp", json=INITIALIZE, headers=headers()) for _ in "123"]
+            limited = await first.post("/mcp", json=INITIALIZE, headers=headers())
+        async with server.client(("203.0.113.8", 1)) as second:
+            other = await second.post("/mcp", json=INITIALIZE, headers=headers())
+    assert [answer.status_code for answer in answers] == [200, 200, 200]
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "60"
+    assert limited.json()["error"]["data"] == {"code": "rate_limited", "retryAfter": 60}
+    assert other.status_code == 200
+
+
+async def test_the_window_slides() -> None:
+    async with serve(rate_limit=2, rate_window_s=60) as server, server.client() as client:
+        await client.post("/mcp", json=INITIALIZE, headers=headers())
+        server.clock.advance(30)
+        await client.post("/mcp", json=INITIALIZE, headers=headers())
+        server.clock.advance(20)
+        limited = await client.post("/mcp", json=INITIALIZE, headers=headers())
+        server.clock.advance(10)
+        passed = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "10"
+    assert passed.status_code == 200
+
+
+async def test_a_forwarding_header_from_an_untrusted_peer_is_ignored() -> None:
+    async with serve(rate_limit=1) as server, server.client() as client:
+        first = await client.post(
+            "/mcp", json=INITIALIZE, headers=headers(**{"X-Forwarded-For": "198.51.100.1"})
+        )
+        spoofed = await client.post(
+            "/mcp", json=INITIALIZE, headers=headers(**{"X-Forwarded-For": "198.51.100.2"})
+        )
+    assert first.status_code == 200
+    assert spoofed.status_code == 429
+
+
+async def test_the_trusted_proxy_forwards_each_client_address() -> None:
+    proxy = ("192.0.2.10", 1)
+    trusted = (ipaddress.ip_network("192.0.2.0/24"),)
+    async with (
+        serve(rate_limit=1, trusted_proxies=trusted) as server,
+        server.client(proxy) as client,
+    ):
+        one = await client.post(
+            "/mcp", json=INITIALIZE, headers=headers(**{"X-Forwarded-For": "198.51.100.1"})
+        )
+        # A client-supplied entry before the proxy's own does not choose the address.
+        two = await client.post(
+            "/mcp",
+            json=INITIALIZE,
+            headers=headers(**{"X-Forwarded-For": "198.51.100.1, 198.51.100.2"}),
+        )
+        again = await client.post(
+            "/mcp",
+            json=INITIALIZE,
+            headers=headers(**{"X-Forwarded-For": "198.51.100.9, 198.51.100.2, 192.0.2.11"}),
+        )
+        unreadable = await client.post(
+            "/mcp", json=INITIALIZE, headers=headers(**{"X-Forwarded-For": "not an address"})
+        )
+        proxy_itself = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert one.status_code == 200
+    assert two.status_code == 200
+    assert again.status_code == 429
+    assert unreadable.status_code == 200
+    assert proxy_itself.status_code == 429
+
+
+async def test_ipv6_clients_are_grouped_by_their_64_network() -> None:
+    async with serve(rate_limit=1) as server:
+        async with server.client(("2001:db8:0:1::1", 1)) as client:
+            first = await client.post("/mcp", json=INITIALIZE, headers=headers())
+        async with server.client(("2001:db8:0:1:ffff::2", 1)) as client:
+            same_network = await client.post("/mcp", json=INITIALIZE, headers=headers())
+        async with server.client(("2001:db8:0:2::1", 1)) as client:
+            other_network = await client.post("/mcp", json=INITIALIZE, headers=headers())
+        async with server.client(("::ffff:203.0.113.20", 1)) as client:
+            mapped = await client.post("/mcp", json=INITIALIZE, headers=headers())
+        async with server.client(("203.0.113.20", 1)) as client:
+            plain = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert first.status_code == 200
+    assert same_network.status_code == 429
+    assert other_network.status_code == 200
+    assert mapped.status_code == 200
+    assert plain.status_code == 429
+
+
+async def test_a_new_client_beyond_the_tracked_ones_is_busy() -> None:
+    async with serve(rate_max_tracked=1) as server:
+        async with server.client(("203.0.113.1", 1)) as client:
+            tracked = await client.post("/mcp", json=INITIALIZE, headers=headers())
+        async with server.client(("203.0.113.2", 1)) as client:
+            refused = await client.post("/mcp", json=INITIALIZE, headers=headers())
+        server.clock.advance(61)
+        async with server.client(("203.0.113.2", 1)) as client:
+            later = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert tracked.status_code == 200
+    assert refused.status_code == 503
+    assert refused.json()["error"]["data"] == {"code": "busy"}
+    assert later.status_code == 200
+
+
+async def test_sessions_are_capped_per_client_and_overall() -> None:
+    async with serve(max_sessions=3, max_sessions_per_client=2) as server:
+        async with server.client(("203.0.113.1", 1)) as client:
+            await initialize(client)
+            await initialize(client)
+            per_client = await client.post("/mcp", json=INITIALIZE, headers=headers())
+        async with server.client(("203.0.113.2", 1)) as client:
+            await initialize(client)
+            overall = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert per_client.status_code == 429
+    assert per_client.json()["error"]["data"] == {"code": "too_many_sessions"}
+    assert overall.status_code == 503
+    assert overall.json()["error"]["data"] == {"code": "busy"}
+
+
+async def test_an_idle_session_closes_and_frees_its_place() -> None:
+    async with serve(max_sessions=1, session_idle_s=600) as server, server.client() as client:
+        session = await initialize(client)
+        server.clock.advance(599)
+        kept = await client.post("/mcp", json=rpc("ping"), headers=headers(session))
+        server.clock.advance(599)
+        still = await client.post("/mcp", json=rpc("ping"), headers=headers(session))
+        server.clock.advance(601)
+        closed = await client.post("/mcp", json=rpc("ping"), headers=headers(session))
+        reopened = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert result_of(kept) == {}
+    assert result_of(still) == {}
+    assert closed.status_code == 404
+    assert reopened.status_code == 200
+
+
+async def test_a_session_belongs_to_the_client_that_opened_it() -> None:
+    async with serve() as server:
+        async with server.client(("203.0.113.1", 1)) as client:
+            session = await initialize(client)
+        async with server.client(("203.0.113.2", 1)) as client:
+            borrowed = await client.post("/mcp", json=rpc("ping"), headers=headers(session))
+    assert borrowed.status_code == 404
+
+
+async def test_an_oversized_body_is_refused_before_it_is_parsed() -> None:
+    async with serve(body_limit_bytes=1024) as server, server.client() as client:
+        declared = await client.post("/mcp", content=b"{" + b" " * 2000 + b"}", headers=headers())
+        streamed = await client.post(
+            "/mcp",
+            content=iter([b"{", b" " * 2000, b"}"]),
+            headers=headers(),
+        )
+        exact = await client.post("/mcp", content=b"[" + b" " * 1022 + b"]", headers=headers())
+    assert declared.status_code == 413
+    assert declared.json()["error"]["data"] == {"code": "payload_too_large"}
+    assert streamed.status_code == 413
+    # A body at the limit is read and parsed (here: an empty batch, an invalid request).
+    assert exact.status_code == 400
+
+
+async def test_refusals_are_logged_by_kind_without_the_address(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    async with serve(rate_limit=1) as server, server.client() as client:
+        await client.post("/mcp", json=INITIALIZE, headers=headers())
+        await client.post("/mcp", json=INITIALIZE, headers=headers())
+    assert "rate_limited" in caplog.text
+    assert PEER[0] not in caplog.text
