@@ -3,10 +3,15 @@ import { expect, test } from "@playwright/test";
 import { startApi, startWebsite, type Started } from "./stack";
 
 // The Agentic Resource Discovery manifest (src/modules/ard): both well-known addresses answer with
-// the same ARD document on the canonical origin, and every page points at it in its head and in an
-// HTTP Link header. The canonical origin is a placeholder no test resolves.
+// the same ARD document on the canonical origin, and every page points at it, under the relations
+// `ai-catalog` and `ard`, in its head and in an HTTP Link header. The canonical origin is a placeholder no test resolves.
 const SITE = "https://site.example.test";
 const MEDIA_TYPE = "application/ai-catalog+json";
+// Both relation names a page points at the manifest with, each to its own well-known address.
+const RELATIONS = [
+  ["ai-catalog", "/.well-known/ai-catalog.json"],
+  ["ard", "/.well-known/ard.json"],
+] as const;
 const rule = "public, max-age=0, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400";
 
 interface Manifest {
@@ -60,12 +65,12 @@ test.describe("the ARD manifest", () => {
       const response = await page.goto(`${website.url}${path}`);
       expect(response?.status(), path).toBe(200);
       const link = (await response?.headerValue("link")) ?? "";
-      expect(link, path).toContain(`</.well-known/ard.json>; rel="ard"; type="${MEDIA_TYPE}"`);
-      await expect(page.locator('head link[rel="ard"]'), path).toHaveAttribute(
-        "href",
-        "/.well-known/ard.json",
-      );
-      await expect(page.locator('head link[rel="ard"]'), path).toHaveAttribute("type", MEDIA_TYPE);
+      for (const [rel, href] of RELATIONS) {
+        expect(link, `${path} ${rel}`).toContain(`<${href}>; rel="${rel}"; type="${MEDIA_TYPE}"`);
+        const head = page.locator(`head link[rel="${rel}"]`);
+        await expect(head, `${path} ${rel}`).toHaveAttribute("href", href);
+        await expect(head, `${path} ${rel}`).toHaveAttribute("type", MEDIA_TYPE);
+      }
     }
   });
 });

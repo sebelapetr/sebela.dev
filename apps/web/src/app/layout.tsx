@@ -6,7 +6,7 @@ import "@sebela/ui/globals.css";
 
 import { themeScript } from "../modules/_shared";
 import { Analytics } from "../modules/analytics";
-import { ardHeadLink } from "../modules/ard";
+import { ardHeadLinks } from "../modules/ard";
 import { indexingPageMetadata } from "../modules/indexing";
 import { LlmsTxtLink, siteIconLinks } from "../modules/seo";
 
@@ -34,7 +34,9 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <LlmsTxtLink />
-        <link {...ardHeadLink} />
+        {ardHeadLinks.map((link) => (
+          <link key={link.rel} {...link} />
+        ))}
       </head>
       <body className="flex min-h-dvh flex-col">
         {children}
