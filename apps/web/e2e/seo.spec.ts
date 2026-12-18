@@ -236,7 +236,9 @@ test.describe("metadata and indexing files on the configured origin", () => {
     );
   });
 
-  test("robots.txt lets crawlers in and points at the sitemap", async ({ request }) => {
+  test("robots.txt lets crawlers in and points at the sitemap and the ARD manifest", async ({
+    request,
+  }) => {
     const response = await request.get(`${website.url}/robots.txt`);
     expect(response.status()).toBe(200);
     const text = await response.text();
@@ -244,7 +246,9 @@ test.describe("metadata and indexing files on the configured origin", () => {
       "User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n",
     );
     expect(text).not.toMatch(/^Disallow:\s*\S/mu);
-    expect(text.endsWith(`\nSitemap: ${SITE}/sitemap.xml\n`)).toBe(true);
+    expect(
+      text.endsWith(`\nSitemap: ${SITE}/sitemap.xml\nAgentmap: ${SITE}/.well-known/ard.json\n`),
+    ).toBe(true);
   });
 
   test("X-Robots-Tag says noindex only where the page meta does, and on non-page answers", async ({

@@ -1,6 +1,7 @@
 // What crawlers are told: the sitemap lists the profile's real, stable pages on the configured
 // origin, then the further pages the caller gathered (a content page with the date of its last
-// change), and robots.txt lets every crawler read the site and points at the sitemap. The crawler
+// change), and robots.txt lets every crawler read the site and points at the sitemap and the ARD
+// manifest (src/modules/ard). The crawler
 // policy (decision 0036) allows search engines, AI training crawlers and AI agents acting for a
 // person alike. The chat (and its conversations) and the CV PDF's download and failure pages are
 // never listed. The chat and the failure page say `noindex` themselves, which crawlers can only
@@ -62,7 +63,8 @@ export function sitemapXml(origin: string, entries: readonly (string | DatedPath
 
 /**
  * robots.txt: every crawler may read the whole site, which the `Content-Signal` line states for
- * search, AI answers and AI training alike; the sitemap is on `origin`.
+ * search, AI answers and AI training alike; the sitemap and the ARD manifest (`Agentmap:`, which
+ * agents read before anything else to find the manifest) are on `origin`.
  */
 export function robotsTxt(origin: string): string {
   return [
@@ -73,6 +75,7 @@ export function robotsTxt(origin: string): string {
     "Allow: /",
     "",
     `Sitemap: ${origin}/sitemap.xml`,
+    `Agentmap: ${origin}/.well-known/ard.json`,
     "",
   ].join("\n");
 }

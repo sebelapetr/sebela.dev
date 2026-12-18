@@ -18,3 +18,6 @@ apps/api/src/generated/
 CHANGELOG.md
 # CHANGELOG.md as the release workflow writes it, for scripts/release/changelog-pr.test.mjs.
 scripts/release/fixtures/changelog-pr/
+
+# Vendored from the ARD specification at a pinned commit; it must stay byte-equal to the upstream file.
+apps/web/src/modules/ard/data/schema/ard-entry.schema.json
