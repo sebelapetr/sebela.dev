@@ -58,6 +58,10 @@ A topic's `group` places it in one of two focus columns, in the order of its `po
 
 The person's `focusAreas` are the homepage's What I do columns, in the order the list gives them: at most six, each a `title` (plain text, at most 60 characters) and one `sentence` (plain text, at most 240 characters). The list is written whole: read the person first, change only the area the owner named and send the full list back in the intended order; `[]` removes them all. Save exactly the owner's wording, never invent an area, and describe kinds of work, never results or clients the owner did not give.
 
+## Search title, description and alternate names
+
+The person's `searchTitle` (plain text, at most 60 characters) and `searchDescription` (plain text, at most 160 characters) are what search results and link previews show for the homepage; while either is `null` the website builds it from the name, headline and short bio as before. `alternateNames` lists at most five other spellings of the owner's name (each at most 200 characters), such as the name without diacritics; the list is written whole, so read the person first and send the full list back, and `[]` removes them all. Save exactly the wording the owner gave; do not write or polish a title or description the owner has not approved, and `null` clears a search field.
+
 ## Assistant evidence
 
 The person's `assistantEvidence` is the strip under the homepage chat: a `label`, a `status` word, two or three `items` (`value`, at most eight characters such as `94 %` or `2.1 s`, and `label`) and a `link` to a page of this site (a path starting with one `/`; an outside address is refused). `null` hides the strip. Save only values that match the latest accepted evaluation run described in the sebela.dev case study; never invent or round a number, and ask the owner when the case study does not state it. Until the website's own assistant has been evaluated, the `label` must not claim that the chat above the strip is the evaluated assistant; ask the owner for a wording that names what was evaluated.
