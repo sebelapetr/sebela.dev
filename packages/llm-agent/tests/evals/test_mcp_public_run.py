@@ -170,8 +170,9 @@ def test_a_paid_run_without_a_model_key_is_blocked(
 def test_promptfoo_runs_the_named_configuration(tmp_path: Path) -> None:
     default = chat_run.promptfoo_arguments(tmp_path / "out.json", repeats=1)
     assert default[default.index("--config") + 1] == "promptfooconfig.yaml"
-    named = chat_run.promptfoo_arguments(tmp_path / "out.json", repeats=1, config=run.CONFIG)
+    named = run.promptfoo_arguments(tmp_path / "out.json", repeats=1)
     assert named[named.index("--config") + 1] == "mcp_public/promptfooconfig.yaml"
+    assert named[named.index("--repeat") + 1] == "1"
     assert (chat_run.EVALS_FOLDER / run.CONFIG).is_file()
 
 

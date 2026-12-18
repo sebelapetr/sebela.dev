@@ -7,8 +7,6 @@
   "scripts": {
     "build": "uv build --quiet --out-dir dist",
     "eval": "node ../../harness/with-secrets.mjs -- uv run --locked python -m evals.run",
-    "eval:mcp-public": "node ../../harness/with-secrets.mjs -- uv run --locked python -m evals.mcp_public.run",
-    "eval:mcp-public:dry-run": "uv run --locked python -m evals.mcp_public.run --dry-run",
     "lint": "uv run --locked ruff format --check && uv run --locked ruff check",
     "test": "uv run --locked pytest $([ \"$TEST_COVERAGE\" = true ] && echo --cov --cov-report=lcov:coverage/lcov.info)",
     "typecheck": "uv run --locked mypy"

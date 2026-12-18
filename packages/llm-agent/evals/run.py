@@ -634,16 +634,13 @@ def promptfoo_values(
     return values
 
 
-def promptfoo_arguments(
-    output: Path, *, repeats: int = REPEATS, config: str = "promptfooconfig.yaml"
-) -> list[str]:
-    """Promptfoo's command line for `config` (relative to EVALS_FOLDER, where it runs)."""
+def promptfoo_arguments(output: Path, *, repeats: int = REPEATS) -> list[str]:
     return [
         "dlx",
         PROMPTFOO,
         "eval",
         "--config",
-        config,
+        "promptfooconfig.yaml",
         "--repeat",
         str(repeats),
         "--max-concurrency",
@@ -656,19 +653,13 @@ def promptfoo_arguments(
     ]
 
 
-async def run_promptfoo(
-    output: Path,
-    env: Mapping[str, str],
-    *,
-    repeats: int = REPEATS,
-    config: str = "promptfooconfig.yaml",
-) -> None:
+async def run_promptfoo(output: Path, env: Mapping[str, str], *, repeats: int = REPEATS) -> None:
     pnpm = shutil.which("pnpm")
     if pnpm is None:
         raise RuntimeError("pnpm is not on PATH")
     process = await asyncio.create_subprocess_exec(
         pnpm,
-        *promptfoo_arguments(output, repeats=repeats, config=config),
+        *promptfoo_arguments(output, repeats=repeats),
         cwd=EVALS_FOLDER,
         env=dict(env),
         stdin=subprocess.DEVNULL,
@@ -901,10 +892,9 @@ def deadline_stop(started_at: float, deadline_minutes: float, index: int) -> str
     )
 
 
-class ChunkLog:
+class _ChunkLog:
     """The per-chunk charges of one paid run in the ledger: before every chunk its reservation as
-    a provisional charge (`begin`), after it what it measured (`add`). Shared with the public MCP
-    runner (`evals/mcp_public/run.py`), which charges its chunks the same way."""
+    a provisional charge (`begin`), after it what it measured (`add`)."""
 
     def __init__(
         self, allowance: budget.Allowance, run_id: str, *, expected_usd: float | None = None
@@ -1330,7 +1320,7 @@ async def command_run(
     subject = current_subject_versions()
     expected = expected_usd(selected, repeats=repeats, candidate=candidate, judge_mode=judge_mode)
     print(budget.spend_line(allowance, expected_usd=expected))
-    log = ChunkLog(allowance, folder.name, expected_usd=expected)
+    log = _ChunkLog(allowance, folder.name, expected_usd=expected)
     extra: list[str] = []
     stored: list[dict[str, Any]] = []
     graded: list[Graded] = []
@@ -1547,7 +1537,7 @@ async def command_regrade(
             extra.append(f"{record.get('case_id')} repeat {record.get('repeat')}: {reason}")
     selected = list(dict.fromkeys(str(record["case_id"]) for record in usable))
     allowance: budget.Allowance | None = None
-    log: ChunkLog | None = None
+    log: _ChunkLog | None = None
     expected: float | None = None
     folder = run_folder()
     graded: list[Graded] = []
@@ -1572,7 +1562,7 @@ async def command_regrade(
         )
         expected = expected_usd(selected, judge_mode=judge_mode, subject=False)
         print(budget.spend_line(allowance, expected_usd=expected))
-        log = ChunkLog(allowance, folder.name, expected_usd=expected)
+        log = _ChunkLog(allowance, folder.name, expected_usd=expected)
         pieces = chunks(selected, repeats=REPEATS)
         for index, chunk in enumerate(pieces):
             names = set(chunk)

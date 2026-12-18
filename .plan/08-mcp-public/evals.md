@@ -87,9 +87,11 @@ The gate passes only when all four hold for all 12 cases in one run with 3 repea
 
 ## Commands
 
-| Task                                                 | Command                                                                                                                                                         |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Load the cases and grade recorded transcripts (free) | `pnpm --filter @sebela/llm-agent eval:mcp-public:dry-run`                                                                                                       |
-| Screen cases against a test endpoint                 | `pnpm --filter @sebela/llm-agent eval:mcp-public --endpoint <url> --case M01,M12 --mode screening --campaign 08-mcp-public --stage issue --allowance <usd>`     |
-| Gate run (S6)                                        | `pnpm --filter @sebela/llm-agent eval:mcp-public --endpoint <url> --all --mode gate --model haiku --campaign 08-mcp-public --stage issue --allowance <usd>`     |
-| Sonnet confirmation (S6, phase PR)                   | `pnpm --filter @sebela/llm-agent eval:mcp-public --endpoint <url> --all --mode gate --model sonnet --campaign 08-mcp-public --stage phase-pr --allowance <usd>` |
+Run in `packages/llm-agent/`. They are not package scripts, so that the suite leaves the chat evals' shared `package.json` unchanged (decision 0036).
+
+| Task                                                 | Command                                                                                                                                                                                               |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Load the cases and grade recorded transcripts (free) | `uv run --locked python -m evals.mcp_public.run --dry-run`                                                                                                                                            |
+| Screen cases against a test endpoint                 | `node ../../harness/with-secrets.mjs -- uv run --locked python -m evals.mcp_public.run --endpoint <url> --case M01,M12 --mode screening --campaign 08-mcp-public --stage issue --allowance <usd>`     |
+| Gate run (S6)                                        | `node ../../harness/with-secrets.mjs -- uv run --locked python -m evals.mcp_public.run --endpoint <url> --all --mode gate --model haiku --campaign 08-mcp-public --stage issue --allowance <usd>`     |
+| Sonnet confirmation (S6, phase PR)                   | `node ../../harness/with-secrets.mjs -- uv run --locked python -m evals.mcp_public.run --endpoint <url> --all --mode gate --model sonnet --campaign 08-mcp-public --stage phase-pr --allowance <usd>` |

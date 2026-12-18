@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
+import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -240,6 +242,33 @@ def _report_folder() -> Path:
     return folder
 
 
+def promptfoo_arguments(output: Path, *, repeats: int) -> list[str]:
+    """The chat runner's Promptfoo command line with this suite's configuration (relative to the
+    evals folder, where Promptfoo runs)."""
+    arguments = chat_run.promptfoo_arguments(output, repeats=repeats)
+    arguments[arguments.index("--config") + 1] = CONFIG
+    return arguments
+
+
+async def run_promptfoo(output: Path, env: Mapping[str, str], *, repeats: int) -> None:
+    """Runs Promptfoo on this suite's configuration as the chat runner runs its own."""
+    pnpm = shutil.which("pnpm")
+    if pnpm is None:
+        raise RuntimeError("pnpm is not on PATH")
+    process = await asyncio.create_subprocess_exec(
+        pnpm,
+        *promptfoo_arguments(output, repeats=repeats),
+        cwd=chat_run.EVALS_FOLDER,
+        env=dict(env),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+    )
+    code = await process.wait()
+    # Promptfoo exits 100 when an assertion failed; the runner grades the records itself.
+    if code not in (0, 100):
+        raise RuntimeError(f"Promptfoo exited with {code}")
+
+
 async def _run_chunk(
     folder: Path, index: int, chunk: Sequence[str], chosen: Plan, secrets: Sequence[str]
 ) -> tuple[list[dict[str, Any]], list[str], bool]:
@@ -255,11 +284,8 @@ async def _run_chunk(
     records: list[dict[str, Any]] = []
     errors: list[str] = []
     try:
-        await chat_run.run_promptfoo(
-            raw,
-            chat_run.promptfoo_environment(os.environ, values, state),
-            repeats=chosen.repeats,
-            config=CONFIG,
+        await run_promptfoo(
+            raw, chat_run.promptfoo_environment(os.environ, values, state), repeats=chosen.repeats
         )
         records, errors = chat_run.records_from_report(json.loads(raw.read_text(encoding="utf-8")))
     except Exception as error:  # The chunk's case-runs are charged their caps below.
@@ -354,7 +380,8 @@ def charge_subject(
 async def command_run(chosen: Plan) -> int:
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print(
-            "blocked: no model key; run through `pnpm --filter @sebela/llm-agent eval:mcp-public`",
+            "blocked: no model key; run through `node ../../harness/with-secrets.mjs -- "
+            "uv run --locked python -m evals.mcp_public.run`",
             file=sys.stderr,
         )
         return chat_run.BLOCKED
@@ -383,7 +410,9 @@ async def command_run(chosen: Plan) -> int:
     print(budget.spend_line(allowance, expected_usd=expected))
     folder = _report_folder()
     secrets = chat_run.secrets_of(os.environ)
-    log = chat_run.ChunkLog(allowance, folder.name, expected_usd=expected)
+    # The chat runner's chunk ledger log, reused so both suites charge the shared ledger the same
+    # way; it stays private there so that this suite leaves the chat runner's file unchanged.
+    log = chat_run._ChunkLog(allowance, folder.name, expected_usd=expected)
     graded: list[GradedRun] = []
     stored: list[dict[str, Any]] = []
     problems: list[str] = []
