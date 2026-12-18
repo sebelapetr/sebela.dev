@@ -12,6 +12,8 @@ export interface SetupSnippets {
   readonly codex: { readonly command: string; readonly config: string };
   /** Gemini CLI: `gemini mcp add` or `httpUrl` (Streamable HTTP) in `settings.json`. */
   readonly gemini: { readonly command: string; readonly config: string };
+  /** Antigravity CLI: `agy mcp add` or `serverUrl` (Streamable HTTP) in `mcp_config.json`. */
+  readonly antigravity: { readonly command: string; readonly config: string };
   /** OpenCode: `opencode mcp add` or a remote server in `opencode.jsonc`. */
   readonly opencode: { readonly command: string; readonly config: string };
 }
@@ -44,6 +46,7 @@ export function setupSnippets(endpoint: string): SetupSnippets {
       command: `gemini mcp add --transport http ${SERVER_NAME} ${url}`,
       config: json({ mcpServers: { [SERVER_NAME]: { httpUrl: endpoint } } }),
     },
+    antigravity: { command: "", config: "" },
     opencode: {
       command: `opencode mcp add ${SERVER_NAME} --url ${url}`,
       config: json({

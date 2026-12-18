@@ -29,6 +29,14 @@ const snippets = [
     label: "Copy Gemini CLI configuration",
     text: `${JSON.stringify({ mcpServers: { sebela: { httpUrl: endpoint } } }, null, 2)}\n`,
   },
+  {
+    label: "Copy Antigravity CLI command",
+    text: `agy mcp add --type http sebela ${endpoint}`,
+  },
+  {
+    label: "Copy Antigravity CLI configuration",
+    text: `${JSON.stringify({ mcpServers: { sebela: { serverUrl: endpoint } } }, null, 2)}\n`,
+  },
   { label: "Copy OpenCode command", text: `opencode mcp add sebela --url ${endpoint}` },
   {
     label: "Copy OpenCode configuration",
@@ -118,6 +126,9 @@ test.describe("journeys to the MCP page", () => {
     await expect(page.getByText("The server's address is not published yet.")).toBeVisible();
     await expect(page.getByRole("button", { name: /^Copy/u })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "llms.txt" })).toHaveAttribute("href", "/llms.txt");
+    await expect(page.getByRole("region", { name: "Without an MCP client" })).toContainText(
+      "it lists the site's main pages",
+    );
   });
 });
 
@@ -170,11 +181,33 @@ test.describe("with a public endpoint", () => {
   test("shows the steps for Claude's apps on a public https endpoint", async ({ page }) => {
     await page.goto(`${url()}/mcp`);
     const app = page.getByRole("region", { name: "Claude apps" });
-    await expect(app.getByRole("listitem")).toHaveCount(4);
+    await expect(app.getByRole("listitem")).toHaveText([
+      "In Claude, open Customize, then Connectors.",
+      "Choose Add, then Add custom connector.",
+      "Paste the endpoint as the server URL and choose Continue.",
+      "Check the name Claude filled in.",
+      "Under Sign-in method, choose No sign-in.",
+      "Choose Add.",
+    ]);
     await expect(app.getByRole("link", { name: /Custom connector guide/u })).toHaveAttribute(
       "target",
       "_blank",
     );
+  });
+
+  test("says who can still use Gemini CLI and links Google's notice", async ({ page }) => {
+    await page.goto(`${url()}/mcp`);
+    const gemini = page.getByRole("region", { name: "Gemini CLI" });
+    await expect(gemini).toContainText(
+      "Since June 18, 2026, Gemini CLI serves only Gemini Code Assist Standard and Enterprise licences and paid Gemini API keys",
+    );
+    await expect(
+      gemini.getByRole("link", { name: /Google's notice on the move to Antigravity CLI/u }),
+    ).toHaveAttribute(
+      "href",
+      "https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli",
+    );
+    await expect(page.getByRole("region", { name: "Antigravity CLI" })).toBeVisible();
   });
 
   test("lays out without horizontal scroll and passes axe at every width in both themes", async ({

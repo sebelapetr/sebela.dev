@@ -29,6 +29,15 @@ describe("setupSnippets", () => {
     });
   });
 
+  it("adds the server to Antigravity CLI by command or under serverUrl in mcp_config.json", () => {
+    expect(snippets.antigravity.command).toBe(
+      "agy mcp add --type http sebela https://mcp.example.test/mcp",
+    );
+    expect(JSON.parse(snippets.antigravity.config)).toEqual({
+      mcpServers: { sebela: { serverUrl: "https://mcp.example.test/mcp" } },
+    });
+  });
+
   it("adds the server to OpenCode as a remote server that picks the protocol revision itself", () => {
     expect(snippets.opencode.command).toBe(
       "opencode mcp add sebela --url https://mcp.example.test/mcp",
@@ -56,6 +65,9 @@ describe("setupSnippets", () => {
     expect(quoted.claudeCode.command).toBe(
       "claude mcp add --transport http sebela 'https://mcp.example.test/it'\\''s(mcp)'",
     );
+    expect(quoted.antigravity.command).toBe(
+      "agy mcp add --type http sebela 'https://mcp.example.test/it'\\''s(mcp)'",
+    );
     expect(quoted.codex.command).toBe(
       "codex mcp add sebela --url 'https://mcp.example.test/it'\\''s(mcp)'",
     );
@@ -70,6 +82,8 @@ describe("setupSnippets", () => {
 });
 
 describe("connectorReachable", () => {
+  // The ports are interpolated because the repository's hard-coded configuration check rejects a
+  // literal `scheme://host:port`; these cases test port handling, not a configured address.
   it.each([
     ["an https address on the default port", "https://mcp.example.test/mcp", true],
     ["an https address naming port 443", `https://mcp.example.test:${String(443)}/mcp`, true],
