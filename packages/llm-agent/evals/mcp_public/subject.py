@@ -75,9 +75,18 @@ class ToolResult:
 
 
 class ToolSession(Protocol):
+    #: The instructions the server gave at initialisation, if any, and the name it gave itself.
+    instructions: str | None
+    server_name: str
+
     async def list_tools(self) -> list[Mapping[str, Any]]: ...
 
     async def call_tool(self, name: str, arguments: Mapping[str, Any]) -> ToolResult: ...
+
+
+def system_prompt(session: ToolSession) -> str:
+    """The subject's system prompt with the server's instructions, as an MCP host adds them."""
+    raise NotImplementedError(session.server_name)
 
 
 def anthropic_tools(tools: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:

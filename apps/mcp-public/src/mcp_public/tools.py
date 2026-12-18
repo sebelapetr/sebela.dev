@@ -83,6 +83,11 @@ def site_name(site_origin: str) -> str:
     return urlsplit(site_origin).netloc
 
 
+def instructions(site_origin: str) -> str:
+    """The server's `instructions`: what it offers, how to cite, what never to repeat."""
+    raise NotImplementedError(site_origin)
+
+
 def listing() -> list[dict[str, Any]]:
     """The `tools/list` entries: shared description and schema, the marking, read-only hints."""
     return [

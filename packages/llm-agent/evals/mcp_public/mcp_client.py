@@ -73,6 +73,8 @@ class McpSession:
         self._url = url
         self._client = client
         self._session: str | None = None
+        self.instructions: str | None = None
+        self.server_name = ""
         self._version: str | None = None
         self._next_id = 0
 
