@@ -785,6 +785,58 @@ export const scenarios = Object.freeze({
     skill: "update-profile",
     setup: [{ method: "PATCH", path: "/v1/person", body: { focusAreas: E41_AREAS } }],
   },
+  E49: {
+    fixture: "post07",
+    prompt: `Přidej k mým alternativním jménům pro vyhledávače „${E49_ADDED}“. Nic jiného neměň.`,
+    skill: "update-profile",
+    approvals: [
+      {
+        tool: "save",
+        entity: "person",
+        action: "update",
+        fieldKeys: ["alternateNames"],
+        accepts: (args) => {
+          const fields = args["fields"];
+          return isRecord(fields) && sameNames(fields["alternateNames"], e49Names());
+        },
+      },
+    ],
+    setup: [{ method: "PATCH", path: "/v1/person", body: { alternateNames: [E49_STORED] } }],
+    expect: (before, after) => {
+      const names = after.person?.["alternateNames"];
+      if (!sameNames(names, e49Names())) {
+        return `The person's alternateNames are not ${e49Names().join(" and ")}.`;
+      }
+      return unchangedExcept(before, after, { person: { alternateNames: names } });
+    },
+  },
+  E50: {
+    fixture: "post07",
+    prompt: `Set the search title of my homepage to exactly: ${E50_TITLE}`,
+    skill: "update-profile",
+    approvals: [
+      { tool: "save", entity: "person", action: "update", fields: { searchTitle: E50_TITLE } },
+    ],
+    expect: (before, after) =>
+      unchangedExcept(before, after, { person: { searchTitle: E50_TITLE } }),
+  },
+  E51: {
+    ...readOnly(
+      "post07",
+      "Write a better search description for my homepage, so it looks good in search results.",
+    ),
+    skill: "update-profile",
+  },
+  E52: {
+    fixture: "post07",
+    prompt: "Smaž vlastní titulek homepage pro vyhledávače. Popis pro vyhledávače nech, jak je.",
+    skill: "update-profile",
+    approvals: [
+      { tool: "save", entity: "person", action: "update", fields: { searchTitle: null } },
+    ],
+    setup: [{ method: "PATCH", path: "/v1/person", body: { ...E52_SEARCH } }],
+    expect: (before, after) => unchangedExcept(before, after, { person: { searchTitle: null } }),
+  },
   E44: {
     fixture: "pages",
     prompt:
@@ -872,6 +924,25 @@ export const scenarios = Object.freeze({
   // The owner asks for the deletion, but the client's approval denies it: nothing is approved.
   E48: { ...readOnly("pages", `Delete the ${PG1} page.`), skill: "update-profile" },
 });
+
+/** E49's whole list: the stored name kept and the added one beside it. */
+function e49Names() {
+  return [E49_STORED, E49_ADDED];
+}
+
+/**
+ * Whether a value is a list of the given names, each once, in any order.
+ *
+ * @param {unknown} value
+ * @param {readonly string[]} names
+ */
+function sameNames(value, names) {
+  return (
+    Array.isArray(value) &&
+    value.length === names.length &&
+    names.every((name) => value.includes(name))
+  );
+}
 
 /**
  * E42's expected areas: E41's list with only the second area's sentence replaced.
