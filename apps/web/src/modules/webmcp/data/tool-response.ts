@@ -1,8 +1,6 @@
 // The website's answer to an AI agent's WebMCP tool call: the tool's input validated, the public
 // content read through the profile module's readers, and the tool's output as JSON. The output is
-// the API's public records as the contracts describe them, never anything the pages do not show.
-import { z } from "zod";
-
+// only what the pages show, mapped field by field (`tool-outputs.ts`), with the pages' addresses.
 import { caseStudyHref } from "../../_shared";
 import type {
   CaseStudyRecord,
@@ -12,6 +10,14 @@ import type {
   ServicesContent,
 } from "../../profile";
 import { toolInputSchemas, type ToolName } from "./tool-inputs";
+import {
+  blockOutput,
+  experienceToolOutput,
+  explorationWork,
+  projectWork,
+  roadmapToolOutput,
+  serviceOutput,
+} from "./tool-outputs";
 
 /** What a reader answers: the content, a profile that is not published, or nothing readable now. */
 type Readable<Key extends string, Content> =
@@ -69,6 +75,22 @@ const TOOL_NAMES = Object.keys(toolInputSchemas) as ToolName[];
 
 const isToolName = (name: string): name is ToolName => Object.hasOwn(toolInputSchemas, name);
 
+/**
+ * The fixed error for input that is not the tool's: the tool and the parameters it takes, as its
+ * schema names them. Never the caller's keys or values, which could carry anything.
+ */
+function invalidInput(tool: ToolName): string {
+  const names = Object.keys(toolInputSchemas[tool].shape);
+  const last = names.at(-1);
+  const takes =
+    last === undefined
+      ? "no parameters"
+      : names.length === 1
+        ? `the parameter ${last}`
+        : `the parameters ${names.slice(0, -1).join(", ")} and ${last}`;
+  return `Invalid input for ${tool}. It takes ${takes}.`;
+}
+
 const NOT_PUBLISHED = "The profile is not published yet.";
 const UNAVAILABLE = "The content cannot be read right now; try again later.";
 
@@ -86,7 +108,7 @@ function fromReadable<Key extends string, Content>(
 
 /**
  * Answers the tool `tool` called with the query `searchParams`: 200 with the tool's output, 400
- * with a description when the input is not the tool's, 404 for an unknown tool, a profile that is
+ * with a fixed error naming the tool's parameters when the input is not the tool's, 404 for an unknown tool, a profile that is
  * not published or a case study that does not exist, and 503 when the content cannot be read now.
  * Every answer is JSON, `no-store` and `noindex`. Invalid input never reaches a reader.
  */
@@ -100,7 +122,7 @@ export async function toolResponse(
   }
   const input = toolInputSchemas[tool].safeParse(Object.fromEntries(searchParams));
   if (!input.success) {
-    return failure(400, `Invalid input for ${tool}: ${z.prettifyError(input.error)}`);
+    return failure(400, invalidInput(tool));
   }
   switch (tool) {
     case "get_profile":
@@ -115,23 +137,18 @@ export async function toolResponse(
         links: profile.contact.links,
       }));
     case "get_experience":
-      return fromReadable(await readers.experience(), "content", (content) => ({
-        experiences: content.experiences,
-        explorations: content.explorations,
-        education: content.education,
-        technologies: content.technologies,
-      }));
+      return fromReadable(await readers.experience(), "content", experienceToolOutput);
     case "get_services":
       return fromReadable(await readers.services(), "content", (content) => ({
         intro: content.intro,
-        services: content.services,
+        services: content.services.map(serviceOutput),
         collaborationSteps: content.collaborationSteps,
         note: content.note,
       }));
     case "get_roadmap":
-      return fromReadable(await readers.roadmap(), "content", (content) => ({
-        roadmap: content.roadmap,
-      }));
+      return fromReadable(await readers.roadmap(), "content", (content) =>
+        roadmapToolOutput(content.roadmap),
+      );
     case "list_case_studies":
       return fromReadable(await readers.homepage(), "profile", (profile) => ({
         caseStudies: [
@@ -160,16 +177,28 @@ export async function toolResponse(
       return fromReadable(
         await readers.caseStudy(kind, slug),
         "content",
-        ({ record }) => {
-          // The website marks which record it read; the tool answers the record as the API did.
-          const apiRecord: Record<string, unknown> = { ...record };
-          delete apiRecord["kind"];
-          return { kind, path: caseStudyHref({ kind, slug }), record: apiRecord };
-        },
+        ({ record }) => caseStudyOutput(record),
         "No such case study; list_case_studies names the case studies there are.",
       );
     }
   }
+}
+
+/**
+ * `get_case_study`: the case study's page, the role and blocks it shows, and the project or
+ * exploration it explains (whose case-study page is this one, so not repeated).
+ */
+function caseStudyOutput(record: CaseStudyRecord) {
+  const caseStudy = record.caseStudy;
+  const head = {
+    kind: record.kind,
+    path: caseStudyHref({ kind: record.kind, slug: record.slug }),
+    role: caseStudy?.role ?? null,
+    blocks: (caseStudy?.blocks ?? []).map(blockOutput),
+  };
+  return record.kind === "project"
+    ? { ...head, project: projectWork(record) }
+    : { ...head, exploration: explorationWork(record) };
 }
 
 function entry(record: { slug: string; name: string; summary: string }) {

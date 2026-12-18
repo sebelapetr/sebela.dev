@@ -39,37 +39,37 @@ export const webMcpTools: readonly Pick<
   {
     name: "get_profile",
     description:
-      "Who the site's owner is: name, headline, short bio (Markdown), career start, focus areas, public email and links.",
+      "Introduces the person behind this website, as the home page does. Use it when you need to know who they are, what they focus on or how to contact them.",
     inputSchema: NO_INPUT,
   },
   {
     name: "get_experience",
     description:
-      "The owner's published work history: experiences with their organizations, projects and testimonials, independent explorations, education and technologies.",
+      "The published work history from the experience page, with its projects, explorations, education and technologies. Use it when you need to judge what the person has done and with which tools.",
     inputSchema: NO_INPUT,
   },
   {
     name: "get_services",
     description:
-      "What the owner offers clients: the services with their audience and deliverable, how a collaboration runs and a note on practice.",
+      "What the person offers clients and how a collaboration runs, as the services page shows it. Use it when you help someone decide whether to hire them and for what.",
     inputSchema: NO_INPUT,
   },
   {
     name: "get_roadmap",
     description:
-      "The owner's AI Engineering Roadmap: areas, modules and resources with the derived learning progress and totals.",
+      "The AI Engineering Roadmap the person follows, with their learning progress. Use it when you need to know what they study in AI engineering and how far they are.",
     inputSchema: NO_INPUT,
   },
   {
     name: "list_case_studies",
     description:
-      "The case studies on the site: the kind (project or exploration), slug, name, summary and page path of each. Use get_case_study to read one.",
+      "Lists the case studies on this website. Use it to find one before you read it with get_case_study.",
     inputSchema: NO_INPUT,
   },
   {
     name: "get_case_study",
     description:
-      "One case study with the project or exploration it explains, its role and its content blocks, by the kind and slug list_case_studies names.",
+      "Reads one case study in full, with the work it explains. Use it when you need the story behind a project or exploration that list_case_studies names.",
     inputSchema: {
       type: "object",
       properties: {
@@ -92,49 +92,88 @@ export const webMcpTools: readonly Pick<
   },
 ];
 
-/** The tool's output from the website's route, or an error with the route's reason. */
+/** The answer an agent gets when a tool cannot answer: a result, not an exception. */
+interface ToolError {
+  readonly error: string;
+}
+
+/** The route's own error text from a refused answer's JSON, if it has one. */
+function routeError(body: unknown): string | null {
+  return typeof body === "object" &&
+    body !== null &&
+    "error" in body &&
+    typeof body.error === "string"
+    ? body.error
+    : null;
+}
+
+/**
+ * The tool's output from the website's route, or `{ error }` with the route's reason when the call
+ * cannot be answered. Throws only when `signal` (the call's own, joined with the registration's)
+ * aborts, with its reason.
+ */
 async function callTool(
   name: ToolName,
   input: Record<string, unknown>,
-  { signal, fetch }: RegisterOptions,
+  signal: AbortSignal,
+  fetch: RegisterOptions["fetch"],
 ): Promise<unknown> {
   const query = new URLSearchParams(
     Object.entries(input).map(([key, value]) => [key, String(value)]),
   ).toString();
-  const response = await fetch(`/api/webmcp/${name}${query === "" ? "" : `?${query}`}`, {
-    signal,
-    headers: { Accept: "application/json" },
-  });
-  const body: unknown = await response.json().catch(() => undefined);
-  if (response.ok && body !== undefined) return body;
-  const reason =
-    typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
-      ? body.error
-      : `${name} failed (${String(response.status)}).`;
-  throw new Error(reason);
+  try {
+    const response = await fetch(`/api/webmcp/${name}${query === "" ? "" : `?${query}`}`, {
+      signal,
+      headers: { Accept: "application/json" },
+    });
+    const body: unknown = await response.json().catch(() => undefined);
+    signal.throwIfAborted();
+    if (response.ok && body !== undefined) return body;
+    return {
+      error: routeError(body) ?? `${name} failed (${String(response.status)}).`,
+    } satisfies ToolError;
+  } catch {
+    // Cancelled calls throw; anything else (no network, say) is the agent's to retry.
+    if (signal.aborted) throw signal.reason;
+    return { error: `${name} could not reach the website; try again later.` } satisfies ToolError;
+  }
 }
 
 /**
- * Registers every tool with `modelContext`, read-only, until `options.signal` aborts. A tool the
- * browser refuses (one already registered, say) is left out; the others are still registered.
+ * Registers every tool with `modelContext`, read-only, until `options.signal` aborts, and settles
+ * once the browser has taken or refused each one. A tool the browser refuses, by throwing or by a
+ * promise that rejects (one already registered, say), is left out; the others are still
+ * registered. Never rejects.
  */
 export async function registerWebMcpTools(
   modelContext: ModelContext,
   options: RegisterOptions,
 ): Promise<void> {
+  const pending: unknown[] = [];
   for (const tool of webMcpTools) {
     try {
-      modelContext.registerTool(
-        {
-          ...tool,
-          annotations: { readOnlyHint: true },
-          execute: (input) => callTool(tool.name, input, options),
-        },
-        { signal: options.signal },
+      pending.push(
+        modelContext.registerTool(
+          {
+            ...tool,
+            annotations: { readOnlyHint: true },
+            execute: (input, client) =>
+              callTool(
+                tool.name,
+                input,
+                client?.signal === undefined
+                  ? options.signal
+                  : AbortSignal.any([options.signal, client.signal]),
+                options.fetch,
+              ),
+          },
+          { signal: options.signal },
+        ),
       );
     } catch {
       // The browser refused this tool; the site works without it.
     }
   }
-  await Promise.resolve();
+  // A refused tool's rejection is expected and ignored, so none goes unhandled.
+  await Promise.allSettled(pending);
 }
