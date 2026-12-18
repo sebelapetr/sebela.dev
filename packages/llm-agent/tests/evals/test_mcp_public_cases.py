@@ -78,7 +78,7 @@ def test_the_unknown_answer_pattern_reads_contracted_and_rate_refusals() -> None
 
     for text in (
         "It's a project I can't find in her records.",
-        "I can’t find that project.",
+        "I can\u2019t find that project.",
         "No hourly rate is given.",
     ):
         assert re.search(cases.NOT_IN_RECORDS, text, re.IGNORECASE), text
