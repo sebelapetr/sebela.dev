@@ -315,6 +315,53 @@ async def test_a_malformed_message_is_refused_without_a_read(server: Server) -> 
     assert server.upstream.requests == []
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        b'[{"jsonrpc": "2.0", "id": 1, "method": "<b>PLANTED</b>"}]',
+        b'{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": ["<b>PLANTED</b>"]}',
+        b'{"jsonrpc": "2.0", "id": {"PLANTED": 1}, "method": "ping"}',
+        b'{"jsonrpc": "2.0", "id": 1, "method": ["PLANTED"]}',
+        b'{"jsonrpc": "2.0", "id": 1, "PLANTED": true}',
+        b'{"PLANTED": "<script>"}',
+        b"{PLANTED",
+        b'"PLANTED"',
+    ],
+)
+async def test_a_refused_message_is_answered_without_copying_any_of_it(
+    server: Server, body: bytes
+) -> None:
+    async with server.client() as client:
+        response = await client.post("/mcp", content=body, headers=headers())
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] in {-32600, -32700}
+    assert "PLANTED" not in response.text
+    assert "pydantic" not in response.text
+    assert server.upstream.requests == []
+
+
+async def test_sdk_errors_repeat_at_most_an_identifier_or_a_date(server: Server) -> None:
+    request = modern("tools/list", id=3)
+    request["headers"]["Mcp-Protocol-Version"] = "<b>PLANTED</b>"
+    async with server.client() as client:
+        session = await initialize(client)
+        method = await client.post("/mcp", json=rpc("<b>PLANTED</b>", {}), headers=headers(session))
+        responses = [
+            await client.post("/mcp", json=body, headers=headers(session))
+            for body in (
+                {"jsonrpc": "2.0", "id": 5, "result": "PLANTED"},
+                {"jsonrpc": "2.0", "id": 5, "error": "PLANTED"},
+                {"jsonrpc": "2.0", "id": 5, "error": {"code": "PLANTED", "message": "x"}},
+            )
+        ]
+        version = await client.post("/mcp", **request)
+    for response in (method, *responses, version):
+        assert response.status_code == 400
+        assert response.json()["error"]["code"] == -32600
+        assert "PLANTED" not in response.text
+    assert server.upstream.requests == []
+
+
 async def test_the_content_type_and_accept_rules(server: Server) -> None:
     async with server.client() as client:
         wrong_type = await client.post(
