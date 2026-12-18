@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+from collections.abc import AsyncIterator
 
 import pytest
 
@@ -190,12 +191,17 @@ async def test_a_session_belongs_to_the_client_that_opened_it() -> None:
     assert borrowed.status_code == 404
 
 
+async def _chunks(*parts: bytes) -> AsyncIterator[bytes]:
+    for part in parts:
+        yield part
+
+
 async def test_an_oversized_body_is_refused_before_it_is_parsed() -> None:
     async with serve(body_limit_bytes=1024) as server, server.client() as client:
         declared = await client.post("/mcp", content=b"{" + b" " * 2000 + b"}", headers=headers())
         streamed = await client.post(
             "/mcp",
-            content=iter([b"{", b" " * 2000, b"}"]),
+            content=_chunks(b"{", b" " * 2000, b"}"),
             headers=headers(),
         )
         exact = await client.post("/mcp", content=b"[" + b" " * 1022 + b"]", headers=headers())
