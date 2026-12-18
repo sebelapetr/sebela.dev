@@ -284,6 +284,16 @@ describe("whether a change runs the Python agent model evals", () => {
         ".plan/08-mcp-public/evals.md": "# Evals, more\n",
       },
     ],
+    [
+      "the public MCP evals with their own tests, documentation and decision",
+      {
+        "packages/llm-agent/evals/mcp_public/run.py": "CONFIG = None\n",
+        "packages/llm-agent/tests/evals/test_mcp_public_run.py": "x = 1\n",
+        "packages/llm-agent/AGENTS.md": "# llm-agent, public MCP evals\n",
+        "docs/decisions/0036-public-mcp-eval-budget-and-scoping.md": "# 0036\n",
+        ".plan/08-mcp-public/issues.md": "# Issues\n",
+      },
+    ],
     ["the agent's documentation", { "packages/llm-agent/AGENTS.md": "# llm-agent, more\n" }],
     ["the client's documentation", { "packages/api-client-python/AGENTS.md": "# more\n" }],
     ["the agent's tests", { "packages/llm-agent/tests/test_chat.py": "x = 1\n" }],
