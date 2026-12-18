@@ -197,7 +197,7 @@ test.describe("with a public endpoint", () => {
 
   test("says who can still use Gemini CLI and links Google's notice", async ({ page }) => {
     await page.goto(`${url()}/mcp`);
-    const gemini = page.getByRole("region", { name: "Gemini CLI" });
+    const gemini = page.getByRole("region", { name: "Gemini CLI", exact: true });
     await expect(gemini).toContainText(
       "Since June 18, 2026, Gemini CLI serves only Gemini Code Assist Standard and Enterprise licences and paid Gemini API keys",
     );
@@ -207,7 +207,7 @@ test.describe("with a public endpoint", () => {
       "href",
       "https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli",
     );
-    await expect(page.getByRole("region", { name: "Antigravity CLI" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Antigravity CLI", exact: true })).toBeVisible();
   });
 
   test("lays out without horizontal scroll and passes axe at every width in both themes", async ({
