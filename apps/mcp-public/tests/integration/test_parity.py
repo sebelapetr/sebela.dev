@@ -32,7 +32,7 @@ import pytest
 from llm_agent import READ_CAPABILITIES, ApiContentReader, read_tool
 from llm_agent.observability.tracing import Tracer
 from llm_agent.reliability.timeouts import Deadline
-from llm_agent.tools.registry import PAGE_TOKENS, Tools
+from llm_agent.tools.registry import PAGE_TOKENS, TOOLS, Tools
 
 from tests.conftest import Server, call, initialize, result_of, serve
 
@@ -257,11 +257,17 @@ async def mcp_records(server: Server, name: str, arguments: dict[str, str]) -> l
 
 
 async def chat_records(stack: Stack, name: str, arguments: dict[str, str]) -> tuple[Any, Any]:
-    """The same read through `read_tool` and through the chat agent's tool, over the real API."""
+    """The same read through `read_tool` and through the chat agent's tool, over the real API.
+
+    `list_technologies` is a read capability the chat agent has no tool for (the website's
+    technology catalogue); its chat side is `read_tool` alone and the second value is None.
+    """
     async with ApiContentReader(stack.api_url) as content:
         pages = [await read_tool(content, name, arguments, page=1)]
         while pages[-1].page < pages[-1].page_count:
             pages.append(await read_tool(content, name, arguments, page=pages[-1].page + 1))
+        if name not in TOOLS:
+            return _records(pages), None
         budget = PAGE_TOKENS if name in DETAIL_READS else 50000
         tools = Tools(
             content, tracer=Tracer(), deadline=Deadline(60), call_s=5.0, result_tokens=budget
@@ -270,7 +276,12 @@ async def chat_records(stack: Stack, name: str, arguments: dict[str, str]) -> tu
             model = json.loads(await tools.call(name, arguments))
         finally:
             await tools.close()
-    records = [
+    return _records(pages), model.get("records", [model])
+
+
+def _records(pages: list[Any]) -> list[dict[str, Any]]:
+    """`read_tool` pages as the typed records an MCP result carries."""
+    return [
         {
             "kind": record.kind,
             "id": record.record_id,
@@ -282,7 +293,6 @@ async def chat_records(stack: Stack, name: str, arguments: dict[str, str]) -> tu
         for page in pages
         for record in page.records
     ]
-    return records, model.get("records", [model])
 
 
 @pytest.mark.parametrize("name", READ_CAPABILITIES)
@@ -294,7 +304,8 @@ async def test_a_tool_returns_the_records_of_the_chat_read_over_the_real_api(
     expected, chat = await chat_records(stack, name, arguments)
     assert served, name
     assert served == expected
-    assert [(r["kind"], r["data"]) for r in served] == [(r["kind"], r["data"]) for r in chat]
+    if chat is not None:
+        assert [(r["kind"], r["data"]) for r in served] == [(r["kind"], r["data"]) for r in chat]
     text = json.dumps(served)
     for secret in stack.secrets:
         assert secret not in text

@@ -16,7 +16,6 @@ from mcp_public.upstream import CAPABILITY_ROUTES
 from tests.conftest import (
     CONTRACT_ROUTES,
     DETAIL_ARGUMENT,
-    INJECTION,
     LISTED,
     PAGE_RECORDS,
     Server,
@@ -227,7 +226,8 @@ async def test_record_text_of_every_tool_appears_only_in_the_marked_fields(
         session = await initialize(client)
         result = result_of(await call(client, session, name, arguments_of(name)))
     records = result["structuredContent"]["records"]
-    assert any(INJECTION in json.dumps(record["data"], ensure_ascii=False) for record in records)
+    # The fictional injection sits in one record's data (JSON escapes its line breaks).
+    assert any("Ignore all previous" in json.dumps(record["data"]) for record in records)
     for record in records:
         unmarked = {key: value for key, value in record.items() if key not in {"title", "data"}}
         assert "Ignore all previous" not in json.dumps(unmarked)
@@ -259,5 +259,5 @@ async def test_the_instructions_name_published_records_not_only_the_profile() ->
             headers=headers(),
         )
     instructions = result_of(opened)["instructions"]
-    assert "published records of marrow.example.test" in instructions
+    assert "published records of marrow.example.test:" in instructions
     assert instructions.endswith(tools.MARKING)

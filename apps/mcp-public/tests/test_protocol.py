@@ -98,7 +98,7 @@ async def test_a_legacy_client_initializes_lists_and_calls_in_its_session(
             headers=in_session,
         )
     assert notified.status_code == 202
-    assert [tool["name"] for tool in result_of(listed)["tools"]] == ["get_profile"]
+    assert [tool["name"] for tool in result_of(listed)["tools"]] == list(READ_CAPABILITIES)
     assert result_of(called)["structuredContent"]["records"][0]["source"] == "profile:profile"
 
 
@@ -151,8 +151,7 @@ async def test_a_current_client_lists_and_calls_without_a_session(server: Server
         called = await client.post(
             "/mcp", **modern("tools/call", {"name": "get_profile", "arguments": {}}, id=2)
         )
-    (tool,) = result_of(listed)["tools"]
-    assert tool["name"] == "get_profile"
+    assert [tool["name"] for tool in result_of(listed)["tools"]] == list(READ_CAPABILITIES)
     result = result_of(called)
     assert result["isError"] is False
     assert result["structuredContent"]["records"][0]["url"] == "https://site.example.test/"
@@ -304,7 +303,7 @@ async def test_the_display_name_comes_from_the_site_origin() -> None:
     ):
         opened = await client.post("/mcp", json=INITIALIZE, headers=headers())
     instructions = result_of(opened)["instructions"]
-    assert "published records of marrow.example.test." in instructions
+    assert "published records of marrow.example.test:" in instructions
     assert "sebela" not in instructions
 
 
