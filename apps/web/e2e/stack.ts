@@ -234,6 +234,8 @@ export interface WebsiteOptions {
    * (`WEB_TRUSTED_PROXY_HOPS`); none by default, so the relay names no visitor address.
    */
   readonly trustedProxyHops?: number;
+  /** The public MCP server's endpoint the MCP page gives (`WEB_PUBLIC_MCP_URL`); none by default. */
+  readonly publicMcpUrl?: string;
 }
 
 /** Serves the built website, reading the API at `apiBaseUrl`. */
@@ -249,6 +251,7 @@ export async function startWebsite(
     chatSiteKey,
     chatRelayToken,
     trustedProxyHops,
+    publicMcpUrl,
   }: WebsiteOptions = {},
 ): Promise<Started> {
   const host = required("WEB_HOST");
@@ -271,6 +274,7 @@ export async function startWebsite(
       WEB_TURNSTILE_SITE_KEY: chatSiteKey ?? "",
       WEB_CHAT_RELAY_TOKEN: chatRelayToken ?? "",
       WEB_TRUSTED_PROXY_HOPS: trustedProxyHops === undefined ? "" : String(trustedProxyHops),
+      WEB_PUBLIC_MCP_URL: publicMcpUrl ?? "",
     },
     url,
     "/favicon.ico",
