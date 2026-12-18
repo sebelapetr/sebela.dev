@@ -15,6 +15,17 @@
 //   chat runner never loads (the owner's approved scoping of 2026-12-18, decision 0037). Markdown
 //   in src/ or evals/ counts. What the public MCP evals share with the chat evals still counts:
 //   the runner evals/run.py, the package's scripts and metadata, the fixtures;
+// - a change to the chat part of packages/llm-agent/evals/campaigns.json: the file is parsed at
+//   the base and at the head, and a change that touches only the entries named in
+//   BUDGET_ONLY_CAMPAIGNS (today `08-mcp-public`, the public MCP evals' budget; the owner's
+//   approved scoping of 2026-12-18, decision 0037) does not count. The chat runner does load
+//   those entries (evals/budget.py builds every one on import, and on a phase 8 pull request the
+//   chat job runs under that campaign), but their values are limits, not behaviour: a budget
+//   figure does not change how the agent behaves. The file has no field that marks such an
+//   entry, so they are named here; every other entry counts. A skipped entry must keep its
+//   shape (the three keys ceiling_usd, issue_stop_usd and run_stop_usd, each a number or null).
+//   A changed, added or removed other entry, a changed shared (non-entry) key, a new campaign
+//   not named here, a malformed skipped entry, a missing file or JSON that cannot be read counts;
 // - a change to the generated Python client (packages/api-client-python/) other than its
 //   documentation and its generated operation and model modules (src/sebela_api_client/api/default/
 //   and models/): its runtime, generator configuration and package metadata count. The generated
@@ -53,6 +64,27 @@ const AGENT = "packages/llm-agent";
 const CLIENT = "packages/api-client-python";
 const SOURCE_FOLDERS = [`${AGENT}/src`, `${AGENT}/evals`];
 const PUBLIC_MCP_EVALS = `${AGENT}/evals/mcp_public/`;
+const CAMPAIGNS = `${AGENT}/evals/campaigns.json`;
+/**
+ * Campaigns whose entry is only a budget the chat runner loads but whose value does not change
+ * the agent's behaviour; a change to only their entries needs no paid chat run.
+ */
+const BUDGET_ONLY_CAMPAIGNS = ["08-mcp-public"];
+const BUDGET_KEYS = ["ceiling_usd", "issue_stop_usd", "run_stop_usd"];
+
+/** A budget entry of the shape the runner reads: exactly the three keys, each a number or null. */
+function isBudgetEntry(entry) {
+  return (
+    entry !== null &&
+    typeof entry === "object" &&
+    !Array.isArray(entry) &&
+    Object.keys(entry).length === BUDGET_KEYS.length &&
+    BUDGET_KEYS.every(
+      (key) =>
+        entry[key] === null || (typeof entry[key] === "number" && Number.isFinite(entry[key])),
+    )
+  );
+}
 const GENERATED = [
   `${CLIENT}/src/sebela_api_client/api/default/`,
   `${CLIENT}/src/sebela_api_client/models/`,
@@ -67,6 +99,7 @@ const PATH_RULES = [
       file.startsWith(`${AGENT}/`) &&
       !file.startsWith(`${AGENT}/tests/`) &&
       !file.startsWith(PUBLIC_MCP_EVALS) &&
+      file !== CAMPAIGNS &&
       !isAgentDocumentation(file),
     why: "the Python agent changed",
   },
@@ -210,6 +243,29 @@ function contractReasons(baseText, headText, sources) {
   return reasons;
 }
 
+/** The campaigns file without the budget-only campaigns' entries, as text; null when unreadable. */
+function chatCampaignsText(text) {
+  if (text === undefined) return "absent";
+  try {
+    const document = JSON.parse(text);
+    if (document === null || typeof document !== "object" || Array.isArray(document)) return null;
+    for (const name of BUDGET_ONLY_CAMPAIGNS) {
+      if (name in document && !isBudgetEntry(document[name])) return null;
+    }
+    return JSON.stringify(
+      Object.fromEntries(
+        Object.entries(document).filter(([key]) => !BUDGET_ONLY_CAMPAIGNS.includes(key)),
+      ),
+      (_key, value) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+          : value,
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** The decision for base...head in the current repository. */
 export function decide(base, head = "HEAD") {
   const mergeBase = git(["merge-base", base, head]).trim();
@@ -220,6 +276,13 @@ export function decide(base, head = "HEAD") {
   for (const file of files) {
     const rule = PATH_RULES.find(({ test }) => test(file));
     if (rule) reasons.push(`${rule.why}: ${file}`);
+  }
+  if (files.includes(CAMPAIGNS)) {
+    const before = chatCampaignsText(show(mergeBase, CAMPAIGNS));
+    const after = chatCampaignsText(show(head, CAMPAIGNS));
+    if (before === null || after === null || before !== after) {
+      reasons.push(`the chat campaigns of ${CAMPAIGNS} changed or cannot be read`);
+    }
   }
   if (files.includes(WORKFLOW)) {
     const before = workflowJob(show(mergeBase, WORKFLOW), WORKFLOW_JOB);
