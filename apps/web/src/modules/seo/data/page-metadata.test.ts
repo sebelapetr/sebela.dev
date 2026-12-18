@@ -156,12 +156,24 @@ describe("pageMetadata", () => {
       const metadata = pageMetadata(ORIGIN, "home", {
         ...SEARCH,
         searchTitle: "Robin Example – Fictional engineer who builds calm software for tests",
-        searchDescription: `${"Fictional words for a search result, ".repeat(6)}end.`,
+        searchDescription: `${"Fictional words for a search result, ".repeat(4)}${"x".repeat(11)}.`,
       });
       expect(metadata.title).toBe("Robin Example – Fictional engineer who builds calm software…");
       expect(Array.from(metadata.title as string).length).toBeLessThanOrEqual(60);
-      expect((metadata.description ?? "").length).toBeLessThanOrEqual(160);
-      expect(metadata.description).toMatch(/[a-z]…$/);
+      expect(metadata.description).toHaveLength(160);
+      expect(metadata.description).toMatch(/x\.$/);
+    });
+
+    it("shows them as plain text, Markdown marks included, with whitespace collapsed", () => {
+      const metadata = pageMetadata(ORIGIN, "home", {
+        ...SEARCH,
+        searchTitle: "  **Robin**  Example \t [tests](x) ",
+        searchDescription: " Builds *fictional*   [software](https://example.test)\t_here_. ",
+      });
+      expect(metadata.title).toBe("**Robin** Example [tests](x)");
+      expect(metadata.description).toBe(
+        "Builds *fictional* [software](https://example.test) _here_.",
+      );
     });
 
     it.each(["experience", "services", "cv"] as const)("never changes the %s page", (page) => {

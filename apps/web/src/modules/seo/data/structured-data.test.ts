@@ -205,6 +205,11 @@ describe("profileStructuredData", () => {
     });
   });
 
+  it("describes the profile page with a search description that is only Markdown marks", () => {
+    const data = profileStructuredData(ORIGIN, profile({ searchDescription: " **  ** " }));
+    expect(node(data, "ProfilePage")).toMatchObject({ description: "** **" });
+  });
+
   it("links the site and the profile page to the person on the configured origin", () => {
     const data = profileStructuredData("http://other.example.test", profile());
     expect(node(data, "WebSite")).toEqual({
