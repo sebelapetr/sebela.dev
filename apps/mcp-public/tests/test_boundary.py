@@ -11,7 +11,7 @@ import dataclasses
 import pytest
 
 from mcp_public.config import Settings
-from tests.conftest import Server, call, headers, initialize, result_of
+from tests.conftest import Server, call, headers, initialize, modern, result_of
 
 FORBIDDEN_TOOLS = (
     "generate",
@@ -49,6 +49,16 @@ async def test_an_unknown_tool_fails_without_forwarding_anything(server: Server,
     assert error["code"] == -32602
     assert error["message"] == "Unknown tool"
     assert name not in response.text
+    assert server.upstream.requests == []
+
+
+@pytest.mark.parametrize("name", ["generate", "../../v1/chat", "GET_PROFILE"])
+async def test_an_unknown_tool_of_the_current_revision_fails_without_forwarding(
+    server: Server, name: str
+) -> None:
+    async with server.client() as client:
+        response = await client.post("/mcp", **modern("tools/call", {"name": name}))
+    assert response.json()["error"]["code"] == -32602
     assert server.upstream.requests == []
 
 

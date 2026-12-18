@@ -195,6 +195,8 @@ async def test_calls_beyond_the_concurrency_bound_are_busy() -> None:
             second = await call(client, session, id=3)
             server.upstream.release.set()
             done = await first
-    assert second.status_code == 503
-    assert second.json()["error"]["data"] == {"code": "busy"}
+    refused = result_of(second)
+    assert refused["isError"] is True
+    assert refused["structuredContent"] == {"error": {"code": "busy"}}
     assert result_of(done)["isError"] is False
+    assert len(server.upstream.requests) == 1

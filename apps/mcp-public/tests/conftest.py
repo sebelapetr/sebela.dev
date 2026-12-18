@@ -52,6 +52,14 @@ SETTINGS: Final = Settings(
 PEER: Final = ("203.0.113.7", 40000)
 ACCEPT: Final = "application/json, text/event-stream"
 PREFERRED: Final = "2025-11-25"
+#: The current, session-less protocol revision.
+MODERN: Final = "2026-07-28"
+#: The `_meta` every request of the current revision carries.
+MODERN_META: Final[dict[str, Any]] = {
+    "io.modelcontextprotocol/protocolVersion": MODERN,
+    "io.modelcontextprotocol/clientInfo": {"name": "t", "version": "1"},
+    "io.modelcontextprotocol/clientCapabilities": {},
+}
 
 
 class Clock:
@@ -155,7 +163,9 @@ async def serve(**overrides: Any) -> AsyncIterator[Server]:
         upstream=httpx2.ASGITransport(app=upstream.app()),
         clock=clock,
     )
-    yield Server(upstream=upstream, clock=clock, app=app)
+    # The test transport does not run the lifespan, which starts the SDK's session manager.
+    async with app.router.lifespan_context(app):
+        yield Server(upstream=upstream, clock=clock, app=app)
 
 
 @pytest.fixture
@@ -180,6 +190,17 @@ def headers(session: str | None = None, **extra: str) -> dict[str, str]:
         result["Mcp-Protocol-Version"] = PREFERRED
     result.update(extra)
     return result
+
+
+def modern(method: str, params: Mapping[str, Any] | None = None, *, id: int | str = 1) -> Any:
+    """A request of the current revision: its body and headers, for `client.post(**...)`."""
+    extra = {"Mcp-Protocol-Version": MODERN, "Mcp-Method": method}
+    if method == "tools/call" and params is not None and isinstance(params.get("name"), str):
+        extra["Mcp-Name"] = params["name"]
+    return {
+        "json": rpc(method, {**(params or {}), "_meta": MODERN_META}, id=id),
+        "headers": headers(**extra),
+    }
 
 
 async def initialize(client: httpx2.AsyncClient) -> str:

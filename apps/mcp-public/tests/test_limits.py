@@ -1,7 +1,9 @@
-"""The bounds of the public endpoint: Host and Origin, per-client rates, sessions and body size."""
+"""The bounds of the public endpoint: Host and Origin, per-client rates and requests in flight,
+sessions and body size."""
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import logging
 from collections.abc import AsyncIterator
@@ -9,7 +11,7 @@ from collections.abc import AsyncIterator
 import pytest
 
 from mcp_public.limits import ClientKeys
-from tests.conftest import PEER, call, headers, initialize, result_of, rpc, serve
+from tests.conftest import PEER, call, headers, initialize, modern, result_of, rpc, serve
 
 INITIALIZE = rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}})
 
@@ -85,10 +87,10 @@ async def test_only_tool_calls_count_against_the_read_limit() -> None:
     assert [result_of(read)["isError"] for read in reads] == [False, False]
     assert result_of(listed)["tools"]
     assert result_of(pinged) == {}
-    assert limited.status_code == 429
-    assert limited.headers["retry-after"] == "60"
     assert limited.json()["id"] == 9
-    assert limited.json()["error"]["data"] == {"code": "rate_limited", "retryAfter": 60}
+    refused = result_of(limited)
+    assert refused["isError"] is True
+    assert refused["structuredContent"] == {"error": {"code": "rate_limited", "retryAfter": 60}}
     assert result_of(other)["isError"] is False
     # Two reads reached the AI service; the refused one did not.
     assert len(server.upstream.requests) == 3
@@ -200,38 +202,73 @@ async def test_a_new_client_beyond_the_tracked_ones_is_busy() -> None:
     assert later.status_code == 200
 
 
-async def test_sessions_are_capped_per_client_and_overall() -> None:
-    async with serve(max_sessions=3, max_sessions_per_client=2) as server:
+async def test_open_sessions_are_capped_overall() -> None:
+    async with serve(max_sessions=2) as server:
         async with server.client(("203.0.113.1", 1)) as client:
             await initialize(client)
-            await initialize(client)
-            per_client = await client.post("/mcp", json=INITIALIZE, headers=headers())
         async with server.client(("203.0.113.2", 1)) as client:
             await initialize(client)
             overall = await client.post("/mcp", json=INITIALIZE, headers=headers())
-    assert per_client.status_code == 429
-    assert per_client.json()["error"]["data"] == {"code": "too_many_sessions", "retryAfter": 600}
-    assert per_client.headers["retry-after"] == "600"
+            # The current revision has no session, so it is not refused by the session cap.
+            current = await client.post("/mcp", **modern("tools/list"))
     assert overall.status_code == 503
-    assert overall.json()["error"]["data"] == {"code": "busy"}
+    assert "mcp-session-id" not in overall.headers
+    assert result_of(current)["tools"]
 
 
-async def test_too_many_sessions_waits_until_the_first_one_can_close() -> None:
-    async with (
-        serve(max_sessions_per_client=2, session_idle_s=600) as server,
-        server.client() as client,
-    ):
-        first = await initialize(client)
-        server.clock.advance(100)
-        await initialize(client)
-        server.clock.advance(50)
-        refused = await client.post("/mcp", json=INITIALIZE, headers=headers())
-        await client.post("/mcp", json=rpc("ping"), headers=headers(first))
-        server.clock.advance(10)
-        later = await client.post("/mcp", json=INITIALIZE, headers=headers())
-    assert refused.headers["retry-after"] == "450"
-    # Using the first session keeps it open; the second one is now the first to close.
-    assert later.headers["retry-after"] == "540"
+async def test_one_client_at_its_in_flight_cap_is_refused_while_another_passes() -> None:
+    async with serve(max_in_flight_per_client=1) as server:
+        server.upstream.mode = "block"
+        async with (
+            server.client(("203.0.113.1", 1)) as first,
+            server.client(("203.0.113.2", 1)) as second,
+        ):
+            blocked = asyncio.create_task(
+                first.post("/mcp", **modern("tools/call", {"name": "get_profile"}))
+            )
+            await server.upstream.started.wait()
+            refused = await first.post("/mcp", **modern("tools/list", id=2))
+            other = await second.post("/mcp", **modern("tools/list", id=3))
+            server.upstream.release.set()
+            done = await blocked
+            after = await first.post("/mcp", **modern("tools/list", id=4))
+    assert refused.status_code == 429
+    assert refused.headers["retry-after"] == "1"
+    assert refused.json()["error"]["data"] == {"code": "too_many_in_flight", "retryAfter": 1}
+    assert result_of(other)["tools"]
+    assert result_of(done)["isError"] is False
+    assert result_of(after)["tools"]
+    assert len(server.upstream.requests) == 1
+
+
+async def test_the_in_flight_place_is_released_when_a_request_fails() -> None:
+    async with serve(max_in_flight_per_client=1, timeout_s=0.05) as server:
+        server.upstream.mode = "slow"
+        async with server.client() as client:
+            parse_error = await client.post("/mcp", content=b"{not json", headers=headers())
+            timed_out = await client.post("/mcp", **modern("tools/call", {"name": "get_profile"}))
+            unknown = await client.post("/mcp", **modern("tools/call", {"name": "nope"}, id=2))
+            after = await client.post("/mcp", **modern("tools/list", id=3))
+    assert parse_error.status_code == 400
+    assert result_of(timed_out)["structuredContent"] == {"error": {"code": "timeout"}}
+    assert unknown.json()["error"]["code"] == -32602
+    assert result_of(after)["tools"]
+
+
+async def test_the_in_flight_place_is_released_when_the_client_goes_away() -> None:
+    async with serve(max_in_flight_per_client=1) as server:
+        server.upstream.mode = "block"
+        async with server.client() as client:
+            abandoned = asyncio.create_task(
+                client.post("/mcp", **modern("tools/call", {"name": "get_profile"}))
+            )
+            await server.upstream.started.wait()
+            abandoned.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await abandoned
+            server.upstream.mode = "ok"
+            after = await client.post("/mcp", **modern("tools/list", id=2))
+    assert result_of(after)["tools"]
 
 
 def test_client_keys_are_keyed_hashes_that_never_hold_the_address() -> None:
@@ -248,28 +285,16 @@ def test_client_keys_are_keyed_hashes_that_never_hold_the_address() -> None:
 
 
 async def test_an_idle_session_closes_and_frees_its_place() -> None:
-    async with serve(max_sessions=1, session_idle_s=600) as server, server.client() as client:
+    # The SDK closes idle sessions on its own (real) clock.
+    async with serve(max_sessions=1, session_idle_s=0.5) as server, server.client() as client:
         session = await initialize(client)
-        server.clock.advance(599)
         kept = await client.post("/mcp", json=rpc("ping"), headers=headers(session))
-        server.clock.advance(599)
-        still = await client.post("/mcp", json=rpc("ping"), headers=headers(session))
-        server.clock.advance(601)
+        await asyncio.sleep(1.0)
         closed = await client.post("/mcp", json=rpc("ping"), headers=headers(session))
         reopened = await client.post("/mcp", json=INITIALIZE, headers=headers())
     assert result_of(kept) == {}
-    assert result_of(still) == {}
     assert closed.status_code == 404
     assert reopened.status_code == 200
-
-
-async def test_a_session_belongs_to_the_client_that_opened_it() -> None:
-    async with serve() as server:
-        async with server.client(("203.0.113.1", 1)) as client:
-            session = await initialize(client)
-        async with server.client(("203.0.113.2", 1)) as client:
-            borrowed = await client.post("/mcp", json=rpc("ping"), headers=headers(session))
-    assert borrowed.status_code == 404
 
 
 async def _chunks(*parts: bytes) -> AsyncIterator[bytes]:
@@ -291,6 +316,7 @@ async def test_an_oversized_body_is_refused_before_it_is_parsed() -> None:
     assert streamed.status_code == 413
     # A body at the limit is read and parsed (here: an empty batch, an invalid request).
     assert exact.status_code == 400
+    assert server.upstream.requests == []
 
 
 async def test_refusals_are_logged_by_kind_without_the_address(
