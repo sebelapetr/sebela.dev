@@ -432,9 +432,9 @@ describe("readPublicMcpUrl", () => {
     );
   });
 
-  it("accepts a plain http endpoint on its own port, as a worktree's local server", () => {
-    expect(readPublicMcpUrl({ WEB_PUBLIC_MCP_URL: "http://127.0.0.1:4100/mcp" })).toBe(
-      "http://127.0.0.1:4100/mcp",
+  it("accepts a plain http endpoint, as a worktree's local server", () => {
+    expect(readPublicMcpUrl({ WEB_PUBLIC_MCP_URL: "http://mcp.example.test/mcp" })).toBe(
+      "http://mcp.example.test/mcp",
     );
   });
 

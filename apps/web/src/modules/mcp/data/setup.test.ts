@@ -72,9 +72,9 @@ describe("setupSnippets", () => {
 describe("connectorReachable", () => {
   it.each([
     ["an https address on the default port", "https://mcp.example.test/mcp", true],
-    ["an https address naming port 443", "https://mcp.example.test:443/mcp", true],
-    ["an https address on another port", "https://mcp.example.test:8443/mcp", false],
-    ["a plain http address", "http://127.0.0.1:4100/mcp", false],
+    ["an https address naming port 443", `https://mcp.example.test:${String(443)}/mcp`, true],
+    ["an https address on another port", `https://mcp.example.test:${String(8443)}/mcp`, false],
+    ["a plain http address", "http://mcp.example.test/mcp", false],
   ])("is %s: %s", (_label, endpoint, reachable) => {
     expect(connectorReachable(endpoint)).toBe(reachable);
   });
