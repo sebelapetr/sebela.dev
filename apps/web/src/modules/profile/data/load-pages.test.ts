@@ -152,20 +152,35 @@ describe("loadContentPage", () => {
 });
 
 describe("loadPageList", () => {
-  it("returns every page's slug, title and footer flag in the API's order", async () => {
+  it("returns every page's slug, title, footer flag and last change in the API's order", async () => {
     const { client } = clientWith({
       "/v1/pages": () =>
         json([
           page({ slug: "colophon", title: "Colophon" }),
-          page({ slug: "imprint", title: "Imprint", inFooter: false }),
+          page({
+            slug: "imprint",
+            title: "Imprint",
+            inFooter: false,
+            updatedAt: "2026-10-01T08:00:00.000Z",
+          }),
         ]),
     });
 
     expect(await loadPageList(client)).toEqual({
       status: "ready",
       pages: [
-        { slug: "colophon", title: "Colophon", inFooter: true },
-        { slug: "imprint", title: "Imprint", inFooter: false },
+        {
+          slug: "colophon",
+          title: "Colophon",
+          inFooter: true,
+          updatedAt: "2026-11-30T23:30:00.000Z",
+        },
+        {
+          slug: "imprint",
+          title: "Imprint",
+          inFooter: false,
+          updatedAt: "2026-10-01T08:00:00.000Z",
+        },
       ],
     });
   });
@@ -201,9 +216,24 @@ describe("footerPages", () => {
       footerPages({
         status: "ready",
         pages: [
-          { slug: "about-this-site", title: "About this site", inFooter: true },
-          { slug: "colophon", title: "Colophon", inFooter: false },
-          { slug: "imprint", title: "Imprint", inFooter: true },
+          {
+            slug: "about-this-site",
+            title: "About this site",
+            inFooter: true,
+            updatedAt: "2026-11-30T23:30:00.000Z",
+          },
+          {
+            slug: "colophon",
+            title: "Colophon",
+            inFooter: false,
+            updatedAt: "2026-11-30T23:30:00.000Z",
+          },
+          {
+            slug: "imprint",
+            title: "Imprint",
+            inFooter: true,
+            updatedAt: "2026-11-30T23:30:00.000Z",
+          },
         ],
       }),
     ).toEqual([
@@ -216,7 +246,14 @@ describe("footerPages", () => {
     expect(
       footerPages({
         status: "ready",
-        pages: [{ slug: "colophon", title: "Colophon", inFooter: false }],
+        pages: [
+          {
+            slug: "colophon",
+            title: "Colophon",
+            inFooter: false,
+            updatedAt: "2026-11-30T23:30:00.000Z",
+          },
+        ],
       }),
     ).toEqual([]);
     expect(footerPages({ status: "ready", pages: [] })).toEqual([]);
