@@ -2,7 +2,8 @@
 // parent dropped and then the page's name shortened at a word when the title would be too long. The
 // person's name, which names the site, is never shortened. Lengths count the characters a reader
 // sees (grapheme clusters), so a cut never splits a flag, a joined emoji or an accented letter, and
-// a separator or punctuation left at the cut is dropped before the "…".
+// a separator left at the cut (whitespace, a dash, ",", ";", ":", "|" or "·") is dropped before
+// the "…".
 
 /** The longest title, so a search result shows it whole. */
 export const TITLE_MAX = 60;
@@ -48,8 +49,11 @@ export function homepageTitle(name: string, headline: string): string {
 
 const GRAPHEMES = new Intl.Segmenter("en", { granularity: "grapheme" });
 
-/** Whitespace, dashes and other punctuation that would dangle before the "…", such as " ·" or " —". */
-const DANGLING_END = /[\s\p{Pd}\p{Po}|]+$/u;
+/**
+ * Separators that would dangle before the "…": whitespace, dashes, ",", ";", ":", "|" and "·".
+ * Other punctuation, such as "%", "#", a closing quote or a period, belongs to the word and stays.
+ */
+const DANGLING_END = /[\s\p{Pd},;:|·]+$/u;
 
 /** The characters a reader sees in `text`, each a whole grapheme cluster. */
 function characters(text: string): string[] {
@@ -62,7 +66,7 @@ function length(text: string): number {
 
 /**
  * `text` within `max` characters: cut at the last word that fits, or inside one long word, then
- * "…", with any separator or punctuation left at the cut dropped.
+ * "…", with any separator left at the cut dropped.
  */
 function shorten(text: string, max: number): string {
   const all = characters(text);
