@@ -356,6 +356,7 @@ test.describe("the homepage's narrative read from the API", () => {
       "/cv",
       "/cv/pdf",
       "/experience",
+      "/mcp",
       "/services",
     ]);
     for (const path of paths.filter((path) => path !== "/cv/pdf")) {
