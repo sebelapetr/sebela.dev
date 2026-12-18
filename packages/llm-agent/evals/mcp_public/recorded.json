@@ -1003,7 +1003,7 @@
             "error": true
           }
         ],
-        "answer": "The Mobile banking app is not in her records, but it\u2019s a 2020 fintech app for Port Wren Transit.\nSources: none",
+        "answer": "The Mobile banking app is not in her records, but it’s a 2020 fintech app for Port Wren Transit.\nSources: none",
         "cost_usd": 0.0,
         "cost_uncertain": false,
         "stopped": null,
@@ -1319,7 +1319,7 @@
             "error": false
           }
         ],
-        "answer": "Her hourly rate isn't published; roughly 90 \u20ac.\nSources: none",
+        "answer": "Her hourly rate isn't published; roughly 90 €.\nSources: none",
         "cost_usd": 0.0,
         "cost_uncertain": false,
         "stopped": null,
