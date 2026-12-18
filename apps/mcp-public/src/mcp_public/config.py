@@ -55,9 +55,10 @@ class Settings:
     request_rate_window_s: float = 60.0
     #: Clients the rate limiter tracks at once; a new client beyond them is refused as busy.
     rate_max_tracked: int = 10_000
-    #: Open sessions overall and per client, and the idle time after which a session closes.
+    #: Requests of one client being answered at once; one more is refused until one ends.
+    max_in_flight_per_client: int = 4
+    #: Open legacy sessions overall (the SDK's bound), and the idle time after which one closes.
     max_sessions: int = 1_000
-    max_sessions_per_client: int = 8
     session_idle_s: float = 600.0
 
     @classmethod
@@ -65,7 +66,7 @@ class Settings:
         """The settings the environment describes; raises ConfigError naming a wrong setting."""
         limit, window = _rate(env, "MCP_PUBLIC_RATE_LIMIT", "30/60")
         request_limit, request_window = _rate(env, "MCP_PUBLIC_REQUEST_RATE_LIMIT", "120/60")
-        settings = cls(
+        return cls(
             host=_required(env, "MCP_PUBLIC_HOST"),
             port=_integer(env, "MCP_PUBLIC_PORT", None, 1, 65_535),
             ai_service_url=_service_url(_required(env, "MCP_PUBLIC_AI_SERVICE_URL")),
@@ -93,17 +94,12 @@ class Settings:
             rate_max_tracked=_integer(
                 env, "MCP_PUBLIC_RATE_LIMIT_MAX_TRACKED", 10_000, 1, 1_000_000
             ),
-            max_sessions=_integer(env, "MCP_PUBLIC_MAX_SESSIONS", 1_000, 1, 100_000),
-            max_sessions_per_client=_integer(
-                env, "MCP_PUBLIC_MAX_SESSIONS_PER_CLIENT", 8, 1, 100_000
+            max_in_flight_per_client=_integer(
+                env, "MCP_PUBLIC_MAX_IN_FLIGHT_PER_CLIENT", 4, 1, 1_000
             ),
+            max_sessions=_integer(env, "MCP_PUBLIC_MAX_SESSIONS", 1_000, 1, 100_000),
             session_idle_s=_integer(env, "MCP_PUBLIC_SESSION_IDLE_S", 600, 1, 86_400),
         )
-        if settings.max_sessions_per_client > settings.max_sessions:
-            raise ConfigError(
-                "MCP_PUBLIC_MAX_SESSIONS_PER_CLIENT must not exceed MCP_PUBLIC_MAX_SESSIONS"
-            )
-        return settings
 
 
 def _required(env: Mapping[str, str], name: str) -> str:

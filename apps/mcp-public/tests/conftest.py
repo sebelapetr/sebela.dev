@@ -163,9 +163,27 @@ async def serve(**overrides: Any) -> AsyncIterator[Server]:
         upstream=httpx2.ASGITransport(app=upstream.app()),
         clock=clock,
     )
-    # The test transport does not run the lifespan, which starts the SDK's session manager.
-    async with app.router.lifespan_context(app):
+    # The test transport does not run the lifespan, which starts the SDK's session manager. The
+    # lifespan runs in a task of its own, because a fixture's setup and teardown may run in
+    # different tasks and the SDK's task group must be left in the task that entered it.
+    started, stop = asyncio.Event(), asyncio.Event()
+
+    async def lifespan() -> None:
+        async with app.router.lifespan_context(app):
+            started.set()
+            await stop.wait()
+
+    running = asyncio.create_task(lifespan())
+    await asyncio.wait(
+        {running, asyncio.create_task(started.wait())}, return_when="FIRST_COMPLETED"
+    )
+    if running.done():
+        running.result()
+    try:
         yield Server(upstream=upstream, clock=clock, app=app)
+    finally:
+        stop.set()
+        await running
 
 
 @pytest.fixture
@@ -209,7 +227,11 @@ async def initialize(client: httpx2.AsyncClient) -> str:
         "/mcp",
         json=rpc(
             "initialize",
-            {"protocolVersion": PREFERRED, "capabilities": {}, "clientInfo": {"name": "t"}},
+            {
+                "protocolVersion": PREFERRED,
+                "capabilities": {},
+                "clientInfo": {"name": "t", "version": "1"},
+            },
         ),
         headers=headers(),
     )

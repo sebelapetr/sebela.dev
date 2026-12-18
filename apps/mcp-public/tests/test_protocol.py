@@ -29,8 +29,10 @@ from tests.conftest import (
     serve,
 )
 
+#: The SDK requires a client to name itself with a name and a version.
+CLIENT = {"name": "t", "version": "1"}
 INITIALIZE = rpc(
-    "initialize", {"protocolVersion": PREFERRED, "capabilities": {}, "clientInfo": {"name": "t"}}
+    "initialize", {"protocolVersion": PREFERRED, "capabilities": {}, "clientInfo": CLIENT}
 )
 EXPECTED_SCHEMA = {
     "type": "object",
@@ -76,7 +78,9 @@ async def test_a_legacy_client_initializes_lists_and_calls_in_its_session(
     async with server.client() as client:
         opened = await client.post(
             "/mcp",
-            json=rpc("initialize", {"protocolVersion": version, "capabilities": {}}),
+            json=rpc(
+                "initialize", {"protocolVersion": version, "capabilities": {}, "clientInfo": CLIENT}
+            ),
             headers=headers(),
         )
         assert result_of(opened)["protocolVersion"] == version
@@ -102,7 +106,10 @@ async def test_an_unknown_initialize_version_gets_a_supported_one(server: Server
     async with server.client() as client:
         response = await client.post(
             "/mcp",
-            json=rpc("initialize", {"protocolVersion": "1999-01-01", "capabilities": {}}),
+            json=rpc(
+                "initialize",
+                {"protocolVersion": "1999-01-01", "capabilities": {}, "clientInfo": CLIENT},
+            ),
             headers=headers(),
         )
     assert result_of(response)["protocolVersion"] == PREFERRED
@@ -318,8 +325,11 @@ async def test_the_content_type_and_accept_rules(server: Server) -> None:
         wrong_accept = await client.post(
             "/mcp", json=INITIALIZE, headers={**headers(), "Accept": "text/html"}
         )
-    assert wrong_type.status_code in {400, 415}
+    assert wrong_type.status_code == 415
+    assert wrong_type.json()["error"]["data"] == {"code": "unsupported_media_type"}
     assert wrong_accept.status_code == 406
+    assert wrong_accept.json()["error"]["data"] == {"code": "not_acceptable"}
+    assert "mcp-session-id" not in wrong_type.headers
     assert "mcp-session-id" not in wrong_accept.headers
     assert server.upstream.requests == []
 

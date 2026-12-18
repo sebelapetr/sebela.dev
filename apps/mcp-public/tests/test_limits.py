@@ -13,7 +13,14 @@ import pytest
 from mcp_public.limits import ClientKeys
 from tests.conftest import PEER, call, headers, initialize, modern, result_of, rpc, serve
 
-INITIALIZE = rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}})
+INITIALIZE = rpc(
+    "initialize",
+    {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {},
+        "clientInfo": {"name": "t", "version": "1"},
+    },
+)
 
 
 async def test_a_foreign_host_is_refused() -> None:

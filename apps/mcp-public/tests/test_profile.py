@@ -109,8 +109,6 @@ async def test_a_page_argument_is_forwarded_as_the_page(server: Server) -> None:
         {"url": "https://example.test/"},
         {"path": "../../v1/chat"},
         {"query": "x" * 10_000},
-        [1, 2],
-        "page=1",
     ],
 )
 async def test_invalid_or_oversized_arguments_are_refused_without_a_read(
@@ -121,6 +119,19 @@ async def test_invalid_or_oversized_arguments_are_refused_without_a_read(
         result = result_of(await call(client, session, arguments=arguments))
     assert result["isError"] is True
     assert result["structuredContent"] == {"error": {"code": "invalid_arguments"}}
+    assert server.upstream.requests == []
+
+
+@pytest.mark.parametrize("arguments", [[1, 2], "page=1"])
+async def test_arguments_that_are_not_an_object_are_invalid_params_without_a_read(
+    server: Server, arguments: Any
+) -> None:
+    """The SDK validates the request's shape before the handler: a JSON-RPC invalid params."""
+    async with server.client() as client:
+        session = await initialize(client)
+        response = await call(client, session, arguments=arguments)
+    assert response.status_code == 200
+    assert response.json()["error"]["code"] == -32602
     assert server.upstream.requests == []
 
 

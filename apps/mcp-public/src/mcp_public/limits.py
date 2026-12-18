@@ -1,4 +1,4 @@
-"""Who a client is and how much it may do: per-client sliding-window rates and session bounds.
+"""Who a client is and how much it may do: per-client sliding-window rates and requests in flight.
 
 A client is its address: an IPv4 address, or the /64 network of an IPv6 address (one subscriber
 usually holds a whole /64). `X-Forwarded-For` names the client only when the connecting peer is one
@@ -7,7 +7,7 @@ is not itself a trusted proxy is the client. An unreadable header falls back to 
 
 No table holds an address: a client is known by a keyed hash of its address (`ClientKeys`), whose
 key is drawn per process and never leaves memory. A hash stays in memory while its client has
-requests inside a window or open sessions; nothing here writes it anywhere. Every table is bounded:
+requests inside a window or in flight; nothing here writes it anywhere. Every table is bounded:
 a full rate table refuses a new client as busy (fail closed) until entries expire.
 """
 
@@ -20,7 +20,7 @@ import math
 import secrets
 from collections import OrderedDict, deque
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal
 
 from mcp_public.config import Network
@@ -30,7 +30,7 @@ _UNKNOWN_CLIENT = "unknown"
 
 
 class ClientKeys:
-    """The rate and session key of each request: a keyed hash of its client's address.
+    """The rate and in-flight key of each request: a keyed hash of its client's address.
 
     The hash key is drawn once per instance (one per process), so a key cannot be traced back to
     an address without the process's memory and cannot be matched against another run.
@@ -97,7 +97,7 @@ def _forwarded_client(entries: list[str], trusted: tuple[Network, ...]) -> _Addr
 class Refusal:
     """Why a request is refused: a stable code, its HTTP status and, for a rate, the wait."""
 
-    code: Literal["rate_limited", "busy", "too_many_sessions"]
+    code: Literal["rate_limited", "busy", "too_many_in_flight"]
     status: int
     retry_after: int | None = None
 
@@ -141,75 +141,33 @@ class RateLimiter:
             del self._hits[key]
 
 
-@dataclass
-class _Session:
-    owner: str
-    last_used: float = field(default=0.0)
+class InFlight:
+    """At most `per_client` requests of one client being answered at once.
 
-
-class Sessions:
-    """Open sessions, bounded overall and per client, each closed after `idle` seconds unused.
-
-    A client at its own bound is told how long until its first session closes for being idle.
+    A request is admitted before the SDK sees it and released when its answer is sent, when it
+    fails and when its client goes away (`release` belongs in a `finally`). A refused client is
+    told to retry after a second: a request in flight ends within the read timeout.
     """
 
-    def __init__(
-        self, *, limit: int, per_client: int, idle: float, clock: Callable[[], float]
-    ) -> None:
-        self._limit = limit
+    #: The wait a client at its bound is told, in whole seconds.
+    RETRY_AFTER = 1
+
+    def __init__(self, *, per_client: int) -> None:
         self._per_client = per_client
-        self._idle = idle
-        self._clock = clock
-        self._open: OrderedDict[str, _Session] = OrderedDict()
-        self._per_owner: dict[str, int] = {}
+        self._held: dict[str, int] = {}
 
-    def open(self, owner: str) -> str | Refusal:
-        """A new session identifier for `owner`, or why none can be opened now."""
-        now = self._clock()
-        self._close_idle(now)
-        if self._per_owner.get(owner, 0) >= self._per_client:
-            return Refusal("too_many_sessions", 429, self._first_close(owner, now))
-        if len(self._open) >= self._limit:
-            return Refusal("busy", 503)
-        session = secrets.token_urlsafe(32)
-        self._open[session] = _Session(owner=owner, last_used=now)
-        self._per_owner[owner] = self._per_owner.get(owner, 0) + 1
-        return session
+    def admit(self, key: str) -> Refusal | None:
+        """Holds one place for `key`, or says why none is free (a refused one holds nothing)."""
+        held = self._held.get(key, 0)
+        if held >= self._per_client:
+            return Refusal("too_many_in_flight", 429, self.RETRY_AFTER)
+        self._held[key] = held + 1
+        return None
 
-    def use(self, session: str, owner: str) -> bool:
-        """Whether `session` is open and belongs to `owner`; a use keeps it open longer."""
-        now = self._clock()
-        self._close_idle(now)
-        found = self._open.get(session)
-        if found is None or not secrets.compare_digest(found.owner, owner):
-            return False
-        found.last_used = now
-        self._open.move_to_end(session)
-        return True
-
-    def close(self, session: str, owner: str) -> bool:
-        """Closes `session` of `owner`; false when there is no such session."""
-        if not self.use(session, owner):
-            return False
-        self._drop(session)
-        return True
-
-    def _first_close(self, owner: str, now: float) -> int:
-        """Whole seconds until the first of `owner`'s sessions closes for being idle."""
-        last_used = min(found.last_used for found in self._open.values() if found.owner == owner)
-        return max(1, math.ceil(last_used + self._idle - now))
-
-    def _close_idle(self, now: float) -> None:
-        while self._open:
-            session, found = next(iter(self._open.items()))
-            if now - found.last_used < self._idle:
-                return
-            self._drop(session)
-
-    def _drop(self, session: str) -> None:
-        found = self._open.pop(session)
-        remaining = self._per_owner[found.owner] - 1
+    def release(self, key: str) -> None:
+        """Frees the place `admit` held for `key`."""
+        remaining = self._held[key] - 1
         if remaining:
-            self._per_owner[found.owner] = remaining
+            self._held[key] = remaining
         else:
-            del self._per_owner[found.owner]
+            del self._held[key]
