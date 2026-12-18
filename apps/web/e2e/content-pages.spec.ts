@@ -162,7 +162,9 @@ test.describe("a content page marked for the footer", () => {
     }
   });
 
-  test("the sitemap lists the pages after the site's own, without lastmod", async ({ request }) => {
+  test("the sitemap lists the pages after the site's own, each dated by its last change", async ({
+    request,
+  }) => {
     const response = await request.get(`${website.url}/sitemap.xml`);
     expect(response.status()).toBe(200);
     const xml = await response.text();
@@ -174,9 +176,17 @@ test.describe("a content page marked for the footer", () => {
       `${SITE}/services`,
       `${SITE}/cv`,
     ]);
+    // A content page is one record, so its last change dates it; the site's own pages, composed
+    // from many records, carry no date.
     for (const slug of pageSlugs) {
-      expect(xml).toMatch(new RegExp(`<url>\\s*<loc>${SITE}/${slug}</loc>\\s*</url>`, "u"));
+      expect(xml).toMatch(
+        new RegExp(
+          `<url><loc>${SITE}/${slug}</loc><lastmod>\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z</lastmod></url>`,
+          "u",
+        ),
+      );
     }
+    expect(xml).toContain(`<url><loc>${SITE}/</loc></url>`);
   });
 
   test("llms.txt lists no content page", async ({ request }) => {

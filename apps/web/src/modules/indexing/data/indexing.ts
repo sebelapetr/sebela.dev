@@ -27,11 +27,37 @@ export function createIndexingSettings(
   };
 }
 
-const NOINDEX_HEADERS: Readonly<Record<string, string>> = { "X-Robots-Tag": "noindex, nofollow" };
+const CLOSED_HEADERS: Readonly<Record<string, string>> = { "X-Robots-Tag": "noindex, nofollow" };
+const NOT_FOR_SEARCH_HEADERS: Readonly<Record<string, string>> = { "X-Robots-Tag": "noindex" };
 
-/** The response headers for the indexing decision: `X-Robots-Tag` while indexing is off. */
-export function indexingHeaders(allowed: boolean): Readonly<Record<string, string>> {
-  return allowed ? {} : NOINDEX_HEADERS;
+/**
+ * The addresses that are never for search while the site is indexed, each with its descendants:
+ * the chat and its conversations and the CV PDF's failure page (their pages' robots meta says
+ * `noindex` too), the chat relay's JSON, the health check and the closed internal routes.
+ */
+const NOT_FOR_SEARCH: readonly string[] = [
+  "/ask",
+  "/cv/pdf/unavailable",
+  "/api",
+  "/health",
+  "/internal",
+];
+
+function notForSearch(pathname: string): boolean {
+  return NOT_FOR_SEARCH.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
+/**
+ * The response headers for the indexing decision at `pathname`: `X-Robots-Tag: noindex, nofollow`
+ * on everything while indexing is off; while it is on, `noindex` on the addresses that are not for
+ * search and nothing elsewhere, so a header never contradicts a page's robots meta tag.
+ */
+export function indexingHeaders(
+  allowed: boolean,
+  pathname: string,
+): Readonly<Record<string, string>> {
+  if (!allowed) return CLOSED_HEADERS;
+  return notForSearch(pathname) ? NOT_FOR_SEARCH_HEADERS : {};
 }
 
 /** The root layout's metadata for the indexing decision: a robots meta tag while it is off. */

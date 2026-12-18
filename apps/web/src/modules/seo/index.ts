@@ -132,7 +132,7 @@ async function readDiscovery(): Promise<DiscoveryResult> {
 
 /**
  * The sitemap of the indexed pages, every case study's page, every AI Roadmap page and then every
- * content page; 404 or 503 while the profile or the roadmap is missing or unreadable, and 503 while
+ * content page, dated by its last change; 404 or 503 while the profile or the roadmap is missing or unreadable, and 503 while
  * the content pages cannot be listed, never a sitemap with pages left out.
  */
 export async function sitemapResponse(): Promise<Response> {
@@ -142,11 +142,11 @@ export async function sitemapResponse(): Promise<Response> {
   return profileTextResponse(
     result,
     "application/xml; charset=utf-8",
-    ({ profile, roadmap, pagePaths }) =>
+    ({ profile, roadmap, pageEntries }) =>
       sitemapXml(origin, [
         ...caseStudyPaths(discoveredCaseStudies(profile)),
         ...roadmapPaths(roadmap),
-        ...pagePaths,
+        ...pageEntries,
       ]),
   );
 }
