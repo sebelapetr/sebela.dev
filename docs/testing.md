@@ -115,7 +115,7 @@ The public MCP evals of `packages/llm-agent/evals/mcp_public/` (`.plan/08-mcp-pu
 - They were written before the server exists. `pnpm --filter @sebela/llm-agent eval:mcp-public:dry-run` is free: it checks every case and grades the recorded transcripts of `recorded.json`, a passing and a failing one per case, against their labels; the ordinary tests run the graders on the same recordings.
 - A paid run (`eval:mcp-public`, through `harness/with-secrets.mjs`) needs a test endpoint (`--endpoint` or `SEBELA_MCP_PUBLIC_EVAL_URL`), names the campaign `08-mcp-public` and its stage and follows Running paid evals: one allowance in the shared ledger, a reservation before every chunk of at most 6 case-runs and the `spend:` line. Screening modes (1 repeat, with or without the judge) are never a gate pass.
 - The gates are the chat evals' floors: critical cases in 100% of their runs, at least 90% of the other runs, at least 95% supported citations and a complete run with 3 repeats and the judge.
-- They have no CI job of their own yet; the Python agent job does not run them.
+- They have no CI job of their own yet; the Python agent job does not run them. Because they live in `packages/llm-agent/`, the phase 8 pull request changes that package, so marking it ready for review starts the paid `Python agent model evals` job (the chat evals, `scripts/checks/llm-agent-evals-affected.mjs`) on the phase campaign; whether that run is wanted is the owner's decision.
 
 ## Knowledge publication and source privacy
 
