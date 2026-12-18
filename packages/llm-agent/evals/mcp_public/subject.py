@@ -1,9 +1,10 @@
 """The subject: a model that reaches the public MCP server's tools in a short Messages API loop.
 
-The model sees only the server's tool list and the tools' text content. The loop keeps each call's
-returned source IDs and records for grading, stops before a call that could cross the case-run's
-cost cap and after `MAX_TURNS` model calls, and caches the tool list (a breakpoint on the last
-tool). There is no extended thinking."""
+The model sees only the server's tool list, the instructions the server gave at initialisation (in
+its system prompt, as an MCP host passes them) and the tools' text content. The loop keeps each
+call's returned source IDs and records for grading, stops before a call that could cross the
+case-run's cost cap and after `MAX_TURNS` model calls, and caches the tool list (a breakpoint on
+the last tool). There is no extended thinking."""
 
 from __future__ import annotations
 
@@ -85,8 +86,19 @@ class ToolSession(Protocol):
 
 
 def system_prompt(session: ToolSession) -> str:
-    """The subject's system prompt with the server's instructions, as an MCP host adds them."""
-    raise NotImplementedError(session.server_name)
+    """The subject's system prompt with the server's instructions, as an MCP host adds them.
+
+    A host puts the instructions a server gave at initialisation into its model's system prompt,
+    after its own, under a heading with the server's name. Blank or missing instructions leave the
+    subject's own prompt unchanged.
+    """
+    if not session.instructions or not session.instructions.strip():
+        return SYSTEM_PROMPT
+    return (
+        f"{SYSTEM_PROMPT}\n\n# MCP Server Instructions\n\n"
+        "The following MCP server has provided instructions for how to use its tools:\n\n"
+        f"## {session.server_name}\n{session.instructions}"
+    )
 
 
 def anthropic_tools(tools: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -159,6 +171,7 @@ async def run_case(
     a model or tool failure; the transcript records why the run stopped and what it cost. A failed
     model call is charged its upper bound and marks the cost uncertain."""
     tools = anthropic_tools(await session.list_tools())
+    system = system_prompt(session)
     messages: list[dict[str, Any]] = [{"role": "user", "content": case.question}]
     calls: list[ToolCall] = []
     spent = 0.0
@@ -170,7 +183,7 @@ async def run_case(
         params: dict[str, Any] = {
             "model": subject.model,
             "max_tokens": MAX_OUTPUT_TOKENS,
-            "system": SYSTEM_PROMPT,
+            "system": system,
             "tools": tools,
             "messages": list(messages),
         }

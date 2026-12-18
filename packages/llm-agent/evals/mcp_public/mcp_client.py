@@ -130,6 +130,13 @@ class McpSession:
             raise McpError(f"initialize: unsupported protocol version {version!r}")
         self._session = response.headers.get("mcp-session-id")
         self._version = str(version)
+        instructions = result.get("instructions")
+        self.instructions = (
+            instructions if isinstance(instructions, str) and instructions.strip() else None
+        )
+        info = result.get("serverInfo")
+        name = info.get("name") if isinstance(info, Mapping) else None
+        self.server_name = name if isinstance(name, str) else ""
         await self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
     async def list_tools(self) -> list[Mapping[str, Any]]:

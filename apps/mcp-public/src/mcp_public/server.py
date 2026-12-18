@@ -78,14 +78,7 @@ def build(settings: Settings, reader: CapabilityReader, reads: RateLimiter) -> S
     return Server(
         SERVER_NAME,
         version=_version(),
-        instructions=(
-            f"Read-only access to the published records of {tools.site_name(settings.site_origin)}:"
-            " the profile, experience, projects and case studies, explorations, services,"
-            " technologies, education, current focus, the learning roadmap and diary, books and"
-            " events; each tool reads one of them a page at a time."
-            " Every record in a result carries its source identifier and its canonical URL on the"
-            f" website; cite them. {tools.MARKING}"
-        ),
+        instructions=tools.instructions(settings.site_origin),
         on_list_tools=list_tools,
         on_call_tool=call_tool,
     )
