@@ -768,6 +768,8 @@ test("a generated environment file points the public MCP server at its worktree'
   assert.equal(settings.MCP_PUBLIC_SITE_ORIGIN, settings.WEB_SITE_ORIGIN);
   assert.notEqual(otherSettings.MCP_PUBLIC_AI_SERVICE_URL, settings.MCP_PUBLIC_AI_SERVICE_URL);
   assert.notEqual(otherSettings.MCP_PUBLIC_BASE_URL, settings.MCP_PUBLIC_BASE_URL);
+  // The website's MCP page shows the worktree's own endpoint.
+  assert.equal(settings.WEB_PUBLIC_MCP_URL, `${settings.MCP_PUBLIC_BASE_URL}/mcp`);
   // It holds no credential of its own.
   assert.deepEqual(
     Object.keys(settings).filter((name) => /^MCP_PUBLIC_.*(KEY|TOKEN|SECRET|PASSWORD)/.test(name)),
