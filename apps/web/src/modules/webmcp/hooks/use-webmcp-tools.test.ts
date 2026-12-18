@@ -54,4 +54,52 @@ describe("startWebMcpTools", () => {
     expect(load).toHaveBeenCalledTimes(1);
     stop();
   });
+
+  it("tells the browser to wait for the tools until their registration has settled", async () => {
+    let finish: () => void = () => undefined;
+    const registered = new Promise<void>((done) => {
+      finish = done;
+    });
+    const waitForToolsUntil = vi.fn();
+    const modelContext = { registerTool: vi.fn(), waitForToolsUntil };
+    const registerWebMcpTools = vi.fn(() => registered);
+    const stop = startWebMcpTools({ modelContext }, () => Promise.resolve({ registerWebMcpTools }));
+    expect(waitForToolsUntil).toHaveBeenCalledTimes(1);
+    const [waited] = waitForToolsUntil.mock.calls[0] as [Promise<unknown>];
+    let settled = false;
+    void waited.then(() => {
+      settled = true;
+    });
+    await vi.waitFor(() => {
+      expect(registerWebMcpTools).toHaveBeenCalledTimes(1);
+    });
+    await new Promise((done) => setImmediate(done));
+    expect(settled).toBe(false);
+    finish();
+    await waited;
+    expect(settled).toBe(true);
+    stop();
+  });
+
+  it("still registers when the browser's waitForToolsUntil throws, and resolves what it waits on when loading fails", async () => {
+    const modelContext = {
+      registerTool: vi.fn(),
+      waitForToolsUntil: vi.fn(() => {
+        throw new Error("not now");
+      }),
+    };
+    const registerWebMcpTools = vi.fn(() => Promise.resolve());
+    const stop = startWebMcpTools({ modelContext }, () => Promise.resolve({ registerWebMcpTools }));
+    await vi.waitFor(() => {
+      expect(registerWebMcpTools).toHaveBeenCalledTimes(1);
+    });
+    stop();
+
+    const waitForToolsUntil = vi.fn();
+    startWebMcpTools({ modelContext: { registerTool: vi.fn(), waitForToolsUntil } }, () =>
+      Promise.reject(new Error("chunk failed")),
+    );
+    const [waited] = waitForToolsUntil.mock.calls[0] as [Promise<unknown>];
+    await expect(waited).resolves.toBeUndefined();
+  });
 });

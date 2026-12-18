@@ -32,7 +32,7 @@ export function startWebMcpTools(doc: object, load: LoadRegistration): () => voi
   load().then(
     ({ registerWebMcpTools: register }) => {
       if (!signal.aborted) {
-        register(modelContext, { signal, fetch: (url, init) => fetch(url, init) });
+        void register(modelContext, { signal, fetch: (url, init) => fetch(url, init) });
       }
     },
     () => undefined,

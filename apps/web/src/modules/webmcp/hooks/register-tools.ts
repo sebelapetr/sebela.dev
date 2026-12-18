@@ -12,12 +12,15 @@ export interface ModelContextTool {
   readonly description: string;
   readonly inputSchema: object;
   readonly annotations: { readonly readOnlyHint: true };
-  readonly execute: (input: Record<string, unknown>) => Promise<unknown>;
+  readonly execute: (
+    input: Record<string, unknown>,
+    client?: { readonly signal?: AbortSignal },
+  ) => Promise<unknown>;
 }
 
 /** The part of `document.modelContext` the website uses. */
 export interface ModelContext {
-  registerTool(tool: ModelContextTool, options?: { signal?: AbortSignal }): void;
+  registerTool(tool: ModelContextTool, options?: { signal?: AbortSignal }): unknown;
 }
 
 /** What registering the tools needs: the signal that unregisters them, and how to fetch. */
@@ -115,7 +118,10 @@ async function callTool(
  * Registers every tool with `modelContext`, read-only, until `options.signal` aborts. A tool the
  * browser refuses (one already registered, say) is left out; the others are still registered.
  */
-export function registerWebMcpTools(modelContext: ModelContext, options: RegisterOptions): void {
+export async function registerWebMcpTools(
+  modelContext: ModelContext,
+  options: RegisterOptions,
+): Promise<void> {
   for (const tool of webMcpTools) {
     try {
       modelContext.registerTool(
@@ -130,4 +136,5 @@ export function registerWebMcpTools(modelContext: ModelContext, options: Registe
       // The browser refused this tool; the site works without it.
     }
   }
+  await Promise.resolve();
 }

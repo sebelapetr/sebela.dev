@@ -2,26 +2,18 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type {
+  Education,
   Experience,
   Exploration,
   Person,
   Project,
   Roadmap,
   Service,
+  Technology,
+  Testimonial,
+  Topic,
 } from "@sebela/api-client";
-import {
-  CollaborationStepSchema,
-  EducationListSchema,
-  ExperienceListSchema,
-  ExplorationListSchema,
-  ExplorationSchema,
-  PersonSchema,
-  ProjectSchema,
-  RoadmapSchema,
-  ServiceListSchema,
-  SlugParamsSchema,
-  TechnologyListSchema,
-} from "@sebela/contracts";
+import { PersonSchema, SlugParamsSchema } from "@sebela/contracts";
 
 import { toolResponse, type ToolReaders } from "./tool-response";
 
@@ -53,6 +45,91 @@ function person(): Person {
   };
 }
 
+function technology(): Technology {
+  return {
+    id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+    slug: "fictional-lang",
+    name: "Fictional Lang",
+    tier: "primary",
+    group: "core",
+    logoKey: "fictional-lang",
+    position: 3,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
+function topic(): Topic {
+  return {
+    id: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+    slug: "fictional-topic",
+    name: "Fictional topic",
+    position: 2,
+    group: "ai_engineering_focus",
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
+/** The case study's blocks as the API reads them, with the image identifiers of a figure. */
+function blocks(): NonNullable<Project["caseStudy"]>["blocks"] {
+  return [
+    { type: "markdown", props: { text: "## Context\n\nA fictional story." } },
+    {
+      type: "figure",
+      props: {
+        heading: "The planner",
+        imageId: "3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c",
+        imageDarkId: "4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d",
+        alt: "A fictional route on a map.",
+        caption: "The planned route.",
+      },
+    },
+    {
+      type: "gallery",
+      props: {
+        items: [
+          {
+            imageId: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e",
+            imageDarkId: null,
+            alt: "A fictional first screen.",
+            caption: "First",
+          },
+          {
+            imageId: "6c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e9f",
+            imageDarkId: null,
+            alt: "A fictional second screen.",
+          },
+        ],
+        layout: "row",
+      },
+    },
+  ];
+}
+
+/** The blocks as a tool answers them: the same content without the image identifiers. */
+const blocksOutput = [
+  { type: "markdown", props: { text: "## Context\n\nA fictional story." } },
+  {
+    type: "figure",
+    props: {
+      heading: "The planner",
+      alt: "A fictional route on a map.",
+      caption: "The planned route.",
+    },
+  },
+  {
+    type: "gallery",
+    props: {
+      items: [
+        { alt: "A fictional first screen.", caption: "First" },
+        { alt: "A fictional second screen." },
+      ],
+      layout: "row",
+    },
+  },
+];
+
 function project(overrides: Partial<Project> = {}): Project {
   return {
     id: "2e4f6a8c-0b1d-4e3f-8a5c-7e9b1d3f5a70",
@@ -65,19 +142,26 @@ function project(overrides: Partial<Project> = {}): Project {
     result: "The team plans a day in minutes.",
     startedOn: "2022-05-02",
     endedOn: null,
-    links: [],
-    selectedForHomepage: false,
-    homepagePosition: null,
-    position: 0,
-    coverId: null,
+    links: [{ label: "Demo", url: "https://demo.example.test/planner" }],
+    selectedForHomepage: true,
+    homepagePosition: 1,
+    position: 4,
+    coverId: "8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b",
     coverDarkId: null,
-    homepageCard: null,
-    technologies: [],
+    homepageCard: {
+      category: "Logistics",
+      teaser: "A fictional teaser.",
+      tags: ["Maps"],
+      facts: [{ label: "Stops", value: "40" }],
+      link: null,
+      badge: null,
+    },
+    technologies: [technology()],
     caseStudy: {
       id: "4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f80",
       project: "fictional-route-planner",
       role: "Lead engineer",
-      blocks: [{ type: "markdown", props: { text: "## Context\n\nA fictional story." } }],
+      blocks: blocks(),
       createdAt: STAMP,
       updatedAt: STAMP,
     },
@@ -94,16 +178,16 @@ function exploration(overrides: Partial<Exploration> = {}): Exploration {
     name: "Fictional exploration",
     summary: "A made-up experiment.",
     status: "tested",
-    concepts: [],
+    concepts: ["Retrieval"],
     startedOn: "2026-02-01",
     endedOn: null,
-    selectedForHomepage: false,
-    homepagePosition: null,
-    coverId: null,
+    selectedForHomepage: true,
+    homepagePosition: 2,
+    coverId: "9f0a1b2c-3d4e-4f5a-9b6c-7d8e9f0a1b2c",
     coverDarkId: null,
     homepageCard: null,
-    position: 0,
-    technologies: [],
+    position: 1,
+    technologies: [technology()],
     caseStudy: {
       id: "5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8091",
       exploration: "fictional-exploration",
@@ -112,10 +196,28 @@ function exploration(overrides: Partial<Exploration> = {}): Exploration {
       createdAt: STAMP,
       updatedAt: STAMP,
     },
-    topics: [],
+    topics: [topic()],
     createdAt: STAMP,
     updatedAt: STAMP,
     ...overrides,
+  };
+}
+
+function testimonial(): Testimonial {
+  return {
+    id: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+    slug: "fictional-praise",
+    experience: "fictional-staff-engineer",
+    quote: "Robin is a fictional delight.",
+    quoteLanguage: "en",
+    translation: null,
+    selectedForHomepage: true,
+    authorName: "Alex Sample",
+    authorRole: "Fictional manager",
+    position: 0,
+    authorPhotoId: "3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d6e",
+    createdAt: STAMP,
+    updatedAt: STAMP,
   };
 }
 
@@ -128,22 +230,43 @@ function experience(): Experience {
     startedOn: "2020-01-01",
     endedOn: null,
     summary: "Fictional.",
-    responsibilities: [],
+    responsibilities: ["Fictional planning"],
     inCv: true,
     organization: {
       id: "3c9e1b7a-5d2f-4a6b-8e0c-1f2a3b4c5d60",
       slug: "fictional-org",
       name: "Fictional Org",
-      website: null,
+      website: "https://org.example.test",
       description: null,
-      logoId: null,
+      logoId: "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f",
       logoDarkId: null,
       createdAt: STAMP,
       updatedAt: STAMP,
     },
-    technologies: [],
-    projects: [project()],
-    testimonials: [],
+    technologies: [technology()],
+    projects: [
+      project(),
+      project({ slug: "no-case-study", name: "No case study", caseStudy: null }),
+    ],
+    testimonials: [testimonial()],
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
+function education(): Education {
+  return {
+    id: "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a",
+    slug: "fictional-school",
+    kind: "school",
+    title: "Fictional studies",
+    institution: "Fictional University",
+    startedOn: "2010-09-01",
+    endedOn: "2015-06-30",
+    description: null,
+    logoId: "6e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b",
+    logoDarkId: null,
+    position: 0,
     createdAt: STAMP,
     updatedAt: STAMP,
   };
@@ -158,7 +281,27 @@ function service(): Service {
     audience: "Fictional teams.",
     deliverable: "A fictional tool.",
     position: 0,
-    evidence: [],
+    evidence: [
+      {
+        kind: "project",
+        project: {
+          slug: "fictional-route-planner",
+          name: "Route planner",
+          summary: "Plans fictional delivery routes.",
+          experience: "fictional-staff-engineer",
+        },
+      },
+      {
+        kind: "exploration",
+        exploration: {
+          slug: "fictional-exploration",
+          name: "Fictional exploration",
+          summary: "A made-up experiment.",
+          status: "tested",
+        },
+      },
+      { kind: "link", label: "AI Roadmap", path: "/ai-roadmap" },
+    ],
     createdAt: STAMP,
     updatedAt: STAMP,
   };
@@ -173,18 +316,20 @@ const progress = {
   estimatedMinutes: 90,
 };
 
+const summary = {
+  areaCount: 1,
+  moduleCount: 1,
+  resourceCount: 2,
+  completed: 1,
+  total: 2,
+  estimatedMinutes: 90,
+  estimatedHours: 2,
+  lastUpdatedAt: STAMP,
+};
+
 function roadmap(): Roadmap {
   return {
-    summary: {
-      areaCount: 1,
-      moduleCount: 1,
-      resourceCount: 2,
-      completed: 1,
-      total: 2,
-      estimatedMinutes: 90,
-      estimatedHours: 2,
-      lastUpdatedAt: STAMP,
-    },
+    summary,
     areas: [
       {
         id: "8c1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6",
@@ -206,7 +351,42 @@ function roadmap(): Roadmap {
             createdAt: STAMP,
             updatedAt: STAMP,
             progress,
-            resources: [],
+            resources: [
+              {
+                id: "0e1f2a3b-4c5d-4e6f-9a7b-8c9d0e1f2a3b",
+                slug: "fictional-book",
+                name: "A fictional book",
+                description: null,
+                type: "book",
+                status: "completed",
+                estimatedMinutes: 60,
+                startedAt: STAMP,
+                finishedAt: STAMP,
+                link: null,
+                position: 0,
+                book: "fictional-book",
+                topics: [topic()],
+                createdAt: STAMP,
+                updatedAt: STAMP,
+              },
+              {
+                id: "1f2a3b4c-5d6e-4f7a-8b8c-9d0e1f2a3b4c",
+                slug: "fictional-video",
+                name: "A fictional video",
+                description: "Made up.",
+                type: "video",
+                status: "planned",
+                estimatedMinutes: 30,
+                startedAt: null,
+                finishedAt: null,
+                link: "https://video.example.test/watch",
+                position: 1,
+                book: null,
+                topics: [],
+                createdAt: STAMP,
+                updatedAt: STAMP,
+              },
+            ],
           },
         ],
       },
@@ -244,8 +424,8 @@ function readers(overrides: Partial<ToolReaders> = {}): ToolReaders & { calls: s
       ready({
         experiences: [experience()],
         explorations: [exploration()],
-        technologies: [],
-        education: [],
+        technologies: [technology()],
+        education: [education()],
       }),
     services: () =>
       ready({
@@ -279,6 +459,88 @@ async function body(response: Response): Promise<unknown> {
 function expectNotStored(response: Response): void {
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+}
+
+/** Keys of the API's records that no page shows: identifiers, timestamps, ordering and flags. */
+const INTERNAL_KEYS = new Set([
+  "id",
+  "createdAt",
+  "updatedAt",
+  "position",
+  "inCv",
+  "logoId",
+  "logoDarkId",
+  "logoKey",
+  "coverId",
+  "coverDarkId",
+  "authorPhotoId",
+  "photoId",
+  "cvPdfId",
+  "imageId",
+  "imageDarkId",
+  "selectedForHomepage",
+  "homepagePosition",
+  "homepageCard",
+]);
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The paths in `value` that name an internal key or hold a UUID. */
+function internals(value: unknown, path = "$"): string[] {
+  if (typeof value === "string") return UUID.test(value) ? [path] : [];
+  if (Array.isArray(value))
+    return value.flatMap((item, index) => internals(item, `${path}[${String(index)}]`));
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, item]) => [
+    ...(INTERNAL_KEYS.has(key) ? [`${path}.${key}`] : []),
+    ...internals(item, `${path}.${key}`),
+  ]);
+}
+
+const technologyOutput = {
+  slug: "fictional-lang",
+  name: "Fictional Lang",
+  tier: "primary",
+  group: "core",
+};
+const topicOutput = {
+  slug: "fictional-topic",
+  name: "Fictional topic",
+  group: "ai_engineering_focus",
+};
+
+const explorationOutput = {
+  slug: "fictional-exploration",
+  name: "Fictional exploration",
+  summary: "A made-up experiment.",
+  status: "tested",
+  concepts: ["Retrieval"],
+  startedOn: "2026-02-01",
+  endedOn: null,
+  technologies: [technologyOutput],
+  topics: [topicOutput],
+  path: "/experience#exploration-fictional-exploration",
+  caseStudyPath: "/case-studies/explorations/fictional-exploration",
+};
+
+const projectOutput = {
+  slug: "fictional-route-planner",
+  name: "Route planner",
+  summary: "Plans fictional delivery routes.",
+  problem: "Drivers planned routes by hand.",
+  workDone: "Built a planner.",
+  result: "The team plans a day in minutes.",
+  startedOn: "2022-05-02",
+  endedOn: null,
+  links: [{ label: "Demo", url: "https://demo.example.test/planner" }],
+  technologies: [technologyOutput],
+  path: "/experience#project-fictional-route-planner",
+  caseStudyPath: "/case-studies/projects/fictional-route-planner",
+};
+
+/** A work's output without its case-study path, as get_case_study answers the work it explains. */
+function withoutCaseStudyPath(work: object): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(work).filter(([key]) => key !== "caseStudyPath"));
 }
 
 describe("toolResponse", () => {
@@ -328,41 +590,158 @@ describe("toolResponse", () => {
     expect(await body(response)).toMatchObject({ email: null, links: [] });
   });
 
-  it("answers get_experience with the contract's experiences, explorations, education and technologies", async () => {
+  it("answers get_experience with what the experience page shows, and the pages of each item", async () => {
     const response = await toolResponse("get_experience", params(), readers());
     expect(response.status).toBe(200);
-    const output = z
-      .strictObject({
-        experiences: ExperienceListSchema,
-        explorations: ExplorationListSchema,
-        education: EducationListSchema,
-        technologies: TechnologyListSchema,
-      })
-      .parse(await body(response));
-    expect(output.experiences.map(({ slug }) => slug)).toEqual(["fictional-staff-engineer"]);
-    expect(output.explorations.map(({ slug }) => slug)).toEqual(["fictional-exploration"]);
+    expect(await body(response)).toEqual({
+      experiences: [
+        {
+          slug: "fictional-staff-engineer",
+          title: "Engineer",
+          kind: "main_job",
+          startedOn: "2020-01-01",
+          endedOn: null,
+          summary: "Fictional.",
+          responsibilities: ["Fictional planning"],
+          organization: {
+            slug: "fictional-org",
+            name: "Fictional Org",
+            website: "https://org.example.test",
+            description: null,
+          },
+          technologies: [technologyOutput],
+          projects: [
+            projectOutput,
+            {
+              ...projectOutput,
+              slug: "no-case-study",
+              name: "No case study",
+              path: "/experience#project-no-case-study",
+              caseStudyPath: null,
+            },
+          ],
+          testimonials: [
+            {
+              slug: "fictional-praise",
+              quote: "Robin is a fictional delight.",
+              quoteLanguage: "en",
+              translation: null,
+              authorName: "Alex Sample",
+              authorRole: "Fictional manager",
+            },
+          ],
+          path: "/experience#experience-fictional-staff-engineer",
+        },
+      ],
+      explorations: [explorationOutput],
+      education: [
+        {
+          slug: "fictional-school",
+          kind: "school",
+          title: "Fictional studies",
+          institution: "Fictional University",
+          startedOn: "2010-09-01",
+          endedOn: "2015-06-30",
+          description: null,
+        },
+      ],
+      technologies: [technologyOutput],
+    });
   });
 
-  it("answers get_services with the contract's services and collaboration steps", async () => {
+  it("answers get_services with the services page's services, their evidence and pages", async () => {
     const response = await toolResponse("get_services", params(), readers());
     expect(response.status).toBe(200);
-    const output = z
-      .strictObject({
-        intro: z.string().nullable(),
-        services: ServiceListSchema,
-        collaborationSteps: z.array(CollaborationStepSchema),
-        note: z.string().nullable(),
-      })
-      .parse(await body(response));
-    expect(output.intro).toBe("I build **fictional** tools.");
-    expect(output.services.map(({ slug }) => slug)).toEqual(["fictional-service"]);
+    expect(await body(response)).toEqual({
+      intro: "I build **fictional** tools.",
+      services: [
+        {
+          slug: "fictional-service",
+          name: "Fictional service",
+          summary: "A **made-up** service.",
+          audience: "Fictional teams.",
+          deliverable: "A fictional tool.",
+          evidence: [
+            {
+              kind: "project",
+              slug: "fictional-route-planner",
+              name: "Route planner",
+              summary: "Plans fictional delivery routes.",
+              path: "/experience#project-fictional-route-planner",
+            },
+            {
+              kind: "exploration",
+              slug: "fictional-exploration",
+              name: "Fictional exploration",
+              summary: "A made-up experiment.",
+              status: "tested",
+              path: "/experience#exploration-fictional-exploration",
+            },
+            { kind: "link", label: "AI Roadmap", path: "/ai-roadmap" },
+          ],
+          path: "/services#service-fictional-service",
+        },
+      ],
+      collaborationSteps: [{ title: "Talk", description: "A fictional first call." }],
+      note: null,
+    });
   });
 
-  it("answers get_roadmap with the contract's roadmap tree", async () => {
+  it("answers get_roadmap with the roadmap pages' tree, progress and pages", async () => {
     const response = await toolResponse("get_roadmap", params(), readers());
     expect(response.status).toBe(200);
-    const output = z.strictObject({ roadmap: RoadmapSchema }).parse(await body(response));
-    expect(output.roadmap).toEqual(roadmap());
+    expect(await body(response)).toEqual({
+      summary,
+      areas: [
+        {
+          slug: "fictional-area",
+          name: "Fictional area",
+          description: "A made-up **area**.",
+          weight: 40,
+          progress,
+          path: "/ai-roadmap/fictional-area",
+          modules: [
+            {
+              slug: "fictional-module",
+              name: "Fictional module",
+              description: null,
+              progress,
+              path: "/ai-roadmap/fictional-area/fictional-module",
+              resources: [
+                {
+                  slug: "fictional-book",
+                  name: "A fictional book",
+                  description: null,
+                  type: "book",
+                  status: "completed",
+                  estimatedMinutes: 60,
+                  startedAt: STAMP,
+                  finishedAt: STAMP,
+                  link: null,
+                  bookPath: "/ai-roadmap/bookshelf/fictional-book",
+                  topics: [topicOutput],
+                  path: "/ai-roadmap/fictional-area/fictional-module#resource-fictional-book",
+                },
+                {
+                  slug: "fictional-video",
+                  name: "A fictional video",
+                  description: "Made up.",
+                  type: "video",
+                  status: "planned",
+                  estimatedMinutes: 30,
+                  startedAt: null,
+                  finishedAt: null,
+                  link: "https://video.example.test/watch",
+                  bookPath: null,
+                  topics: [],
+                  path: "/ai-roadmap/fictional-area/fictional-module#resource-fictional-video",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
   });
 
   it("lists the case studies of the projects, then the explorations, with their pages", async () => {
@@ -390,31 +769,55 @@ describe("toolResponse", () => {
     });
   });
 
-  it("answers get_case_study with the contract's project or exploration and its page", async () => {
+  it("answers get_case_study with its page, role and blocks, and the work it explains", async () => {
     const projectResponse = await toolResponse(
       "get_case_study",
       params({ kind: "project", slug: "fictional-route-planner" }),
       readers(),
     );
     expect(projectResponse.status).toBe(200);
-    const projectOutput = z
-      .strictObject({ kind: z.literal("project"), path: z.string(), record: ProjectSchema })
-      .parse(await body(projectResponse));
-    expect(projectOutput.path).toBe("/case-studies/projects/fictional-route-planner");
-    expect(projectOutput.record).toEqual(project());
+    const projectWork = withoutCaseStudyPath(projectOutput);
+    expect(await body(projectResponse)).toEqual({
+      kind: "project",
+      path: "/case-studies/projects/fictional-route-planner",
+      role: "Lead engineer",
+      blocks: blocksOutput,
+      project: projectWork,
+    });
 
     const explorationResponse = await toolResponse(
       "get_case_study",
       params({ kind: "exploration", slug: "fictional-exploration" }),
       readers(),
     );
-    const explorationOutput = z
-      .strictObject({ kind: z.literal("exploration"), path: z.string(), record: ExplorationSchema })
-      .parse(await body(explorationResponse));
-    expect(explorationOutput.record).toEqual(exploration());
+    const explorationWork = withoutCaseStudyPath(explorationOutput);
+    expect(await body(explorationResponse)).toEqual({
+      kind: "exploration",
+      path: "/case-studies/explorations/fictional-exploration",
+      role: "Sole builder",
+      blocks: [{ type: "markdown", props: { text: "A fictional exploration story." } }],
+      exploration: explorationWork,
+    });
   });
 
-  it("refuses invalid input with 400 and a descriptive error, before reading anything", async () => {
+  it("answers no identifier, timestamp, ordering or homepage flag from any tool", async () => {
+    const calls: [string, Record<string, string>][] = [
+      ["get_profile", {}],
+      ["get_experience", {}],
+      ["get_services", {}],
+      ["get_roadmap", {}],
+      ["list_case_studies", {}],
+      ["get_case_study", { kind: "project", slug: "fictional-route-planner" }],
+      ["get_case_study", { kind: "exploration", slug: "fictional-exploration" }],
+    ];
+    for (const [tool, query] of calls) {
+      const response = await toolResponse(tool, params(query), readers());
+      expect(response.status, tool).toBe(200);
+      expect(internals(await body(response)), tool).toEqual([]);
+    }
+  });
+
+  it("refuses invalid input with 400 and a fixed error naming the tool's parameters, before reading anything", async () => {
     const tools = readers();
     for (const query of [
       {},
@@ -426,12 +829,31 @@ describe("toolResponse", () => {
       const response = await toolResponse("get_case_study", params(query), tools);
       expect(response.status, JSON.stringify(query)).toBe(400);
       expectNotStored(response);
-      const { error } = z.strictObject({ error: z.string() }).parse(await body(response));
-      expect(error).toMatch(/^Invalid input for get_case_study: /);
+      expect(await body(response)).toEqual({
+        error: "Invalid input for get_case_study. It takes the parameters kind and slug.",
+      });
     }
     const extra = await toolResponse("get_profile", params({ name: "x" }), tools);
     expect(extra.status).toBe(400);
+    expect(await body(extra)).toEqual({
+      error: "Invalid input for get_profile. It takes no parameters.",
+    });
     expect(tools.calls).toEqual([]);
+  });
+
+  it("never echoes the caller's keys or values in an invalid input's error", async () => {
+    const hostile = "<script>alert(1)</script>";
+    for (const query of [
+      { [hostile]: "1" },
+      { kind: "project", slug: "fictional-route-planner", [hostile]: hostile },
+      { kind: hostile, slug: hostile },
+    ]) {
+      const response = await toolResponse("get_case_study", params(query), readers());
+      expect(response.status).toBe(400);
+      const text = await response.text();
+      expect(text).not.toContain("script");
+      expect(text).not.toContain("alert");
+    }
   });
 
   it("answers an unknown tool with 404 naming the tools, without echoing the name", async () => {
