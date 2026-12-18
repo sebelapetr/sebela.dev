@@ -21,6 +21,12 @@ describe("plainText", () => {
     expect(text.length).toBeLessThanOrEqual(17);
   });
 
+  it("drops a comma, dash or other punctuation left at the cut before the ellipsis", () => {
+    expect(plainText("alpha beta, gamma delta", 13)).toBe("alpha beta…");
+    expect(plainText("alpha beta — gamma delta", 15)).toBe("alpha beta…");
+    expect(plainText("alpha beta: gamma delta", 14)).toBe("alpha beta…");
+  });
+
   it("leaves markup that is not Markdown as plain characters, never as markup", () => {
     expect(plainText("A <script>alert(1)</script> note")).toBe("A <script>alert(1)</script> note");
   });

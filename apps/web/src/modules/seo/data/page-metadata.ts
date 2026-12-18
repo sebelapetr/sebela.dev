@@ -17,6 +17,25 @@ export interface PageFacts {
   readonly headline: string;
   /** Markdown that describes the page; its first paragraph becomes the description. */
   readonly summary?: string | null;
+  /** The homepage's own title for search results; null or absent keeps `<name> · <headline>`. */
+  readonly searchTitle?: string | null;
+  /** The homepage's own description for search results; null or absent keeps the summary's. */
+  readonly searchDescription?: string | null;
+}
+
+/** What the homepage's metadata and structured data rest on, from the homepage's read. */
+export interface HomepageFacts {
+  readonly name: string;
+  readonly headline: string;
+  /** Markdown. */
+  readonly shortBio: string;
+  readonly searchTitle: string | null;
+  readonly searchDescription: string | null;
+}
+
+/** The homepage's page facts from its read: the short bio as the summary, with the search fields. */
+export function homepageFacts(profile: HomepageFacts): PageFacts {
+  return { name: profile.name, headline: profile.headline, summary: profile.shortBio };
 }
 
 /** The longest description, so a search result shows it whole. */

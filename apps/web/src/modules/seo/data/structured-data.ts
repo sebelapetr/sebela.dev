@@ -35,6 +35,12 @@ export interface StructuredProfile {
   readonly contact: HomepageProfile["contact"];
   readonly experiences: readonly StructuredRole[];
   readonly technologies: readonly StructuredSkill[];
+  /** Other spellings of the person's name; empty for none. */
+  readonly alternateNames: readonly string[];
+  /** The homepage's own title for search results, or null. */
+  readonly searchTitle: string | null;
+  /** The homepage's own description for search results, or null. */
+  readonly searchDescription: string | null;
 }
 
 /** What the experience page's structured data rests on. */
