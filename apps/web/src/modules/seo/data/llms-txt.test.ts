@@ -182,6 +182,7 @@ describe("llmsTxt", () => {
         "- [Services](https://site.example.test/services): Services on offer and how a collaboration runs",
         "- [CV](https://site.example.test/cv): The CV as a web page",
         "- [CV (PDF)](https://site.example.test/cv/pdf): The current CV as a PDF, uploaded on March 1st, 2026",
+        "- [MCP server](https://site.example.test/mcp): How to connect an AI client to the public, read-only MCP server",
         "",
         "## Experience",
         "",

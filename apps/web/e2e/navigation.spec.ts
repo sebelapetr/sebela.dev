@@ -20,6 +20,7 @@ const pages = [
   { path: "/cv", current: null, home: name },
   { path: "/ai-roadmap", current: "AI Roadmap", home: name },
   { path: "/ask", current: "Ask my AI", home: name },
+  { path: "/mcp", current: "MCP", home: name },
   { path: "/missing-page", current: null, home: "Home" },
 ] as const;
 
@@ -27,6 +28,7 @@ const items = [
   { label: "Experience", href: "/experience" },
   { label: "Services", href: "/services" },
   { label: "AI Roadmap", href: "/ai-roadmap" },
+  { label: "MCP", href: "/mcp" },
   { label: "Contact", href: "/#contact" },
 ] as const;
 
@@ -306,7 +308,7 @@ test.describe("navigation and theme", () => {
       await page.goto(`${website.url}/experience`);
       await hydrated(page);
       const order: string[] = [];
-      for (let step = 0; step < 9; step += 1) {
+      for (let step = 0; step < 10; step += 1) {
         await page.keyboard.press("Tab");
         order.push(
           await page.evaluate(() => {
@@ -329,6 +331,7 @@ test.describe("navigation and theme", () => {
         "Experience",
         "Services",
         "AI Roadmap",
+        "MCP",
         "Contact",
         "Ask my AI",
         "Source code on GitHub",

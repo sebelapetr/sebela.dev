@@ -111,7 +111,7 @@ test.describe("homepage read from the API", () => {
     await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
     await page.keyboard.press("Enter");
     const order: string[] = [];
-    for (let step = 0; step < 16; step += 1) {
+    for (let step = 0; step < 17; step += 1) {
       await page.keyboard.press("Tab");
       order.push(
         await page.evaluate(() => {
@@ -130,6 +130,7 @@ test.describe("homepage read from the API", () => {
       "How was this built?",
       "What to automate?",
       "What's in production?",
+      "Or connect your AI client over MCP",
       "Work with me",
       "View my experience",
       "View full experience",
@@ -225,9 +226,9 @@ test.describe("homepage read from the API", () => {
       const box = await entry.boundingBox();
       const action = await page.getByRole("link", { name: "Work with me" }).boundingBox();
       if (bio === null || box === null || action === null) throw new Error("hero not laid out");
-      // One input line (48 px), the gap below it (12 px) and two rows of suggestions (44 px each,
-      // 8 px apart).
-      expect(Math.round(box.height)).toBe(156);
+      // One input line (48 px), the gap below it (12 px), two rows of suggestions (44 px each,
+      // 8 px apart), another 12 px gap and the 44 px link to the MCP page.
+      expect(Math.round(box.height)).toBe(212);
       expect(box.y).toBeGreaterThanOrEqual(bio.y + bio.height);
       expect(action.y).toBeGreaterThanOrEqual(box.y + box.height);
     }

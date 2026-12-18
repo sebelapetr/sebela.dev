@@ -329,3 +329,28 @@ export function readChatRelayConfig(
   }
   return { token, trustedProxyHops: hops };
 }
+
+/**
+ * The public MCP server's endpoint (`WEB_PUBLIC_MCP_URL`), the full address an AI client connects
+ * to, read per request on the server and shown on the MCP page; null when unset or empty, so the
+ * page explains the server without a setup to copy. Accepts http, for a worktree's local server,
+ * and https; returns the parsed address with a lower-case host. Throws an error naming the
+ * variable, never its value, for another scheme, credentials, a query or a fragment.
+ */
+export function readPublicMcpUrl(env: Readonly<Record<string, string | undefined>>): string | null {
+  const value = env["WEB_PUBLIC_MCP_URL"]?.trim() ?? "";
+  if (value === "") return null;
+  const fail = (problem: string): never => {
+    throw new Error(
+      `Invalid website configuration (documented in .env.example): WEB_PUBLIC_MCP_URL ${problem}`,
+    );
+  };
+  if (!URL.canParse(value)) return fail("must be an http or https address");
+  const url = new URL(value);
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return fail("must be an http or https address");
+  }
+  if (url.username !== "" || url.password !== "") return fail("must not contain credentials");
+  if (/[?#]/u.test(value)) return fail("must not have a query or a fragment");
+  return url.href;
+}
