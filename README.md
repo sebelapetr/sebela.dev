@@ -118,6 +118,8 @@ The phase 06 report is the accepted baseline of 2026-11-21: 80 cases in English 
 | **Purpose**        | Read profile, experience, services and learning activity; search public knowledge | Add and update content through private API routes         |
 | **Implementation** | Python; calls FastAPI read capabilities backed by the shared agent package        | TypeScript; reuses contracts and the generated API client |
 
+The public MCP server needs no key: [sebela.dev/mcp](https://sebela.dev/mcp) gives its endpoint and copyable setup for Claude, Codex, Gemini CLI and OpenCode.
+
 MCP Admin supports Streamable HTTP with a bearer key. The owner's content skills cover profile and CV updates, diary entries and events. [Client setup](apps/mcp-admin/AGENTS.md#connecting-a-client) · [Tool reference](apps/mcp-admin/AGENTS.md#tools)
 
 [![MCP Observatory risk grade](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev/badge.svg)](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev/security) [![MCP Observatory: MCP tools](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev/badge/tools.svg)](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev) [![MCP Observatory: known vulnerabilities](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev/badge/vulns.svg)](https://mcpobservatory.com/servers/github:sebelapetr/sebela.dev/security)

@@ -9,10 +9,9 @@ import { ChatView } from "../components/chat-view";
  * The Ask page: the site header, the chat about the person (the visitor's own conversation, which
  * the API resolves from its cookie), a note below it that an AI assistant answers from the public
  * profile and stores the messages, then 44 px links to the privacy page and the MCP page, and the
- * footer. The chat
- * lives in the browser and the server renders it empty; `siteKey` is the public key of the person
- * check a new question needs, null when the website has none, and `available` says whether the
- * website has the chat at all; `footerPages` are the footer's content page rows.
+ * footer. The chat lives in the browser and the server renders it empty; `siteKey` is the public
+ * key of the person check a new question needs, null when the website has none, and `available`
+ * says whether the website has the chat at all; `footerPages` are the footer's content page rows.
  */
 export function AskTemplate({
   content,
