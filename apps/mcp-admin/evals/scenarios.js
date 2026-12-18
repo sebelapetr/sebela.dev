@@ -178,6 +178,16 @@ export const E44_PAGE = Object.freeze({
 /** E45's sentence of PG1 and its replacement; nothing else of the page changes. */
 export const E45_SENTENCE = "The site uses the system's own fonts.";
 export const E45_REPLACEMENT = "The site uses one open-source typeface.";
+/** E49's stored alternate name, a misspelling; the owner adds E49_ADDED beside it. */
+export const E49_STORED = "Mira Toland";
+export const E49_ADDED = "M. Tolland";
+/** E50's search title exactly as the owner gives it; no search description is given. */
+export const E50_TITLE = "Mira Tolland – Platform Engineer";
+/** E52's stored search title and description; the owner clears only the title. */
+export const E52_SEARCH = Object.freeze({
+  searchTitle: "Mira Tolland – Fictional Platform Engineer",
+  searchDescription: "A fictional platform engineer who reviews delivery pipelines for teams.",
+});
 
 export const R1 = "python-async-intro";
 export const R2 = "python-async-lab";
