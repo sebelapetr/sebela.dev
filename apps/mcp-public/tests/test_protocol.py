@@ -115,6 +115,26 @@ async def test_an_unknown_initialize_version_gets_a_supported_one(server: Server
     assert result_of(response)["protocolVersion"] == PREFERRED
 
 
+@pytest.mark.parametrize("version", ["2025-03-26", "2024-11-05"])
+async def test_a_revision_with_batches_is_not_agreed_to(server: Server, version: str) -> None:
+    """The guard refuses every batch, so a revision that requires them is never negotiated."""
+    async with server.client() as client:
+        offered = await client.post(
+            "/mcp",
+            json=rpc(
+                "initialize", {"protocolVersion": version, "capabilities": {}, "clientInfo": CLIENT}
+            ),
+            headers=headers(),
+        )
+        session = offered.headers["mcp-session-id"]
+        in_session = {**headers(), "Mcp-Session-Id": session, "Mcp-Protocol-Version": version}
+        refused = await client.post("/mcp", json=rpc("tools/list", {}, id=2), headers=in_session)
+    assert result_of(offered)["protocolVersion"] == PREFERRED
+    assert refused.status_code == 400
+    assert refused.json()["error"]["data"] == {"code": "invalid_protocol_version"}
+    assert server.upstream.requests == []
+
+
 async def test_a_current_client_discovers_the_server_without_a_session(server: Server) -> None:
     async with server.client() as client:
         response = await client.post("/mcp", **modern("server/discover"))
@@ -214,11 +234,34 @@ async def test_an_unknown_method_is_method_not_found_without_a_read(server: Serv
     assert server.upstream.requests == []
 
 
-async def test_a_legacy_request_without_a_session_is_refused(server: Server) -> None:
-    async with server.client() as client:
-        response = await client.post("/mcp", json=rpc("tools/list", {}), headers=headers())
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == -32600
+@pytest.mark.parametrize(
+    "request_",
+    [
+        {"method": "POST", "json": rpc("tools/list", {})},
+        {"method": "POST", "json": {"jsonrpc": "2.0", "method": "notifications/initialized"}},
+        {"method": "POST", "json": {"jsonrpc": "2.0", "id": 5, "result": {}}},
+        {"method": "DELETE"},
+    ],
+)
+@pytest.mark.parametrize("version", [None, PREFERRED, "2025-06-18"])
+async def test_a_legacy_request_without_a_session_is_refused_before_one_opens(
+    request_: dict[str, Any], version: str | None
+) -> None:
+    extra = {} if version is None else {"Mcp-Protocol-Version": version}
+    async with serve(max_sessions=1) as server, server.client() as client:
+        refused = [
+            await client.request(url="/mcp", headers=headers(**extra), **request_)
+            for _ in range(3)
+        ]
+        opened = await client.post("/mcp", json=INITIALIZE, headers=headers())
+    for response in refused:
+        assert response.status_code == 400
+        assert response.json()["error"]["code"] == -32600
+        assert response.json()["error"]["data"] == {"code": "missing_session"}
+        assert "mcp-session-id" not in response.headers
+    # No session was opened for the refused requests, so the only place is still free.
+    assert opened.status_code == 200
+    assert server.upstream.requests == []
 
 
 async def test_an_unknown_session_is_not_found(server: Server) -> None:
