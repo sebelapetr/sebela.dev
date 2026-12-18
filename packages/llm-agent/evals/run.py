@@ -634,7 +634,10 @@ def promptfoo_values(
     return values
 
 
-def promptfoo_arguments(output: Path, *, repeats: int = REPEATS) -> list[str]:
+def promptfoo_arguments(
+    output: Path, *, repeats: int = REPEATS, config: str = "promptfooconfig.yaml"
+) -> list[str]:
+    del config  # Red-test stub: the configuration is not passed on yet.
     return [
         "dlx",
         PROMPTFOO,
