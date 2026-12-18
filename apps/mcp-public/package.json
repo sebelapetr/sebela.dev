@@ -13,5 +13,9 @@
   },
   "dependencies": {
     "@sebela/llm-agent": "workspace:*"
+  },
+  "devDependencies": {
+    "@sebela/ai-service": "workspace:*",
+    "@sebela/api": "workspace:*"
   }
 }

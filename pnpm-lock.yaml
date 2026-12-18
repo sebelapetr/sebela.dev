@@ -391,6 +391,13 @@ importers:
       '@sebela/llm-agent':
         specifier: workspace:*
         version: link:../../packages/llm-agent
+    devDependencies:
+      '@sebela/ai-service':
+        specifier: workspace:*
+        version: link:../ai-service
+      '@sebela/api':
+        specifier: workspace:*
+        version: link:../api
 
   apps/web:
     dependencies:

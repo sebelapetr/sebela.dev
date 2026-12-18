@@ -177,7 +177,7 @@ async def test_an_upstream_failure_is_a_typed_tool_error(
 async def test_a_record_whose_source_or_link_is_not_trusted_is_refused(
     server: Server, record: dict[str, Any]
 ) -> None:
-    server.upstream.records = [record]
+    server.upstream.records["get_profile"] = [record]
     async with server.client() as client:
         session = await initialize(client)
         result = result_of(await call(client, session))

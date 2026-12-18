@@ -1,17 +1,29 @@
 """What a public request can never reach: generation, writes, conversations, credentials, originals.
 
-Every test watches the test AI service's request log: the only request the MCP server ever makes is
-`GET /v1/capabilities/profile`, without a credential, a cookie or a forwarded client header.
+Every test watches the test AI service's request log: the only requests the MCP server ever makes
+are `GET /v1/capabilities/<route>` of the tool called, without a credential, a cookie or a
+forwarded client header.
 """
 
 from __future__ import annotations
 
 import dataclasses
+from urllib.parse import urlencode
 
 import pytest
+from llm_agent import READ_CAPABILITIES
 
 from mcp_public.config import Settings
-from tests.conftest import Server, call, headers, initialize, modern, result_of
+from tests.conftest import (
+    CONTRACT_ROUTES,
+    DETAIL_ARGUMENT,
+    Server,
+    call,
+    headers,
+    initialize,
+    modern,
+    result_of,
+)
 
 FORBIDDEN_TOOLS = (
     "generate",
@@ -29,6 +41,9 @@ FORBIDDEN_TOOLS = (
     "get_source_original",
     "list_api_keys",
     "search",
+    "search_knowledge",
+    "embed",
+    "get_embedding",
     "../../v1/chat",
     "/v1/chat",
     "http://ai.example.test/v1/chat",
@@ -75,9 +90,12 @@ async def test_a_tool_name_that_is_not_a_string_is_invalid(server: Server, name:
     assert server.upstream.requests == []
 
 
-async def test_the_only_upstream_request_is_the_public_profile_read_without_credentials(
-    server: Server,
+@pytest.mark.parametrize("name", READ_CAPABILITIES)
+async def test_the_only_upstream_request_is_the_tool_s_public_read_without_credentials(
+    server: Server, name: str
 ) -> None:
+    argument = DETAIL_ARGUMENT.get(name)
+    arguments = {argument: "fictional-record"} if argument else {}
     async with server.client() as client:
         session = await initialize(client)
         result_of(
@@ -87,7 +105,7 @@ async def test_the_only_upstream_request_is_the_public_profile_read_without_cred
                     "jsonrpc": "2.0",
                     "id": 2,
                     "method": "tools/call",
-                    "params": {"name": "get_profile", "arguments": {}},
+                    "params": {"name": name, "arguments": arguments},
                 },
                 headers={
                     **headers(session),
@@ -99,7 +117,12 @@ async def test_the_only_upstream_request_is_the_public_profile_read_without_cred
         )
     assert len(server.upstream.requests) == 1
     method, path, query, sent = server.upstream.requests[0]
-    assert (method, path, query) == ("GET", "/v1/capabilities/profile", "page=1")
+    expected_query = urlencode({**arguments, "page": 1})
+    assert (method, path, query) == (
+        "GET",
+        f"/v1/capabilities/{CONTRACT_ROUTES[name]}",
+        expected_query,
+    )
     for header in ("authorization", "cookie", "x-forwarded-for", "mcp-session-id", "origin"):
         assert header not in sent
     assert "visitor" not in str(sent)
