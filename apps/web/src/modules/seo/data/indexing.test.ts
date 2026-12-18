@@ -49,6 +49,32 @@ describe("sitemapXml", () => {
     );
   });
 
+  it("dates an entry by its last change, normalised, and leaves a path without one undated", () => {
+    const xml = sitemapXml(ORIGIN, [
+      "/ai-roadmap",
+      { path: "/colophon", lastModified: "2026-11-02T09:30:00.000Z" },
+      { path: "/imprint", lastModified: "2026-11-03T10:00:00+01:00" },
+    ]);
+    expect(xml).toContain("  <url><loc>https://site.example.test/ai-roadmap</loc></url>\n");
+    expect(xml).toContain(
+      "  <url><loc>https://site.example.test/colophon</loc><lastmod>2026-11-02T09:30:00.000Z</lastmod></url>\n",
+    );
+    expect(xml).toContain(
+      "<loc>https://site.example.test/imprint</loc><lastmod>2026-11-03T09:00:00.000Z</lastmod>",
+    );
+  });
+
+  it("never dates the indexed pages, which no single record vouches for", () => {
+    const xml = sitemapXml(ORIGIN, [{ path: "/colophon", lastModified: "2026-11-02T09:30:00Z" }]);
+    expect(xml.match(/<lastmod>/g)).toHaveLength(1);
+  });
+
+  it("leaves out a last change that is not a date rather than emitting it", () => {
+    const xml = sitemapXml(ORIGIN, [{ path: "/colophon", lastModified: "not a date" }]);
+    expect(locations(xml)).toContain("https://site.example.test/colophon");
+    expect(xml).not.toContain("<lastmod>");
+  });
+
   it("escapes an origin's XML characters", () => {
     const xml = sitemapXml("https://a&b.example.test");
     expect(xml).toContain("<loc>https://a&amp;b.example.test/</loc>");
@@ -57,15 +83,31 @@ describe("sitemapXml", () => {
 });
 
 describe("robotsTxt", () => {
-  it("lets every crawler read the site and points at the sitemap on the configured origin", () => {
+  it("lets every crawler read the site and points at the sitemap and the ARD manifest on the configured origin", () => {
     expect(robotsTxt(ORIGIN)).toBe(
-      "User-agent: *\nAllow: /\n\nSitemap: https://site.example.test/sitemap.xml\n",
+      [
+        "# Search engines, AI training crawlers and AI agents acting for a person may all read",
+        "# every page. Pages that are not for search say noindex themselves, so nothing is blocked.",
+        "User-agent: *",
+        "Content-Signal: search=yes, ai-input=yes, ai-train=yes",
+        "Allow: /",
+        "",
+        "Sitemap: https://site.example.test/sitemap.xml",
+        "Agentmap: https://site.example.test/.well-known/ard.json",
+        "",
+      ].join("\n"),
     );
+  });
+
+  it("blocks no path for any crawler, so each page's own noindex stays readable", () => {
+    expect(robotsTxt(ORIGIN)).not.toMatch(/^Disallow:\s*\S/m);
+    expect(robotsTxt(ORIGIN).match(/^User-agent:/gm)).toEqual(["User-agent:"]);
   });
 
   it("follows another configured origin", () => {
     expect(robotsTxt("http://other.example.test")).toContain(
-      "Sitemap: http://other.example.test/sitemap.xml",
+      "Sitemap: http://other.example.test/sitemap.xml\n" +
+        "Agentmap: http://other.example.test/.well-known/ard.json\n",
     );
   });
 });

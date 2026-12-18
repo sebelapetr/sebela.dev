@@ -57,13 +57,18 @@ async function chosenSource(image: Locator) {
   }));
 }
 
-/** The original's address and the requested width of an optimizer address. */
-function optimized(src: string): { readonly url: string; readonly width: number } {
+/** The original's address and the requested width and quality of an optimizer address. */
+function optimized(src: string): {
+  readonly url: string;
+  readonly width: number;
+  readonly quality: number;
+} {
   const address = new URL(src);
   expect(address.pathname).toBe("/_next/image");
   return {
     url: address.searchParams.get("url") ?? "",
     width: Number(address.searchParams.get("w")),
+    quality: Number(address.searchParams.get("q")),
   };
 }
 
@@ -217,13 +222,14 @@ test.describe("the image optimizer's sources", () => {
 test.describe("responsive sources chosen by the browser", () => {
   test("the portrait asks for no wider source than it is rendered at", async ({ page }) => {
     // The portrait is 160, 224 and 320 CSS px wide at these widths; the smallest configured width
-    // that covers it is chosen.
+    // that covers it is chosen, at the high quality.
     const expected = { 360: 160, 768: 256, 1280: 320 } as const;
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
       const source = await chosenSource(page.getByRole("img", { name: portraitAlt }));
       expect(optimized(source.src).width).toBe(expected[width]);
+      expect(optimized(source.src).quality).toBe(90);
       expect(source.rendered).toBeLessThanOrEqual(optimized(source.src).width);
     }
   });
@@ -273,6 +279,7 @@ test.describe("organization logos through the optimizer", () => {
       const logo = page.getByRole("img", { name: fernwayAlt });
       const source = await chosenSource(logo);
       expect(optimized(source.src).width).toBe(expected[width]);
+      expect(optimized(source.src).quality).toBe(75);
       expect(source.rendered).toBeLessThanOrEqual(optimized(source.src).width);
     }
   });

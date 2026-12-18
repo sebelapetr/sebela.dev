@@ -1,0 +1,27 @@
+# The crawlers the site's policy names (docs/decisions/0036), one per line, tab-separated:
+#   class       search, training or agent (an AI agent fetching a page for a person's request)
+#   token       the product token robots.txt groups and user agents use; matched case-insensitively
+#               as a substring of the user agent, first line first
+#   user-agent  the published user agent the access check sends, or - for a token that only
+#               robots.txt reads (its crawling is done under another user agent)
+# Read by scripts/release/crawler-access.mjs (the access check) and infra/scripts/crawler-visits.sh
+# (the visit report). A more specific token comes before one it contains.
+search	Googlebot	Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)
+search	bingbot	Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)
+training	Applebot-Extended	-
+search	Applebot	Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)
+search	DuckDuckBot	DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)
+search	YandexBot	Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)
+search	OAI-SearchBot	Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot
+search	Claude-SearchBot	Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +Claude-SearchBot@anthropic.com)
+search	PerplexityBot	Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)
+training	GPTBot	Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)
+training	ClaudeBot	Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)
+training	Google-Extended	-
+training	CCBot	CCBot/2.0 (https://commoncrawl.org/faq/)
+training	meta-externalagent	meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)
+training	Bytespider	Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)
+agent	ChatGPT-User	Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot
+agent	Claude-User	Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)
+agent	Perplexity-User	Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)
+agent	MistralAI-User	Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0; +https://docs.mistral.ai/robots)
