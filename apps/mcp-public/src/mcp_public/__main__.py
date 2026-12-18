@@ -16,12 +16,17 @@ from mcp_public.app import create_app
 from mcp_public.config import ConfigError, Settings
 
 
+def configure_logging() -> None:
+    """Logs this server's refusals by kind."""
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+
 def main() -> None:
     try:
         settings = Settings.from_env(os.environ)
     except ConfigError as error:
         sys.exit(f"mcp-public: {error}")
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    configure_logging()
     uvicorn.run(
         create_app(settings),
         host=settings.host,

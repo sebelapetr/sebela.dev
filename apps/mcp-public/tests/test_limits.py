@@ -114,6 +114,43 @@ async def test_every_request_counts_against_its_own_wider_window() -> None:
     assert limited.json()["error"]["data"]["code"] == "rate_limited"
 
 
+async def test_initialize_counts_against_its_own_window_per_client() -> None:
+    async with serve(initialize_rate_limit=2, initialize_rate_window_s=60) as server:
+        async with server.client(("203.0.113.7", 1)) as first:
+            sessions = [await initialize(first) for _ in "12"]
+            limited = await first.post("/mcp", json=INITIALIZE, headers=headers())
+            # Requests in an open session do not count against the initialize window.
+            reads = [await call(first, sessions[0], id=n) for n in (2, 3, 4)]
+            pinged = await first.post("/mcp", json=rpc("ping"), headers=headers(sessions[1]))
+            current = await first.post("/mcp", **modern("tools/list"))
+        async with server.client(("203.0.113.8", 1)) as second:
+            other = await second.post("/mcp", json=INITIALIZE, headers=headers())
+        server.clock.advance(60)
+        async with server.client(("203.0.113.7", 1)) as first:
+            later = await first.post("/mcp", json=INITIALIZE, headers=headers())
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "60"
+    assert limited.json()["error"]["data"] == {"code": "rate_limited", "retryAfter": 60}
+    assert "mcp-session-id" not in limited.headers
+    assert [result_of(read)["isError"] for read in reads] == [False, False, False]
+    assert result_of(pinged) == {}
+    assert result_of(current)["tools"]
+    assert other.status_code == 200
+    assert later.status_code == 200
+
+
+async def test_one_client_cannot_take_every_session() -> None:
+    async with serve(max_sessions=4, initialize_rate_limit=2) as server:
+        async with server.client(("203.0.113.7", 1)) as first:
+            for _ in "12":
+                await initialize(first)
+            hoarding = await first.post("/mcp", json=INITIALIZE, headers=headers())
+        async with server.client(("203.0.113.8", 1)) as second:
+            other = await initialize(second)
+    assert hoarding.status_code == 429
+    assert other
+
+
 async def test_the_window_slides() -> None:
     async with (
         serve(request_rate_limit=2, request_rate_window_s=60) as server,

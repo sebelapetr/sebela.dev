@@ -300,6 +300,41 @@ async def test_invalid_json_is_a_parse_error(server: Server) -> None:
     assert response.json()["error"]["code"] == -32700
 
 
+@pytest.mark.parametrize("body", [b"[" * 60_000, b'{"a":' * 8_000 + b"1" + b"}" * 8_000])
+async def test_deeply_nested_json_within_the_body_cap_is_a_parse_error(
+    server: Server, body: bytes
+) -> None:
+    async with server.client() as client:
+        response = await client.post("/mcp", content=body, headers=headers())
+    assert response.status_code == 400
+    assert response.json() == {
+        "jsonrpc": "2.0",
+        "id": None,
+        "error": {"code": -32700, "message": "Parse error", "data": {"code": "parse_error"}},
+    }
+    assert server.upstream.requests == []
+
+
+@pytest.mark.parametrize("planted", ["PLANTED" + "x" * 58, 2**63, -(2**63) - 1])
+async def test_a_request_id_too_long_to_echo_is_refused_without_copying_it(
+    server: Server, planted: str | int
+) -> None:
+    async with server.client() as client:
+        response = await client.post(
+            "/mcp", json=rpc("initialize", INITIALIZE["params"], id=planted), headers=headers()
+        )
+        longest = await client.post(
+            "/mcp", json=rpc("initialize", INITIALIZE["params"], id="x" * 64), headers=headers()
+        )
+    assert response.status_code == 400
+    assert response.json()["id"] is None
+    assert response.json()["error"]["data"] == {"code": "invalid_request"}
+    assert "PLANTED" not in response.text
+    assert str(planted) not in response.text
+    assert longest.status_code == 200
+    assert longest.json()["id"] == "x" * 64
+
+
 async def test_a_malformed_message_is_refused_without_a_read(server: Server) -> None:
     bodies: list[Any] = [
         "initialize",

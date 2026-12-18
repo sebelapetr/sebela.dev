@@ -53,6 +53,8 @@ class Settings:
     #: Requests of any kind one client may make in one window, counted before the body is parsed.
     request_rate_limit: int = 120
     request_rate_window_s: float = 60.0
+    initialize_rate_limit: int = 10
+    initialize_rate_window_s: float = 60.0
     #: Clients the rate limiter tracks at once; a new client beyond them is refused as busy.
     rate_max_tracked: int = 10_000
     #: Requests of one client being answered at once; one more is refused until one ends.
