@@ -42,12 +42,12 @@ The repository is part of the portfolio too: architecture decisions, testing pol
 
 ## Architecture
 
-**The API is the trust boundary.** The website reads public HTTP routes. MCP Admin sends content changes to private routes using the caller's API key. Only the API accesses PostgreSQL. The AI service and the retrieval layer run today; the public MCP server (dashed in the diagram) is planned for phase 8.
+**The API is the trust boundary.** The website reads public HTTP routes. MCP Admin sends content changes to private routes using the caller's API key. Only the API accesses PostgreSQL. The AI service, the retrieval layer and the public MCP server run today. The public MCP server gives read-only structured reads through the AI service; it has no search yet (phase 9.1).
 
 ```mermaid
 flowchart TB
     visitor["Website visitors"] --> web["web · Next.js"]
-    agents["External AI agents"] -.-> public["mcp-public · Python (planned)"]
+    agents["External AI agents"] -.-> public["mcp-public · Python"]
     public -.->|Read capabilities| ai["ai-service · FastAPI<br/>llm-agent package"]
     owner["Owner's agents"] --> admin["mcp-admin · TypeScript"]
 
@@ -89,7 +89,7 @@ The visual direction is editorial and monochrome: strong typography, generous wh
 ## AI & MCP
 
 > [!NOTE]
-> **The visitor assistant, MCP Admin and the private knowledge base are available.** Visitors ask the assistant from the homepage or the Ask page; the owner's agents update profile content, upload media and log learning sessions; portfolio content and approved documents are indexed for authenticated search. The public MCP server (phase 8) and retrieval in the assistant and public search (phase 9.1) are next.
+> **The visitor assistant, MCP Admin and the private knowledge base are available.** Visitors ask the assistant from the homepage or the Ask page; the owner's agents update profile content, upload media and log learning sessions; portfolio content and approved documents are indexed for authenticated search. External AI agents read public content through the public MCP server. Retrieval in the assistant and public search (phase 9.1) are next.
 
 ### The visitor assistant
 
@@ -110,15 +110,15 @@ The phase 06 report is the accepted baseline of 2026-11-21: 80 cases in English 
 
 ### Two servers, two responsibilities
 
-|                    | Public MCP                                                                        | Content-management MCP                                    |
-| ------------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| **App**            | `apps/mcp-public` (planned, phase 8)                                              | `apps/mcp-admin`                                          |
-| **Audience**       | External AI agents                                                                | The owner's agents                                        |
-| **Access**         | Public, read-only, rate limited                                                   | Internal/SSH tunnel; authenticated API operations         |
-| **Purpose**        | Read profile, experience, services and learning activity; search public knowledge | Add and update content through private API routes         |
-| **Implementation** | Python; calls FastAPI read capabilities backed by the shared agent package        | TypeScript; reuses contracts and the generated API client |
+|                    | Public MCP                                                                 | Content-management MCP                                    |
+| ------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| **App**            | `apps/mcp-public`                                                          | `apps/mcp-admin`                                          |
+| **Audience**       | External AI agents                                                         | The owner's agents                                        |
+| **Access**         | Public, read-only, rate limited                                            | Internal/SSH tunnel; authenticated API operations         |
+| **Purpose**        | Read profile, experience, services and learning activity (no search yet)   | Add and update content through private API routes         |
+| **Implementation** | Python; calls FastAPI read capabilities backed by the shared agent package | TypeScript; reuses contracts and the generated API client |
 
-The public MCP server needs no key: [sebela.dev/mcp](https://sebela.dev/mcp) gives its endpoint and copyable setup for Claude, Codex, Gemini CLI and OpenCode.
+The public MCP server needs no key: [sebela.dev/mcp](https://sebela.dev/mcp) gives its endpoint and copyable setup for Claude, Codex, Gemini CLI, Antigravity CLI and OpenCode.
 
 MCP Admin supports Streamable HTTP with a bearer key. The owner's content skills cover profile and CV updates, diary entries and events. [Client setup](apps/mcp-admin/AGENTS.md#connecting-a-client) · [Tool reference](apps/mcp-admin/AGENTS.md#tools)
 
