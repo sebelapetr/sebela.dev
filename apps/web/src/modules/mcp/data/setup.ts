@@ -46,7 +46,10 @@ export function setupSnippets(endpoint: string): SetupSnippets {
       command: `gemini mcp add --transport http ${SERVER_NAME} ${url}`,
       config: json({ mcpServers: { [SERVER_NAME]: { httpUrl: endpoint } } }),
     },
-    antigravity: { command: "", config: "" },
+    antigravity: {
+      command: `agy mcp add --type http ${SERVER_NAME} ${url}`,
+      config: json({ mcpServers: { [SERVER_NAME]: { serverUrl: endpoint } } }),
+    },
     opencode: {
       command: `opencode mcp add ${SERVER_NAME} --url ${url}`,
       config: json({

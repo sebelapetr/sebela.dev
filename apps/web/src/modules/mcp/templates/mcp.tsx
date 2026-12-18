@@ -17,6 +17,9 @@ const CLIENT_DOCS = {
     "https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp",
   codex: "https://developers.openai.com/codex/mcp",
   gemini: "https://geminicli.com/docs/tools/mcp-server/",
+  geminiNotice:
+    "https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli",
+  antigravity: "https://antigravity.google/docs/cli/mcp",
   opencode: "https://opencode.ai/docs/mcp-servers/",
 } as const;
 
@@ -132,7 +135,9 @@ function Setup({ endpoint }: { readonly endpoint: string }) {
               <ol className="flex list-decimal flex-col gap-2 pl-5">
                 <li>In Claude, open Customize, then Connectors.</li>
                 <li>Choose Add, then Add custom connector.</li>
-                <li>Paste the endpoint as the server URL; no sign-in is needed.</li>
+                <li>Paste the endpoint as the server URL and choose Continue.</li>
+                <li>Check the name Claude filled in.</li>
+                <li>Under Sign-in method, choose No sign-in.</li>
                 <li>Choose Add.</li>
               </ol>
               <p>
@@ -164,6 +169,13 @@ function Setup({ endpoint }: { readonly endpoint: string }) {
         </Client>
 
         <Client id="mcp-gemini" title="Gemini CLI">
+          <p>
+            Since June 18, 2026, Gemini CLI serves only Gemini Code Assist Standard and Enterprise
+            licences and paid Gemini API keys; everyone else uses Antigravity CLI, below.{" "}
+            <ExternalLink href={CLIENT_DOCS.geminiNotice}>
+              Google&apos;s notice on the move to Antigravity CLI
+            </ExternalLink>
+          </p>
           <Snippet caption="Terminal" name="Gemini CLI command" text={snippets.gemini.command} />
           <p>
             This adds the server to the current project; add{" "}
@@ -177,6 +189,28 @@ function Setup({ endpoint }: { readonly endpoint: string }) {
           />
           <p>
             <ExternalLink href={CLIENT_DOCS.gemini}>Gemini CLI documentation</ExternalLink>
+          </p>
+        </Client>
+
+        <Client id="mcp-antigravity" title="Antigravity CLI">
+          <Snippet
+            caption="Terminal"
+            name="Antigravity CLI command"
+            text={snippets.antigravity.command}
+          />
+          <p>
+            This adds the server to ~/.gemini/config/mcp_config.json, for every project. Or add this
+            to .agents/mcp_config.json to use it in the current project only:
+          </p>
+          <Snippet
+            caption="mcp_config.json"
+            name="Antigravity CLI configuration"
+            text={snippets.antigravity.config}
+          />
+          <p>
+            <ExternalLink href={CLIENT_DOCS.antigravity}>
+              Antigravity CLI documentation
+            </ExternalLink>
           </p>
         </Client>
 
@@ -204,7 +238,7 @@ function Setup({ endpoint }: { readonly endpoint: string }) {
 /**
  * The MCP page: what the public MCP server offers and what it does not, its endpoint and each
  * supported client's setup to copy (Claude Code, Claude's apps while the endpoint is public https on
- * the standard port, Codex, Gemini CLI and OpenCode), and the way for a client that reads only
+ * the standard port, Codex, Gemini CLI, Antigravity CLI and OpenCode), and the way for a client that reads only
  * text. Without an `endpoint` (`WEB_PUBLIC_MCP_URL` unset) it says the address is not published
  * yet and shows no setup.
  */
@@ -268,8 +302,8 @@ export function McpTemplate({
                 <a href={routes.llmsTxt} className={TEXT_LINK}>
                   llms.txt
                 </a>
-                : it lists every public page of this site with a short description. The pages hold
-                the same records, starting from the{" "}
+                : it lists the site's main pages with a short description. The pages hold the same
+                records, starting from the{" "}
                 <Link href={routes.home} className={TEXT_LINK}>
                   homepage
                 </Link>

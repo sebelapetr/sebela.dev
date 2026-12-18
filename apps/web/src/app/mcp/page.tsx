@@ -16,7 +16,7 @@ class ContentUnavailableError extends Error {
 export const metadata: Metadata = {
   title: "MCP server",
   description:
-    "Connect Claude, Codex, Gemini CLI or OpenCode to this site's public, read-only MCP server.",
+    "Connect Claude, Codex, Gemini CLI, Antigravity CLI or OpenCode to this site's public, read-only MCP server.",
 };
 
 export default async function McpPage() {
