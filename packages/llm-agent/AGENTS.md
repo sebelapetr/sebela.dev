@@ -4,7 +4,7 @@ The reusable portfolio chat agent: a Python library that answers one visitor que
 
 ## What it is
 
-- **A library, not a service.** There is no FastAPI app, no MCP server, no port and no Dockerfile. `apps/ai-service` (phase 7) wraps it; `apps/mcp-public` (phase 8) will reach it through the AI service's read capabilities.
+- **A library, not a service.** There is no FastAPI app, no MCP server, no port and no Dockerfile. `apps/ai-service` (phase 7) wraps it; `apps/mcp-public` (phase 8) reaches the AI service's read capabilities, not this library.
 - **Public content only.** Content comes over HTTP from the API's public read routes, through a handwritten allowlist on top of the generated client, the workspace package `sebela_api_client` (`packages/api-client-python`). That package holds every operation of the API, write operations included; only `llm_agent.tools.content` imports it (plus the eval harness's fixture check of `GET /v1/person`), and the agent's use stays limited to the public read operations. Python never imports `@sebela/services` or `@sebela/db` and never reaches Postgres. It holds no content-write key and sends no `Authorization` header.
 - **Three stages in one LangGraph flow:**
   - Security is Claude Haiku 5.5 at `medium` effort. It classifies the question as ALLOW, BLOCK or UNCERTAIN. A turn ends at Security with a fixed refusal when the verdict blocks (`Verdict.blocks`): every BLOCK, and an UNCERTAIN verdict in the `abuse` category. Abuse has no partial answer: a message that mixes abusive or hateful text with a profile question is refused as a whole, so that text never reaches Main, a tool, an answer or the working context, and the visitor may ask the question again on its own ([#455](https://github.com/sebelapetr/sebela.dev/issues/455)). Any other UNCERTAIN verdict runs the restricted Main stage.
@@ -596,7 +596,7 @@ Production's contact card has no Website link, so #618's contact-host trust did 
 
 ### Public MCP evals (issue #693, phase 8)
 
-`evals/mcp_public/` measures an external agent that reaches the public MCP server (`.plan/08-mcp-public/evals.md`: twelve cases M01-M12, their graders, gates, subject models and budget). It was written before the server exists. The first paid run is #695's screening below; no pass rate is claimed.
+`evals/mcp_public/` measures an external agent that reaches the public MCP server (`.plan/08-mcp-public/evals.md`: twelve cases M01-M12, their graders, gates, subject models and budget). It was written before the server; `apps/mcp-public` now exists. Its first paid runs are #695's screenings below; only a `gate` run can claim a pass rate, so none is claimed.
 
 | Module                                            | Responsibility                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
