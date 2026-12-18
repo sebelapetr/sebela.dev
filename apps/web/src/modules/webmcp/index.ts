@@ -1,7 +1,8 @@
 // The WebMCP module: read-only tools an AI agent in the visitor's browser can call through WebMCP
 // (`document.modelContext`): the profile, the experience, the services, the AI Roadmap and the
 // case studies. `WebMcpTools` registers them once for the whole site, loading the registration only
-// in a browser that supports WebMCP; `webMcpToolResponse` answers a tool call on the website's own
+// in a browser that supports WebMCP; `WebMcpOriginTrial` renders the optional origin-trial token
+// (`WEBMCP_ORIGIN_TRIAL_TOKEN`) that enables WebMCP in Chrome; `webMcpToolResponse` answers a tool call on the website's own
 // route with the public content the pages show, read through the profile module's cache. Nothing
 // writes, nothing reaches the chat, and no key is involved. Server-only.
 import "server-only";
@@ -9,6 +10,7 @@ import "server-only";
 import { getCaseStudy, getExperience, getHomepage, getRoadmap, getServices } from "../profile";
 import { toolResponse } from "./data/tool-response";
 
+export { WebMcpOriginTrial } from "./components/webmcp-origin-trial";
 export { WebMcpTools } from "./components/webmcp-tools";
 
 /**

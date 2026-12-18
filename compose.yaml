@@ -219,6 +219,8 @@ services:
       WEB_ANALYTICS_WEBSITE_ID: ${WEB_ANALYTICS_WEBSITE_ID:-}
       # Search engines may index the site only with `on`; empty means `noindex` everywhere.
       WEB_INDEXING: ${WEB_INDEXING:-}
+      # The optional WebMCP origin-trial token for Chrome; empty renders no origin-trial tag.
+      WEBMCP_ORIGIN_TRIAL_TOKEN: ${WEBMCP_ORIGIN_TRIAL_TOKEN:-}
       # The public Turnstile site key of the chat's person check; empty while the chat is off.
       WEB_TURNSTILE_SITE_KEY: ${WEB_TURNSTILE_SITE_KEY:-}
       # The chat relay's token (the API's API_CHAT_RELAY_TOKEN) and how many proxies in front of
