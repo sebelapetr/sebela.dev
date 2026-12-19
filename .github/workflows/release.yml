@@ -133,6 +133,7 @@ jobs:
           WEB_IMAGE_TAG: ${{ fromJSON(needs.plan.outputs.tags).web }}
           MCP_ADMIN_IMAGE_TAG: ${{ fromJSON(needs.plan.outputs.tags)['mcp-admin'] }}
           AI_SERVICE_IMAGE_TAG: ${{ fromJSON(needs.plan.outputs.tags)['ai-service'] }}
+          MCP_PUBLIC_IMAGE_TAG: ${{ fromJSON(needs.plan.outputs.tags)['mcp-public'] }}
         run: node scripts/checks/production-stack.e2e.mjs --images --browser
       - name: Screenshots
         if: ${{ !cancelled() }}
@@ -270,6 +271,33 @@ jobs:
           subject-digest: ${{ fromJSON(steps.publish.outputs.digests)['ai-service'] }}
           push-to-registry: true
           create-storage-record: false
+      - name: SBOM of mcp-public
+        if: ${{ fromJSON(steps.publish.outputs.digests)['mcp-public'] }}
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ghcr.io/sebelapetr/sebela-mcp-public@${{ fromJSON(steps.publish.outputs.digests)['mcp-public'] }}
+          format: spdx-json
+          output-file: ${{ runner.temp }}/sbom-mcp-public.spdx.json
+          upload-artifact: false
+      - name: SBOM attestation of mcp-public
+        id: sbom-attestation-mcp-public
+        if: ${{ fromJSON(steps.publish.outputs.digests)['mcp-public'] }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/sebelapetr/sebela-mcp-public
+          subject-digest: ${{ fromJSON(steps.publish.outputs.digests)['mcp-public'] }}
+          sbom-path: ${{ runner.temp }}/sbom-mcp-public.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Build provenance attestation of mcp-public
+        id: provenance-mcp-public
+        if: ${{ fromJSON(steps.publish.outputs.digests)['mcp-public'] }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/sebelapetr/sebela-mcp-public
+          subject-digest: ${{ fromJSON(steps.publish.outputs.digests)['mcp-public'] }}
+          push-to-registry: true
+          create-storage-record: false
       - name: Sign out of GHCR after publishing
         if: ${{ always() }}
         run: docker logout ghcr.io
@@ -293,6 +321,9 @@ jobs:
           SBOM_AI_SERVICE: ${{ runner.temp }}/sbom-ai-service.spdx.json
           PROVENANCE_AI_SERVICE: ${{ steps.provenance-ai-service.outputs.bundle-path }}
           SBOM_ATTESTATION_AI_SERVICE: ${{ steps.sbom-attestation-ai-service.outputs.bundle-path }}
+          SBOM_MCP_PUBLIC: ${{ runner.temp }}/sbom-mcp-public.spdx.json
+          PROVENANCE_MCP_PUBLIC: ${{ steps.provenance-mcp-public.outputs.bundle-path }}
+          SBOM_ATTESTATION_MCP_PUBLIC: ${{ steps.sbom-attestation-mcp-public.outputs.bundle-path }}
         run: node scripts/release/release-files.mjs collect
       - name: Hand the release files to the release job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -349,9 +380,10 @@ jobs:
           (umask 077 && printf '%s\n' "$SSH_KEY" > "$SSH_DIR/key")
           printf '%s\n' "$KNOWN_HOSTS" > "$SSH_DIR/known_hosts"
       # The AI service's tag is part of the input only when the variable DEPLOY_AI_SERVICE_INPUT of
-      # the `production` environment is `true`, which the owner sets after the first release that
-      # carries the new deploy script: the script on the server validates the input before it
-      # checks the release out, and the previous one refuses the longer input.
+      # the `production` environment is `true`, and the public MCP server's only when
+      # DEPLOY_MCP_PUBLIC_INPUT is `true`, which the owner sets after the first release that
+      # carries the deploy script that accepts it: the script on the server validates the input
+      # before it checks the release out, and the previous one refuses the longer input.
       # This log is public: the remote command's output, both streams, reaches it only through
       # `public-log`, which replaces absolute paths of the server with `<path>` (the server's
       # script does the same; this also covers the script that runs before the checkout reaches
@@ -360,6 +392,7 @@ jobs:
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_AI_SERVICE_INPUT: ${{ vars.DEPLOY_AI_SERVICE_INPUT }}
+          DEPLOY_MCP_PUBLIC_INPUT: ${{ vars.DEPLOY_MCP_PUBLIC_INPUT }}
         run: |
           set -o pipefail
           input="$(node scripts/release/deployment.mjs input)"
@@ -369,9 +402,15 @@ jobs:
       - name: Remove the SSH key
         if: ${{ always() }}
         run: rm -rf "$SSH_DIR"
+      # The public MCP server's checks need its public endpoint, the variable SMOKE_MCP_URL of the
+      # `production` environment (the MCP subdomain's /mcp address, never written here). They run
+      # once the owner has switched the server on (DEPLOY_MCP_PUBLIC_INPUT is `true`): then an
+      # empty SMOKE_MCP_URL fails the step instead of skipping the check.
       - name: Production smoke check
         env:
           SMOKE_BASE_URL: https://sebela.dev
+          SMOKE_MCP_URL: ${{ vars.SMOKE_MCP_URL }}
+          SMOKE_MCP_REQUIRED: ${{ vars.DEPLOY_MCP_PUBLIC_INPUT }}
         run: node scripts/release/production-smoke.mjs
 
   # After a healthy deployment: the next version from the Conventional Commits since the last

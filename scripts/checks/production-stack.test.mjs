@@ -181,10 +181,11 @@ describe("the production AI service (issue #210)", () => {
     assert.equal(ai.build, undefined);
   });
 
-  it("publishes no port and shares only the chat network with the API", () => {
+  it("publishes no port and shares the chat network with the API and one with the public MCP server", () => {
     assert.deepEqual(ai.ports ?? [], []);
-    assert.deepEqual(Object.keys(ai.networks ?? {}), ["chat"]);
+    assert.deepEqual(Object.keys(ai.networks ?? {}).sort(), ["chat", "public-mcp"]);
     assert.ok("chat" in (service("api", withAi).networks ?? {}));
+    assert.ok(!("public-mcp" in (service("api", withAi).networks ?? {})), "the API is not on it");
   });
 
   it("restarts unless stopped, rotates its logs, checks its health and stops gracefully", () => {
@@ -212,6 +213,95 @@ describe("the production AI service (issue #210)", () => {
 
   it("is switched on only by its profile in the environment file, which the example leaves empty", () => {
     assert.equal(example.COMPOSE_PROFILES, "");
+  });
+});
+
+describe("the production public MCP server (issue #696)", () => {
+  // Behind its own profile, its own switch: a deployment neither pulls nor starts it while the
+  // environment file does not activate it, whatever the chat's profile says.
+  const withMcp = render({ MCP_PUBLIC_IMAGE_TAG: "tag-mcp-public" }, ["mcp-public"]);
+  /** @type {Record<string, any>} */
+  const mcp = withMcp.services["mcp-public"] ?? {};
+
+  it("is not part of a start without its profile, and not switched on by the chat's", () => {
+    assert.equal(rendered.services["mcp-public"], undefined);
+    assert.deepEqual(mcp.profiles, ["mcp-public"]);
+    const chatOnly = render({ AI_SERVICE_IMAGE_TAG: "tag-ai" }, ["ai-service"]);
+    assert.equal(chatOnly.services["mcp-public"], undefined);
+    assert.equal(render({}, ["mcp-public"]).services["ai-service"], undefined);
+  });
+
+  it("runs its published image by its own tag and builds nothing", () => {
+    assert.equal(mcp.image, `${REGISTRY}/sebela-mcp-public:tag-mcp-public`);
+    assert.equal(mcp.build, undefined);
+  });
+
+  it("is published on the host's loopback interface only, on its own port", () => {
+    const ports = mcp.ports ?? [];
+    assert.equal(ports.length, 1);
+    assert.ok(loopbackAddresses.has(ports[0].host_ip), `on ${String(ports[0].host_ip)}`);
+    assert.equal(ports[0].host_ip, example.MCP_PUBLIC_HOST);
+    assert.equal(ports[0].published, example.MCP_PUBLIC_PORT);
+    assert.notEqual(example.MCP_PUBLIC_PORT, example.WEB_PORT);
+    assert.notEqual(example.MCP_PUBLIC_PORT, example.MCP_ADMIN_PORT);
+  });
+
+  it("shares a network with the AI service alone and holds no credential", () => {
+    assert.deepEqual(Object.keys(mcp.networks ?? {}), ["public-mcp"]);
+    for (const [name, other] of Object.entries(withMcp.services)) {
+      if (name === "mcp-public") continue;
+      assert.equal("public-mcp" in (other.networks ?? {}), name === "ai-service", name);
+    }
+    const names = Object.keys(mcp.environment ?? {});
+    assert.ok(names.length > 0);
+    for (const name of names) {
+      assert.match(name, /^MCP_PUBLIC_[A-Z_]+$/);
+      assert.doesNotMatch(name, /TOKEN|SECRET|PASSWORD|KEY(?!_)|DATABASE|POSTGRES|STORAGE/);
+    }
+    assert.deepEqual(mcp.volumes ?? [], []);
+    assert.match(mcp.environment?.MCP_PUBLIC_AI_SERVICE_URL ?? "", /^http:\/\/ai-service:\d+$/);
+  });
+
+  it("restarts unless stopped, rotates its own logs and checks its health", () => {
+    assert.equal(mcp.restart, "unless-stopped");
+    assert.equal(mcp.logging?.driver, "json-file");
+    assert.match(mcp.logging?.options?.["max-size"] ?? "", /^\d+[km]$/);
+    assert.ok(mcp.healthcheck?.test);
+    // Optional dependency: it starts, and stays healthy, while the AI service is off.
+    assert.equal(mcp.depends_on?.["ai-service"]?.required, false);
+  });
+
+  it("takes its address, its proxy and its bounds from the settings, not from the file", () => {
+    const base = new URL(example.MCP_PUBLIC_BASE_URL);
+    assert.equal(base.protocol, "https:");
+    assert.equal(base.pathname, "/");
+    assert.equal(mcp.environment?.MCP_PUBLIC_BASE_URL, example.MCP_PUBLIC_BASE_URL);
+    // The setup page's address is this origin plus the endpoint path, on a host of its own.
+    assert.equal(example.WEB_PUBLIC_MCP_URL, `${base.origin}/mcp`);
+    assert.notEqual(base.host, new URL(example.WEB_SITE_ORIGIN).host);
+    assert.equal(example.MCP_PUBLIC_SITE_ORIGIN, example.WEB_SITE_ORIGIN);
+    assert.equal(mcp.environment?.MCP_PUBLIC_TRUSTED_PROXIES, example.MCP_PUBLIC_TRUSTED_PROXIES);
+  });
+
+  it("trusts a network of proxies in the example, never none and never every address", () => {
+    const trusted = example.MCP_PUBLIC_TRUSTED_PROXIES.split(",").map((entry) => entry.trim());
+    assert.ok(trusted.length > 0 && trusted.every(Boolean));
+    for (const entry of trusted) {
+      assert.match(entry, /^\d+\.\d+\.\d+\.\d+(?:\/(?:[1-9]|[12]\d|3[0-2]))?$/, entry);
+    }
+  });
+
+  it("leaves every app bound of the example at a value the app accepts and the edge exceeds", () => {
+    for (const name of [
+      "MCP_PUBLIC_RATE_LIMIT",
+      "MCP_PUBLIC_REQUEST_RATE_LIMIT",
+      "MCP_PUBLIC_INITIALIZE_RATE_LIMIT",
+    ]) {
+      assert.match(example[name], /^\d+\/\d+$/, name);
+    }
+    assert.equal(example.MCP_PUBLIC_REQUEST_RATE_LIMIT, "120/60");
+    assert.equal(example.MCP_PUBLIC_RATE_LIMIT, "30/60");
+    assert.equal(example.MCP_PUBLIC_MAX_IN_FLIGHT_PER_CLIENT, "4");
   });
 });
 
@@ -270,6 +360,11 @@ describe("the production images", () => {
     assert.match(ai, /^USER app$/m);
     const healthcheck = /^HEALTHCHECK [^\n]*\\\n\s+CMD \[([^\n]*)\]$/m.exec(ai)?.[1] ?? "";
     assert.ok(healthcheck.includes('\\"/health\\"'), "ai-service checks /health");
+    const mcpPublic = dockerfile("mcp-public");
+    assert.match(mcpPublic, /^USER app$/m);
+    const mcpHealthcheck =
+      /^HEALTHCHECK [^\n]*\\\n\s+CMD \[([^\n]*)\]$/m.exec(mcpPublic)?.[1] ?? "";
+    assert.ok(mcpHealthcheck.includes('\\"/health\\"'), "mcp-public checks /health");
   });
 
   it("take only the fictional demo seed from the build context", () => {

@@ -13,11 +13,17 @@
 #   settings (infra/README.md, "The AI service and the visitor chat"), and a deployment then pulls,
 #   starts, health-checks and rolls back the AI service with the others. Without it the chat stays
 #   off and nothing of the AI service runs.
+#   The public MCP server keeps its profile `mcp-public`, its own switch: the owner adds it to
+#   COMPOSE_PROFILES (next to `ai-service`, which it reads through), and a deployment then pulls,
+#   starts, health-checks and rolls back the public MCP server with the others, on its own image
+#   tag, with its own logs and restart policy; the chat's website and API settings stay off or on
+#   independently of it (infra/README.md, "The public MCP server").
 # - Images come from GHCR by a tag per service (API_IMAGE_TAG, WEB_IMAGE_TAG, MCP_ADMIN_IMAGE_TAG,
-#   AI_SERVICE_IMAGE_TAG),
+#   AI_SERVICE_IMAGE_TAG, MCP_PUBLIC_IMAGE_TAG),
 #   so a release changes only the services it rebuilt. Nothing is built on the server.
-# - Only the website is published, on WEB_HOST and WEB_PORT (the host's loopback interface, where
-#   the server's nginx proxies to it). Postgres, the API and MCP Admin have no host port: the
+# - Only the website and, with its profile, the public MCP server are published, on WEB_HOST and
+#   WEB_PORT and on MCP_PUBLIC_HOST and MCP_PUBLIC_PORT (the host's loopback interface, where the
+#   server's nginx proxies to them). Postgres, the API and MCP Admin have no host port: the
 #   website and MCP Admin reach the API inside the Compose networks.
 # - Long-running services restart unless stopped; every container logs to rotated json-file logs.
 # - The website's settings, including analytics (WEB_ANALYTICS_SCRIPT_URL and
@@ -87,5 +93,17 @@ services:
   ai-service:
     build: !reset null
     image: ghcr.io/sebelapetr/sebela-ai-service:${AI_SERVICE_IMAGE_TAG:-}
+    logging: *logging
+    restart: unless-stopped
+
+  # The public MCP server, on its own tag and profile (`mcp-public`, the owner's switch for it).
+  # Nothing is overridden but the image, the logs and the restart policy: the root file already
+  # publishes it on the host's loopback interface only (MCP_PUBLIC_HOST, MCP_PUBLIC_PORT), where
+  # the MCP subdomain's nginx site forwards to it, and gives it the network `public-mcp`, which it
+  # shares with the AI service alone. It holds no secret, so its settings are plain examples in
+  # infra/production/.env.example. Its logs are its own: refusals by code, never an address.
+  mcp-public:
+    build: !reset null
+    image: ghcr.io/sebelapetr/sebela-mcp-public:${MCP_PUBLIC_IMAGE_TAG:-}
     logging: *logging
     restart: unless-stopped

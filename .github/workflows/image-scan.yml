@@ -1,5 +1,5 @@
-# Weekly vulnerability scan of the images currently published (the `current` tags of the api, web
-# and mcp-admin images), reported to code scanning. New vulnerabilities appear without any change in
+# Weekly vulnerability scan of the images currently published (the `current` tags of the api, web,
+# mcp-admin and mcp-public images), reported to code scanning. New vulnerabilities appear without any change in
 # the repository, and the release workflow scans only the images it builds. This workflow reports
 # and never gates anything: findings never fail it (a scan that cannot run does, so a gap is
 # noticed). The release gate and the exceptions file are described in docs/release-workflow.md,
@@ -69,3 +69,8 @@ jobs:
         with:
           sarif_file: ${{ runner.temp }}/image-scan-sarif/mcp-admin.sarif
           category: image-scan-mcp-admin
+      - name: Upload the mcp-public image to code scanning
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: ${{ runner.temp }}/image-scan-sarif/mcp-public.sarif
+          category: image-scan-mcp-public
