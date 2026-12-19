@@ -240,13 +240,14 @@ function Setup({ endpoint }: { readonly endpoint: string }) {
  * supported client's setup to copy (Claude Code, Claude's apps while the endpoint is public https on
  * the standard port, Codex, Gemini CLI, Antigravity CLI and OpenCode), and the way for a client that reads only
  * text. Without an `endpoint` (`WEB_PUBLIC_MCP_URL` unset) it says the address is not published
- * yet and shows no setup.
+ * yet and shows no setup. Without a `name` (the API cannot be read now) the header, the heading
+ * and the copyright line show no name, as on a content page; everything else stays.
  */
 export function McpTemplate({
   name,
   endpoint,
 }: {
-  readonly name: string;
+  readonly name: string | null;
   readonly endpoint: string | null;
 }) {
   return (
@@ -256,12 +257,12 @@ export function McpTemplate({
         <article className="flex max-w-3xl flex-col gap-12">
           <header className="flex flex-col gap-6">
             <h1 className="flex flex-col gap-3">
-              <span className="type-label">{name}</span>
+              {name === null ? null : <span className="type-label">{name}</span>}
               <span className="type-title">MCP server</span>
             </h1>
             <p className="type-lead max-w-prose text-muted-foreground">
-              Connect your AI client to this site&apos;s public MCP server, so it can read {name}
-              &apos;s published profile as structured records.
+              Connect your AI client to this site&apos;s public MCP server, so it can read{" "}
+              {name === null ? "the" : `${name}'s`} published profile as structured records.
             </p>
           </header>
 

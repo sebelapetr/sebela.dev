@@ -1,12 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { startProxy, type Proxy } from "./proxy";
 import { freePort, origin, required, startApi, startWebsite, type Started } from "./stack";
 
 // The MCP page (#697): the journeys to it from the homepage's chat entry and the Ask page, by
 // keyboard, on the default website, which has no MCP endpoint (playwright.config.ts); then its
 // copy actions on websites of the fictional e2e/fixtures/with-experience/ that give a fictional
-// public endpoint or a local one.
+// public endpoint or a local one; and the page with its setup while the API is down, which only
+// leaves the site owner's name out, as the content pages do.
 
 const endpoint = "https://mcp.example.test/mcp";
 const widths = [360, 768, 1280] as const;
@@ -243,5 +245,47 @@ test.describe("with a local endpoint", () => {
     const app = page.getByRole("region", { name: "Claude apps" });
     await expect(app).toContainText("cannot reach this endpoint");
     await expect(app.getByRole("listitem")).toHaveCount(0);
+  });
+});
+
+test.describe("while the API is down", () => {
+  test.describe.configure({ mode: "serial" });
+
+  let api: Started;
+  let proxy: Proxy;
+  let website: Started;
+
+  test.beforeAll(async () => {
+    test.setTimeout(120_000);
+    api = await startApi("with-experience");
+    proxy = await startProxy(api.url);
+    // Down before the website starts, so no read of the person is cached before the test.
+    proxy.mode = "down";
+    website = await startWebsite(proxy.url, { publicMcpUrl: endpoint });
+  });
+
+  test.afterAll(async () => {
+    await website.stop();
+    await proxy.close();
+    await api.stop();
+  });
+
+  test("still shows the setup without the name, and the name once the API answers", async ({
+    page,
+  }) => {
+    const response = await page.goto(`${website.url}/mcp`);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("MCP server");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Home" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Copy/u })).toHaveCount(snippets.length);
+    await expect(page.getByRole("region", { name: "Endpoint URL" })).toHaveText(endpoint);
+    await expectAccessible(page);
+
+    proxy.mode = "up";
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      /^Casey Morrow\s*MCP server$/u,
+    );
+    await expect(page.getByRole("button", { name: /^Copy/u })).toHaveCount(snippets.length);
   });
 });

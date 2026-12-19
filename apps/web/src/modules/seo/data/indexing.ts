@@ -14,6 +14,7 @@ export const indexedPaths: readonly string[] = [
   routes.experience,
   routes.services,
   routes.cv,
+  routes.mcp,
 ];
 
 const XML_ESCAPES: Record<string, string> = {
