@@ -42,7 +42,7 @@ The repository is part of the portfolio too: architecture decisions, testing pol
 
 ## Architecture
 
-**The API is the trust boundary.** The website reads public HTTP routes. MCP Admin sends content changes to private routes using the caller's API key. Only the API accesses PostgreSQL. The AI service, the retrieval layer and the public MCP server run today. The public MCP server gives read-only structured reads through the AI service; it has no search yet (phase 9.1).
+**The API is the trust boundary.** The website reads public HTTP routes. MCP Admin sends content changes to private routes using the caller's API key. Only the API accesses PostgreSQL. The AI service, the retrieval layer and the public MCP server run today. The public MCP server gives read-only structured reads of the profile and portfolio through the AI service, each record with its source reference; it has no search yet (phase 9.1).
 
 ```mermaid
 flowchart TB
@@ -118,7 +118,7 @@ The phase 06 report is the accepted baseline of 2026-11-21: 80 cases in English 
 | **Purpose**        | Read profile, experience, services and learning activity (no search yet)   | Add and update content through private API routes         |
 | **Implementation** | Python; calls FastAPI read capabilities backed by the shared agent package | TypeScript; reuses contracts and the generated API client |
 
-The public MCP server needs no key: [sebela.dev/mcp](https://sebela.dev/mcp) gives its endpoint and copyable setup for Claude, Codex, Gemini CLI, Antigravity CLI and OpenCode.
+The public MCP server needs no key. It runs as its own service on its own subdomain, whose address comes from configuration ([infrastructure](infra/README.md#the-public-mcp-server)), and every record it returns carries a source reference and the record's site URL. [sebela.dev/mcp](https://sebela.dev/mcp) gives its endpoint and copyable setup for Claude, Codex, Gemini CLI, Antigravity CLI and OpenCode.
 
 MCP Admin supports Streamable HTTP with a bearer key. The owner's content skills cover profile and CV updates, diary entries and events. [Client setup](apps/mcp-admin/AGENTS.md#connecting-a-client) · [Tool reference](apps/mcp-admin/AGENTS.md#tools)
 
