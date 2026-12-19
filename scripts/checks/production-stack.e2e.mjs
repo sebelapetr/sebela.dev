@@ -6,7 +6,8 @@
 //   node scripts/checks/production-stack.e2e.mjs [--images] [--browser]
 //
 // --images: verify images that already exist locally instead of building them, by the tags in
-//   API_IMAGE_TAG, WEB_IMAGE_TAG, MCP_ADMIN_IMAGE_TAG and AI_SERVICE_IMAGE_TAG (the release
+//   API_IMAGE_TAG, WEB_IMAGE_TAG, MCP_ADMIN_IMAGE_TAG, AI_SERVICE_IMAGE_TAG and
+//   MCP_PUBLIC_IMAGE_TAG (the release
 //   workflow, which pushes only images that passed). They are kept at the end.
 // --browser: also run the complete-stack browser tests of apps/web against the website (needs the
 //   website's installed dependencies with Chromium; screenshots in
@@ -14,7 +15,7 @@
 //   the AI service, off without it.
 //
 // Needs Docker with Compose, `tar` and `openssl`; plain Node with no dependencies. It builds the API, website
-// and MCP Admin images, and the AI service's, under the GHCR names the composition runs, with a tag
+// and MCP Admin images, and the AI service's and the public MCP server's, under the GHCR names the composition runs, with a tag
 // of this run (or takes the given ones, --images), and:
 //
 // - checks them with the image-content check (scripts/checks/image-content.mjs), which must pass on
@@ -31,6 +32,17 @@
 //   interface, and that pages show the seed with `noindex` and without the analytics script; that
 //   the AI service is healthy, unpublished, unreachable from the website and reaches the API but
 //   not Postgres, and refuses the fictional model when it is told it runs in production;
+// - checks the public MCP server: healthy, published only on the loopback interface, holding no
+//   credential, reaching the AI service and nothing else, unreachable from the website; and, on its
+//   own published port with the Host of its base URL, a legacy `initialize`, `tools/list` and a
+//   `get_profile` call that returns the seeded person, a foreign Host refused (403), an unknown
+//   path (404) and GET (405); then, through the reference reverse proxy of its own host name
+//   (infra/nginx/mcp.sebela.dev.conf) and the default site (infra/nginx/default-server.conf) in a
+//   throwaway nginx that shares the container's network: the same exchange over TLS, an unknown
+//   path and an oversized body refused at the edge, a host name the proxy does not serve closed
+//   without an answer on both ports, the edge's request limit answering 429 under a flood, and
+//   the public MCP server still answering with the chat off (the AI service stopped), its tool
+//   calls then failing as `unavailable`, never hanging;
 // - runs the reference reverse-proxy configuration (infra/nginx/sebela.dev.conf) in a throwaway nginx
 //   container in front of the website, with a self-signed certificate, and checks its shared-cache
 //   rule: a page answered 200 gets the public rule; a client navigation (also Next's header-less 307
@@ -62,6 +74,8 @@ import os, { networkInterfaces } from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
 
+import { publicMcpClient } from "./public-mcp-client.mjs";
+
 const CHECKOUT_ROOT = path.join(import.meta.dirname, "..", "..");
 const PRODUCTION_FILE = path.join(CHECKOUT_ROOT, "infra", "production", "compose.yaml");
 const EXAMPLE_FILE = path.join(CHECKOUT_ROOT, "infra", "production", ".env.example");
@@ -72,9 +86,11 @@ const WEB_ROOT = path.join(CHECKOUT_ROOT, "apps", "web");
 const PLAYWRIGHT_CLI = path.join(WEB_ROOT, "node_modules", "@playwright", "test", "cli.js");
 const REGISTRY = "ghcr.io/sebelapetr";
 const GIVEN_IMAGES = process.argv.includes("--images");
-const APPS = ["api", "web", "mcp-admin", "ai-service"];
-const HEALTHY_SERVICES = ["api", "mcp-admin", "postgres", "web", "ai-service"];
+const APPS = ["api", "web", "mcp-admin", "ai-service", "mcp-public"];
+const HEALTHY_SERVICES = ["api", "mcp-admin", "postgres", "web", "ai-service", "mcp-public"];
 const PROXY_FILE = path.join(CHECKOUT_ROOT, "infra", "nginx", "sebela.dev.conf");
+const MCP_PROXY_FILE = path.join(CHECKOUT_ROOT, "infra", "nginx", "mcp.sebela.dev.conf");
+const DEFAULT_SITE_FILE = path.join(CHECKOUT_ROOT, "infra", "nginx", "default-server.conf");
 const PROXY_IMAGE =
   "nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236";
 /** The shared-cache rule of public pages and documents (apps/web/AGENTS.md, Caching and invalidation). */
@@ -89,6 +105,7 @@ const TAG_VARIABLES = {
   web: "WEB_IMAGE_TAG",
   "mcp-admin": "MCP_ADMIN_IMAGE_TAG",
   "ai-service": "AI_SERVICE_IMAGE_TAG",
+  "mcp-public": "MCP_PUBLIC_IMAGE_TAG",
 };
 const tag = `smoke-${String(process.pid)}`;
 const tags = Object.fromEntries(
@@ -128,6 +145,7 @@ const password = randomBytes(24).toString("hex");
 const secret = randomBytes(32).toString("hex");
 const webPort = String(await freePort(example.WEB_HOST));
 const adminPort = String(await freePort(example.MCP_ADMIN_HOST));
+const mcpPort = String(await freePort(example.MCP_PUBLIC_HOST));
 const web = `http://${example.WEB_HOST}:${webPort}`;
 const chatToken = randomBytes(32).toString("hex");
 const controlToken = randomBytes(32).toString("hex");
@@ -142,8 +160,10 @@ const relayToken = randomBytes(32).toString("hex");
 const siteverifyAlias = "siteverify";
 // Any free port: the stand-in listens on it inside its own container.
 const siteverifyPort = String(await freePort(example.WEB_HOST));
+// The public MCP server's own switch, which stays on with the chat off.
+const MCP_PROFILE = "mcp-public";
 const chatSettings = {
-  COMPOSE_PROFILES: "ai-service",
+  COMPOSE_PROFILES: `ai-service,${MCP_PROFILE}`,
   AI_SERVICE_IMAGE_TAG: tags["ai-service"],
   API_CHAT_ALLOWED_ORIGINS: web,
   API_CHAT_COOKIE_SECURE: "true",
@@ -170,6 +190,7 @@ const chatSettings = {
 const chatOff = {
   ...Object.fromEntries(Object.keys(chatSettings).map((name) => [name, ""])),
   AI_SERVICE_IMAGE_TAG: tags["ai-service"],
+  COMPOSE_PROFILES: MCP_PROFILE,
 };
 
 // Compose reads the production example (`--env-file`); these process variables take precedence.
@@ -179,6 +200,7 @@ const env = {
   API_IMAGE_TAG: tags.api,
   WEB_IMAGE_TAG: tags.web,
   MCP_ADMIN_IMAGE_TAG: tags["mcp-admin"],
+  MCP_PUBLIC_IMAGE_TAG: tags["mcp-public"],
   POSTGRES_USER: "sebela_smoke",
   POSTGRES_PASSWORD: password,
   // The superuser stands in for the application role the server preparation creates.
@@ -193,6 +215,11 @@ const env = {
   STORAGE_BUNNY_PASSWORD: "",
   WEB_PORT: webPort,
   MCP_ADMIN_PORT: adminPort,
+  MCP_PUBLIC_PORT: mcpPort,
+  MCP_PUBLIC_SITE_ORIGIN: web,
+  // The reference proxy runs in the container's own network namespace below, so its connections
+  // arrive from loopback; production trusts the address range of the Compose network instead.
+  MCP_PUBLIC_TRUSTED_PROXIES: example.MCP_PUBLIC_HOST,
   WEB_SITE_ORIGIN: web,
   WEB_ANALYTICS_SCRIPT_URL: "",
   WEB_ANALYTICS_WEBSITE_ID: "",
@@ -283,8 +310,14 @@ async function health() {
  * an empty edge-address include mounted at the paths the configuration names. Returns a function
  * that requests a path through the proxy's TLS site and gives the status and headers.
  */
-function startReverseProxy(folder, webContainer, webContainerPort, suffix = "reverse-proxy") {
-  const reference = fs.readFileSync(PROXY_FILE, "utf8");
+function startReverseProxy(
+  folder,
+  webContainer,
+  webContainerPort,
+  suffix = "reverse-proxy",
+  { file = PROXY_FILE, placeholder = "replace-with-the-web-port", extraSites = [] } = {},
+) {
+  const reference = fs.readFileSync(file, "utf8");
   const one = (pattern) => {
     const match = pattern.exec(reference);
     assert.ok(match, `the reverse-proxy configuration has ${String(pattern)}`);
@@ -292,7 +325,7 @@ function startReverseProxy(folder, webContainer, webContainerPort, suffix = "rev
   };
   const certificate = one(/^\s*ssl_certificate\s+(\S+);/mu);
   const certificateKey = one(/^\s*ssl_certificate_key\s+(\S+);/mu);
-  const upstreamAddress = one(/^\s*server\s+(\S+):replace-with-the-web-port;/mu);
+  const upstreamAddress = one(new RegExp(`^\\s*server\\s+(\\S+):${placeholder};`, "mu"));
   const siteName = [...reference.matchAll(/^\s*server_name\s+(\S+);/gmu)].at(-1)?.[1];
   assert.ok(siteName, "the reverse-proxy configuration names its site");
   const mounts = [
@@ -303,12 +336,13 @@ function startReverseProxy(folder, webContainer, webContainerPort, suffix = "rev
       path.join(folder, `include-${String(index)}.conf`),
       match[1],
     ]),
+    // More sites of the same nginx, such as the default site, each in a file of its own.
+    ...extraSites.map((source, index) => [source, `/etc/nginx/conf.d/site-${String(index)}.conf`]),
   ];
-  fs.writeFileSync(
-    mounts[0][0],
-    reference.replaceAll("replace-with-the-web-port", webContainerPort),
-  );
-  for (const [file] of mounts.slice(3)) fs.writeFileSync(file, "");
+  fs.writeFileSync(mounts[0][0], reference.replaceAll(placeholder, webContainerPort));
+  for (const [included] of mounts.slice(3, mounts.length - extraSites.length)) {
+    fs.writeFileSync(included, "");
+  }
   run("openssl", [
     "req",
     "-x509",
@@ -364,8 +398,47 @@ function startReverseProxy(folder, webContainer, webContainerPort, suffix = "rev
     }
     return { status: Number(statusLine.split(" ")[1]), headers };
   };
+  // curl inside the proxy container, whatever its exit status: the status, the exit code and what
+  // it printed. `--connect-to` points the host name at the container's own loopback.
+  const exchange = (curlOptions, url) => {
+    const result = spawnSync(
+      "docker",
+      [
+        "exec",
+        name,
+        "curl",
+        "--silent",
+        "--insecure",
+        "--include",
+        "--max-time",
+        "15",
+        "--connect-to",
+        `::${upstreamAddress}:`,
+        ...curlOptions,
+        url,
+      ],
+      { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+    );
+    const output = result.stdout ?? "";
+    const [head = "", ...rest] = output.split(/\r?\n\r?\n/u);
+    const headers = new Map();
+    for (const line of head.split(/\r?\n/u).slice(1)) {
+      const separator = line.indexOf(":");
+      if (separator > 0)
+        headers.set(
+          line.slice(0, separator).trim().toLowerCase(),
+          line.slice(separator + 1).trim(),
+        );
+    }
+    return {
+      code: result.status,
+      status: Number(/^HTTP\/\S+ (\d+)/u.exec(head)?.[1] ?? 0),
+      headers,
+      body: rest.join("\n\n"),
+    };
+  };
   const stop = () => spawnSync("docker", ["rm", "--force", name], { stdio: "ignore" });
-  return { request, stop };
+  return { request, exchange, siteName, upstream: upstreamAddress, stop };
 }
 
 async function waitFor(check, message, timeoutMs = 30_000) {
@@ -376,6 +449,14 @@ async function waitFor(check, message, timeoutMs = 30_000) {
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 }
+
+const mcpBase = new URL(example.MCP_PUBLIC_BASE_URL);
+const mcp = publicMcpClient({
+  host: example.MCP_PUBLIC_HOST,
+  port: Number(mcpPort),
+  base: mcpBase,
+});
+const { direct, rpc, INITIALIZE } = mcp;
 
 /** The person check's stand-in container, once started. */
 let siteverify = null;
@@ -504,7 +585,7 @@ try {
   ]);
 
   step(
-    "every service is healthy, the migration finished, only the website and MCP Admin are on loopback",
+    "every service is healthy, the migration finished, only the website, MCP Admin and the public MCP server are on loopback",
   );
   const listed = containers();
   for (const name of HEALTHY_SERVICES) {
@@ -516,7 +597,9 @@ try {
   assert.equal(migration?.ExitCode, 0, "the migration succeeded");
   for (const container of listed) {
     const published = (container.Publishers ?? []).filter((entry) => entry.PublishedPort > 0);
-    const expected = { web: webPort, "mcp-admin": adminPort }[String(container.Service)];
+    const expected = { web: webPort, "mcp-admin": adminPort, "mcp-public": mcpPort }[
+      String(container.Service)
+    ];
     if (expected === undefined) {
       assert.deepEqual(published, [], `${String(container.Service)} publishes no port`);
       continue;
@@ -535,11 +618,11 @@ try {
   const apiContainerPort = compose(["exec", "-T", "api", "printenv", "API_PORT"]);
   // The port the API itself reaches Postgres on inside the network.
   const postgresContainerPort = compose(["exec", "-T", "api", "printenv", "POSTGRES_PORT"]);
-  const probe = (target, port) =>
+  const probe = (target, port, service = "ai-service") =>
     compose([
       "exec",
       "-T",
-      "ai-service",
+      service,
       "python",
       "-c",
       [
@@ -571,6 +654,73 @@ try {
       '.setTimeout(3000, () => { console.log("unreachable"); process.exit(0); });',
   ]);
   assert.equal(webProbe, "unreachable", "the website cannot reach the AI service");
+
+  step(
+    "the public MCP server reaches the AI service only, holds no credential and is closed to the website",
+  );
+  assert.equal(
+    probe("ai-service", aiContainerPort, "mcp-public"),
+    "reachable",
+    "the public MCP server reaches the AI service",
+  );
+  for (const [target, port] of [
+    ["api", apiContainerPort],
+    ["postgres", postgresContainerPort],
+    ["mcp-admin", compose(["exec", "-T", "mcp-admin", "printenv", "MCP_ADMIN_PORT"])],
+    ["web", compose(["exec", "-T", "web", "printenv", "WEB_PORT"])],
+  ]) {
+    assert.equal(
+      probe(target, port, "mcp-public"),
+      "unreachable",
+      `the public MCP server cannot reach ${target}`,
+    );
+  }
+  const mcpContainerPort = compose(["exec", "-T", "mcp-public", "printenv", "MCP_PUBLIC_PORT"]);
+  const webToMcp = compose([
+    "exec",
+    "-T",
+    "web",
+    "node",
+    "--eval",
+    `require("node:net").connect({ host: "mcp-public", port: ${mcpContainerPort} })` +
+      '.on("connect", () => { console.log("reachable"); process.exit(0); })' +
+      '.on("error", () => { console.log("unreachable"); process.exit(0); })' +
+      '.setTimeout(3000, () => { console.log("unreachable"); process.exit(0); });',
+  ]);
+  assert.equal(webToMcp, "unreachable", "the website cannot reach the public MCP server");
+  const mcpEnvironment = compose(["exec", "-T", "mcp-public", "env"])
+    .split("\n")
+    .map((entry) => entry.split("=")[0]);
+  assert.deepEqual(
+    mcpEnvironment.filter((name) =>
+      /TOKEN|SECRET|PASSWORD|KEY|DATABASE|POSTGRES|STORAGE|ANTHROPIC|LANGSMITH/.test(name),
+    ),
+    [],
+    "the public MCP server holds no credential",
+  );
+
+  step("the public MCP server serves a legacy session on its own port and refuses the rest");
+  {
+    const mcpHealth = await direct({ pathname: "/health", hostHeader: "unrelated.example" });
+    assert.equal(mcpHealth.status, 200, "health needs no Host check");
+    assert.deepEqual(mcpHealth.json, { status: "ok" });
+    const { called } = await mcp.session();
+    assert.equal(called.status, 200, "get_profile answers 200");
+    assert.notEqual(called.json?.result?.isError, true, `get_profile read: ${called.text}`);
+    assert.ok(
+      JSON.stringify(called.json?.result).includes(seededPerson.name),
+      "get_profile returns the seeded person through the AI service",
+    );
+    const foreign = await direct({
+      method: "POST",
+      pathname: "/mcp",
+      hostHeader: "unrelated.example",
+      ...rpc(INITIALIZE),
+    });
+    assert.equal(foreign.status, 403, "a foreign Host is refused");
+    assert.equal((await direct({ pathname: "/no-such-path" })).status, 404, "an unknown path");
+    assert.equal((await direct({ pathname: "/mcp" })).status, 405, "GET is not served");
+  }
 
   step("pages show the seed, noindex and no analytics script");
   for (const pathname of ["/", "/experience", "/cv"]) {
@@ -692,6 +842,134 @@ try {
     fs.rmSync(proxyFolder, { recursive: true, force: true });
   }
 
+  step(
+    "the MCP subdomain's reference proxy forwards the public MCP server and bounds what reaches it",
+  );
+  const mcpProxyFolder = fs.mkdtempSync(path.join(os.tmpdir(), "sebela-mcp-proxy-"));
+  let mcpProxy = null;
+  try {
+    const mcpContainer = containers().find((entry) => entry.Service === "mcp-public")?.ID;
+    assert.ok(mcpContainer, "the public MCP server container is listed");
+    mcpProxy = startReverseProxy(
+      mcpProxyFolder,
+      mcpContainer,
+      String(
+        JSON.parse(compose(["config", "--format", "json"])).services["mcp-public"].environment
+          .MCP_PUBLIC_PORT,
+      ),
+      "mcp-proxy",
+      {
+        file: MCP_PROXY_FILE,
+        placeholder: "replace-with-the-mcp-public-port",
+        extraSites: [DEFAULT_SITE_FILE],
+      },
+    );
+    const site = mcpProxy.siteName;
+    assert.equal(site, mcpBase.hostname, "the proxy's site is the server's own host name");
+    const at = (pathname) => `https://${site}${pathname}`;
+    await waitFor(
+      () => mcpProxy.exchange([], at("/health")).status === 200,
+      "the MCP proxy did not answer",
+    );
+
+    const healthy = mcpProxy.exchange([], at("/health"));
+    assert.deepEqual(JSON.parse(healthy.body), { status: "ok" });
+    assert.equal(healthy.headers.get("x-content-type-options"), "nosniff");
+    assert.match(healthy.headers.get("cache-control") ?? "", /no-store/);
+    assert.ok(!/nginx\/\d/.test(healthy.headers.get("server") ?? ""), "no version is shown");
+
+    const post = (message, session) => {
+      const { headers, body } = rpc(message, session);
+      return mcpProxy.exchange(
+        [
+          "--request",
+          "POST",
+          ...Object.entries(headers).flatMap(([name, value]) => ["--header", `${name}: ${value}`]),
+          // A client's own forwarding header is replaced, never trusted or appended to.
+          "--header",
+          "X-Forwarded-For: 203.0.113.9",
+          "--data",
+          body,
+        ],
+        at("/mcp"),
+      );
+    };
+    const opened = post(INITIALIZE);
+    assert.equal(opened.status, 200, `initialize through the proxy: ${opened.body}`);
+    const session = opened.headers.get("mcp-session-id");
+    assert.ok(session, "the session reaches the client");
+    const listed = post({ id: 2, method: "tools/list" }, session);
+    assert.equal(listed.status, 200);
+    assert.ok(
+      JSON.parse(listed.body).result.tools.some((tool) => tool.name === "get_profile"),
+      "tools/list through the proxy lists get_profile",
+    );
+    assert.equal(mcpProxy.exchange([], at("/mcp")).status, 405, "GET /mcp is the app's 405");
+    const unknown = mcpProxy.exchange([], at("/no-such-path"));
+    assert.equal(unknown.status, 404, "an unknown path is closed at the edge");
+    assert.doesNotMatch(unknown.body, /jsonrpc/, "the edge's 404 is not the app's");
+
+    // A body over the edge's cap is refused before the app sees it (the proxy container has a shell).
+    const oversized = spawnSync(
+      "docker",
+      [
+        "exec",
+        `${env.COMPOSE_PROJECT_NAME}-mcp-proxy`,
+        "sh",
+        "-c",
+        `head -c 300000 /dev/zero | curl --silent --insecure --include --max-time 15 --connect-to ::${mcpProxy.upstream}: --request POST --header 'content-type: application/json' --data-binary @- ${at("/mcp")}`,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.match(
+      oversized.stdout ?? "",
+      /^HTTP\/\S+ 413 /u,
+      "an oversized body is 413 at the edge",
+    );
+
+    // A host name the proxy does not serve gets no answer, on both ports; its own host name on
+    // port 80 is only redirected.
+    const unserved = mcpProxy.exchange([], "https://unserved.example/");
+    assert.notEqual(unserved.code, 0, "the TLS handshake of an unserved name is refused");
+    assert.equal(unserved.status, 0, "no HTTP answer to an unserved name over TLS");
+    const closed = mcpProxy.exchange([], "http://unserved.example/");
+    assert.equal(closed.code, 52, "an unserved name on port 80 gets an empty reply (444)");
+    assert.equal(closed.status, 0);
+    const redirect = mcpProxy.exchange([], `http://${site}/mcp`);
+    assert.equal(redirect.status, 301);
+    assert.equal(redirect.headers.get("location"), `https://${site}/mcp`);
+
+    // The edge's limit, last because it holds the flood's client for a moment: a flood of
+    // requests from one address is refused with 429 once the burst is spent, and not before.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    const flood = spawnSync(
+      "docker",
+      [
+        "exec",
+        `${env.COMPOSE_PROJECT_NAME}-mcp-proxy`,
+        "curl",
+        "--silent",
+        "--insecure",
+        "--output",
+        "/dev/null",
+        "--write-out",
+        "%{http_code}\\n",
+        "--connect-to",
+        `::${mcpProxy.upstream}:`,
+        `${at("/health")}?n=[1-150]`,
+      ],
+      { encoding: "utf8" },
+    );
+    const codes = (flood.stdout ?? "").trim().split("\n");
+    assert.equal(codes.length, 150, "every request of the flood was answered");
+    assert.ok(codes.filter((code) => code === "200").length >= 30, "the burst is served");
+    assert.ok(codes.includes("429"), "the flood is refused at the edge");
+    assert.deepEqual([...new Set(codes)].sort(), ["200", "429"], "nothing else is answered");
+  } finally {
+    mcpProxy?.stop();
+    fs.rmSync(mcpProxyFolder, { recursive: true, force: true });
+  }
+
   /** The complete-stack browser tests, told whether the chat is on. */
   async function runBrowser(chat) {
     step(
@@ -787,6 +1065,21 @@ try {
   assert.equal(apiChat, "503", "the API's chat route answers 503 with the chat off");
   if (BROWSER) await runBrowser("off");
 
+  step("the public MCP server keeps answering with the chat off; its reads fail as unavailable");
+  {
+    const started = Date.now();
+    const { names, called } = await mcp.session();
+    assert.ok(names.includes("get_profile"), "the tool list needs no AI service");
+    assert.equal(called.status, 200, "a failed read is a tool result, not an HTTP error");
+    assert.equal(called.json?.result?.isError, true, "the read fails");
+    assert.match(
+      String(called.json?.result?.structuredContent?.error?.code),
+      /^(?:unavailable|timeout)$/,
+      `a bounded failure code, got ${called.text}`,
+    );
+    assert.ok(Date.now() - started < 20_000, "the failure is bounded in time");
+  }
+
   step("the health route reports each failing part");
   assert.deepEqual(await health(), {
     status: 200,
@@ -838,7 +1131,7 @@ try {
   if (siteverify !== null) spawnSync("docker", ["rm", "--force", siteverify], { stdio: "ignore" });
   try {
     // With the AI service's profile active again, so the stopped container is removed too.
-    env.COMPOSE_PROFILES = "ai-service";
+    env.COMPOSE_PROFILES = `ai-service,${MCP_PROFILE}`;
     compose(["down", "--volumes", "--remove-orphans"]);
   } catch (error) {
     process.exitCode = 1;

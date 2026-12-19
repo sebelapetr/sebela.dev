@@ -6,7 +6,7 @@
 //
 // Needs Docker with Compose, and the website's installed dependencies with Chromium for the
 // browser step (`pnpm install`, then `pnpm --filter @sebela/web exec playwright install chromium`).
-// It builds the API and website images and starts two disposable Compose projects from this
+// It builds the API, website and public MCP server images and starts two disposable Compose projects from this
 // checkout's compose.yaml, stacks A and B, as two worktrees would run side by side: each with the
 // documented settings of `.env.example` only (never a `.env`), its own free host ports, its own
 // Postgres volume with a random password, its own storage folder (STORAGE_WORKTREE) and its own
@@ -23,6 +23,11 @@
 // - the hero's question to the chat-off Ask page in a browser, with screenshots at 360, 768 and
 //   1280 px in light and dark mode, axe, keyboard and no horizontal scroll
 //   (apps/web/e2e/complete-stack/, apps/web/playwright.complete-stack.config.ts);
+// - the public MCP server of each stack (profile `mcp-public`, built from its own image, no AI
+//   service): healthy on its own loopback port, a legacy `initialize`, the initialized
+//   notification and `tools/list` of read tools only, a tool call that fails as a bounded
+//   `unavailable` (no AI service here; the production stack checks a real read), a foreign Host,
+//   including the other stack's address, refused (403), an unknown path (404) and GET (405);
 // - no key, password or secret in the logs of either stack.
 //
 // It removes both projects, their containers, volumes and images at the end, also when a step
@@ -35,6 +40,8 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { parseEnv } from "node:util";
+
+import { publicMcpClient } from "./public-mcp-client.mjs";
 
 const CHECKOUT_ROOT = path.join(import.meta.dirname, "..", "..");
 const EXAMPLE_FILE = path.join(CHECKOUT_ROOT, ".env.example");
@@ -67,14 +74,18 @@ async function createStack(label) {
   const secret = randomBytes(32).toString("hex");
   const apiPort = String(await freePort(example.API_HOST));
   const webPort = String(await freePort(example.WEB_HOST));
+  const mcpPort = String(await freePort(example.MCP_PUBLIC_HOST));
   const worktree = `smoke-${label}`;
   const api = `http://${example.API_HOST}:${apiPort}`;
   const web = `http://${example.WEB_HOST}:${webPort}`;
+  const mcp = new URL(`http://${example.MCP_PUBLIC_HOST}:${mcpPort}`);
   const mediaRoot = `${api}/v1/media/files`;
   return {
     label,
     api,
     web,
+    mcp,
+    mcpPort,
     password,
     secret,
     key: "",
@@ -92,6 +103,9 @@ async function createStack(label) {
       STORAGE_WORKTREE: worktree,
       STORAGE_PUBLIC_BASE_URL: mediaRoot,
       WEB_PORT: webPort,
+      MCP_PUBLIC_PORT: mcpPort,
+      MCP_PUBLIC_BASE_URL: mcp.origin,
+      MCP_PUBLIC_SITE_ORIGIN: web,
       WEB_SITE_ORIGIN: web,
       WEB_MEDIA_BASE_URL: `${mediaRoot}/${example.STORAGE_ENVIRONMENT}/${worktree}`,
       WEB_MEDIA_READ_BASE_URL: "",
@@ -114,6 +128,8 @@ function compose(stack, args) {
       "api",
       "--profile",
       "web",
+      "--profile",
+      "mcp-public",
       ...args,
     ],
     {
@@ -232,6 +248,41 @@ try {
     );
   }
 
+  for (const stack of stacks) {
+    step(
+      `stack ${stack.label}: the public MCP server answers on its own port and refuses the rest`,
+    );
+    const client = publicMcpClient({
+      host: example.MCP_PUBLIC_HOST,
+      port: Number(stack.mcpPort),
+      base: stack.mcp,
+    });
+    const { names, called } = await client.session();
+    assert.equal(names.length, 16, `the 16 read tools: ${names.join(", ")}`);
+    // No AI service runs in this stack: the read fails as a tool result with a bounded code.
+    assert.equal(called.status, 200, "a failed read is a tool result, not an HTTP error");
+    assert.equal(called.json?.result?.isError, true);
+    assert.match(
+      String(called.json?.result?.structuredContent?.error?.code),
+      /^(?:unavailable|timeout)$/,
+      called.text,
+    );
+    const other = stacks.find((entry) => entry !== stack);
+    const foreign = await client.direct({
+      method: "POST",
+      pathname: "/mcp",
+      hostHeader: other.mcp.host,
+      ...client.rpc(client.INITIALIZE),
+    });
+    assert.equal(foreign.status, 403, "the other stack's address is a foreign Host");
+    assert.equal(
+      (await client.direct({ pathname: "/health", hostHeader: "unrelated.example" })).status,
+      200,
+    );
+    assert.equal((await client.direct({ pathname: "/no-such-path" })).status, 404);
+    assert.equal((await client.direct({ pathname: "/mcp" })).status, 405);
+  }
+
   step("an authenticated edit through A's API refreshes A's website, and only A's");
   const headline = `Smoke check headline ${String(process.pid)}`;
   const edited = await fetch(`${a.api}/v1/person`, {
@@ -317,7 +368,9 @@ try {
   );
   for (const stack of stacks) {
     try {
-      process.stderr.write(`${compose(stack, ["logs", "--no-color", "migrate", "api", "web"])}\n`);
+      process.stderr.write(
+        `${compose(stack, ["logs", "--no-color", "migrate", "api", "web", "mcp-public"])}\n`,
+      );
     } catch {
       // The stack may not exist.
     }
