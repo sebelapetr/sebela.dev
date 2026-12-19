@@ -485,6 +485,14 @@ describe("containers", () => {
     assert.deepEqual(pings, [{ group: "stack", fail: true, body: "ai_service_down=2" }]);
   });
 
+  it("checks the public MCP server only when its profile is on", async () => {
+    sandbox.scenario({ mcpPublic: false, containers: healthyContainers({ mcpPublic: true }) });
+    await staysHealthy("stack");
+    sandbox.scenario({ mcpPublic: true, containers: healthyContainers() });
+    const pings = await opensAfterTwoRuns("stack");
+    assert.deepEqual(pings, [{ group: "stack", fail: true, body: "mcp_public_down=2" }]);
+  });
+
   it("opens on a restart of the same container, and resolves after 15 minutes", async () => {
     assert.equal((await watch()).status, 0);
     const pings = await opensAfterTwoRuns("stack", {

@@ -47,6 +47,8 @@ function render(overrides = {}) {
       "mcp-admin",
       "--profile",
       "ai-service",
+      "--profile",
+      "mcp-public",
       "config",
       "--format",
       "json",
@@ -146,14 +148,14 @@ describe("the AI service container (issue #210)", () => {
     assert.equal(ai.build?.dockerfile, "apps/ai-service/Dockerfile");
   });
 
-  it("shares the chat network with the API only and publishes nothing", () => {
-    assert.deepEqual(networksOf("ai-service"), ["chat"]);
+  it("shares the chat network with the API and one with the public MCP server, and publishes nothing", () => {
+    assert.deepEqual(networksOf("ai-service"), ["chat", "public-mcp"]);
     const others = Object.keys(rendered.services).filter((name) => name !== "ai-service");
     for (const name of others) {
       const shared = networksOf(name).filter((network) =>
         networksOf("ai-service").includes(network),
       );
-      assert.deepEqual(shared, name === "api" ? ["chat"] : [], name);
+      assert.deepEqual(shared, { api: ["chat"], "mcp-public": ["public-mcp"] }[name] ?? [], name);
     }
     assert.deepEqual(service("ai-service").ports ?? [], []);
     assert.deepEqual(service("ai-service").volumes ?? [], []);
@@ -200,6 +202,51 @@ describe("the AI service container (issue #210)", () => {
     assert.equal(api.API_AI_SERVICE_URL, `http://ai-service:${String(ai.LLM_AGENT_PORT)}`);
     assert.equal(ai.AI_SERVICE_TOKEN, token);
     assert.equal(ai.AI_SERVICE_CONTROL_TOKEN, controlToken);
+  });
+});
+
+describe("the public MCP server container (issue #696)", () => {
+  it("is a service of its own profile, built from its own image", () => {
+    const mcp = service("mcp-public");
+    assert.deepEqual(mcp.profiles, ["mcp-public"]);
+    assert.equal(mcp.build?.dockerfile, "apps/mcp-public/Dockerfile");
+  });
+
+  it("shares a network with the AI service alone and reads only its read interface", () => {
+    assert.deepEqual(networksOf("mcp-public"), ["public-mcp"]);
+    for (const name of Object.keys(rendered.services).filter((entry) => entry !== "mcp-public")) {
+      const shared = networksOf(name).filter((network) =>
+        networksOf("mcp-public").includes(network),
+      );
+      assert.deepEqual(shared, name === "ai-service" ? ["public-mcp"] : [], name);
+    }
+    const aiPort = service("ai-service").environment?.LLM_AGENT_PORT;
+    assert.equal(
+      service("mcp-public").environment?.MCP_PUBLIC_AI_SERVICE_URL,
+      `http://ai-service:${String(aiPort)}`,
+    );
+  });
+
+  it("holds no credential, database, storage or model setting and mounts nothing", () => {
+    const names = Object.keys(service("mcp-public").environment ?? {});
+    assert.ok(names.length > 0);
+    for (const name of names) {
+      assert.match(name, /^MCP_PUBLIC_[A-Z_]+$/);
+      assert.doesNotMatch(name, /DATABASE|POSTGRES|STORAGE|TOKEN|SECRET|PASSWORD|API_KEY/);
+    }
+    assert.deepEqual(service("mcp-public").volumes ?? [], []);
+  });
+
+  it("is published on the host's loopback interface only", () => {
+    const ports = service("mcp-public").ports ?? [];
+    assert.equal(ports.length, 1);
+    assert.ok(loopback(ports[0].host_ip), String(ports[0].host_ip));
+  });
+
+  it("starts without the AI service and has a health check that calls nothing", () => {
+    assert.equal(service("mcp-public").depends_on?.["ai-service"]?.required, false);
+    assert.ok(service("mcp-public").healthcheck?.test);
+    assert.equal(service("mcp-public").restart, "unless-stopped");
   });
 });
 

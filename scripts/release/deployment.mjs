@@ -54,12 +54,13 @@ const CONVENTIONAL = /^(?<type>[a-z]+)(?:\((?<scope>[^)]+)\))?(?<bang>!)?: (?<de
  * image, from `release`, the release commit whose repository files the server's checkout is brought
  * to. Throws on a release or a tag that is not a commit SHA and on a missing or unknown service;
  * the server's script checks the same again. The AI service's tag is part of the input unless
- * `aiService` is false: the server's script that runs first, before it checks out the release,
- * refuses an input over 200 characters or with a service it does not know, so the release that
+ * `aiService` is false, and the public MCP server's unless `mcpPublic` is false: the server's
+ * script that runs first, before it checks out the release, refuses an input over 200 characters
+ * (320 once it knows the AI service) or with a service it does not know, so the release that
  * brings the new script sends the input that script accepts (docs/release-workflow.md,
  * "Repository files"). The tag set itself is still complete and validated.
  */
-export function deployInput(tags, release, { aiService = true } = {}) {
+export function deployInput(tags, release, { aiService = true, mcpPublic = true } = {}) {
   if (typeof release !== "string" || !COMMIT.test(release)) {
     throw new Error(`The release commit is not a commit SHA: ${String(release)}`);
   }
@@ -73,7 +74,9 @@ export function deployInput(tags, release, { aiService = true } = {}) {
     if (typeof tag !== "string" || !COMMIT.test(tag)) {
       throw new Error(`The tag of ${service} is not a commit SHA: ${String(tag)}`);
     }
-    return aiService || service !== "ai-service" ? [`${service}=${tag}`] : [];
+    const left =
+      (service === "ai-service" && !aiService) || (service === "mcp-public" && !mcpPublic);
+    return left ? [] : [`${service}=${tag}`];
   });
   return ["deploy", `release=${release}`, ...words].join(" ");
 }
@@ -448,8 +451,12 @@ function tagsFromEnvironment() {
 function inputCommand() {
   // DEPLOY_AI_SERVICE_INPUT=true (a variable of the `production` environment, set by the owner once
   // the server's script accepts it) puts the AI service's tag in the input.
+  // DEPLOY_MCP_PUBLIC_INPUT=true does the same for the public MCP server's tag.
   const aiService = process.env.DEPLOY_AI_SERVICE_INPUT === "true";
-  process.stdout.write(`${deployInput(tagsFromEnvironment(), process.env.SHA, { aiService })}\n`);
+  const mcpPublic = process.env.DEPLOY_MCP_PUBLIC_INPUT === "true";
+  process.stdout.write(
+    `${deployInput(tagsFromEnvironment(), process.env.SHA, { aiService, mcpPublic })}\n`,
+  );
 }
 
 /** The commits of `range` (`<from>..<to>` or one commit and its history), newest first. */

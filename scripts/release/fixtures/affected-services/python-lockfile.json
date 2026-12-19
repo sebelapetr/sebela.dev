@@ -18,5 +18,5 @@
       }
     }
   },
-  "services": ["ai-service"]
+  "services": ["ai-service", "mcp-public"]
 }

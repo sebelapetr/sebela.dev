@@ -36,7 +36,7 @@ import path from "node:path";
 
 import { withoutDocumentation } from "../checks/without-documentation.mjs";
 
-export const SERVICES = ["api", "web", "mcp-admin", "ai-service"];
+export const SERVICES = ["api", "web", "mcp-admin", "ai-service", "mcp-public"];
 
 export const REGISTRY = "ghcr.io/sebelapetr";
 
@@ -48,14 +48,18 @@ const PACKAGES = {
   web: "@sebela/web",
   "mcp-admin": "@sebela/mcp-admin",
   "ai-service": "@sebela/ai-service",
+  "mcp-public": "@sebela/mcp-public",
 };
 
 /**
  * Root files that enter only one image build, which Turborepo counts for no app (the root Python
- * files belong to the root package): the Python manifest, lockfile and version of the AI service.
+ * files belong to the root package): the Python manifest, lockfile and version of the two Python
+ * services, the AI service and the public MCP server.
  */
+const PYTHON_BUILD_INPUTS = new Set(["pyproject.toml", "uv.lock", ".python-version"]);
 const SERVICE_BUILD_INPUTS = {
-  "ai-service": new Set(["pyproject.toml", "uv.lock", ".python-version"]),
+  "ai-service": PYTHON_BUILD_INPUTS,
+  "mcp-public": PYTHON_BUILD_INPUTS,
 };
 
 /**
