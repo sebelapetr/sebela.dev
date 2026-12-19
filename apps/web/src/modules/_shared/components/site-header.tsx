@@ -11,8 +11,9 @@ import { ThemeToggle } from "./theme-toggle";
 /**
  * The site header of every page, sticky at the top: the name that leads home (or "Home" when the
  * profile could not be read), the navigation, "Ask my AI", the source-code link and the theme
- * toggle; below the desktop width, the name, "Ask my AI" and a menu (which holds the toggle and
- * the source-code link). A "Skip to content" link comes first. Not printed.
+ * toggle; below the desktop width (Tailwind's `lg`, where the page frame reaches its full width),
+ * the name, "Ask my AI" and a menu (which holds the toggle and the source-code link), so that the
+ * name stays whole beside five navigation items. A "Skip to content" link comes first. Not printed.
  */
 export function SiteHeader({ name }: { readonly name: string | null }) {
   const current = currentNavigationHref(usePathname());
@@ -27,13 +28,13 @@ export function SiteHeader({ name }: { readonly name: string | null }) {
       <header className="sticky top-0 z-40 h-(--header-height) border-b bg-background print:hidden">
         <div className="layout-page flex h-full items-center justify-between gap-4">
           <HomeLink name={name} current={current} />
-          <nav aria-label="Main" className="hidden shrink-0 md:block">
+          <nav aria-label="Main" className="hidden shrink-0 lg:block">
             <NavigationList current={current} />
           </nav>
           <div className="flex shrink-0 items-center gap-2">
             <AskLink current={current} />
-            <SourceCodeLink className="hidden md:inline-flex" />
-            <ThemeToggle className="hidden md:inline-flex" />
+            <SourceCodeLink className="hidden lg:inline-flex" />
+            <ThemeToggle className="hidden lg:inline-flex" />
             <MobileMenu name={name} current={current} />
           </div>
         </div>
