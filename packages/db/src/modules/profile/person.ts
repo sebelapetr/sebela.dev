@@ -64,6 +64,12 @@ export interface PersonFields {
   assistantEvidence: AssistantEvidenceRecord | null;
   /** The homepage's What I do areas in their order; empty when there are none. */
   focusAreas: FocusAreaRecord[];
+  /** Plain text: other spellings of the name people search for; empty when there are none. */
+  alternateNames: string[];
+  /** Plain text: the homepage's title in search results; `null` uses the name and headline. */
+  searchTitle: string | null;
+  /** Plain text: the homepage's description in search results; `null` uses the short bio. */
+  searchDescription: string | null;
 }
 
 /** Media attached to the person, by media id; `null` while none is attached. */
@@ -129,6 +135,9 @@ export const personColumns = {
   experienceSummary: persons.experienceSummary,
   assistantEvidence: persons.assistantEvidence,
   focusAreas: persons.focusAreas,
+  alternateNames: persons.alternateNames,
+  searchTitle: persons.searchTitle,
+  searchDescription: persons.searchDescription,
   photoId: persons.photoId,
   cvPdfId: persons.cvPdfId,
   cvShowLogos: persons.cvShowLogos,

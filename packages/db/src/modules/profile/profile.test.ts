@@ -40,6 +40,9 @@ const fictional: PersonFields = {
     { title: "Fictional systems", sentence: "Made-up services for made-up teams." },
     { title: "Example agents", sentence: "Assistants that only exist in tests." },
   ],
+  alternateNames: ["Ada Exampel", "A. Example"],
+  searchTitle: "Ada Example – Fictional Engineer",
+  searchDescription: "A made-up engineer of fictional systems for tests.",
 };
 
 /** The fictional person's focus areas in the opposite order. */
@@ -139,6 +142,22 @@ describe("profile persistence", () => {
       person: { focusAreas: [] },
     });
     await expect(profile.findPerson()).resolves.toMatchObject({ focusAreas: [] });
+  });
+
+  it("stores the alternate names in their order and the search title and description, and clears them", async () => {
+    await profile.createPerson(fictional);
+    await expect(profile.findPerson()).resolves.toMatchObject({
+      alternateNames: ["Ada Exampel", "A. Example"],
+      searchTitle: "Ada Example – Fictional Engineer",
+      searchDescription: "A made-up engineer of fictional systems for tests.",
+    });
+
+    const cleared = { alternateNames: [], searchTitle: null, searchDescription: null };
+    await expect(profile.updatePerson(cleared)).resolves.toMatchObject({
+      ok: true,
+      person: cleared,
+    });
+    await expect(profile.findPerson()).resolves.toMatchObject(cleared);
   });
 
   it("keeps the CV logos off unless they are turned on", async () => {

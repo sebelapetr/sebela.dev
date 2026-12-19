@@ -221,9 +221,9 @@ test.describe("the image optimizer's sources", () => {
 
 test.describe("responsive sources chosen by the browser", () => {
   test("the portrait asks for no wider source than it is rendered at", async ({ page }) => {
-    // The portrait is 176, 256 and 384 CSS px wide at these widths; the smallest configured width
+    // The portrait is 160, 224 and 320 CSS px wide at these widths; the smallest configured width
     // that covers it is chosen, at the high quality.
-    const expected = { 360: 256, 768: 256, 1280: 480 } as const;
+    const expected = { 360: 160, 768: 256, 1280: 320 } as const;
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
@@ -242,7 +242,7 @@ test.describe("responsive sources chosen by the browser", () => {
     const page = await context.newPage();
     await page.goto(test.info().project.use.baseURL ?? "");
     const source = await chosenSource(page.getByRole("img", { name: portraitAlt }));
-    expect(optimized(source.src).width).toBe(360);
+    expect(optimized(source.src).width).toBe(320);
     await context.close();
   });
 

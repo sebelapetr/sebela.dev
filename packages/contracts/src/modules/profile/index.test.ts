@@ -35,6 +35,9 @@ describe("PersonCreateSchema", () => {
       experienceSummary: null,
       assistantEvidence: null,
       focusAreas: [],
+      alternateNames: [],
+      searchTitle: null,
+      searchDescription: null,
       photoId: null,
       cvPdfId: null,
       cvShowLogos: false,
@@ -63,6 +66,10 @@ describe("PersonCreateSchema", () => {
         { title: "Harbour systems", sentence: "Fictional software that keeps ships on schedule." },
         { title: "Evaluated AI", sentence: "Assistants measured before they ship." },
       ],
+      alternateNames: ["Alex Exampel", "A. Example"],
+      searchTitle: "Alex Example – Fictional Platform Engineer",
+      searchDescription:
+        "Fictional platform engineer building reliable systems and evaluated AI tools for fictional teams.",
       photoId: "0b8f5c2e-1d4a-4f6b-9c3e-2a7d8e9f0a1b",
       cvPdfId: "1c9f6d3f-2e5b-4a7c-8d4f-3b8e9f0a1b2c",
       cvShowLogos: true,
@@ -123,6 +130,31 @@ describe("PersonCreateSchema", () => {
     ["an experience summary that is too long", { ...minimal, experienceSummary: "x".repeat(301) }],
     ["an empty experience summary", { ...minimal, experienceSummary: "  " }],
     ["focus areas that are not a list", { ...minimal, focusAreas: null }],
+    ["alternate names that are not a list", { ...minimal, alternateNames: null }],
+    ["an empty alternate name", { ...minimal, alternateNames: ["  "] }],
+    ["an alternate name over 200 characters", { ...minimal, alternateNames: ["x".repeat(201)] }],
+    [
+      "more than five alternate names",
+      { ...minimal, alternateNames: ["A", "B", "C", "D", "E", "F"] },
+    ],
+    [
+      "the same alternate name twice, ignoring case",
+      { ...minimal, alternateNames: ["Alex Exampel", "alex EXAMPEL"] },
+    ],
+    ["an alternate name equal to the name", { ...minimal, alternateNames: [" alex example "] }],
+    ["an alternate name with a line break", { ...minimal, alternateNames: ["Alex\nExampel"] }],
+    ["a search title with a line break", { ...minimal, searchTitle: "Alex Example\nEngineer" }],
+    [
+      "a search description with a line break",
+      { ...minimal, searchDescription: "Builds fictional software.\r\nAnd more." },
+    ],
+    ["an empty search title", { ...minimal, searchTitle: "  " }],
+    ["a search title over 60 characters", { ...minimal, searchTitle: "x".repeat(61) }],
+    ["an empty search description", { ...minimal, searchDescription: "  " }],
+    [
+      "a search description over 160 characters",
+      { ...minimal, searchDescription: "x".repeat(161) },
+    ],
     [
       "a focus area without a title",
       { ...minimal, focusAreas: [{ title: "  ", sentence: "Something." }] },
@@ -289,6 +321,47 @@ describe("PersonUpdateSchema", () => {
       sentence: "x".repeat(240),
     }));
     expect(PersonUpdateSchema.parse({ focusAreas })).toEqual({ focusAreas });
+  });
+
+  it("replaces or clears the alternate names, trimmed, in their order", () => {
+    expect(PersonUpdateSchema.parse({ alternateNames: ["  Alex Exampel ", "A. Example"] })).toEqual(
+      { alternateNames: ["Alex Exampel", "A. Example"] },
+    );
+    expect(PersonUpdateSchema.parse({ alternateNames: [] })).toEqual({ alternateNames: [] });
+  });
+
+  it("refuses the same alternate name twice, ignoring case, and line breaks", () => {
+    for (const change of [
+      { alternateNames: ["Alex Exampel", "ALEX EXAMPEL"] },
+      { alternateNames: ["Alex\rExampel"] },
+      { searchTitle: "Alex\nExample" },
+      { searchDescription: "Line one.\nLine two." },
+    ]) {
+      expect(PersonUpdateSchema.safeParse(change).success, JSON.stringify(change)).toBe(false);
+    }
+  });
+
+  it("refuses an alternate name equal to the name sent with it", () => {
+    const result = PersonUpdateSchema.safeParse({
+      name: "Alex Example",
+      alternateNames: ["Alex Exampel", "ALEX EXAMPLE"],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["alternateNames.1"]);
+  });
+
+  it("sets the search title and description at their longest and clears them", () => {
+    const change = { searchTitle: "x".repeat(60), searchDescription: "x".repeat(160) };
+    expect(PersonUpdateSchema.parse(change)).toEqual(change);
+    expect(PersonUpdateSchema.parse({ searchTitle: null, searchDescription: null })).toEqual({
+      searchTitle: null,
+      searchDescription: null,
+    });
+  });
+
+  it("accepts five alternate names at their longest", () => {
+    const alternateNames = ["a", "b", "c", "d", "e"].map((letter) => letter.repeat(200));
+    expect(PersonUpdateSchema.parse({ alternateNames })).toEqual({ alternateNames });
   });
 
   it("accepts assistant evidence with two items and an experience summary of 300 characters", () => {

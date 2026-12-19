@@ -44,6 +44,9 @@ function person(overrides: Partial<Person> = {}): Person {
     experienceSummary: null,
     assistantEvidence: null,
     focusAreas: [],
+    alternateNames: [],
+    searchTitle: null,
+    searchDescription: null,
     photoId: PHOTO_ID,
     cvPdfId: null,
     cvShowLogos: false,
@@ -321,6 +324,9 @@ describe("loadHomepage", () => {
         experienceSummary: null,
         assistantEvidence: null,
         focusAreas: [],
+        alternateNames: [],
+        searchTitle: null,
+        searchDescription: null,
         experiences: [],
         projects: [],
         technologies: [],
@@ -700,6 +706,22 @@ describe("loadHomepage", () => {
       if (result.status !== "ready") throw new Error("not ready");
 
       expect(result.profile.focusAreas).toEqual(focusAreas);
+    });
+
+    it("keeps the alternate names and the search title and description as the API answered them", async () => {
+      const searchFields = {
+        alternateNames: ["Robin Exämple", "R. Example"],
+        searchTitle: "Robin Example – Fictional engineer",
+        searchDescription: "Robin Example builds fictional software for the tests.",
+      };
+      const { client } = clientWith({
+        "/v1/person": () => json(person({ photoId: null, ...searchFields })),
+      });
+
+      const result = await loadHomepage(client, OPTIONS);
+      if (result.status !== "ready") throw new Error("not ready");
+
+      expect(result.profile).toMatchObject(searchFields);
     });
 
     it("keeps the roadmap's current learning as the API answered it", async () => {

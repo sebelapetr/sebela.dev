@@ -2,6 +2,117 @@
 
 All notable changes to sebela.dev, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are counted from the Conventional Commits since the previous version (docs/release-workflow.md, Versions). From v0.3.0 on, each section is byte for byte the notes of its GitHub release, added by the release workflow after a healthy deployment; the sections of v0.1.0 to v0.2.1 were rendered again in this format from the same commits, so they differ from the older notes of their releases. There is no Unreleased section, because every merge into master that builds an image is deployed.
 
+## [v0.29.0] - 2026-12-18
+
+### Features
+
+- **web**
+  - read-only WebMCP tools for AI agents in the browser ([#704](https://github.com/sebelapetr/sebela.dev/pull/704))
+
+**Full Changelog**: [v0.28.0...v0.29.0](https://github.com/sebelapetr/sebela.dev/compare/v0.28.0...v0.29.0)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:314db838e9457b982b35572c30780dde2b6a4064`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-web:abe7518748bf218e364aeaac63ca9dc4843ce638`, built for this release: `sebela-web-v0.29.0.spdx.json` and `sebela-web-v0.29.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:314db838e9457b982b35572c30780dde2b6a4064`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-ai-service:314db838e9457b982b35572c30780dde2b6a4064`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
+## [v0.28.0] - 2026-12-18
+
+### Features
+
+- owner-set search title and description, alternate name spellings, consistent page metadata ([#706](https://github.com/sebelapetr/sebela.dev/pull/706))
+
+**Full Changelog**: [v0.27.0...v0.28.0](https://github.com/sebelapetr/sebela.dev/compare/v0.27.0...v0.28.0)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:314db838e9457b982b35572c30780dde2b6a4064`, built for this release: `sebela-api-v0.28.0.spdx.json` and `sebela-api-v0.28.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-web:314db838e9457b982b35572c30780dde2b6a4064`, built for this release: `sebela-web-v0.28.0.spdx.json` and `sebela-web-v0.28.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:314db838e9457b982b35572c30780dde2b6a4064`, built for this release: `sebela-mcp-admin-v0.28.0.spdx.json` and `sebela-mcp-admin-v0.28.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-ai-service:314db838e9457b982b35572c30780dde2b6a4064`, built for this release: `sebela-ai-service-v0.28.0.spdx.json` and `sebela-ai-service-v0.28.0.intoto.jsonl` are attached.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
+## [v0.27.0] - 2026-12-18
+
+### Features
+
+- **web**
+  - serve an Agentic Resource Discovery manifest ([#705](https://github.com/sebelapetr/sebela.dev/pull/705))
+
+**Full Changelog**: [v0.26.0...v0.27.0](https://github.com/sebelapetr/sebela.dev/compare/v0.26.0...v0.27.0)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-web:9ff0b9668bdc2241125e074b0b59a27a21a7ccf4`, built for this release: `sebela-web-v0.27.0.spdx.json` and `sebela-web-v0.27.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:9ff0b9668bdc2241125e074b0b59a27a21a7ccf4`, built for this release: `sebela-mcp-admin-v0.27.0.spdx.json` and `sebela-mcp-admin-v0.27.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-ai-service:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
+## [v0.26.0] - 2026-12-18
+
+### Features
+
+- crawler policy, dated sitemap, robots headers and crawler checks ([#708](https://github.com/sebelapetr/sebela.dev/pull/708))
+
+**Full Changelog**: [v0.25.3...v0.26.0](https://github.com/sebelapetr/sebela.dev/compare/v0.25.3...v0.26.0)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-web:b75521a7afc187bde37f7ac81a0b63aa3c09868d`, built for this release: `sebela-web-v0.26.0.spdx.json` and `sebela-web-v0.26.0.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-ai-service:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
+## [v0.25.3] - 2026-12-18
+
+### Fixes
+
+- **web**
+  - return the homepage portrait to its earlier width, keeping the high quality ([#703](https://github.com/sebelapetr/sebela.dev/pull/703))
+
+### Other changes
+
+- **plan:** approve the phase 08 PRD and publish its issues ([#700](https://github.com/sebelapetr/sebela.dev/pull/700))
+
+**Full Changelog**: [v0.25.2...v0.25.3](https://github.com/sebelapetr/sebela.dev/compare/v0.25.2...v0.25.3)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-web:0c9a433a2ffca9a1e8dc7d9a8b95d82cc6e7eed9`, built for this release: `sebela-web-v0.25.3.spdx.json` and `sebela-web-v0.25.3.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-ai-service:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
+## [v0.25.2] - 2026-12-18
+
+### Fixes
+
+- **web**
+  - serve the homepage portrait larger and at the high quality ([#692](https://github.com/sebelapetr/sebela.dev/pull/692))
+- refuse provider IDs and Czech prose, hide backup names in the deploy log ([#684](https://github.com/sebelapetr/sebela.dev/pull/684))
+
+**Full Changelog**: [v0.25.1...v0.25.2](https://github.com/sebelapetr/sebela.dev/compare/v0.25.1...v0.25.2)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-web:b166af48c274f1893b761e2ef18c50e88df6ccc6`, built for this release: `sebela-web-v0.25.2.spdx.json` and `sebela-web-v0.25.2.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-ai-service:03e84dfa6d84ea146aae497298e943ba28339f62`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
 ## [v0.25.1] - 2026-12-17
 
 ### Fixes
@@ -1181,6 +1292,12 @@ No changes since v0.2.0; re-release of the same commit.
 - `ghcr.io/sebelapetr/sebela-web:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 - `ghcr.io/sebelapetr/sebela-mcp-admin:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 
+[v0.29.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.29.0
+[v0.28.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.28.0
+[v0.27.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.27.0
+[v0.26.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.26.0
+[v0.25.3]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.25.3
+[v0.25.2]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.25.2
 [v0.25.1]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.25.1
 [v0.25.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.25.0
 [v0.24.1]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.24.1

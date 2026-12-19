@@ -9,7 +9,7 @@ import type { PrivacyContent } from "../../profile";
 // review is one edit. The controller's name and email always come from the published profile.
 
 /** The day the text below last changed; update it with every change of the text. */
-const LAST_UPDATED = "2026-12-14";
+const LAST_UPDATED = "2026-12-18";
 
 const UOOU_URL = "https://uoou.gov.cz";
 const TURNSTILE_PRIVACY_URL = "https://www.cloudflare.com/turnstile-privacy-policy/";
@@ -128,8 +128,10 @@ export function PrivacyTemplate({
                   logs: your IP address, the time, the page requested, the browser&apos;s user agent
                   and the referring page. The logs are used to deliver the pages, keep the site
                   secure and find errors, and are kept for a short period for security and
-                  troubleshooting, then deleted. Legal basis: legitimate interest in running a
-                  secure website (Art. 6(1)(f) GDPR).
+                  troubleshooting, then deleted. From the same logs, {name} counts how often search
+                  engines&apos; and AI services&apos; crawlers visit each page; the counts hold no
+                  IP address and nothing about you is kept for them. Legal basis: legitimate
+                  interest in running a secure website (Art. 6(1)(f) GDPR).
                 </p>
               </Part>
               <Part title="Writing an email">

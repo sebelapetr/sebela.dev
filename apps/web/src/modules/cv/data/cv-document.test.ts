@@ -102,6 +102,7 @@ function education(slug: string, overrides: Partial<Education> = {}): Education 
 function content(overrides: Partial<CvContent> = {}): CvContent {
   return {
     name: "Robin Example",
+    alternateNames: [],
     headline: "Fictional engineer for tests",
     location: "Fictional City",
     shortBio: "Robin is **made up** for the tests.",

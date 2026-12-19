@@ -1,0 +1,5 @@
+# Vendored ARD schema
+
+`ard-entry.schema.json` is the JSON Schema of the Agentic Resource Discovery (ARD) specification 1.0, copied unchanged from [`spec/schemas/ard-entry.schema.json`](https://github.com/ards-project/ard-spec/blob/26273d71ca20f8147d769b11477f3b135199ea25/spec/schemas/ard-entry.schema.json) of `ards-project/ard-spec` at commit `26273d71ca20f8147d769b11477f3b135199ea25`. It is licensed under the Apache License 2.0; the licence text is in [`LICENSE`](LICENSE), as the upstream repository ships it.
+
+Only the website's unit tests read it (`../manifest.test.ts`), to validate the manifest the module builds against `ArdManifest`; the test also checks that the file is byte-equal to the pinned upstream file (SHA-256 `19319113894554e408e77da5d8f02441c8a42d7d0e3704796ef9145eac37f83b`), and Prettier leaves it alone (`.prettierignore`). To move to a newer version of the specification, replace both files from the new commit, update the commit and the checksum here and in the test, and run the tests.
