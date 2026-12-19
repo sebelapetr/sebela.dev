@@ -191,7 +191,7 @@ export function securityTxtResponse(): Response {
  * always answers, with the same document on both addresses.
  */
 export function ardResponse(): Response {
-  return textResponse(ardDocument(siteOrigin()), ARD_MEDIA_TYPE);
+  return textResponse(ardDocument(siteOrigin(), null), ARD_MEDIA_TYPE);
 }
 
 /**

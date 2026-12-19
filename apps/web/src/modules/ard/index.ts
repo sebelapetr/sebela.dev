@@ -36,6 +36,6 @@ export const ARD_LINK_HEADER = ARD_LINKS.map(
  * The manifest of the site on `origin`, serialised the same way on every call, so both well-known
  * addresses answer with byte-identical documents.
  */
-export function ardDocument(origin: string): string {
-  return `${JSON.stringify(ardManifest(origin), null, 2)}\n`;
+export function ardDocument(origin: string, mcpEndpoint: string | null): string {
+  return `${JSON.stringify(ardManifest(origin, mcpEndpoint), null, 2)}\n`;
 }

@@ -16,7 +16,11 @@ const rule = "public, max-age=0, s-maxage=60, stale-while-revalidate=60, stale-i
 
 interface Manifest {
   readonly specVersion: string;
-  readonly entries: readonly { readonly identifier: string; readonly url: string }[];
+  readonly entries: readonly {
+    readonly identifier: string;
+    readonly url: string;
+    readonly type: string;
+  }[];
 }
 
 test.describe("the ARD manifest", () => {
@@ -72,5 +76,54 @@ test.describe("the ARD manifest", () => {
         await expect(head, `${path} ${rel}`).toHaveAttribute("type", MEDIA_TYPE);
       }
     }
+  });
+});
+
+// With WEB_PUBLIC_MCP_URL set, the manifest lists the public MCP server at that address, on its
+// own origin; without it (above) the manifest lists no MCP entry. The address is a placeholder no
+// test resolves.
+test.describe("the ARD manifest with the public MCP server configured", () => {
+  const MCP_ENDPOINT = "https://mcp.example.test/mcp";
+  let api: Started;
+  let website: Started;
+
+  test.beforeAll(async () => {
+    api = await startApi("with-experience");
+    website = await startWebsite(api.url, { siteOrigin: SITE, publicMcpUrl: MCP_ENDPOINT });
+  });
+
+  test.afterAll(async () => {
+    await website.stop();
+    await api.stop();
+  });
+
+  test("lists the MCP server at the configured endpoint after the site's own entries", async ({
+    request,
+  }) => {
+    const bodies: string[] = [];
+    for (const path of ["/.well-known/ard.json", "/.well-known/ai-catalog.json"]) {
+      const response = await request.get(`${website.url}${path}`);
+      expect(response.status(), path).toBe(200);
+      bodies.push(await response.text());
+    }
+    expect(bodies[1]).toBe(bodies[0]);
+
+    const manifest = JSON.parse(bodies[0] ?? "") as Manifest;
+    expect(
+      manifest.entries.map(({ identifier, url, type }) => ({ identifier, url, type })),
+    ).toEqual([
+      { identifier: "urn:air:site.example.test:website", url: `${SITE}/`, type: "text/html" },
+      {
+        identifier: "urn:air:site.example.test:llms-txt",
+        url: `${SITE}/llms.txt`,
+        type: "text/plain",
+      },
+      {
+        identifier: "urn:air:site.example.test:sitemap",
+        url: `${SITE}/sitemap.xml`,
+        type: "application/xml",
+      },
+      { identifier: "urn:air:site.example.test:mcp", url: MCP_ENDPOINT, type: "application/json" },
+    ]);
   });
 });

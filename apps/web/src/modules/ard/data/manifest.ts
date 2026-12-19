@@ -102,7 +102,8 @@ const ENTRIES: readonly EntryDefinition[] = [
 ];
 
 /** The manifest of the site on `origin` (a URL origin without a trailing slash). */
-export function ardManifest(origin: string): ArdManifest {
+export function ardManifest(origin: string, mcpEndpoint: string | null): ArdManifest {
+  if (mcpEndpoint !== null) throw new Error("The MCP entry is not implemented yet");
   const host = new URL(origin).hostname;
   return {
     specVersion: SPEC_VERSION,
