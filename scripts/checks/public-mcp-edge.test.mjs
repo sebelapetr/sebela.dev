@@ -57,7 +57,19 @@ describe("the MCP subdomain's site", () => {
       "limit_req with a burst",
     );
     assert.equal(use[1], zone[1], "the server uses the zone it declares");
-    assert.ok(Number(use[2]) >= 1, "short bursts are allowed");
+    // Looser over every interval: the app serves up to its whole request window at once, so the
+    // edge's burst plus the request it admits at once must reach that count (read from the app).
+    const appWindow = Number(
+      /request_rate_limit:\s*int\s*=\s*(\d+)/.exec(
+        read("apps", "mcp-public", "src", "mcp_public", "config.py"),
+      )?.[1],
+    );
+    assert.ok(appWindow >= 1, "the app's request window is read from its settings");
+    assert.equal(appWindow, Number(example.MCP_PUBLIC_REQUEST_RATE_LIMIT.split("/")[0]));
+    assert.ok(
+      Number(use[2]) + 1 >= appWindow,
+      `a burst of ${use[2]} admits ${Number(use[2]) + 1} at once, the app up to ${appWindow}`,
+    );
     assert.match(mcp, /limit_req_status\s+429;/);
   });
 

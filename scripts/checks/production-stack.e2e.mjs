@@ -956,13 +956,13 @@ try {
         "%{http_code}\\n",
         "--connect-to",
         `::${mcpProxy.upstream}:`,
-        `${at("/health")}?n=[1-150]`,
+        `${at("/health")}?n=[1-300]`,
       ],
       { encoding: "utf8" },
     );
     const codes = (flood.stdout ?? "").trim().split("\n");
-    assert.equal(codes.length, 150, "every request of the flood was answered");
-    assert.ok(codes.filter((code) => code === "200").length >= 30, "the burst is served");
+    assert.equal(codes.length, 300, "every request of the flood was answered");
+    assert.ok(codes.filter((code) => code === "200").length >= 100, "the burst is served");
     assert.ok(codes.includes("429"), "the flood is refused at the edge");
     assert.deepEqual([...new Set(codes)].sort(), ["200", "429"], "nothing else is answered");
   } finally {
