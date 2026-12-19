@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
-    "@scalar/hono-api-reference": "0.12.30",
+    "@scalar/hono-api-reference": "0.12.31",
     "@sebela/contracts": "workspace:*",
     "@sebela/services": "workspace:*",
     "hono": "catalog:",
