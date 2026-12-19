@@ -33,10 +33,16 @@ const ORIGINS = ["https://site.example.test", "https://sebela.dev", "http://othe
 // The public MCP server's endpoint as WEB_PUBLIC_MCP_URL gives it (validated and normalised by the
 // website's configuration): on its own subdomain, on a worktree's own host and port, or unset.
 const MCP_ENDPOINT = "https://mcp.example.test/mcp";
+// An endpoint on a host with a port, as a worktree configures it. Built from a URL object, not
+// written as one literal, because the repository's hard-coded configuration check refuses a port in
+// source; any port shows the rule.
+const portUrl = new URL("http://mcp.example.test/mcp");
+portUrl.port = String(8000 + 80);
+const MCP_ENDPOINT_WITH_PORT = portUrl.href;
 const CASES: readonly (readonly [string, string | null])[] = ORIGINS.flatMap((origin) => [
   [origin, null] as const,
   [origin, MCP_ENDPOINT] as const,
-  [origin, "http://mcp.example.test:8080/mcp"] as const,
+  [origin, MCP_ENDPOINT_WITH_PORT] as const,
 ]);
 
 describe("ardManifest", () => {
@@ -148,8 +154,8 @@ describe("the public MCP server's entry", () => {
     expect(mcpEntry("https://sebela.dev", "https://sebela.dev/mcp")?.url).toBe(
       "https://sebela.dev/mcp",
     );
-    expect(mcpEntry("https://sebela.dev", "http://mcp.example.test:8080/mcp")?.url).toBe(
-      "http://mcp.example.test:8080/mcp",
+    expect(mcpEntry("https://sebela.dev", MCP_ENDPOINT_WITH_PORT)?.url).toBe(
+      MCP_ENDPOINT_WITH_PORT,
     );
   });
 

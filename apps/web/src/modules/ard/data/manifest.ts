@@ -143,7 +143,7 @@ const MCP_ENTRY: EntryDefinition = {
  * The MCP endpoint as configured, which must already be in normal form (the website's
  * configuration parses it): an absolute http or https address without credentials, a query or a
  * fragment. Anything else is refused rather than listed, so no other address can enter the
- * manifest through it.
+ * manifest through it. Keep these rules in step with `readPublicMcpUrl` in `src/config.ts`.
  */
 function checkedMcpEndpoint(endpoint: string): string {
   const url = URL.canParse(endpoint) ? new URL(endpoint) : null;
