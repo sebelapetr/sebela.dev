@@ -30,8 +30,8 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@next/eslint-plugin-next": "16.5.0",
-    "@playwright/test": "1.65.2",
+    "@next/eslint-plugin-next": "16.5.1",
+    "@playwright/test": "1.66.0",
     "@sebela/config": "workspace:*",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "catalog:",
@@ -43,7 +43,7 @@
     "eslint": "catalog:",
     "eslint-plugin-react-hooks": "7.1.1",
     "fast-check": "catalog:",
-    "postcss": "8.5.34",
+    "postcss": "8.5.35",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
