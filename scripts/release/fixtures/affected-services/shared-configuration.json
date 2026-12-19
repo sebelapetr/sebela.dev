@@ -83,11 +83,19 @@
               "__typename": "DependencyChanged",
               "dependency": "@sebela/api"
             }
+          },
+          {
+            "name": "@sebela/mcp-public",
+            "path": "apps/mcp-public",
+            "reason": {
+              "__typename": "DependencyChanged",
+              "dependency": "@sebela/api"
+            }
           }
         ],
         "length": 11
       }
     }
   },
-  "services": ["api", "web", "mcp-admin", "ai-service"]
+  "services": ["api", "web", "mcp-admin", "ai-service", "mcp-public"]
 }

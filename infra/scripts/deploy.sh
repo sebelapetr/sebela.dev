@@ -4,9 +4,11 @@
 # user's SSH key, or by the owner on the server. The only input is one of:
 #
 #   deploy release=<commit> api=<commit> web=<commit> mcp-admin=<commit> [ai-service=<commit>]
-#             the release commit and the verified tag set of the release job; the AI service's tag
-#             is left out by the release job until the owner enables it (docs/release-workflow.md,
-#             "Repository files"), because a server whose script predates it refuses that input
+#             [mcp-public=<commit>]
+#             the release commit and the verified tag set of the release job; the AI service's and
+#             the public MCP server's tags are left out by the release job until the owner enables
+#             them (docs/release-workflow.md, "Repository files"), because a server whose script
+#             predates one refuses that input
 #   rollback  back to the previous verified release
 #
 # As the forced command the input is SSH_ORIGINAL_COMMAND and arguments are ignored; otherwise it
@@ -25,7 +27,11 @@
 # the visitor chat on: its Compose profile `ai-service` is then active (COMPOSE_PROFILES,
 # infra/README.md, "The AI service and the visitor chat"). Then it is pulled, started with the
 # others, waited for like the others and rolled back with them; otherwise it is neither pulled nor
-# started, and the chat stays off.
+# started, and the chat stays off. The public MCP server is the same kind of optional service, on
+# its own switch: its Compose profile `mcp-public` (infra/README.md, "The public MCP server").
+# Then it is pulled, started with the others, waited for like the others and rolled back with
+# them, on its own image tag and independently of the chat's website and API settings; otherwise
+# it is neither pulled nor started.
 #
 # A deployment pulls the images, backs up first when the release adds a migration (DEPLOY_BACKUP,
 # which reads the same DEPLOY_ENV_FILE; without an executable backup script such a release is
@@ -99,11 +105,14 @@ if [[ "${DEPLOY_PUBLIC_LOG:-}" != filtered ]]; then
   export DEPLOY_PUBLIC_LOG=filtered
 fi
 
-SERVICES=(api web mcp-admin ai-service)
+SERVICES=(api web mcp-admin ai-service mcp-public)
+# Services that run only when the production environment file activates their Compose profile, and
+# that a record line may lack (a release that predates them).
+OPTIONAL_SERVICES=(ai-service mcp-public)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECKOUT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 MIGRATIONS_DIR=/app/packages/db/migrations
-USAGE="usage: deploy release=<commit> api=<commit> web=<commit> mcp-admin=<commit> [ai-service=<commit>] | rollback"
+USAGE="usage: deploy release=<commit> api=<commit> web=<commit> mcp-admin=<commit> [ai-service=<commit>] [mcp-public=<commit>] | rollback"
 
 say() { printf 'deploy: %s\n' "$*" >&2; }
 fail() {
@@ -127,14 +136,15 @@ fi
 read -r -a words <<<"$input"
 
 # parse_set <array name> <word>...: a tag set, api, web and mcp-admin once each with a commit SHA,
-# and the AI service once or not at all. Without it (a line of the record written before the AI
-# service was deployed, or the input of the transition release, which the previous script's limits
-# allow) the release has no AI service image, and starting it leaves the AI service out.
+# and the AI service and the public MCP server once or not at all. Without one (a line of the
+# record written before that service was deployed, or the input of the transition release, which
+# the previous script's limits allow) the release has no image of it, and starting the release
+# leaves that service out.
 parse_set() {
   local -n into="$1"
   shift
   into=()
-  local word service known
+  local word service known optional
   for word in "$@"; do
     [[ "$word" =~ ^([a-z-]+)=([0-9a-f]{40})$ ]] || fail "not a service with a commit SHA: $word"
     service="${BASH_REMATCH[1]}"
@@ -145,7 +155,9 @@ parse_set() {
     into[$service]="${BASH_REMATCH[2]}"
   done
   for service in "${SERVICES[@]}"; do
-    [[ -n "${into[$service]:-}" || "$service" == ai-service ]] || fail "missing service: $service"
+    optional=no
+    for name in "${OPTIONAL_SERVICES[@]}"; do [[ "$name" == "$service" ]] && optional=yes; done
+    [[ -n "${into[$service]:-}" || "$optional" == yes ]] || fail "missing service: $service"
   done
 }
 
@@ -284,35 +296,43 @@ use_set() {
   local -n tags="$1"
   export API_IMAGE_TAG="${tags[api]}" WEB_IMAGE_TAG="${tags[web]}"
   export MCP_ADMIN_IMAGE_TAG="${tags[mcp-admin]}" AI_SERVICE_IMAGE_TAG="${tags[ai-service]:-}"
+  export MCP_PUBLIC_IMAGE_TAG="${tags[mcp-public]:-}"
 }
 
-# Whether the production environment file switches the AI service on: the services Compose lists
-# include it only when its profile `ai-service` is active there. Status 0 when it is, 1 when it
-# is not and 2 when Compose cannot say.
-ai_service_enabled() {
+# service_enabled <service>: whether the production environment file switches an optional service
+# on: the services Compose lists include it only when its profile (named like the service) is
+# active there. Status 0 when it is, 1 when it is not and 2 when Compose cannot say.
+service_enabled() {
   local listed
   listed="$(compose config --services)" || return 2
-  grep -qx ai-service <<<"$listed"
+  grep -qx "$1" <<<"$listed"
 }
 
 # Starts the long-running services of the exported tag set and waits until they are healthy. They
 # are named, with --no-deps, so `up` never starts the one-off migration: a deployment runs it
-# exactly once, before this, and a rollback never runs it. The AI service is named only when the
-# environment file switches it on, and then it has to become healthy too. A release of the record
-# that predates it has no AI service image: the AI service is stopped instead of started.
+# exactly once, before this, and a rollback never runs it. An optional service (the AI service, the
+# public MCP server) is named only when the environment file switches it on, and then it has to
+# become healthy too. A release of the record that predates it has no image of it: that service is
+# stopped instead of started.
 start() {
   local -a names=(postgres api web mcp-admin)
-  local enabled=0
-  ai_service_enabled || enabled=$?
-  ((enabled <= 1)) || return 1
-  if ((enabled == 0)); then
-    if [[ -n "${AI_SERVICE_IMAGE_TAG:-}" ]]; then
-      names+=(ai-service)
+  local enabled service tag
+  for service in "${OPTIONAL_SERVICES[@]}"; do
+    enabled=0
+    service_enabled "$service" || enabled=$?
+    ((enabled <= 1)) || return 1
+    ((enabled == 0)) || continue
+    case "$service" in
+      ai-service) tag="${AI_SERVICE_IMAGE_TAG:-}" ;;
+      mcp-public) tag="${MCP_PUBLIC_IMAGE_TAG:-}" ;;
+    esac
+    if [[ -n "$tag" ]]; then
+      names+=("$service")
     else
-      say "this release has no AI service image: stopping the AI service"
-      compose stop ai-service || say "could not stop the AI service"
+      say "this release has no $service image: stopping $service"
+      compose stop "$service" || say "could not stop $service"
     fi
-  fi
+  done
   compose up --detach --wait --wait-timeout "$WAIT_TIMEOUT" --no-deps "${names[@]}"
 }
 

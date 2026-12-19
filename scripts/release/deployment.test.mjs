@@ -27,22 +27,23 @@ const sha = (character) => character.repeat(40);
 describe("deploy input", () => {
   const release = sha("f");
 
+  const everyTag = {
+    "mcp-public": sha("e"),
+    "ai-service": sha("d"),
+    "mcp-admin": sha("c"),
+    web: sha("b"),
+    api: sha("a"),
+  };
+
   it("names the release commit, then every service with its tag, in a fixed order", () => {
     assert.equal(
-      deployInput(
-        { "ai-service": sha("d"), "mcp-admin": sha("c"), web: sha("b"), api: sha("a") },
-        release,
-      ),
-      `deploy release=${release} api=${sha("a")} web=${sha("b")} mcp-admin=${sha("c")} ai-service=${sha("d")}`,
+      deployInput(everyTag, release),
+      `deploy release=${release} api=${sha("a")} web=${sha("b")} mcp-admin=${sha("c")} ai-service=${sha("d")} mcp-public=${sha("e")}`,
     );
   });
 
   it("can leave the AI service out, for a server whose script predates it", () => {
-    const input = deployInput(
-      { "ai-service": sha("d"), "mcp-admin": sha("c"), web: sha("b"), api: sha("a") },
-      release,
-      { aiService: false },
-    );
+    const input = deployInput(everyTag, release, { aiService: false, mcpPublic: false });
     assert.equal(
       input,
       `deploy release=${release} api=${sha("a")} web=${sha("b")} mcp-admin=${sha("c")}`,
@@ -51,7 +52,24 @@ describe("deploy input", () => {
     assert.ok(input.length <= 200, String(input.length));
   });
 
-  const tags = { api: sha("a"), web: sha("b"), "mcp-admin": sha("c"), "ai-service": sha("d") };
+  it("can leave the public MCP server out, for a server whose script predates it", () => {
+    const input = deployInput(everyTag, release, { mcpPublic: false });
+    assert.equal(
+      input,
+      `deploy release=${release} api=${sha("a")} web=${sha("b")} mcp-admin=${sha("c")} ai-service=${sha("d")}`,
+    );
+    // The script that accepts the AI service allows 320 characters; the full input fits too.
+    assert.ok(deployInput(everyTag, release).length <= 320);
+  });
+
+  it("still validates the tag of a service it leaves out", () => {
+    assert.throws(
+      () => deployInput({ ...everyTag, "mcp-public": "current" }, release, { mcpPublic: false }),
+      /mcp-public/,
+    );
+  });
+
+  const tags = everyTag;
   const invalidReleases = {
     "a missing release commit": undefined,
     "a short release commit": "abc1234",
@@ -66,26 +84,12 @@ describe("deploy input", () => {
 
   const invalid = {
     "a missing service": { api: sha("a"), web: sha("b") },
-    "an unknown service": { api: sha("a"), web: sha("b"), "mcp-admin": sha("c"), x: sha("d") },
-    "a moving tag": {
-      api: "current",
-      web: sha("b"),
-      "mcp-admin": sha("c"),
-      "ai-service": sha("d"),
-    },
-    "a short tag": { api: "abc1234", web: sha("b"), "mcp-admin": sha("c"), "ai-service": sha("d") },
-    "an injection": {
-      api: `${sha("a")};id`,
-      web: sha("b"),
-      "mcp-admin": sha("c"),
-      "ai-service": sha("d"),
-    },
-    "a tag that is not a string": {
-      api: 1,
-      web: sha("b"),
-      "mcp-admin": sha("c"),
-      "ai-service": sha("d"),
-    },
+    "an unknown service": { ...everyTag, x: sha("d") },
+    "a moving tag": { ...everyTag, api: "current" },
+    "a short tag": { ...everyTag, api: "abc1234" },
+    "an injection": { ...everyTag, api: `${sha("a")};id` },
+    "a tag that is not a string": { ...everyTag, api: 1 },
+    "a missing public MCP tag": { ...everyTag, "mcp-public": undefined },
   };
   for (const [name, tags] of Object.entries(invalid)) {
     it(`refuses ${name}`, () => {
@@ -156,7 +160,13 @@ describe("released version", () => {
 
 const REPOSITORY = "owner/site";
 const GITHUB = `https://github.com/${REPOSITORY}`;
-const images = { api: sha("a"), web: sha("b"), "mcp-admin": sha("c"), "ai-service": sha("d") };
+const images = {
+  api: sha("a"),
+  web: sha("b"),
+  "mcp-admin": sha("c"),
+  "ai-service": sha("d"),
+  "mcp-public": sha("e"),
+};
 
 describe("release notes", () => {
   const render = (commits, options = {}) =>
@@ -306,7 +316,7 @@ describe("release notes", () => {
   it("lists the deployed image of every service at the end", () => {
     const notes = render(commits);
     const imagesSection = notes.slice(notes.indexOf("### Images"));
-    for (const service of ["api", "web", "mcp-admin", "ai-service"]) {
+    for (const service of ["api", "web", "mcp-admin", "ai-service", "mcp-public"]) {
       assert.match(imagesSection, new RegExp(`sebela-${service}:${images[service]}`));
     }
   });
@@ -376,7 +386,7 @@ describe("release notes", () => {
   it("keeps the plain list of images when it is not known which were built", () => {
     const notes = render(commits);
     assert.ok(
-      notes.endsWith(`- \`ghcr.io/sebelapetr/sebela-ai-service:${images["ai-service"]}\`\n`),
+      notes.endsWith(`- \`ghcr.io/sebelapetr/sebela-mcp-public:${images["mcp-public"]}\`\n`),
     );
     assert.doesNotMatch(notes, /attached|reused/);
   });

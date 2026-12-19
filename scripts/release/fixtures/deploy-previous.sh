@@ -3,8 +3,10 @@
 # "Deployment"; infra/README.md, "Deployment"). Run only as the forced command of the `deploy`
 # user's SSH key, or by the owner on the server. The only input is one of:
 #
-#   deploy release=<commit> api=<commit> web=<commit> mcp-admin=<commit>
-#             the release commit and the verified tag set of the release job
+#   deploy release=<commit> api=<commit> web=<commit> mcp-admin=<commit> [ai-service=<commit>]
+#             the release commit and the verified tag set of the release job; the AI service's tag
+#             is left out by the release job until the owner enables it (docs/release-workflow.md,
+#             "Repository files"), because a server whose script predates it refuses that input
 #   rollback  back to the previous verified release
 #
 # As the forced command the input is SSH_ORIGINAL_COMMAND and arguments are ignored; otherwise it
@@ -18,6 +20,12 @@
 # way), checks the commit out detached and runs the checked-out deploy.sh again, once, with
 # DEPLOY_RELEASE_CHECKED_OUT set to the commit; that run checks the checkout is at the commit and
 # goes on. A rollback leaves the checkout as it is.
+#
+# The AI service is part of the tag set but runs only when the production environment file switches
+# the visitor chat on: its Compose profile `ai-service` is then active (COMPOSE_PROFILES,
+# infra/README.md, "The AI service and the visitor chat"). Then it is pulled, started with the
+# others, waited for like the others and rolled back with them; otherwise it is neither pulled nor
+# started, and the chat stays off.
 #
 # A deployment pulls the images, backs up first when the release adds a migration (DEPLOY_BACKUP,
 # which reads the same DEPLOY_ENV_FILE; without an executable backup script such a release is
@@ -35,9 +43,20 @@
 # record lacks or still holds, and exits non-zero, so the job fails and publishes no version until
 # the record is right.
 #
+# Once it holds the lock, the script leaves the last outcome in the state folder's `deploy-outcome`
+# for the production checker (infra/scripts/watch.sh, `stack`): one word and the UTC time, nothing
+# else, written as the current user (`deploy`) when the script exits. `deployed` is a healthy
+# deployment that is recorded; `fallback` a failed deployment after which the previous release is
+# running again; `rollback` a rollback whose previous release is running and recorded; `failed`
+# anything else (refused after the lock, nothing to fall back to, unhealthy again, or a release
+# that cannot be recorded). Writing it needs no network, and a failure to write it is reported but
+# never changes the exit status. A run refused before the lock, by its input, its settings, the
+# state check or another running deployment, leaves the file as it was.
+#
 # Settings, from the environment (the forced command sets the first two):
 #   DEPLOY_ENV_FILE      the production environment file (infra/production/.env.example)
-#   DEPLOY_STATE_DIR     where the record of verified releases (`releases`) and the lock live
+#   DEPLOY_STATE_DIR     where the record of verified releases (`releases`), the lock and the last
+#                        outcome (`deploy-outcome`) live
 #   DEPLOY_BACKUP        the backup script; default infra/scripts/backup.sh beside this script
 #   DEPLOY_REGISTRY      the image registry; default the one of infra/production/compose.yaml
 #   DEPLOY_WAIT_TIMEOUT  seconds to wait for healthy services; default 300
@@ -47,11 +66,44 @@
 set -euo pipefail
 set -f
 
-SERVICES=(api web mcp-admin)
+# --- The public log ----------------------------------------------------------------------------
+
+# The output of a deployment is the public log of the release job, and the programs this script
+# runs (git, Compose, the backup script, bash itself) name absolute paths in their errors. Both
+# streams therefore pass through a filter that replaces every absolute path with `<path>`, the rule
+# of scripts/release/deployment.mjs `public-log`, which the release job applies again: a slash that
+# starts a word, or follows a short option (`-f/x`) or `file://`, followed by a name, up to a space,
+# a quote, a bracket or one of `<>|;,:`. It then replaces the backup object names backup.sh prints
+# (`<UTC time>.dump.age`, BACKUP_NAME_PATTERN in backup-common.sh) with `<backup>`. The filter runs
+# line by line where sed can (`-u`).
+#
+# It is set up once, here, before the lock is opened, so no filter ever holds the lock's
+# descriptor. The release's script that checkout_release re-executes inherits the filtered streams
+# through exec and sets up none of its own (DEPLOY_PUBLIC_LOG): a filter forked there would
+# inherit fd 9, the first run's lock, and could still hold it when that script takes the lock
+# again. A script re-executed by an older one, which sets no DEPLOY_PUBLIC_LOG, closes the
+# inherited lock first, before it forks a filter; it opens the lock again below, as it always has.
+if [[ "${DEPLOY_PUBLIC_LOG:-}" != filtered ]]; then
+  exec 9>&-
+  public_log_sed=(sed -E)
+  if sed -u -E 's/x/x/' </dev/null >/dev/null 2>&1; then public_log_sed=(sed -u -E); fi
+  public_log() {
+    "${public_log_sed[@]}" \
+      -e "s#file://(/[^[:space:]'\"\`<>|;,(){}]*)#file://<path>#g" \
+      -e "s#(^|[[:space:]])(-[[:alpha:]])/[[:alnum:]_.@+-][^][[:space:]'\"\`<>|;,:(){}]*#\\1\\2<path>#g" \
+      -e "s#(^|[^[:alnum:]_./~\\\\-])/[[:alnum:]_.@+-][^][[:space:]'\"\`<>|;,:(){}]*#\\1<path>#g" \
+      -e "s#(^|[^[:alnum:]])[0-9]{8}T[0-9]{6}Z\\.dump\\.age#\\1<backup>#g"
+  }
+  exec 2> >(public_log >&2)
+  exec > >(public_log)
+  export DEPLOY_PUBLIC_LOG=filtered
+fi
+
+SERVICES=(api web mcp-admin ai-service)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECKOUT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 MIGRATIONS_DIR=/app/packages/db/migrations
-USAGE="usage: deploy release=<commit> api=<commit> web=<commit> mcp-admin=<commit> | rollback"
+USAGE="usage: deploy release=<commit> api=<commit> web=<commit> mcp-admin=<commit> [ai-service=<commit>] | rollback"
 
 say() { printf 'deploy: %s\n' "$*" >&2; }
 fail() {
@@ -69,12 +121,15 @@ fi
 
 # Only lower-case letters, digits, '=', '-' and single spaces: no shell syntax, paths or options
 # can get through, whatever reads the words later.
-if ((${#input} > 200)) || [[ ! "$input" =~ ^[a-z0-9=-]+( [a-z0-9=-]+)*$ ]]; then
+if ((${#input} > 320)) || [[ ! "$input" =~ ^[a-z0-9=-]+( [a-z0-9=-]+)*$ ]]; then
   fail "$USAGE"
 fi
 read -r -a words <<<"$input"
 
-# parse_set <array name> <word>...: a complete tag set, every service once with a commit SHA.
+# parse_set <array name> <word>...: a tag set, api, web and mcp-admin once each with a commit SHA,
+# and the AI service once or not at all. Without it (a line of the record written before the AI
+# service was deployed, or the input of the transition release, which the previous script's limits
+# allow) the release has no AI service image, and starting it leaves the AI service out.
 parse_set() {
   local -n into="$1"
   shift
@@ -90,7 +145,7 @@ parse_set() {
     into[$service]="${BASH_REMATCH[2]}"
   done
   for service in "${SERVICES[@]}"; do
-    [[ -n "${into[$service]:-}" ]] || fail "missing service: $service"
+    [[ -n "${into[$service]:-}" || "$service" == ai-service ]] || fail "missing service: $service"
   done
 }
 
@@ -98,7 +153,9 @@ parse_set() {
 describe_set() {
   local -n tags="$1"
   local service line=""
-  for service in "${SERVICES[@]}"; do line+="${line:+ }$service=${tags[$service]}"; done
+  for service in "${SERVICES[@]}"; do
+    [[ -z "${tags[$service]:-}" ]] || line+="${line:+ }$service=${tags[$service]}"
+  done
   printf '%s' "$line"
 }
 
@@ -132,8 +189,8 @@ esac
 
 [[ -n "${DEPLOY_ENV_FILE:-}" ]] || fail "set DEPLOY_ENV_FILE to the production environment file"
 [[ -n "${DEPLOY_STATE_DIR:-}" ]] || fail "set DEPLOY_STATE_DIR to the deployment state folder"
-[[ -f "$DEPLOY_ENV_FILE" ]] || fail "DEPLOY_ENV_FILE is not a file: $DEPLOY_ENV_FILE"
-[[ -d "$DEPLOY_STATE_DIR" ]] || fail "DEPLOY_STATE_DIR is not a folder: $DEPLOY_STATE_DIR"
+[[ -f "$DEPLOY_ENV_FILE" ]] || fail "DEPLOY_ENV_FILE does not name a file"
+[[ -d "$DEPLOY_STATE_DIR" ]] || fail "DEPLOY_STATE_DIR does not name a folder"
 REGISTRY="${DEPLOY_REGISTRY:-ghcr.io/sebelapetr}"
 BACKUP="${DEPLOY_BACKUP:-$SCRIPT_DIR/backup.sh}"
 WAIT_TIMEOUT="${DEPLOY_WAIT_TIMEOUT:-300}"
@@ -141,6 +198,7 @@ WAIT_TIMEOUT="${DEPLOY_WAIT_TIMEOUT:-300}"
 export COMPOSE_FILE="${COMPOSE_FILE:-$CHECKOUT/compose.yaml:$CHECKOUT/infra/production/compose.yaml}"
 RELEASES="$DEPLOY_STATE_DIR/releases"
 LOCK="$DEPLOY_STATE_DIR/lock"
+OUTCOME="$DEPLOY_STATE_DIR/deploy-outcome"
 
 # --- The state ---------------------------------------------------------------------------------
 
@@ -160,6 +218,31 @@ fi
 { exec 9>"$LOCK"; } 2>/dev/null ||
   fail "the lock of the state folder cannot be opened by $WHOAMI; nothing changed"
 flock --nonblock 9 || fail "another deployment is running; nothing changed"
+
+# --- The outcome -------------------------------------------------------------------------------
+
+# Set to deployed, fallback or rollback just before the script exits after one; anything else is
+# failed. The file is written whole beside its place and moved there, so the checker never reads
+# half of it and a link at its place is replaced, not written through; a folder at its place is
+# refused (`mv -T`), never moved into. The exec of the release's script below replaces this
+# process without running the trap: that script writes the outcome.
+outcome=failed
+record_outcome() {
+  local temporary
+  temporary="$(mktemp "$OUTCOME.XXXXXX" 2>/dev/null)" &&
+    printf '%s %s\n' "$outcome" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$temporary" 2>/dev/null &&
+    mv -fT "$temporary" "$OUTCOME" 2>/dev/null && return 0
+  [[ -z "${temporary:-}" ]] || rm -f "$temporary" 2>/dev/null || true
+  say "$WHOAMI could not write the outcome of the deployment ($outcome) to the state folder;" \
+    "the production checker does not see it"
+  return 1
+}
+finish() {
+  local status=$?
+  record_outcome || true
+  exit "$status"
+}
+trap finish EXIT
 
 # --- The checkout ------------------------------------------------------------------------------
 
@@ -200,14 +283,37 @@ compose() { docker compose --env-file "$DEPLOY_ENV_FILE" "$@"; }
 use_set() {
   local -n tags="$1"
   export API_IMAGE_TAG="${tags[api]}" WEB_IMAGE_TAG="${tags[web]}"
-  export MCP_ADMIN_IMAGE_TAG="${tags[mcp-admin]}"
+  export MCP_ADMIN_IMAGE_TAG="${tags[mcp-admin]}" AI_SERVICE_IMAGE_TAG="${tags[ai-service]:-}"
+}
+
+# Whether the production environment file switches the AI service on: the services Compose lists
+# include it only when its profile `ai-service` is active there. Status 0 when it is, 1 when it
+# is not and 2 when Compose cannot say.
+ai_service_enabled() {
+  local listed
+  listed="$(compose config --services)" || return 2
+  grep -qx ai-service <<<"$listed"
 }
 
 # Starts the long-running services of the exported tag set and waits until they are healthy. They
 # are named, with --no-deps, so `up` never starts the one-off migration: a deployment runs it
-# exactly once, before this, and a rollback never runs it.
+# exactly once, before this, and a rollback never runs it. The AI service is named only when the
+# environment file switches it on, and then it has to become healthy too. A release of the record
+# that predates it has no AI service image: the AI service is stopped instead of started.
 start() {
-  compose up --detach --wait --wait-timeout "$WAIT_TIMEOUT" --no-deps postgres "${SERVICES[@]}"
+  local -a names=(postgres api web mcp-admin)
+  local enabled=0
+  ai_service_enabled || enabled=$?
+  ((enabled <= 1)) || return 1
+  if ((enabled == 0)); then
+    if [[ -n "${AI_SERVICE_IMAGE_TAG:-}" ]]; then
+      names+=(ai-service)
+    else
+      say "this release has no AI service image: stopping the AI service"
+      compose stop ai-service || say "could not stop the AI service"
+    fi
+  fi
+  compose up --detach --wait --wait-timeout "$WAIT_TIMEOUT" --no-deps "${names[@]}"
 }
 
 # recorded <n>: the n-th last verified release (1 is the current one); empty when there is none.
@@ -247,7 +353,7 @@ adds_migration() {
   return 1
 }
 
-# Removes local images of the three services whose tag is in neither of the last two releases.
+# Removes local images of the services whose tag is in neither of the last two releases.
 prune() {
   local keep service repository reference tag
   keep=" $(tail -n 2 "$RELEASES" | tr '\n' ' ') "
@@ -285,6 +391,7 @@ if [[ "$command" == rollback ]]; then
     fi
     say "the previous release is running: $previous_line"
     prune
+    outcome=rollback
     exit 0
   fi
   use_set current
@@ -301,7 +408,7 @@ compose pull --policy missing || fail "pulling the images failed; nothing change
 
 if adds_migration; then
   [[ -x "$BACKUP" ]] ||
-    fail "the release adds a new migration and there is no backup script at $BACKUP;" \
+    fail "the release adds a new migration and there is no executable backup script (DEPLOY_BACKUP);" \
       "refusing to migrate without a backup; nothing changed"
   say "the release adds a new migration: backing up first"
   "$BACKUP" || fail "the backup failed; nothing changed"
@@ -324,6 +431,7 @@ if compose run --rm --no-TTY migrate && start; then
   fi
   say "healthy: $target_line"
   prune
+  outcome=deployed
   exit 0
 fi
 
@@ -332,6 +440,7 @@ fi
 say "the release did not become healthy; starting the previous release: $current_line"
 use_set current
 if start; then
+  outcome=fallback
   fail "the release failed; the previous release is running again: $current_line"
 fi
 fail "the release failed, and the previous release did not become healthy either: $current_line"

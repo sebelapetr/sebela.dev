@@ -59,10 +59,10 @@ Where things live in this monorepo and why. This is the target layout; the numbe
 │   ├── dependabot.yml       dependency updates: GitHub Actions and the images' pnpm monthly, the npm workspace and base images weekly
 │   ├── ISSUE_TEMPLATE/      issue forms (bug report, idea, owner task) and links to private security reporting and Discussions
 │   └── pull_request_template.md  sections of a pull request description, with the roles
-├── compose.yaml             base stack: postgres [1]; profile `api`: migrate, api [2]; profile `web`: web [3]; profile `mcp-admin`: mcp-admin; profile `ai-service`: ai-service [7]; later mcp
+├── compose.yaml             base stack: postgres [1]; profile `api`: migrate, api [2]; profile `web`: web [3]; profile `mcp-admin`: mcp-admin; profile `ai-service`: ai-service [7]; profile `mcp-public`: mcp-public [8]
 ├── infra/                   production definition, see infra/README.md [10]
 │   ├── production/          Compose production overrides and the production example settings
-│   ├── nginx/               reference configuration of the server's nginx site
+│   ├── nginx/               reference configuration of the server's nginx sites: the website, the public MCP server's subdomain and the default site
 │   ├── pnpm/                pnpm for the container images: manifest and npm lockfile, installed with `npm ci` [10]
 │   └── scripts/             server scripts: deploy.sh, the deployment and rollback run as the deploy user's forced SSH command
 ├── turbo.json               task pipeline [1]
@@ -351,7 +351,7 @@ Several agents work in parallel, each in its own git worktree. They share one Po
 
 ### The shared Postgres
 
-`compose.yaml` in the repository root defines six services: `postgres`, started by default, `migrate` and `api` in the profile `api`, `web` in the profile `web`, `mcp-admin` in the profile `mcp-admin` and `ai-service` in the profile `ai-service` ([The container API stack](#the-container-api-stack)), on four networks: `database` (Postgres, the migration, the API), `content` (the API, the website), `admin` (the API, MCP Admin) and `chat` (the API, the AI service). `postgres` is PostgreSQL 18 with the pgvector extension available from the start (image `pgvector/pgvector`, pinned to an exact tag and the digest of its multi-architecture index, so a re-pushed tag cannot change what runs; tag and digest are upgraded together), data in the named volume `postgres-data`, and a health check that reports healthy once the server answers a query over TCP on its initial database and pgvector can be created. Its top-level `name: sebela` makes every checkout address the same stack and volume, so the owner starts it once, from the main checkout:
+`compose.yaml` in the repository root defines seven services: `postgres`, started by default, `migrate` and `api` in the profile `api`, `web` in the profile `web`, `mcp-admin` in the profile `mcp-admin` and `ai-service` in the profile `ai-service` and `mcp-public` in the profile `mcp-public` ([The container API stack](#the-container-api-stack)), on five networks: `database` (Postgres, the migration, the API), `content` (the API, the website), `admin` (the API, MCP Admin), `chat` (the API, the AI service) and `public-mcp` (the AI service, the public MCP server). `postgres` is PostgreSQL 18 with the pgvector extension available from the start (image `pgvector/pgvector`, pinned to an exact tag and the digest of its multi-architecture index, so a re-pushed tag cannot change what runs; tag and digest are upgraded together), data in the named volume `postgres-data`, and a health check that reports healthy once the server answers a query over TCP on its initial database and pgvector can be created. Its top-level `name: sebela` makes every checkout address the same stack and volume, so the owner starts it once, from the main checkout:
 
 ```bash
 cp .env.example .env               # once; set your own POSTGRES_PASSWORD before the first start

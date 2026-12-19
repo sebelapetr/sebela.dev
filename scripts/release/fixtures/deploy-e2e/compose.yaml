@@ -67,3 +67,9 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+  # The public MCP server, behind its own profile like the production composition's.
+  mcp-public:
+    <<: *release
+    profiles: [mcp-public]
+    image: ${DEPLOY_REGISTRY:?set DEPLOY_REGISTRY}/sebela-mcp-public:${MCP_PUBLIC_IMAGE_TAG:-}

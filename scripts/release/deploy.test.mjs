@@ -26,7 +26,7 @@ const B = sha("b");
 const C = sha("c");
 const D = sha("d");
 const line = (api, web = api, mcp = api) =>
-  `api=${api} web=${web} mcp-admin=${mcp} ai-service=${api}`;
+  `api=${api} web=${web} mcp-admin=${mcp} ai-service=${api} mcp-public=${api}`;
 const deployInput = (api, web = api, mcp = api) =>
   `deploy release=${repo.commits.release} ${line(api, web, mcp)}`;
 
@@ -216,9 +216,12 @@ describe("input validation", () => {
     record(line(A));
     scenario({ migrations: MIGRATIONS });
     const release = `release=${repo.commits.release}`;
-    const result = deploy(`deploy mcp-admin=${B} ${release} api=${B} web=${B} ai-service=${B}`, {
-      ssh: true,
-    });
+    const result = deploy(
+      `deploy mcp-admin=${B} ${release} api=${B} web=${B} ai-service=${B} mcp-public=${B}`,
+      {
+        ssh: true,
+      },
+    );
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(releases(), [line(A), line(B)]);
   });
@@ -367,7 +370,7 @@ describe("a deployment", () => {
     );
     const [up] = ups(result.calls);
     assertStartsWithoutMigration(up);
-    assert.deepEqual(up.tags, { api: B, web: A, "mcp-admin": B, "ai-service": B });
+    assert.deepEqual(up.tags, { api: B, web: A, "mcp-admin": B, "ai-service": B, "mcp-public": B });
     assert.ok(up.args.includes("--wait"));
     assert.ok(up.args.includes("--detach"));
     assert.ok(up.args.includes(path.join(dir, "production.env")), "the environment file");
@@ -462,7 +465,7 @@ describe("the state folder", () => {
     assert.equal(result.stderr.includes(dir), false, "the message names no path");
     assert.deepEqual(
       ups(result.calls).map(({ tags }) => tags),
-      [{ api: B, web: B, "mcp-admin": B, "ai-service": B }],
+      [{ api: B, web: B, "mcp-admin": B, "ai-service": B, "mcp-public": B }],
       "the healthy release keeps running: the previous one is not started",
     );
     assert.equal(steps(result.calls).includes("image-rm"), false, "no image is removed");
@@ -490,7 +493,7 @@ describe("the state folder", () => {
     assert.equal(result.stderr.includes(dir), false, "the message names no path");
     assert.deepEqual(
       ups(result.calls).map(({ tags }) => tags),
-      [{ api: A, web: A, "mcp-admin": A, "ai-service": A }],
+      [{ api: A, web: A, "mcp-admin": A, "ai-service": A, "mcp-public": A }],
       "the previous release keeps running",
     );
     assert.equal(steps(result.calls).includes("image-rm"), false, "no image is removed");
@@ -587,8 +590,8 @@ describe("rollback on failure", () => {
     assert.deepEqual(
       ups(result.calls).map(({ tags }) => tags),
       [
-        { api: C, web: B, "mcp-admin": B, "ai-service": C },
-        { api: B, web: B, "mcp-admin": B, "ai-service": B },
+        { api: C, web: B, "mcp-admin": B, "ai-service": C, "mcp-public": C },
+        { api: B, web: B, "mcp-admin": B, "ai-service": B, "mcp-public": B },
       ],
     );
     ups(result.calls).forEach(assertStartsWithoutMigration);
@@ -602,7 +605,7 @@ describe("rollback on failure", () => {
     assert.notEqual(result.status, 0);
     assert.deepEqual(
       ups(result.calls).map(({ tags }) => tags),
-      [{ api: A, web: A, "mcp-admin": A, "ai-service": A }],
+      [{ api: A, web: A, "mcp-admin": A, "ai-service": A, "mcp-public": A }],
     );
     assert.deepEqual(releases(), [line(A)]);
   });
@@ -637,7 +640,7 @@ describe("the rollback command", () => {
       assert.equal(steps(result.calls).includes("migrate"), false);
       assert.deepEqual(
         ups(result.calls).map(({ tags }) => tags),
-        [{ api: B, web: B, "mcp-admin": B, "ai-service": B }],
+        [{ api: B, web: B, "mcp-admin": B, "ai-service": B, "mcp-public": B }],
       );
       ups(result.calls).forEach(assertStartsWithoutMigration);
       assert.deepEqual(releases(), [line(A), line(B)]);
@@ -661,8 +664,8 @@ describe("the rollback command", () => {
     assert.deepEqual(
       ups(result.calls).map(({ tags }) => tags),
       [
-        { api: A, web: A, "mcp-admin": A, "ai-service": A },
-        { api: B, web: B, "mcp-admin": B, "ai-service": B },
+        { api: A, web: A, "mcp-admin": A, "ai-service": A, "mcp-public": A },
+        { api: B, web: B, "mcp-admin": B, "ai-service": B, "mcp-public": B },
       ],
     );
     assert.deepEqual(releases(), [line(A), line(B)]);
@@ -975,7 +978,7 @@ describe("the AI service", () => {
     record(line(A), line(B));
     scenario({ ...withAi, unhealthy: [C] });
     const result = deploy(
-      `deploy release=${repo.commits.release} api=${B} web=${B} mcp-admin=${B} ai-service=${C}`,
+      `deploy release=${repo.commits.release} api=${B} web=${B} mcp-admin=${B} ai-service=${C} mcp-public=${B}`,
     );
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /previous release/);
@@ -983,8 +986,8 @@ describe("the AI service", () => {
     assert.deepEqual(
       started.map(({ tags }) => tags),
       [
-        { api: B, web: B, "mcp-admin": B, "ai-service": C },
-        { api: B, web: B, "mcp-admin": B, "ai-service": B },
+        { api: B, web: B, "mcp-admin": B, "ai-service": C, "mcp-public": B },
+        { api: B, web: B, "mcp-admin": B, "ai-service": B, "mcp-public": B },
       ],
     );
     started.forEach((up) => assert.ok(names(up).includes("ai-service")));
@@ -1013,16 +1016,96 @@ describe("the AI service", () => {
   });
 });
 
+// The public MCP server is the second optional service, on its own switch (the profile
+// `mcp-public`): independent of the AI service's own tag and of the chat, named by `up` only when
+// its profile is active, rolled back with the others, and left out of a record line that predates it.
+describe("the public MCP server", () => {
+  const withMcp = { migrations: MIGRATIONS, mcpPublic: true };
+  const names = (up) => up.args.slice(up.args.indexOf("--no-deps") + 1);
+
+  it("is not started while the environment file leaves its profile off", () => {
+    record(line(A));
+    scenario({ migrations: MIGRATIONS, aiService: true });
+    const result = deploy(deployInput(B));
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(names(ups(result.calls)[0]), [...LONG_RUNNING, "ai-service"]);
+  });
+
+  it("is started with the others and waited for when its profile is on, with or without the chat", () => {
+    record(line(A));
+    scenario(withMcp);
+    const result = deploy(deployInput(B));
+    assert.equal(result.status, 0, result.stderr);
+    const [up] = ups(result.calls);
+    assert.deepEqual(names(up), [...LONG_RUNNING, "mcp-public"]);
+    assert.ok(up.args.includes("--wait"));
+    assert.equal(up.tags["mcp-public"], B);
+    assert.deepEqual(releases(), [line(A), line(B)]);
+  });
+
+  it("is rolled back with the whole release when it does not become healthy", () => {
+    // Only its image (tag C) is unhealthy; the others are fine.
+    record(line(A), line(B));
+    scenario({ ...withMcp, unhealthy: [C] });
+    const result = deploy(
+      `deploy release=${repo.commits.release} api=${B} web=${B} mcp-admin=${B} ai-service=${B} mcp-public=${C}`,
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /previous release/);
+    const started = ups(result.calls);
+    assert.deepEqual(
+      started.map(({ tags }) => tags),
+      [
+        { api: B, web: B, "mcp-admin": B, "ai-service": B, "mcp-public": C },
+        { api: B, web: B, "mcp-admin": B, "ai-service": B, "mcp-public": B },
+      ],
+    );
+    started.forEach((up) => assert.ok(names(up).includes("mcp-public")));
+    assert.deepEqual(releases(), [line(A), line(B)], "the failed release is not recorded");
+  });
+
+  it("is stopped, not started, when a release of the older record has none", () => {
+    const older = `api=${A} web=${A} mcp-admin=${A} ai-service=${A}`;
+    record(older, line(B));
+    scenario(withMcp);
+    const result = deploy("rollback");
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(names(ups(result.calls)[0]), LONG_RUNNING);
+    assert.ok(
+      result.calls.some(({ args }) => args.includes("stop") && args.includes("mcp-public")),
+      "the public MCP server is stopped",
+    );
+    assert.deepEqual(releases(), [older]);
+  });
+
+  it("accepts a record line and an input without it", () => {
+    const older = `api=${A} web=${A} mcp-admin=${A} ai-service=${A}`;
+    record(older);
+    scenario({ migrations: MIGRATIONS });
+    const result = deploy(`deploy release=${repo.commits.release} ${older.replaceAll(A, B)}`);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(releases(), [older, older.replaceAll(A, B)]);
+  });
+
+  it("refuses it twice and an unknown service next to it", () => {
+    record(line(A));
+    scenario({ migrations: MIGRATIONS });
+    assert.notEqual(deploy(`${deployInput(B)} mcp-public=${B}`).status, 0);
+    assert.notEqual(deploy(`${deployInput(B)} mcp-publicc=${B}`).status, 0);
+  });
+});
+
 // The forced command runs the script the server has checked out, which validates the input before
 // it brings the checkout to the release commit. The first release that carries this script is
-// therefore deployed by the previous one (fixtures/deploy-previous.sh, a copy of it): the
-// release job sends the input that script accepts, and the new script, checked out and run
-// again, accepts it too. Only later, when the owner sets DEPLOY_AI_SERVICE_INPUT, does the input
-// name the AI service.
+// therefore deployed by the previous one (fixtures/deploy-previous.sh, a copy of it, which knows
+// the AI service but not the public MCP server): the release job sends the input that script
+// accepts, and the new script, checked out and run again, accepts it too. Only later, when the
+// owner sets DEPLOY_MCP_PUBLIC_INPUT, does the input name the public MCP server.
 describe("the transition from the previous script", () => {
   const previous = path.join(import.meta.dirname, "fixtures", "deploy-previous.sh");
-  const tags = { api: B, web: B, "mcp-admin": B, "ai-service": B };
-  const old = `api=${A} web=${A} mcp-admin=${A}`;
+  const tags = { api: B, web: B, "mcp-admin": B, "ai-service": B, "mcp-public": B };
+  const old = `api=${A} web=${A} mcp-admin=${A} ai-service=${A}`;
+  const first = `api=${B} web=${B} mcp-admin=${B} ai-service=${B}`;
 
   beforeEach(() => {
     const sub = path.join(dir, "transition");
@@ -1030,7 +1113,7 @@ describe("the transition from the previous script", () => {
     repo = createCheckout(sub, { oldScript: previous });
   });
 
-  it("refuses the input that names the AI service, so the release job must not send it yet", () => {
+  it("refuses the input that names the public MCP server, so the release job must not send it yet", () => {
     record(old);
     scenario({ migrations: MIGRATIONS });
     const input = workflowInput(tags, repo.commits.release);
@@ -1043,23 +1126,23 @@ describe("the transition from the previous script", () => {
   it("deploys through the previous script with the input the release job sends first", () => {
     record(old);
     scenario({ migrations: MIGRATIONS });
-    const input = workflowInput(tags, repo.commits.release, { aiService: false });
+    const input = workflowInput(tags, repo.commits.release, { mcpPublic: false });
     const result = deploy(input, { ssh: true });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(repo.head(), repo.commits.release, "the previous script checked it out");
     assert.deepEqual(starts(), ["old", "release"], "then the new script ran");
-    assert.deepEqual(releases(), [old, `api=${B} web=${B} mcp-admin=${B}`]);
+    assert.deepEqual(releases(), [old, first]);
   });
 
-  it("then accepts the input that names the AI service", () => {
+  it("then accepts the input that names the public MCP server", () => {
     record(old);
     scenario({ migrations: MIGRATIONS });
-    const first = workflowInput(tags, repo.commits.release, { aiService: false });
-    assert.equal(deploy(first, { ssh: true }).status, 0);
-    const full = workflowInput({ ...tags, "ai-service": C }, repo.commits.release);
+    const firstInput = workflowInput(tags, repo.commits.release, { mcpPublic: false });
+    assert.equal(deploy(firstInput, { ssh: true }).status, 0);
+    const full = workflowInput({ ...tags, "mcp-public": C }, repo.commits.release);
     const result = deploy(full, { ssh: true });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(releases().at(-1), `api=${B} web=${B} mcp-admin=${B} ai-service=${C}`);
+    assert.equal(releases().at(-1), `${first} mcp-public=${C}`);
   });
 });
 
