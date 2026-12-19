@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 
 import { plainText } from "../../_shared";
 import { OPEN_GRAPH_IMAGE_SIZE, openGraphImageUrl } from "./open-graph-card";
-import { homepageTitle, pageTitle } from "./page-title";
+import { homepageTitle, ownTitle, pageTitle } from "./page-title";
 import { PAGES, type IndexedPage } from "./pages";
 
 export type { IndexedPage } from "./pages";
@@ -17,6 +17,31 @@ export interface PageFacts {
   readonly headline: string;
   /** Markdown that describes the page; its first paragraph becomes the description. */
   readonly summary?: string | null;
+  /** The homepage's own title for search results; null or absent keeps `<name> · <headline>`. */
+  readonly searchTitle?: string | null;
+  /** The homepage's own description for search results; null or absent keeps the summary's. */
+  readonly searchDescription?: string | null;
+}
+
+/** What the homepage's metadata and structured data rest on, from the homepage's read. */
+export interface HomepageFacts {
+  readonly name: string;
+  readonly headline: string;
+  /** Markdown. */
+  readonly shortBio: string;
+  readonly searchTitle: string | null;
+  readonly searchDescription: string | null;
+}
+
+/** The homepage's page facts from its read: the short bio as the summary, with the search fields. */
+export function homepageFacts(profile: HomepageFacts): PageFacts {
+  return {
+    name: profile.name,
+    headline: profile.headline,
+    summary: profile.shortBio,
+    searchTitle: profile.searchTitle,
+    searchDescription: profile.searchDescription,
+  };
 }
 
 /** The longest description, so a search result shows it whole. */
@@ -34,17 +59,33 @@ export interface PageText {
   readonly url: string;
 }
 
+/** A plain-text field on one line: whitespace collapsed to single spaces and trimmed. */
+function oneLine(text: string | null | undefined): string {
+  return (text ?? "").replace(/\s+/g, " ").trim();
+}
+
 /**
- * The page's title (`<name> · <headline>` for the homepage, `<Page> · <name>` otherwise, within
- * `TITLE_MAX` characters with the name never shortened), its description (the summary's first
- * paragraph as plain text, or the headline) and its canonical address on `origin`.
+ * The page's title (the homepage's search title, or `<name> · <headline>`; `<Page> · <name>`
+ * otherwise, within `TITLE_MAX` characters with the name never shortened), its description (the
+ * homepage's search description, or the summary's first paragraph as plain text within
+ * `DESCRIPTION_MAX`, or the headline) and its canonical address on `origin`. Only the homepage
+ * reads the search fields, which are plain text, not Markdown: they keep every mark, have their
+ * whitespace collapsed and a blank one counts as none. The contract bounds the description.
  */
 export function pageText(origin: string, page: IndexedPage, facts: PageFacts): PageText {
   const { path, label } = PAGES[page];
+  const home = label === null;
+  const searchTitle = home ? oneLine(facts.searchTitle) : "";
   const title =
-    label === null ? homepageTitle(facts.name, facts.headline) : pageTitle(facts.name, label);
+    searchTitle !== ""
+      ? ownTitle(searchTitle)
+      : home
+        ? homepageTitle(facts.name, facts.headline)
+        : pageTitle(facts.name, label);
+  const searchDescription = home ? oneLine(facts.searchDescription) : "";
   const summary = facts.summary == null ? "" : plainText(facts.summary, DESCRIPTION_MAX);
-  const description = summary === "" ? facts.headline : summary;
+  const description =
+    searchDescription !== "" ? searchDescription : summary === "" ? facts.headline : summary;
   return { title, description, url: pageUrl(origin, path) };
 }
 

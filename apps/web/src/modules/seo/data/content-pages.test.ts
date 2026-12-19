@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { HomepageProfile } from "../../profile";
-import { contentPageMetadata, contentPagePaths, withContentPages } from "./content-pages";
+import { contentPageMetadata, withContentPages } from "./content-pages";
 import type { DiscoveryResult } from "./roadmap-discovery";
 
 const ORIGIN = "https://site.example.test";
@@ -134,20 +134,6 @@ describe("contentPageMetadata", () => {
   });
 });
 
-describe("contentPagePaths", () => {
-  it("are every page's address in the API's order, footer or not", () => {
-    expect(
-      contentPagePaths({
-        status: "ready",
-        pages: [
-          { slug: "colophon", title: "Colophon", inFooter: true },
-          { slug: "imprint", title: "Imprint", inFooter: false },
-        ],
-      }),
-    ).toEqual(["/colophon", "/imprint"]);
-  });
-});
-
 describe("withContentPages", () => {
   const ready: DiscoveryResult = {
     status: "ready",
@@ -156,17 +142,55 @@ describe("withContentPages", () => {
   };
   const pages = {
     status: "ready",
-    pages: [{ slug: "colophon", title: "Colophon", inFooter: true }],
+    pages: [
+      {
+        slug: "colophon",
+        title: "Colophon",
+        inFooter: true,
+        updatedAt: "2026-11-02T09:30:00.000Z",
+      },
+    ],
   } as const;
 
-  it("adds the content pages' addresses to a ready discovery", () => {
-    expect(withContentPages(ready, pages)).toEqual({ ...ready, pagePaths: ["/colophon"] });
+  it("adds the content pages' addresses and last changes to a ready discovery", () => {
+    expect(withContentPages(ready, pages)).toEqual({
+      ...ready,
+      pageEntries: [{ path: "/colophon", lastModified: "2026-11-02T09:30:00.000Z" }],
+    });
+  });
+
+  it("lists every page with its last change, in the API's order, footer or not", () => {
+    expect(
+      withContentPages(ready, {
+        status: "ready",
+        pages: [
+          {
+            slug: "colophon",
+            title: "Colophon",
+            inFooter: true,
+            updatedAt: "2026-11-02T09:30:00.000Z",
+          },
+          {
+            slug: "imprint",
+            title: "Imprint",
+            inFooter: false,
+            updatedAt: "2026-10-01T08:00:00.000Z",
+          },
+        ],
+      }),
+    ).toEqual({
+      ...ready,
+      pageEntries: [
+        { path: "/colophon", lastModified: "2026-11-02T09:30:00.000Z" },
+        { path: "/imprint", lastModified: "2026-10-01T08:00:00.000Z" },
+      ],
+    });
   });
 
   it("adds none when there are no pages", () => {
     expect(withContentPages(ready, { status: "ready", pages: [] })).toEqual({
       ...ready,
-      pagePaths: [],
+      pageEntries: [],
     });
   });
 

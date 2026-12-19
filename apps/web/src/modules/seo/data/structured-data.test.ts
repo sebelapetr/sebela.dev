@@ -74,6 +74,9 @@ function profile(overrides: Partial<StructuredProfile> = {}): StructuredProfile 
     },
     experiences: EXPERIENCES,
     technologies: TECHNOLOGIES,
+    alternateNames: [],
+    searchTitle: null,
+    searchDescription: null,
     ...overrides,
   };
 }
@@ -176,6 +179,35 @@ describe("profileStructuredData", () => {
       "Fictional engineer who builds calm software for logistics, health care and public services";
     const data = profileStructuredData(ORIGIN, profile({ headline }));
     expect(node(data, "ProfilePage")["name"]).toBe(`Robin Example · ${headline}`);
+  });
+
+  it.each([
+    [[], undefined],
+    [["Robin Exämple"], "Robin Exämple"],
+    [
+      ["Robin Exämple", "R. Example"],
+      ["Robin Exämple", "R. Example"],
+    ],
+  ] as const)("gives the person %j as alternate names", (alternateNames, alternateName) => {
+    const person = node(profileStructuredData(ORIGIN, profile({ alternateNames })), "Person");
+    if (alternateName === undefined) expect(person).not.toHaveProperty("alternateName");
+    else expect(person["alternateName"]).toEqual(alternateName);
+    expect(person["name"]).toBe("Robin Example");
+  });
+
+  it("names and describes the profile page as the homepage's head does with its search fields", () => {
+    const searchTitle = "Robin Example (Exämple) – Fictional software engineer";
+    const searchDescription = "Robin Example builds fictional software for the tests.";
+    const data = profileStructuredData(ORIGIN, profile({ searchTitle, searchDescription }));
+    expect(node(data, "ProfilePage")).toMatchObject({
+      name: searchTitle,
+      description: searchDescription,
+    });
+  });
+
+  it("describes the profile page with a search description that is only Markdown marks", () => {
+    const data = profileStructuredData(ORIGIN, profile({ searchDescription: " **  ** " }));
+    expect(node(data, "ProfilePage")).toMatchObject({ description: "** **" });
   });
 
   it("links the site and the profile page to the person on the configured origin", () => {
@@ -389,6 +421,7 @@ function cvContent(overrides: Partial<StructuredCv> = {}): StructuredCv {
   return {
     name: "Robin Example",
     headline: "Fictional engineer for tests",
+    alternateNames: [],
     shortBio: "Robin is **made up** for the tests.",
     contact: {
       email: { address: "robin@example.test", href: "mailto:robin@example.test" },
@@ -438,6 +471,24 @@ describe("cvStructuredData", () => {
       knowsAbout: ["TypeScript", "Evals", "PostgreSQL"],
     });
   });
+
+  it.each([
+    [[], undefined],
+    [["Robin Exämple"], "Robin Exämple"],
+    [
+      ["Robin Exämple", "R. Example"],
+      ["Robin Exämple", "R. Example"],
+    ],
+  ])(
+    "gives the person the same alternate names as the homepage: %j",
+    (alternateNames, expected) => {
+      const person = node(cvStructuredData(ORIGIN, cvContent({ alternateNames })), "Person");
+      expect(person["alternateName"]).toEqual(expected);
+      expect(person["alternateName"]).toEqual(
+        node(profileStructuredData(ORIGIN, profile({ alternateNames })), "Person")["alternateName"],
+      );
+    },
+  );
 
   it("leaves out what the CV does not hold", () => {
     const person = node(

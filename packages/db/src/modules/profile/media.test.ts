@@ -51,6 +51,9 @@ const person: PersonFields = {
   experienceSummary: null,
   assistantEvidence: null,
   focusAreas: [],
+  alternateNames: [],
+  searchTitle: null,
+  searchDescription: null,
 };
 
 describe("media persistence", () => {

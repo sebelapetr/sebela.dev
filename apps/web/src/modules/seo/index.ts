@@ -4,15 +4,18 @@
 // page's head, every AI Roadmap
 // page's metadata, breadcrumbs, structured data and preview image, every case study page's
 // metadata, breadcrumbs, structured data and preview image, every content page's metadata, the
-// sitemap (with the content pages last), robots.txt, security.txt and llms.txt with the roadmap's
+// sitemap (with the content pages last), robots.txt, security.txt, the ARD manifest (built by the
+// ard module) and llms.txt with the roadmap's
 // and the case studies' pages, and the site icon with the web app manifest — on the
 // canonical origin `WEB_SITE_ORIGIN`, from the public profile the API supplies. A profile that is
 // not published answers 404 and one that cannot be read answers 503, never an empty document.
-// Server-only.
+// The homepage's title and description are the profile's own search title and description when it
+// has them, and its Person lists the other spellings of the name. Server-only.
 import "server-only";
 
 import type { Metadata } from "next";
 
+import { ARD_MEDIA_TYPE, ardDocument } from "../ard";
 import { NOT_STORED, PUBLIC_CACHE_CONTROL } from "./data/cache-control";
 import {
   getHomepage,
@@ -31,7 +34,9 @@ import { openGraphImage } from "./components/open-graph-image";
 import { llmsTxt } from "./data/llms-txt";
 import { openGraphCard } from "./data/open-graph-card";
 import {
+  homepageFacts,
   pageMetadata as buildPageMetadata,
+  type HomepageFacts,
   type IndexedPage,
   type PageFacts,
 } from "./data/page-metadata";
@@ -68,7 +73,7 @@ export type { CaseStudyPageFacts } from "./data/case-study-page";
 
 export type { RoadmapPageCrumb, RoadmapPageFacts } from "./data/roadmap-page";
 
-export type { IndexedPage, PageFacts } from "./data/page-metadata";
+export type { HomepageFacts, IndexedPage, PageFacts } from "./data/page-metadata";
 
 export type { ContentPageFacts } from "./data/content-pages";
 
@@ -90,6 +95,14 @@ export { notFoundResponse };
  */
 export function pageMetadata(page: IndexedPage, facts: PageFacts): Metadata {
   return buildPageMetadata(siteOrigin(), page, facts);
+}
+
+/**
+ * The homepage's metadata on the canonical origin: the profile's own search title and description
+ * when it has them, otherwise the name, headline and short bio, as `pageMetadata("home", …)`.
+ */
+export function homepageMetadata(profile: HomepageFacts): Metadata {
+  return buildPageMetadata(siteOrigin(), "home", homepageFacts(profile));
 }
 
 /**
@@ -132,7 +145,7 @@ async function readDiscovery(): Promise<DiscoveryResult> {
 
 /**
  * The sitemap of the indexed pages, every case study's page, every AI Roadmap page and then every
- * content page; 404 or 503 while the profile or the roadmap is missing or unreadable, and 503 while
+ * content page, dated by its last change; 404 or 503 while the profile or the roadmap is missing or unreadable, and 503 while
  * the content pages cannot be listed, never a sitemap with pages left out.
  */
 export async function sitemapResponse(): Promise<Response> {
@@ -142,11 +155,11 @@ export async function sitemapResponse(): Promise<Response> {
   return profileTextResponse(
     result,
     "application/xml; charset=utf-8",
-    ({ profile, roadmap, pagePaths }) =>
+    ({ profile, roadmap, pageEntries }) =>
       sitemapXml(origin, [
         ...caseStudyPaths(discoveredCaseStudies(profile)),
         ...roadmapPaths(roadmap),
-        ...pagePaths,
+        ...pageEntries,
       ]),
   );
 }
@@ -170,6 +183,15 @@ export function robotsResponse(): Response {
  */
 export function securityTxtResponse(): Response {
   return textResponse(securityTxt(siteOrigin(), new Date()), "text/plain; charset=utf-8");
+}
+
+/**
+ * The Agentic Resource Discovery manifest (the ard module) on the canonical origin, for both
+ * /.well-known/ard.json and /.well-known/ai-catalog.json. It reads nothing from the API, so it
+ * always answers, with the same document on both addresses.
+ */
+export function ardResponse(): Response {
+  return textResponse(ardDocument(siteOrigin()), ARD_MEDIA_TYPE);
 }
 
 /**

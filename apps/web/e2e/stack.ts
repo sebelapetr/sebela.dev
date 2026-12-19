@@ -236,6 +236,8 @@ export interface WebsiteOptions {
   readonly trustedProxyHops?: number;
   /** The public MCP server's endpoint the MCP page gives (`WEB_PUBLIC_MCP_URL`); none by default. */
   readonly publicMcpUrl?: string;
+  /** The WebMCP origin-trial token (`WEB_WEBMCP_ORIGIN_TRIAL_TOKEN`); none by default. */
+  readonly webMcpOriginTrialToken?: string;
 }
 
 /** Serves the built website, reading the API at `apiBaseUrl`. */
@@ -252,6 +254,7 @@ export async function startWebsite(
     chatRelayToken,
     trustedProxyHops,
     publicMcpUrl,
+    webMcpOriginTrialToken,
   }: WebsiteOptions = {},
 ): Promise<Started> {
   const host = required("WEB_HOST");
@@ -275,6 +278,7 @@ export async function startWebsite(
       WEB_CHAT_RELAY_TOKEN: chatRelayToken ?? "",
       WEB_TRUSTED_PROXY_HOPS: trustedProxyHops === undefined ? "" : String(trustedProxyHops),
       WEB_PUBLIC_MCP_URL: publicMcpUrl ?? "",
+      WEB_WEBMCP_ORIGIN_TRIAL_TOKEN: webMcpOriginTrialToken ?? "",
     },
     url,
     "/favicon.ico",

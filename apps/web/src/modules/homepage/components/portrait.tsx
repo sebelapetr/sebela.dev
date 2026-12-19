@@ -25,7 +25,7 @@ export function Portrait({
   readonly photo: HomepagePhoto | null;
   readonly name: string;
 }) {
-  const frame = "w-44 sm:w-56 md:w-64 lg:w-96";
+  const frame = "w-40 sm:w-48 md:w-56 lg:w-80";
   const fallback = (
     <div
       aria-hidden="true"
@@ -40,7 +40,7 @@ export function Portrait({
     <MediaImage
       image={photo}
       preload
-      sizes="(min-width: 1024px) 24rem, (min-width: 768px) 16rem, (min-width: 640px) 14rem, 11rem"
+      sizes="(min-width: 1024px) 20rem, (min-width: 768px) 14rem, (min-width: 640px) 12rem, 10rem"
       quality="high"
       className={`${frame} h-auto rounded-xl bg-muted object-cover`}
       fallback={fallback}

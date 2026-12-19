@@ -109,6 +109,80 @@ describe("pageMetadata", () => {
     });
   });
 
+  describe("the homepage's own search title and description", () => {
+    const SEARCH = {
+      ...FACTS,
+      summary: "Robin is **made up** for the tests.",
+      searchTitle: "Robin Example (Exemple) – Fictional software engineer",
+      searchDescription:
+        "Robin Example builds fictional software and evaluated AI features for the tests.",
+    };
+
+    it("titles and describes the homepage with them, in its Open Graph and Twitter tags too", () => {
+      const metadata = pageMetadata(ORIGIN, "home", SEARCH);
+      expect(metadata.title).toBe(SEARCH.searchTitle);
+      expect(metadata.description).toBe(SEARCH.searchDescription);
+      expect(metadata.openGraph).toMatchObject({
+        title: SEARCH.searchTitle,
+        description: SEARCH.searchDescription,
+        images: [expect.objectContaining({ alt: SEARCH.searchTitle })],
+      });
+      expect(metadata.twitter).toMatchObject({
+        title: SEARCH.searchTitle,
+        description: SEARCH.searchDescription,
+      });
+    });
+
+    it("uses each one alone, keeping the other's fallback", () => {
+      const titled = pageMetadata(ORIGIN, "home", { ...SEARCH, searchDescription: null });
+      expect(titled.title).toBe(SEARCH.searchTitle);
+      expect(titled.description).toBe("Robin is made up for the tests.");
+      const described = pageMetadata(ORIGIN, "home", { ...SEARCH, searchTitle: null });
+      expect(described.title).toBe("Robin Example · Fictional engineer for tests");
+      expect(described.description).toBe(SEARCH.searchDescription);
+    });
+
+    it("leaves the homepage's metadata unchanged without them", () => {
+      const without = pageMetadata(ORIGIN, "home", { ...FACTS, summary: SEARCH.summary });
+      expect(
+        pageMetadata(ORIGIN, "home", { ...SEARCH, searchTitle: null, searchDescription: null }),
+      ).toEqual(without);
+      expect(
+        pageMetadata(ORIGIN, "home", { ...SEARCH, searchTitle: " ", searchDescription: "" }),
+      ).toEqual(without);
+    });
+
+    it("keeps them within the lengths a search result shows whole", () => {
+      const metadata = pageMetadata(ORIGIN, "home", {
+        ...SEARCH,
+        searchTitle: "Robin Example – Fictional engineer who builds calm software for tests",
+        searchDescription: `${"Fictional words for a search result, ".repeat(4)}${"x".repeat(11)}.`,
+      });
+      expect(metadata.title).toBe("Robin Example – Fictional engineer who builds calm software…");
+      expect(Array.from(metadata.title as string).length).toBeLessThanOrEqual(60);
+      expect(metadata.description).toHaveLength(160);
+      expect(metadata.description).toMatch(/x\.$/);
+    });
+
+    it("shows them as plain text, Markdown marks included, with whitespace collapsed", () => {
+      const metadata = pageMetadata(ORIGIN, "home", {
+        ...SEARCH,
+        searchTitle: "  **Robin**  Example \t [tests](x) ",
+        searchDescription: " Builds *fictional*   [software](https://example.test)\t_here_. ",
+      });
+      expect(metadata.title).toBe("**Robin** Example [tests](x)");
+      expect(metadata.description).toBe(
+        "Builds *fictional* [software](https://example.test) _here_.",
+      );
+    });
+
+    it.each(["experience", "services", "cv"] as const)("never changes the %s page", (page) => {
+      expect(pageMetadata(ORIGIN, page, SEARCH)).toEqual(
+        pageMetadata(ORIGIN, page, { ...FACTS, summary: SEARCH.summary }),
+      );
+    });
+  });
+
   it("keeps markup in the facts as plain characters for Next to escape", () => {
     const metadata = pageMetadata(ORIGIN, "home", {
       name: "</title><script>alert(1)</script>",
