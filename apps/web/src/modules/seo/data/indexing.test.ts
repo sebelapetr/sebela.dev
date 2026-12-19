@@ -10,7 +10,7 @@ function locations(xml: string): string[] {
 
 describe("indexedPaths", () => {
   it("are the real, stable pages of the profile", () => {
-    expect(indexedPaths).toEqual(["/", "/experience", "/services", "/cv"]);
+    expect(indexedPaths).toEqual(["/", "/experience", "/services", "/cv", "/mcp"]);
   });
 
   it("never include the chat, its conversations or the PDF download", () => {
@@ -31,12 +31,13 @@ describe("sitemapXml", () => {
       "https://site.example.test/experience",
       "https://site.example.test/services",
       "https://site.example.test/cv",
+      "https://site.example.test/mcp",
     ]);
   });
 
   it("lists the further pages it is given after the indexed pages, in their order", () => {
     expect(
-      locations(sitemapXml(ORIGIN, ["/ai-roadmap", "/ai-roadmap/odd%2Fslug"])).slice(4),
+      locations(sitemapXml(ORIGIN, ["/ai-roadmap", "/ai-roadmap/odd%2Fslug"])).slice(5),
     ).toEqual([
       "https://site.example.test/ai-roadmap",
       "https://site.example.test/ai-roadmap/odd%2Fslug",
