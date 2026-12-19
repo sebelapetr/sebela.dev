@@ -211,8 +211,8 @@ catalogs:
       specifier: 17.15.0
       version: 17.15.0
     hono:
-      specifier: 4.13.23
-      version: 4.13.23
+      specifier: 5.0.1
+      version: 5.0.1
     lucide-react:
       specifier: 1.88.0
       version: 1.88.0
@@ -289,10 +289,10 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@5.0.1)
       '@scalar/hono-api-reference':
         specifier: 0.12.30
-        version: 0.12.30(hono@4.13.23)
+        version: 0.12.30(hono@5.0.1)
       '@sebela/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -301,7 +301,7 @@ importers:
         version: link:../../packages/services
       hono:
         specifier: 'catalog:'
-        version: 4.13.23
+        version: 5.0.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -341,10 +341,10 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@5.0.1)
       '@modelcontextprotocol/hono':
         specifier: 2.0.2
-        version: 2.0.2(@modelcontextprotocol/server@2.4.0)(hono@4.13.23)
+        version: 2.0.2(@modelcontextprotocol/server@2.4.0)(hono@5.0.1)
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -356,7 +356,7 @@ importers:
         version: link:../../packages/contracts
       hono:
         specifier: 'catalog:'
-        version: 4.13.23
+        version: 5.0.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4201,6 +4201,10 @@ packages:
     resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
     engines: {node: '>=16.9.0'}
 
+  hono@5.0.1:
+    resolution: {integrity: sha512-siurwv4W+0FS3eK2HSrvq01HB3HPC4dQCKtjiKVArZfCFgZldKjAqjrSJwjGTFY3oDjOrholT29hcV/VzMiiWw==}
+    engines: {node: '>=22.12.0'}
+
   hookified@1.15.1:
     resolution: {integrity: sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==}
 
@@ -7119,6 +7123,10 @@ snapshots:
     dependencies:
       hono: 4.13.23
 
+  '@hono/node-server@2.1.11(hono@5.0.1)':
+    dependencies:
+      hono: 5.0.1
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -7535,10 +7543,10 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/hono@2.0.2(@modelcontextprotocol/server@2.4.0)(hono@4.13.23)':
+  '@modelcontextprotocol/hono@2.0.2(@modelcontextprotocol/server@2.4.0)(hono@5.0.1)':
     dependencies:
       '@modelcontextprotocol/server': 2.4.0
-      hono: 4.13.23
+      hono: 5.0.1
 
   '@modelcontextprotocol/node@2.1.2(@modelcontextprotocol/server@2.4.0)':
     dependencies:
@@ -7928,10 +7936,10 @@ snapshots:
 
   '@scalar/helpers@0.21.2': {}
 
-  '@scalar/hono-api-reference@0.12.30(hono@4.13.23)':
+  '@scalar/hono-api-reference@0.12.30(hono@5.0.1)':
     dependencies:
       '@scalar/client-side-rendering': 0.4.29
-      hono: 4.13.23
+      hono: 5.0.1
 
   '@scalar/schemas@0.23.0':
     dependencies:
@@ -9633,6 +9641,8 @@ snapshots:
       hermes-estree: 0.25.1
 
   hono@4.13.23: {}
+
+  hono@5.0.1: {}
 
   hookified@1.15.1: {}
 
