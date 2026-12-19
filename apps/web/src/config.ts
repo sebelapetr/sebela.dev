@@ -335,7 +335,9 @@ export function readChatRelayConfig(
  * to, read per request on the server and shown on the MCP page; null when unset or empty, so the
  * page explains the server without a setup to copy. Accepts http, for a worktree's local server,
  * and https; returns the parsed address with a lower-case host. Throws an error naming the
- * variable, never its value, for another scheme, credentials, a query or a fragment.
+ * variable, never its value, for another scheme, credentials, a query or a fragment. The ARD
+ * manifest checks the endpoint by the same rules (`checkedMcpEndpoint`, module `ard`): keep them in
+ * step.
  */
 export function readPublicMcpUrl(env: Readonly<Record<string, string | undefined>>): string | null {
   const value = env["WEB_PUBLIC_MCP_URL"]?.trim() ?? "";

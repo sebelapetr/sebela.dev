@@ -15,6 +15,7 @@ import "server-only";
 
 import type { Metadata } from "next";
 
+import { readPublicMcpUrl } from "../../config";
 import { ARD_MEDIA_TYPE, ardDocument } from "../ard";
 import { NOT_STORED, PUBLIC_CACHE_CONTROL } from "./data/cache-control";
 import {
@@ -187,11 +188,12 @@ export function securityTxtResponse(): Response {
 
 /**
  * The Agentic Resource Discovery manifest (the ard module) on the canonical origin, for both
- * /.well-known/ard.json and /.well-known/ai-catalog.json. It reads nothing from the API, so it
- * always answers, with the same document on both addresses.
+ * /.well-known/ard.json and /.well-known/ai-catalog.json, with the public MCP server's entry while
+ * `WEB_PUBLIC_MCP_URL` is set (read per request; an invalid value throws, naming the variable). It
+ * reads nothing from the API, so it always answers, with the same document on both addresses.
  */
 export function ardResponse(): Response {
-  return textResponse(ardDocument(siteOrigin()), ARD_MEDIA_TYPE);
+  return textResponse(ardDocument(siteOrigin(), readPublicMcpUrl(process.env)), ARD_MEDIA_TYPE);
 }
 
 /**
