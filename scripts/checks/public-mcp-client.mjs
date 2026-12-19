@@ -26,6 +26,21 @@ export const INITIALIZE = {
   },
 };
 
+/**
+ * The names among `names` (environment variables of a container) that look like a credential or a
+ * database, storage or model setting. `GPG_KEY` is allowed: the Python base image sets it to the
+ * public key id it verifies its own Python source with, which is not a secret. Any other name is
+ * judged by the pattern alone.
+ */
+export function credentialLikeNames(names) {
+  const baseImage = new Set(["GPG_KEY"]);
+  return names.filter(
+    (name) =>
+      !baseImage.has(name) &&
+      /TOKEN|SECRET|PASSWORD|KEY|DATABASE|POSTGRES|STORAGE|ANTHROPIC|LANGSMITH/.test(name),
+  );
+}
+
 /** The headers and body of one JSON-RPC message, with the session once there is one. */
 export function rpc(message, session) {
   return {

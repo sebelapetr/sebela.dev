@@ -74,7 +74,7 @@ import os, { networkInterfaces } from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
 
-import { publicMcpClient } from "./public-mcp-client.mjs";
+import { credentialLikeNames, publicMcpClient } from "./public-mcp-client.mjs";
 
 const CHECKOUT_ROOT = path.join(import.meta.dirname, "..", "..");
 const PRODUCTION_FILE = path.join(CHECKOUT_ROOT, "infra", "production", "compose.yaml");
@@ -692,9 +692,7 @@ try {
     .split("\n")
     .map((entry) => entry.split("=")[0]);
   assert.deepEqual(
-    mcpEnvironment.filter((name) =>
-      /TOKEN|SECRET|PASSWORD|KEY|DATABASE|POSTGRES|STORAGE|ANTHROPIC|LANGSMITH/.test(name),
-    ),
+    credentialLikeNames(mcpEnvironment),
     [],
     "the public MCP server holds no credential",
   );

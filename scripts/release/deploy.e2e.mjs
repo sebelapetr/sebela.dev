@@ -224,7 +224,9 @@ try {
   assert.equal(result.status, 0, "the rollback succeeds");
   assert.deepEqual(running(), all(RELEASES.first.tag));
   assert.deepEqual(recorded(), [line(RELEASES.first.tag)]);
-  assert.equal(migrations(), 4, "neither the refused release nor the rollback migrated");
+  // The first, second, unhealthy, AI-service-unhealthy and public-MCP-unhealthy releases each
+  // migrated once (their fallbacks did not): five. The refused release and the rollback add none.
+  assert.equal(migrations(), 5, "neither the refused release nor the rollback migrated");
   for (const service of SERVICES) {
     const image = `${REGISTRY}/sebela-${service}:${RELEASES.first.tag}`;
     assert.ok(exists(image), `${image} is kept`);

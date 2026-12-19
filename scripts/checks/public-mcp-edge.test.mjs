@@ -159,3 +159,17 @@ describe("the default site", () => {
     assert.doesNotMatch(block, /ssl_certificate/, "no certificate is shown to an unknown name");
   });
 });
+
+describe("the credential check of the stack smoke", async () => {
+  const { credentialLikeNames } = await import("./public-mcp-client.mjs");
+
+  it("allows the Python base image's public signing key id, GPG_KEY", () => {
+    assert.deepEqual(credentialLikeNames(["PATH", "GPG_KEY", "MCP_PUBLIC_PORT"]), []);
+  });
+
+  it("still flags secret-looking and database names", () => {
+    const flagged = ["API_KEY", "SERVICE_TOKEN", "APP_SECRET", "DB_PASSWORD", "DATABASE_URL"];
+    assert.deepEqual(credentialLikeNames(["GPG_KEY", ...flagged]), flagged);
+    assert.deepEqual(credentialLikeNames(["MY_GPG_KEY", "GPG_KEY_2"]), ["MY_GPG_KEY", "GPG_KEY_2"]);
+  });
+});
