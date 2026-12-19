@@ -3,15 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { McpTemplate, publicMcpEndpoint } from "../../modules/mcp";
-import { getPrivacy } from "../../modules/profile";
-
-/** Content cannot be read now; `error.tsx` shows it. */
-class ContentUnavailableError extends Error {
-  constructor() {
-    super("The name for the MCP page could not be read from the API.");
-    this.name = "ContentUnavailableError";
-  }
-}
+import { getMcpPage } from "../../modules/profile";
 
 export const metadata: Metadata = {
   title: "MCP server",
@@ -23,8 +15,9 @@ export default async function McpPage() {
   // Rendered on every request: the endpoint is read from the environment of the running server.
   await connection();
   const endpoint = publicMcpEndpoint();
-  const result = await getPrivacy();
+  const result = await getMcpPage();
   if (result.status === "missing") notFound();
-  if (result.status === "unavailable") throw new ContentUnavailableError();
-  return <McpTemplate name={result.content.name} endpoint={endpoint} />;
+  // The setup needs no API: while the name cannot be read, the page leaves it out.
+  const name = result.status === "ready" ? result.content.name : null;
+  return <McpTemplate name={name} endpoint={endpoint} />;
 }

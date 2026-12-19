@@ -16,15 +16,28 @@ export interface LoadMcpPageOptions {
   readonly timeoutMs?: number;
 }
 
-/** Not implemented yet: reads the person but never reports it. */
+const DEFAULT_TIMEOUT_MS = 5_000;
+
+/**
+ * Reads what the MCP page needs from the API's public routes: only the person, uncached and limited
+ * in time. A person that does not exist makes the page missing; any other failed read makes it
+ * unavailable, which the page answers by leaving the name out (its setup needs no API).
+ */
 export async function loadMcpPage(
   client: ApiClient,
   options: LoadMcpPageOptions = {},
 ): Promise<McpPageResult> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   try {
-    await client.GET("/v1/person", { signal: AbortSignal.timeout(options.timeoutMs ?? 5_000) });
+    const read = await client.GET("/v1/person", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (read.data === undefined) {
+      return read.response.status === 404 ? { status: "missing" } : { status: "unavailable" };
+    }
+    return { status: "ready", content: { name: read.data.name } };
   } catch {
-    // Not implemented yet.
+    return { status: "unavailable" };
   }
-  return { status: "unavailable" };
 }
