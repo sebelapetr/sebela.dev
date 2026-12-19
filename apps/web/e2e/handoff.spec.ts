@@ -254,7 +254,11 @@ test.describe("a client", () => {
     await page.setViewportSize({ width: 768, height: 900 });
     await page.goto(site.url());
     await hydrated(page);
-    await page.getByRole("banner").getByRole("link", { name: "Services" }).click();
+    // Below the desktop width the navigation is in the menu.
+    const menuButton = page.getByRole("banner").getByRole("button", { name: "Menu", exact: true });
+    const menu = page.getByRole("dialog", { name: "Menu" });
+    await menuButton.click();
+    await menu.getByRole("link", { name: "Services" }).click();
     await expect(page).toHaveURL(/\/services$/u);
     await expectLoaded(page);
 
@@ -266,7 +270,8 @@ test.describe("a client", () => {
     await expect(item(page, "project-clinic-scheduling")).toBeFocused();
 
     // Contact from an inner page lands on the homepage's contact block.
-    await page.getByRole("banner").getByRole("link", { name: "Contact" }).click();
+    await menuButton.click();
+    await menu.getByRole("link", { name: "Contact" }).click();
     await expect(page).toHaveURL(/\/#contact$/u);
     const contact = page.locator("#contact");
     await expect(contact).toBeInViewport();

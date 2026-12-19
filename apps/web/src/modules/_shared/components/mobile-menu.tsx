@@ -10,8 +10,8 @@ import { AskLink, HomeLink, NavigationList } from "./navigation-links";
 import { SourceCodeLink } from "./source-code-link";
 import { ThemeToggle } from "./theme-toggle";
 
-/** The width from which the header shows the navigation itself (Tailwind's `md`). */
-const desktopQuery = "(min-width: 48rem)";
+/** The width from which the header shows the navigation itself (Tailwind's `lg`). */
+const desktopQuery = "(min-width: 64rem)";
 
 const focusableSelector = "a[href], button:not([disabled])";
 
@@ -114,7 +114,7 @@ export function MobileMenu({
         aria-expanded={open}
         aria-controls={dialogId}
         onClick={openMenu}
-        className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "md:hidden")}
+        className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "lg:hidden")}
       >
         <Menu aria-hidden="true" />
         <span className="sr-only">Menu</span>
@@ -124,7 +124,7 @@ export function MobileMenu({
         id={dialogId}
         aria-label="Menu"
         onKeyDown={containFocus}
-        className="m-0 h-dvh max-h-none w-full max-w-none bg-background p-0 text-foreground backdrop:bg-background open:flex open:flex-col md:hidden"
+        className="m-0 h-dvh max-h-none w-full max-w-none bg-background p-0 text-foreground backdrop:bg-background open:flex open:flex-col lg:hidden"
       >
         <div className="layout-page flex h-(--header-height) shrink-0 items-center justify-between gap-2 border-b">
           <HomeLink name={name} current={current} onNavigate={navigate} />
