@@ -185,7 +185,7 @@ describe("the public MCP server's entry", () => {
 // The entries as they were when ENTRIES_UPDATED_AT was last set, on a fixed origin and without
 // their updatedAt: changing an entry changes this hash, and the test below then fails until the date
 // is moved on together with it.
-const ENTRIES_SHA256 = "7be16ff4b0931628b4be52b2f05dfe824ded9619aa84a9eb1a2a20d14f7cbf5d";
+const ENTRIES_SHA256 = "9de1067d9db6978379c8c782425a3dc7c9421f09d8b5f7ca284f99d187143ba3";
 const ENTRIES_UPDATED_AT = "2026-12-19T00:00:00Z";
 
 function entriesHash(): string {
