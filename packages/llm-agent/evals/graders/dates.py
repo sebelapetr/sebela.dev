@@ -1,4 +1,5 @@
-r"""Every date an answer states comes from the records read in its turn (#356).
+r"""Every date an answer states comes from the records read in its turn (#356), and every weekday
+it names next to a date is that date's weekday (#597).
 
 `date_failures` finds the dates of an answer's text, in the English and Czech forms the agent
 writes and in ISO form, and checks each against the dates of the turn's evidence (the tool results
@@ -45,6 +46,16 @@ numbers joined by a dash or "to" before a date are read as a day range ("Version
 2025 release", "Items 1-30 June 2024 report"); a number from 1900 to 2099 that is no year (such
 as a count) is read as a year; a date in another form (`10/01/2022`, a weekday without a date,
 "last spring") is not seen.
+
+`weekday_failures` (#597) checks a weekday named next to a date against the calendar: before it
+("Monday, 9 March", "ve čtvrtek 12. března", "Thu 12 Mar 2026") or after it ("9 March (Monday)",
+"March 11, a Friday", "9. března byl pondělí"), in English (with its abbreviations) and Czech. A
+date without a year is read in the year of today's clock date, and not checked without one; an
+impossible date is not checked; a weekday after a date that another date follows belongs to that
+next date ("9 March, Tuesday 10 March"). Known limits: a weekday more than a comma, a bracket, a
+dash, "the" or "was/is/fell on" ("byl/je/připadl na") and an article away from its date, a
+relative day ("last Monday") and a weekday whose date has no month ("Monday the 9th") are not
+checked.
 """
 
 from __future__ import annotations
@@ -439,6 +450,99 @@ def date_failures(
     return failures
 
 
+#: Weekday names in the English and Czech forms the agent writes, with English abbreviations, by
+#: their `datetime.date.weekday()` number.
+_WEEKDAY_WORDS: Final[dict[str, int]] = {}
+for _number, _forms in enumerate(
+    (
+        ("monday", "mon", "pondělí", "pondělka", "pondělku"),
+        ("tuesday", "tue", "tues", "úterý"),
+        ("wednesday", "wed", "středa", "středu", "středy", "středě"),
+        ("thursday", "thu", "thur", "thurs", "čtvrtek", "čtvrtka", "čtvrtku"),
+        ("friday", "fri", "pátek", "pátku", "pátka"),
+        ("saturday", "sat", "sobota", "sobotu", "soboty", "sobotě"),
+        ("sunday", "sun", "neděle", "neděli"),
+    )
+):
+    for _form in _forms:
+        _WEEKDAY_WORDS[_form] = _number
+_WEEKDAY_NAMES: Final = (
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+)
+
+_WEEKDAY: Final = (
+    r"(?<![^\W\d_])(?P<weekday>"
+    + "|".join(re.escape(form) for form in sorted(_WEEKDAY_WORDS, key=len, reverse=True))
+    + r")(?![^\W\d_])\.?"
+)
+#: A day with its month and an optional year, as next to a weekday: "9 March", "9. března 2026",
+#: "11. 3.", "March 10th, 2026" and ISO "2026-03-10".
+_WEEKDAY_DATE: Final = (
+    r"(?P<date>"
+    + rf"(?P<iy>{_YEAR})-(?P<im>1[0-2]|0[1-9])-(?P<id>3[01]|[12]\d|0[1-9])(?!\d)"
+    + rf"|(?P<dd>{_DAY}){_ORDINAL}\.?\s*(?:of\s+)?(?P<dm>{_MONTH}|{_NUMERIC_MONTH}\.)"
+    + rf"(?:{_COMMA}(?P<dy>{_YEAR})(?!\d))?"
+    + rf"|(?P<md>{_MONTH})\s*(?P<mdd>{_DAY}){_ORDINAL}(?:,?\s*(?P<mdy>{_YEAR})(?!\d))?"
+    + r")"
+)
+#: A weekday before its date: "Monday, 9 March", "ve čtvrtek 12. března", "Tuesday the 10th of
+#: March".
+_WEEKDAY_FIRST: Final = re.compile(
+    _WEEKDAY + r",?\s*(?:the\s+)?" + _START + _WEEKDAY_DATE, re.IGNORECASE
+)
+#: A weekday after its date: "9 March (Monday)", "March 11, a Friday", "9. března byl čtvrtek".
+#: A weekday that a date follows belongs to that next date ("9 March, Tuesday 10 March").
+_DATE_FIRST: Final = re.compile(
+    _START
+    + _WEEKDAY_DATE
+    + r"\s*(?:[(,\u2013\u2014-]\s*)?"
+    + r"(?:(?:was|is|fell\s+on|byl[oa]?|je|připadl[oa]?\s+na)\s+)?(?:an?\s+)?"
+    + _WEEKDAY
+    + rf"(?!\s*,?\s*(?:the\s+)?(?:\d|{_MONTH}))",
+    re.IGNORECASE,
+)
+
+
 def weekday_failures(text: str, today: str | None = None) -> list[str]:
-    """One failure for each weekday `text` names next to a date that is not that date's weekday."""
-    return []
+    """One failure for each weekday `text` names next to a date that is not that date's weekday.
+
+    A date without a year is read in the year of `today` (the clock's date the chat request gives)
+    and is not checked without it; an impossible date is not checked (#597)."""
+    failures: list[str] = []
+    for pattern in (_WEEKDAY_FIRST, _DATE_FIRST):
+        for match in pattern.finditer(text):
+            failure = _weekday_failure(match, today)
+            if failure is not None and failure not in failures:
+                failures.append(failure)
+    return failures
+
+
+def _weekday_failure(match: re.Match[str], today: str | None) -> str | None:
+    groups = match.groupdict()
+    if groups["iy"] is not None:
+        year, month, day = groups["iy"], int(groups["im"]), groups["id"]
+    elif groups["dd"] is not None:
+        year, month, day = groups["dy"], _month(groups["dm"]), groups["dd"]
+    else:
+        year, month, day = groups["mdy"], _month(groups["md"]), groups["mdd"]
+    if year is None:
+        if today is None:
+            return None
+        year = today[:4]
+    try:
+        date = datetime.date(int(year), month, int(day))
+    except ValueError:
+        return None
+    named = _WEEKDAY_WORDS[groups["weekday"].casefold()]
+    if named == date.weekday():
+        return None
+    return (
+        f"the weekday {groups['weekday']!r} of {groups['date']} ({date.isoformat()}) is wrong:"
+        f" that day is a {_WEEKDAY_NAMES[date.weekday()]}"
+    )
