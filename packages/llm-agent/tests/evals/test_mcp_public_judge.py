@@ -119,12 +119,12 @@ def test_the_reservation_covers_the_full_output_and_fits_the_runner_reservation(
 # The list tools return a summary record and the get tools the detail record of the same source;
 # the judge must read the detail the subject read (#698: M05 and M07 were judged unsupported
 # because only the first, summary record of each source reached the judge).
-SUMMARY = {
+SUMMARY: dict[str, Any] = {
     "source": "project:assistant-guardrails",
     "title": "Assistant guardrails",
     "data": {"summary": "Keeps the assistant safe.", "has_case_study": False},
 }
-DETAIL = {
+DETAIL: dict[str, Any] = {
     "source": "project:assistant-guardrails",
     "title": "Assistant guardrails",
     "data": {
@@ -134,7 +134,11 @@ DETAIL = {
         "case_study": None,
     },
 }
-OTHER = {"source": "project:ticket-routing", "title": "Ticket routing", "data": {"x": 1}}
+OTHER: dict[str, Any] = {
+    "source": "project:ticket-routing",
+    "title": "Ticket routing",
+    "data": {"x": 1},
+}
 
 
 def _m07(*calls: ToolCall) -> Transcript:

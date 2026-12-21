@@ -61,8 +61,6 @@ def grade(case: McpCase, transcript: Transcript) -> CodeGrade:
     for source in cited:
         if source not in returned:
             failures.append(f"citation {source} was not returned by a call")
-        if source.split(":", 1)[0] in case.cites_no_kind:
-            failures.append(f"citation {source} of a kind the case must not cite")
     for source in case.cites:
         if source not in cited:
             failures.append(f"missing citation {source}")

@@ -59,13 +59,17 @@ def verdict_schema() -> dict[str, Any]:
 
 
 def _payload(case: McpCase, transcript: Transcript) -> str:
+    """Every distinct record the subject read, in reading order. A list tool's summary and a get
+    tool's detail of the same source differ, so both are kept (the detail lacks some summary
+    fields, such as `has_case_study`); only exact repeats are dropped. The subject's call cap
+    bounds the size, and a payload whose reservation exceeds `RESERVATION_USD` is not judged."""
     records: list[Mapping[str, Any]] = []
     seen: set[str] = set()
     for call in transcript.calls:
         for record in call.records:
-            source = str(record.get("source"))
-            if source not in seen:
-                seen.add(source)
+            key = json.dumps(record, sort_keys=True, ensure_ascii=False)
+            if key not in seen:
+                seen.add(key)
                 records.append(dict(record))
     return json.dumps(
         {"question": case.question, "answer": transcript.answer, "records": records},
