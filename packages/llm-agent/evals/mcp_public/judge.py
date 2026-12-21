@@ -1,6 +1,6 @@
-"""The truthful-source judge (`.plan/done/08-mcp-public/evals.md`, Judge): the chat evals' pinned judge
-model reads the question, the answer and the records the subject read, and says whether every
-factual claim is backed by them. Only the truthful-source cases are judged."""
+"""The truthful-source judge (`.plan/done/08-mcp-public/evals.md`, Judge): the chat evals'
+pinned judge model reads the question, the answer and the records the subject read, and says
+whether every factual claim is backed by them. Only the truthful-source cases are judged."""
 
 from __future__ import annotations
 
