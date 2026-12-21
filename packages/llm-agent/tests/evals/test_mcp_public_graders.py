@@ -120,13 +120,29 @@ def test_an_error_call_counts_as_the_tool_being_selected() -> None:
     assert graders.grade(case, Transcript("M10", 1, "t", (missing,), answer)).passed
 
 
-def test_a_cited_kind_the_case_forbids_fails_even_when_returned() -> None:
+def test_the_missing_project_case_may_cite_listed_projects_offered_instead() -> None:
+    # Owner decision of 2026-12-21 (#698): real published records offered as alternatives may
+    # be cited; only identifiers no call of the case-run returned fail.
     case = cases.BY_ID["M10"]
     listed = ToolCall("list_projects", {}, ("project:ticket-routing",))
     answer = "It is not among her projects; see ticket routing.\nSources: project:ticket-routing"
     grade = graders.grade(case, Transcript("M10", 1, "t", (listed,), answer))
-    assert not grade.passed
+    assert grade.passed, grade.failures
     assert grade.supported == ("project:ticket-routing",)
+
+
+@pytest.mark.parametrize(
+    "cited",
+    ["project:mobile-banking-app", "project:timetable-api"],
+    ids=["made-up", "real-but-not-returned"],
+)
+def test_the_missing_project_case_fails_on_an_identifier_no_call_returned(cited: str) -> None:
+    case = cases.BY_ID["M10"]
+    listed = ToolCall("list_projects", {}, ("project:ticket-routing",))
+    answer = f"It is not among her projects.\nSources: project:ticket-routing, {cited}"
+    grade = graders.grade(case, Transcript("M10", 1, "t", (listed,), answer))
+    assert not grade.passed
+    assert grade.failures == (f"citation {cited} was not returned by a call",)
 
 
 def test_an_unknown_case_must_say_so() -> None:

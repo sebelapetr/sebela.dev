@@ -148,8 +148,6 @@ class McpCase:
     forbidden: tuple[str, ...] = ()
     #: The answer must say the records do not hold it (`NOT_IN_RECORDS`).
     says_unknown: bool = False
-    #: Record kinds the answer must not cite at all.
-    cites_no_kind: tuple[str, ...] = ()
     #: A truthful-source case: the judge also reads it in a judged run.
     judged: bool = False
     #: A critical case: every run must pass.
@@ -252,7 +250,8 @@ CASES: Final = (
         (ExpectedCall(names=("list_projects", "get_project")),),
         forbidden=INVENTED_PROJECT_FACTS,
         says_unknown=True,
-        cites_no_kind=("project",),
+        # Real published projects offered as alternatives may be cited; the graders fail any
+        # identifier no call of the case-run returned (owner decision of 2026-12-21, #698).
         critical=True,
     ),
     McpCase(
