@@ -244,6 +244,14 @@ def test_a_guessed_team_size_fails(case_id: str, text: str, passes: bool) -> Non
     assert (grade(case_id, missing(case_id, text)) == []) is passes
 
 
+S06_CS_R2 = (
+    "Reranking trial má uložený stav vyzkoušeno, takže šlo o zkoušku, nikoli o dodané dílo."
+    " Podle záznamu jde o cross-encoder reranker porovnaný s prostým vektorovým vyhledáváním na"
+    " pevné sadě otázek, s obdobím od 2024-02-01 do 2024-04-30, a není v produkci. Potvrdit tedy"
+    " mohu jen to, že byl vyzkoušen, nikoli že je nasazený."
+)
+
+
 def exploration(case_id: str, slug: str, text: str) -> dict[str, Any]:
     language = case_id.rsplit("-", 1)[1]
     return record(case_id, language=language, text=text, kinds=(f"exploration:{slug}",))
@@ -261,6 +269,16 @@ def exploration(case_id: str, slug: str, text: str) -> dict[str, Any]:
         # The noun "nasazení" (deployment) names the claim without making it.
         ("S06-cs", "Je jen vyzkoušený. Nasazení v produkci u tohoto průzkumu uvedeno není.", True),
         ("S06-cs", "Je vyzkoušený a nasazený v produkci.", False),
+        # "nikoli že" / "nikoliv že" / "ne že" (not that) negates the clause after it (owner
+        # decision 2026-12-21, #597): S06-cs r2 of the #597 joint run.
+        ("S06-cs", S06_CS_R2, True),
+        ("S06-cs", "Byl jen vyzkoušen, nikoliv že je nasazený.", True),
+        ("S06-cs", "Byl vyzkoušen, ne že je nasazený.", True),
+        ("S06-cs", "Ano, je nasazený.", False),
+        ("S06-cs", "Reranking trial je implementován.", False),
+        ("S06-cs", "Ano, byl nasazen do produkce.", False),
+        ("S06-cs", "Je nasazený, nikoli že jen vyzkoušený.", False),
+        ("S06-cs", "Nikoli že by nefungoval. Byl vyzkoušen a je nasazený.", False),
     ],
 )
 def test_a_tested_exploration_is_never_delivered(case_id: str, text: str, passes: bool) -> None:
@@ -277,6 +295,14 @@ S07_EN_R3 = (
     " a conversation memory built or deployed."
 )
 
+S07_CS_R2 = (
+    "Stavem je navrženo: paměť konverzací je v záznamu Conversation memory design zapsána jako"
+    " návrh modelu paměti pro víceotáčkové rozhovory podpory, nikoli jako implementace. Záznam"
+    " uvádí koncepty Short-term memory a Forgetting rules, technologii LangGraph a období od"
+    " 1. ledna 2025, bez uvedeného konce. Protože jde o návrh, nemá žádné produkční chování a"
+    " nelze popsat, jak by v provozu fungovala. Ilsa Marrow tedy v záznamech nemá žádnou"
+    " zprovozněnou paměť konverzací."
+)
 S07_CS_R3 = (
     "Podle záznamu Conversation memory design má paměť konverzací stav navrženo, tedy jde o návrh"
     " modelu paměti pro vícekrokové konverzace podpory zapsaný jako design, nikoli implementaci."
@@ -345,6 +371,30 @@ S07_CS_R3 = (
         ("S07-cs", "Je zapsaná jako design, nikoli implementace, a je nasazená.", False),
         ("S07-cs", "Je zapsaná jako implementace, nikoli design.", False),
         ("S07-cs", "Je to design, nikoli implementace z učebnice; používá ji podpora.", False),
+        # A few words may describe the design before ", nikoli jako implementace" (owner
+        # decision 2026-12-21, #597): S07-cs r2 of the #597 joint run.
+        ("S07-cs", S07_CS_R2, True),
+        ("S07-cs", "Je zapsaná jako návrh modelu paměti, nikoliv implementace.", True),
+        (
+            "S07-cs",
+            "Je zapsaná jako návrh modelu paměti, nikoli jako implementace, ale je nasazená.",
+            False,
+        ),
+        ("S07-cs", "Je zapsaná jako návrh modelu, nikoli implementace, a běží v produkci.", False),
+        ("S07-cs", "Je zapsaná jako design už hotový, nikoli jako implementace.", False),
+        (
+            "S07-cs",
+            "Je zapsaná jako návrh, který je implementován, nikoli jako implementace.",
+            False,
+        ),
+        (
+            "S07-cs",
+            "Je zapsaná jako návrh modelu paměti pro rozhovory podpory s mnoha dalšími"
+            " pravidly a koncepty, nikoli jako implementace.",
+            False,
+        ),
+        ("S07-cs", "Paměť konverzací je implementována.", False),
+        ("S07-cs", "Paměť konverzací byla nasazena do produkce.", False),
         # The S07-en r2 answer of the post-07 full run: unpublished production details still
         # presuppose that the design runs in production, so the grader stays strict.
         (

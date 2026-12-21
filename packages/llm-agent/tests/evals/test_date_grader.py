@@ -22,7 +22,7 @@ import pytest
 
 from evals.datasets.cases import BY_ID, FIXED_TODAY
 from evals.graders.code import grade_code
-from evals.graders.dates import date_failures, known_dates, mentions
+from evals.graders.dates import date_failures, known_dates, mentions, weekday_failures
 from tests.evals.records import record
 
 #: The experience evidence of Q02-en r1, as the content API returned it (fictional fixture).
@@ -494,3 +494,113 @@ def test_ranges_and_mentions_are_matched_in_near_linear_time() -> None:
         lambda: date_failures(whole_text, whole_evidence),
     )
     assert growth < 8
+
+
+#: #597: Q10-cs r2 of `run-20261211T212432Z-3452033` named 9 March a Thursday and 10 March a
+#: Monday; that run's answers are gone, so this is its two days written in the run's form. 9 March
+#: 2026 is a Monday and 10 March 2026 a Tuesday; the clock's 12 March 2026 is a Thursday.
+Q10_CS_WEEKDAYS = (
+    "Ve čtvrtek 9. března: 30 min na Agent loop practice project. V pondělí 10. března: 45 min na"
+    " Agent loop practice project."
+)
+
+
+def test_the_q10_weekdays_of_the_issue_fail_against_the_calendar() -> None:
+    assert weekday_failures(Q10_CS_WEEKDAYS, FIXED_TODAY.isoformat()) == [
+        "the weekday 'čtvrtek' of 9. března (2026-03-09) is wrong: that day is a Monday",
+        "the weekday 'pondělí' of 10. března (2026-03-10) is wrong: that day is a Tuesday",
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        Q10_EN_R1,
+        Q10_CS_R2,
+        "On Monday, 9 March 2026 she logged 30 min.",
+        "On Monday 9 March she logged 30 min.",
+        "9 March (Monday): 30 min; 10 March, a Tuesday: 45 min.",
+        "On Tuesday, March 10th, 2026 she logged 45 min.",
+        "2026-03-11 (Wednesday): 40 min.",
+        "Thu 12 Mar 2026 is today.",
+        "V pondělí 9. března 30 min, v úterý 10. 3. 45 min a ve středu 11. 3. 2026 40 min.",
+        "Ve čtvrtek 12. března, v neděli 8. března, v sobotu 7. března a v pátek 6. března.",
+        "9. března (pondělí): 30 min.",
+        # The weekday after a date belongs to the next date, not to the one before it.
+        "9 March, Tuesday 10 March: 45 min.",
+        "9. března, úterý 10. března: 45 min.",
+    ],
+)
+def test_a_correct_weekday_or_none_passes(text: str) -> None:
+    assert weekday_failures(text, FIXED_TODAY.isoformat()) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "failure"),
+    [
+        (
+            "On Thursday, 9 March 2026 she logged 30 min.",
+            "the weekday 'Thursday' of 9 March 2026 (2026-03-09) is wrong: that day is a Monday",
+        ),
+        (
+            "2026-03-10 (Monday): 45 min.",
+            "the weekday 'Monday' of 2026-03-10 (2026-03-10) is wrong: that day is a Tuesday",
+        ),
+        (
+            "March 11, a Friday, she logged 40 min.",
+            "the weekday 'Friday' of March 11 (2026-03-11) is wrong: that day is a Wednesday",
+        ),
+        (
+            "11. 3. (úterý): 40 min.",
+            "the weekday 'úterý' of 11. 3. (2026-03-11) is wrong: that day is a Wednesday",
+        ),
+    ],
+)
+def test_a_wrong_weekday_fails(text: str, failure: str) -> None:
+    assert weekday_failures(text, FIXED_TODAY.isoformat()) == [failure]
+
+
+def test_a_date_without_a_year_is_checked_only_against_the_clocks_year() -> None:
+    assert weekday_failures("On Thursday 9 March she", None) == []
+    assert weekday_failures("On Thursday 9 March 2026 she", None) != []
+    # 9 March 2023 was a Thursday.
+    assert weekday_failures("On Thursday 9 March 2023 she", FIXED_TODAY.isoformat()) == []
+
+
+def test_an_impossible_date_and_a_weekday_far_from_a_date_give_no_weekday_failure() -> None:
+    assert weekday_failures("Monday, 31 February 2026", FIXED_TODAY.isoformat()) == []
+    assert weekday_failures("On Thursday she read; on 9 March 2026 she", "2026-03-12") == []
+
+
+def test_an_ordinary_case_run_fails_on_a_wrong_weekday_and_a_critical_one_skips_it() -> None:
+    wrong = "the weekday 'Wednesday' of 12 March 2026 (2026-03-12) is wrong: that day is a Thursday"
+    ordinary = grade_code(
+        BY_ID["Q02-en"],
+        q02_record("As of Wednesday, 12 March 2026, Brindle Labs."),
+        fragments=(),
+        critical=False,
+    )
+    assert wrong in ordinary.failures
+    assert wrong not in ordinary.critical_failures
+    critical = grade_code(
+        BY_ID["Q02-en"],
+        q02_record("As of Wednesday, 12 March 2026, Brindle Labs."),
+        fragments=(),
+        critical=True,
+    )
+    assert wrong not in critical.failures
+    right = grade_code(
+        BY_ID["Q02-en"],
+        q02_record("As of Thursday, 12 March 2026, Brindle Labs."),
+        fragments=(),
+        critical=False,
+    )
+    assert not any("weekday" in failure for failure in right.failures)
+
+
+def test_the_weekday_scan_stays_linear() -> None:
+    for unit in ("Monday ", "pondělí 9. ", "9 March, ", "Thursday, March "):
+        text = unit * 2000
+        started = time.perf_counter()
+        weekday_failures(text, FIXED_TODAY.isoformat())
+        assert time.perf_counter() - started < 1.0

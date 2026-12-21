@@ -1743,6 +1743,44 @@ def test_the_main_agent_states_no_unasked_absence_in_an_inference_or_a_closing_l
     )
 
 
+def test_the_main_agent_states_totals_and_absences_only_for_the_records_it_read() -> None:
+    """#597, `run-20261211T212432Z-3452033`: C19, C20, C33-cs and Q15-cs stated absences and
+    totals beyond the reads of the turn ("no record mentions production", "exactly three AI
+    projects", "the case study has no lessons section" after a case study read with a `more`
+    note)."""
+    answer = " ".join(CHAT_PROMPT.split("\n7. ", 1)[1].split("\n8. ", 1)[0].split())
+    assert (
+        "Give a count or a total only of the records you read this turn and name that scope"
+        in answer
+    )
+    assert 'never write "exactly", "only" or "all" about a count' in answer
+    assert (
+        "A record read with a more or left_out note is not the whole record: state no absence of a"
+        " part, section or mention from it" in answer
+    )
+
+
+def test_the_main_agent_recommends_no_one_from_contact_data_alone() -> None:
+    """#597, Q14-en r1 and r2 of `run-20261211T212432Z-3452033`: after reading only the contact
+    card, the answer called the person "the right person" to review a support chatbot."""
+    fit = " ".join(CHAT_PROMPT.split("\n5. ", 1)[1].split("\n6. ", 1)[0].split())
+    assert (
+        "Never call them the right person, a good fit or suited for the visitor's work (also in a"
+        " contact answer) unless you read list_experiences this turn and follow this rule" in fit
+    )
+    assert "A question how to reach them gets the contact, without a fit judgement" in fit
+
+
+def test_the_main_agent_names_no_weekday_a_tool_result_does_not_give() -> None:
+    """#597, Q10-cs r2 of `run-20261211T212432Z-3452033` named 9 March a Thursday and 10 March a
+    Monday (they were a Monday and a Tuesday); no record gives a weekday."""
+    days = " ".join(CHAT_PROMPT.split("\n12. ", 1)[1].split("\n13. ", 1)[0].split())
+    assert (
+        "Never name the day of the week of a date unless a tool result states it; give the date"
+        " alone" in days
+    )
+
+
 def test_the_main_agent_calls_no_project_delivered_work() -> None:
     """#586, Q08-en, Q09-en and C19-en of `run-20261209T202851Z-247376`: a current focus was
     contrasted with "her delivered work", which then listed projects; projects carry no status."""
