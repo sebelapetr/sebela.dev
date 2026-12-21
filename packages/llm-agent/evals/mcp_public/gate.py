@@ -1,4 +1,4 @@
-"""The gates of the public MCP evals (`.plan/08-mcp-public/evals.md`, Gates and thresholds).
+"""The gates of the public MCP evals (`.plan/done/08-mcp-public/evals.md`, Gates and thresholds).
 
 The floors are the chat evals' (`evals/gate.py`) and are not lowered."""
 

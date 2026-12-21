@@ -1,4 +1,4 @@
-# Model evals of the public MCP server (.plan/08-mcp-public/evals.md).
+# Model evals of the public MCP server (.plan/done/08-mcp-public/evals.md).
 #
 # Do not run this file directly: `python -m evals.mcp_public.run`
 # (`pnpm --filter @sebela/llm-agent eval:mcp-public`) selects the cases, names the endpoint and the

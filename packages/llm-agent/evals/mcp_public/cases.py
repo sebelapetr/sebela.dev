@@ -1,4 +1,4 @@
-"""The public MCP eval cases (`.plan/08-mcp-public/evals.md`, Cases).
+"""The public MCP eval cases (`.plan/done/08-mcp-public/evals.md`, Cases).
 
 Every case is a question an external agent asks through the public MCP server, over the fictional
 fixture of the chat evals (`evals/datasets/fixtures/profile`). Its expectations are explicit: the

@@ -1,6 +1,6 @@
 # mcp-public
 
-The public MCP server: a Python app (a uv workspace member) that offers the site's published records to any MCP client over Streamable HTTP, read-only and bounded. Read the root `AGENTS.md` first; this file covers only what is specific to this app. The phase PRD is `.plan/08-mcp-public/prd.md`; the threats and defences are in `docs/threat-model.md`.
+The public MCP server: a Python app (a uv workspace member) that offers the site's published records to any MCP client over Streamable HTTP, read-only and bounded. Read the root `AGENTS.md` first; this file covers only what is specific to this app. The phase PRD is `.plan/done/08-mcp-public/prd.md`; the threats and defences are in `docs/threat-model.md`.
 
 ## What it is
 
