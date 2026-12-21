@@ -357,6 +357,30 @@ describe("the media API", () => {
         expect(await response.json()).toMatchObject({ error: { code: "not_found" } });
       }
     });
+
+    // GHSA-4g8q-x826-x59j: a router could skip a route's middleware when a regular-expression
+    // parameter that matches slashes met a trailing slash. Only the file route's own checks refuse
+    // a key over 512 characters; the catch-all would answer 404.
+    it("runs the file route's checks for keys of any segments and a trailing slash", async () => {
+      const media = await uploaded();
+      const long = "k".repeat(513);
+
+      for (const path of [
+        `/v1/media/files/${long}`,
+        `/v1/media/files/${long}/`,
+        `/v1/media/files/test/${long}/`,
+        `/v1/media/files/test/${long}//`,
+      ]) {
+        const response = await request(path);
+
+        expect(response.status, path).toBe(400);
+        expect(await response.json()).toMatchObject({ error: { code: "validation_failed" } });
+      }
+
+      const trailing = await request(`/v1/media/files/${media.key}/`);
+      expect(trailing.status).toBe(404);
+      expect(await trailing.json()).toMatchObject({ error: { code: "not_found" } });
+    });
   });
 
   describe("maintaining media", () => {
