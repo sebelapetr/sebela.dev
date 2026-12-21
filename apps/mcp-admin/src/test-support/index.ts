@@ -3,7 +3,7 @@
 // host names end in `.test` and the addresses come from the documentation ranges (RFC 5737).
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Hono } from "hono";
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 
 import { readMcpAdminConfig, type McpAdminConfig } from "../config.js";
 
@@ -320,7 +320,7 @@ export function fakeApi(): FakeApi {
     return c.json({ status: "authenticated" });
   });
 
-  const privateRoute = createMiddleware<{ Variables: { actor: FakeChange["actor"] } }>(
+  const privateRoute = defineMiddleware<{ Variables: { actor: FakeChange["actor"] } }>(
     async (c, next) => {
       const presented = presentedKey(c.req.header("authorization"));
       const actor = presented === undefined ? undefined : KEY_NAMES.get(presented);
