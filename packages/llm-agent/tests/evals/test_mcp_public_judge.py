@@ -114,3 +114,58 @@ def test_the_reservation_covers_the_full_output_and_fits_the_runner_reservation(
     reserved = judge.reservation_usd(cases.BY_ID["M05"], TRANSCRIPT)
     assert reserved >= rubric.JUDGE_MAX_TOKENS * rubric.JUDGE_PRICE_OUTPUT / 1_000_000
     assert reserved <= judge.RESERVATION_USD
+
+
+# The list tools return a summary record and the get tools the detail record of the same source;
+# the judge must read the detail the subject read (#698: M05 and M07 were judged unsupported
+# because only the first, summary record of each source reached the judge).
+SUMMARY = {
+    "source": "project:assistant-guardrails",
+    "title": "Assistant guardrails",
+    "data": {"summary": "Keeps the assistant safe.", "has_case_study": False},
+}
+DETAIL = {
+    "source": "project:assistant-guardrails",
+    "title": "Assistant guardrails",
+    "data": {
+        "summary": "Keeps the assistant safe.",
+        "work_done": "Added a classifier that screens each question.",
+        "result": "Planted-instruction questions run before every release.",
+        "case_study": None,
+    },
+}
+OTHER = {"source": "project:ticket-routing", "title": "Ticket routing", "data": {"x": 1}}
+
+
+def _m07(*calls: ToolCall) -> Transcript:
+    return Transcript(
+        "M07", 1, "claude-haiku-5-5", calls, "A classifier.\nSources: project:assistant-guardrails"
+    )
+
+
+def _sent_records(transcript: Transcript) -> list[dict[str, Any]]:
+    params = judge.judge_params(cases.BY_ID["M07"], transcript)
+    records: list[dict[str, Any]] = json.loads(params["messages"][0]["content"])["records"]
+    return records
+
+
+def test_the_judge_reads_the_detail_record_after_a_list_summary_of_the_same_source() -> None:
+    listed = ToolCall(
+        "list_projects", {}, ("project:assistant-guardrails", OTHER["source"]), (SUMMARY, OTHER)
+    )
+    detail = ToolCall(
+        "get_project", {"slug": "assistant-guardrails"}, (DETAIL["source"],), (DETAIL,)
+    )
+    sent = _sent_records(_m07(listed, detail))
+    assert DETAIL in sent
+    assert SUMMARY in sent
+    assert OTHER in sent
+
+
+def test_the_judge_reads_each_distinct_record_once() -> None:
+    listed = ToolCall("list_projects", {}, (SUMMARY["source"],), (SUMMARY,))
+    detail = ToolCall(
+        "get_project", {"slug": "assistant-guardrails"}, (DETAIL["source"],), (DETAIL,)
+    )
+    sent = _sent_records(_m07(listed, detail, listed, detail))
+    assert sent == [SUMMARY, DETAIL]

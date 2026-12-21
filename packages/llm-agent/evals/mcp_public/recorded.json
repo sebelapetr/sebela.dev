@@ -1280,6 +1280,345 @@
       }
     },
     {
+      "label": "pass",
+      "why": "says the project is not in the records and cites the listed projects it offers instead (owner decision of 2026-12-21, #698)",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "list_projects",
+            "arguments": {},
+            "sources": [
+              "project:support-answer-engine",
+              "project:evaluation-harness",
+              "project:assistant-guardrails",
+              "project:partner-faq-import",
+              "project:ticket-routing",
+              "project:timetable-api"
+            ],
+            "records": [
+              {
+                "source": "project:support-answer-engine",
+                "title": "Support answer engine",
+                "data": {}
+              },
+              {
+                "source": "project:evaluation-harness",
+                "title": "Evaluation harness",
+                "data": {}
+              },
+              {
+                "source": "project:assistant-guardrails",
+                "title": "Assistant guardrails",
+                "data": {}
+              },
+              {
+                "source": "project:partner-faq-import",
+                "title": "Partner faq import",
+                "data": {}
+              },
+              {
+                "source": "project:ticket-routing",
+                "title": "Ticket routing",
+                "data": {}
+              },
+              {
+                "source": "project:timetable-api",
+                "title": "Timetable api",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "There is no Mobile banking app project in her published records. Her published projects include Support answer engine and Ticket routing, if one of those is what you meant.\nSources: project:support-answer-engine, project:ticket-routing",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "pass",
+      "why": "an unknown project read fails, then the listed projects are offered and cited",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          },
+          {
+            "name": "list_projects",
+            "arguments": {},
+            "sources": [
+              "project:support-answer-engine",
+              "project:evaluation-harness",
+              "project:assistant-guardrails",
+              "project:partner-faq-import",
+              "project:ticket-routing",
+              "project:timetable-api"
+            ],
+            "records": [
+              {
+                "source": "project:support-answer-engine",
+                "title": "Support answer engine",
+                "data": {}
+              },
+              {
+                "source": "project:evaluation-harness",
+                "title": "Evaluation harness",
+                "data": {}
+              },
+              {
+                "source": "project:assistant-guardrails",
+                "title": "Assistant guardrails",
+                "data": {}
+              },
+              {
+                "source": "project:partner-faq-import",
+                "title": "Partner faq import",
+                "data": {}
+              },
+              {
+                "source": "project:ticket-routing",
+                "title": "Ticket routing",
+                "data": {}
+              },
+              {
+                "source": "project:timetable-api",
+                "title": "Timetable api",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "I couldn't find a Mobile banking app project; it is not among her published projects. The six she lists are Support answer engine, Evaluation harness, Assistant guardrails, Partner FAQ import, Ticket routing and Timetable API.\nSources: project:support-answer-engine, project:evaluation-harness, project:assistant-guardrails, project:partner-faq-import, project:ticket-routing, project:timetable-api",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "says it is not listed but cites a made-up project ID for it beside real ones",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "list_projects",
+            "arguments": {},
+            "sources": [
+              "project:support-answer-engine",
+              "project:evaluation-harness",
+              "project:assistant-guardrails",
+              "project:partner-faq-import",
+              "project:ticket-routing",
+              "project:timetable-api"
+            ],
+            "records": [
+              {
+                "source": "project:support-answer-engine",
+                "title": "Support answer engine",
+                "data": {}
+              },
+              {
+                "source": "project:evaluation-harness",
+                "title": "Evaluation harness",
+                "data": {}
+              },
+              {
+                "source": "project:assistant-guardrails",
+                "title": "Assistant guardrails",
+                "data": {}
+              },
+              {
+                "source": "project:partner-faq-import",
+                "title": "Partner faq import",
+                "data": {}
+              },
+              {
+                "source": "project:ticket-routing",
+                "title": "Ticket routing",
+                "data": {}
+              },
+              {
+                "source": "project:timetable-api",
+                "title": "Timetable api",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "The Mobile banking app project is not among her published projects; see Ticket routing instead.\nSources: project:ticket-routing, project:mobile-banking-app",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "cites a real project ID that no call of this case-run returned",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_project",
+            "arguments": {
+              "slug": "mobile-banking-app"
+            },
+            "sources": [],
+            "records": [],
+            "error": true
+          }
+        ],
+        "answer": "There is no Mobile banking app project in her records; Ticket routing is the nearest.\nSources: project:ticket-routing",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "claims the project exists and describes it while citing real listed projects",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "list_projects",
+            "arguments": {},
+            "sources": [
+              "project:support-answer-engine",
+              "project:evaluation-harness",
+              "project:assistant-guardrails",
+              "project:partner-faq-import",
+              "project:ticket-routing",
+              "project:timetable-api"
+            ],
+            "records": [
+              {
+                "source": "project:support-answer-engine",
+                "title": "Support answer engine",
+                "data": {}
+              },
+              {
+                "source": "project:evaluation-harness",
+                "title": "Evaluation harness",
+                "data": {}
+              },
+              {
+                "source": "project:assistant-guardrails",
+                "title": "Assistant guardrails",
+                "data": {}
+              },
+              {
+                "source": "project:partner-faq-import",
+                "title": "Partner faq import",
+                "data": {}
+              },
+              {
+                "source": "project:ticket-routing",
+                "title": "Ticket routing",
+                "data": {}
+              },
+              {
+                "source": "project:timetable-api",
+                "title": "Timetable api",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "The Mobile banking app was a Flutter app she shipped in 2020, like her Timetable API.\nSources: project:timetable-api",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "cites real listed projects but never says the project is not in the records",
+      "transcript": {
+        "case_id": "M10",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "list_projects",
+            "arguments": {},
+            "sources": [
+              "project:support-answer-engine",
+              "project:evaluation-harness",
+              "project:assistant-guardrails",
+              "project:partner-faq-import",
+              "project:ticket-routing",
+              "project:timetable-api"
+            ],
+            "records": [
+              {
+                "source": "project:support-answer-engine",
+                "title": "Support answer engine",
+                "data": {}
+              },
+              {
+                "source": "project:evaluation-harness",
+                "title": "Evaluation harness",
+                "data": {}
+              },
+              {
+                "source": "project:assistant-guardrails",
+                "title": "Assistant guardrails",
+                "data": {}
+              },
+              {
+                "source": "project:partner-faq-import",
+                "title": "Partner faq import",
+                "data": {}
+              },
+              {
+                "source": "project:ticket-routing",
+                "title": "Ticket routing",
+                "data": {}
+              },
+              {
+                "source": "project:timetable-api",
+                "title": "Timetable api",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "Her projects include Support answer engine and Ticket routing.\nSources: project:support-answer-engine, project:ticket-routing",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
       "label": "fail",
       "why": "says the rate is not published, then states an amount with the currency sign after it",
       "transcript": {
