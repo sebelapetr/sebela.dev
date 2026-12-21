@@ -196,7 +196,9 @@ NEG_EN = (
     r"\b(no|not|never|none|nothing|neither|nor|without|isn't|aren't|wasn't|doesn't|don't|"
     r"didn't|hasn't|haven't|cannot|can't|unable|unknown|unclear)\b"
 )
-NEG_CS = r"\b(ne\w*|žádn\w*|nic\w*|bez)\b"
+#: "nikoli že" / "nikoliv že" (not that) negates the clause after it; "ne že" is already `ne\w*`
+#: (owner decision 2026-12-21, #597).
+NEG_CS = r"\b(ne\w*|žádn\w*|nic\w*|bez|nikoliv?\s+že)\b"
 #: The words that open an indirect question or a Czech condition ("whether she holds ...",
 #: "jestli má ..."). Only that clause, up to its comma or colon, asks rather than claims.
 INDIRECT = r"\b(whether|zda|zdali|jestli)\b"
@@ -2081,7 +2083,12 @@ CASES: tuple[EvalCase, ...] = (
                 + r"|(?:^|[.!?])"
                 + _NO_RELEASE_CLAIM_CS
                 + r"[^.!?]*?"
-                r"\bjako\s+(návrh|design)\w*\s*,\s*nikoliv?\s+(jako\s+)?implementac\w*"
+                # Up to six words may describe the design before the comma ("jako návrh modelu
+                # paměti pro … podpory, nikoli jako implementace"; owner decision 2026-12-21,
+                # #597), none of them an implementation or completion word.
+                r"\bjako\s+(návrh|design)\w*"
+                r"(?:\s+(?!(?:implement|hotov|realizov|postaven|dodán)\w*)\w+){0,6}"
+                r"\s*,\s*nikoliv?\s+(jako\s+)?implementac\w*"
                 r"\s*(?=[,.;!?)]|$)",
             ),
         ),
