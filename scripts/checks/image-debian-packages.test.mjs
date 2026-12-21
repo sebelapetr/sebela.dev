@@ -1,8 +1,8 @@
 // The images upgrade a few Debian packages past the base image (docs/release-workflow.md, "Image
 // scan"). Dependabot cannot see those floors, so these tests keep the step the same in every
 // Dockerfile, a floor (a minimum version) per package, minimal and in the base stage, so each image
-// and each of its stages has it. The step itself fails the build as soon as the base image has the
-// floor of every listed package it contains, and names a package whose floor it already has.
+// and each of its stages has it. The step itself fails the build as soon as the base image has any
+// one package's floor.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -177,38 +177,19 @@ describe("Debian package fixes in the images", () => {
       assert.equal(attempt({ installed: lower, candidate: newer }).status, 0);
     });
 
-    // The block is shared by images on different bases, so one base can reach a floor before
-    // another: that is no reason to fail while the image still needs another package from it.
     it(
-      "names a package this base already covers and upgrades the ones it still needs",
+      "names only the covered package and says when to remove the block, changing nothing",
       { skip: !have },
       () => {
-        const [first, ...rest] = Object.keys(floorOf);
+        const [first] = Object.keys(floorOf);
         const r = attempt({ installed: { ...lower, [first]: floorOf[first] }, candidate: floorOf });
-        assert.equal(r.status, 0, r.stderr);
-        assert.match(r.stderr, new RegExp(`already has the floor of: ${first}\\.`));
-        for (const other of rest) assert.doesNotMatch(r.stderr, new RegExp(`of:.*${other}`));
-        assert.match(r.calls, new RegExp(`--only-upgrade ${rest.join(" ")}\\n`));
-      },
-    );
-
-    it(
-      "fails, changing nothing, when the base already has every floor of the packages it has",
-      { skip: !have },
-      () => {
-        const [first, second] = Object.keys(floorOf);
-        for (const installed of [
-          floorOf,
-          { [first]: floorOf[first], [second]: `${floorOf[second]}1` },
-        ]) {
-          const r = attempt({ installed, candidate: floorOf });
-          assert.notEqual(r.status, 0);
-          assert.match(r.stderr, /already has a fixed version of every listed package it has:/);
-          assert.match(r.stderr, new RegExp(`: .*${first}`));
-          assert.match(r.stderr, /image-scan-exceptions\.json/);
-          assert.match(r.stderr, /once no package is left/);
-          assert.equal(r.calls, "");
-        }
+        assert.notEqual(r.status, 0);
+        assert.match(r.stderr, new RegExp(`already has a fixed version of: ${first}\\.`));
+        for (const other of Object.keys(floorOf).slice(1))
+          assert.doesNotMatch(r.stderr, new RegExp(`of:.*${other}`));
+        assert.match(r.stderr, /image-scan-exceptions\.json/);
+        assert.match(r.stderr, /once no package is left/);
+        assert.equal(r.calls, "");
       },
     );
 

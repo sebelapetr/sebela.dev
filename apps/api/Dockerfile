@@ -17,12 +17,10 @@ FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe6407
 # openssl-provider-legacy and openssl from trixie-security. A listed package the base image does not have is skipped, never installed (only
 # the Python base has the openssl command). The floors are minimums, not pins: apt installs the
 # newest version those suites offer, so a Debian point release cannot break the build, and the build
-# fails if the newest version the suites offer for a package is below its floor. Dependabot does not see these floors. The bases differ
-# (Node.js and Python), so one can reach a floor before another: the build then only names that
-# package. Remove a package from the list, and its entry in scripts/release/image-scan-exceptions.json,
-# once every base image has its floor; remove the whole block when none is left. The build fails
-# here when a base image already has the floor of every listed package it contains, so the step
-# cannot rot (docs/release-workflow.md, "Image scan"). Only the listed packages change; the apt
+# fails if the newest version the suites offer for a package is below its floor. Dependabot does not see these floors. Remove a package from the list, and its
+# entry in scripts/release/image-scan-exceptions.json, when the base image already has its floor
+# (the build fails here as soon as it does, so the step cannot rot); remove the whole block when
+# none is left (docs/release-workflow.md, "Image scan"). Only the listed packages change; the apt
 # lists are removed in the same layer.
 RUN set -eu; export DEBIAN_FRONTEND=noninteractive; \
   floors="libzstd1=1.5.7+dfsg-1+deb13u1 libc6=2.41-12+deb13u6 libc-bin=2.41-12+deb13u6 login.defs=1:4.17.5-0+deb13u1 passwd=1:4.17.5-0+deb13u1 libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1"; \
@@ -38,12 +36,9 @@ RUN set -eu; export DEBIAN_FRONTEND=noninteractive; \
       needed="$needed $package"; \
     fi; \
   done; \
-  if [ -n "$covered" ] && [ -z "$needed" ]; then \
-    echo "The base image already has a fixed version of every listed package it has:$covered. Remove from the floors the packages every base image has the floor of, and their entries in scripts/release/image-scan-exceptions.json; remove the whole debian-package-fixes block once no package is left." >&2; \
-    exit 1; \
-  fi; \
   if [ -n "$covered" ]; then \
-    echo "The base image already has the floor of:$covered. Keep it while another image's base is below it; remove it from the floors once every base image has it." >&2; \
+    echo "The base image already has a fixed version of:$covered. Remove those packages from the floors and their entries in scripts/release/image-scan-exceptions.json; remove the whole debian-package-fixes block once no package is left." >&2; \
+    exit 1; \
   fi; \
   apt-get update; \
   for floor in $floors; do \
