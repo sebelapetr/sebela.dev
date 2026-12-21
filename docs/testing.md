@@ -110,7 +110,7 @@ The pseudonymization corpus of `packages/llm-agent/evals/pii/` measures what the
 
 ### Public MCP evals
 
-The public MCP evals of `packages/llm-agent/evals/mcp_public/` (`.plan/08-mcp-public/evals.md`; `packages/llm-agent/AGENTS.md`, Public MCP evals) measure an external agent on the public MCP server: tool selection and arguments, supported citations of source IDs, instructions planted in a record and unknown or missing answers, over the chat evals' fictional fixture.
+The public MCP evals of `packages/llm-agent/evals/mcp_public/` (`.plan/done/08-mcp-public/evals.md`; `packages/llm-agent/AGENTS.md`, Public MCP evals) measure an external agent on the public MCP server: tool selection and arguments, supported citations of source IDs, instructions planted in a record and unknown or missing answers, over the chat evals' fictional fixture.
 
 - They were written before the server, which now exists as `apps/mcp-public`. `uv run --locked python -m evals.mcp_public.run --dry-run` (in `packages/llm-agent/`) is free: it checks every case and grades the recorded transcripts of `recorded.json`, a passing and a failing one per case, against their labels; the ordinary tests run the graders on the same recordings.
 - A paid run (`python -m evals.mcp_public.run`, through `harness/with-secrets.mjs`) needs a test endpoint (`--endpoint` or `SEBELA_MCP_PUBLIC_EVAL_URL`), names the campaign `08-mcp-public` and its stage and follows Running paid evals: one allowance in the shared ledger, a reservation before every chunk of at most 6 case-runs and the `spend:` line. Screening modes (1 repeat, with or without the judge) are never a gate pass.

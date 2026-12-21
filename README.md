@@ -146,7 +146,7 @@ Phases 00–07, 09, 10 and 15 have merged into `master`, and the site is deploye
 | **06 · LLM agent**          | Three-stage Python library, structured API tools and evals                         | [LLM agent](.plan/done/06-llm-agent/prd.md)                                        |
 | **07 · AI service**         | FastAPI and real web chat with conversation/spend controls                         | [AI service](.plan/done/07-ai-service/prd.md)                                      |
 | **07.1 · Jev gateway**      | A measured Jev classifier for the Security Gateway behind a switchable adapter     | [Jev gateway](.plan/07.1-jev-gateway/prd.md)                                       |
-| **08 · Public MCP**         | Read-only Python adapter, structured results and setup page                        | [Public MCP](.plan/08-mcp-public/prd.md)                                           |
+| **08 · Public MCP**         | Read-only Python adapter, structured results and setup page                        | [Public MCP](.plan/done/08-mcp-public/prd.md)                                      |
 | **09 · RAG**                | Approved-source ingest, private originals, embeddings and private retrieval        | [RAG](.plan/done/09-rag/prd.md)                                                    |
 | **09.1 · RAG integration**  | Public search, agent tool and skill, public MCP search, cited supplemental sources | [RAG integration](.plan/09.1-rag-integration/prd.md)                               |
 | **09.2 · RAG upgrades**     | BM25 ranking and parent-child retrieval, measured                                  | [RAG upgrades](.plan/09.2-rag-upgrades/prd.md)                                     |

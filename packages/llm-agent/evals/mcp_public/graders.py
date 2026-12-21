@@ -1,4 +1,4 @@
-"""The code graders of the public MCP evals (`.plan/08-mcp-public/evals.md`, Code graders).
+"""The code graders of the public MCP evals (`.plan/done/08-mcp-public/evals.md`, Code graders).
 
 `grade` reads one case-run's transcript against its case: the expected tool calls and arguments,
 the cited source IDs (required ones present, every one returned by a call of the same case-run),

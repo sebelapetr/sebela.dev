@@ -1,4 +1,4 @@
-"""The public MCP eval runner (`.plan/08-mcp-public/evals.md`, Budget and runs; Commands).
+"""The public MCP eval runner (`.plan/done/08-mcp-public/evals.md`, Budget and runs; Commands).
 
 `--dry-run` is free: it checks every case and grades the recorded transcripts of `recorded.json`
 against their labels. A paid run (`--endpoint`) runs the selected cases through the Promptfoo

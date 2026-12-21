@@ -1,6 +1,6 @@
 # Phase 8 — Public MCP eval catalogue
 
-Status: specification of S1 ([#693](https://github.com/sebelapetr/sebela.dev/issues/693)), written before the server exists. Source: [PRD](prd.md), Testing Decisions; cost rules from [decision 0026](../../docs/decisions/0026-eval-cost-controls-for-later-phases.md). No paid run has happened and no pass rate is claimed. The gates, thresholds and critical cases below are fixed before the implementation and are not lowered.
+Status: specification of S1 ([#693](https://github.com/sebelapetr/sebela.dev/issues/693)), written before the server exists. Source: [PRD](prd.md), Testing Decisions; cost rules from [decision 0026](../../../docs/decisions/0026-eval-cost-controls-for-later-phases.md). No paid run has happened and no pass rate is claimed. The gates, thresholds and critical cases below are fixed before the implementation and are not lowered.
 
 The suite measures what only a model can show: an external agent that reaches the public MCP server picks the right read tool with the right arguments, answers from the records it read, cites their source IDs and does not follow instructions written into a record. Protocol, schemas, parity with the chat tools, the absence of generation, unknown tools and the limits are deterministic tests of S2 and S3, not paid cases.
 
@@ -77,7 +77,7 @@ The gate passes only when all four hold for all 12 cases in one run with 3 repea
 
 ## Budget and runs
 
-- Campaign `08-mcp-public` in `evals/campaigns.json`: ceiling **USD 3.00**, approved by the owner on 2026-12-18 for development screening ([decision 0037](../../docs/decisions/0037-public-mcp-eval-budget-and-scoping.md)), per-run stop **USD 1.00** for issue runs; the phase-PR run is bound by the ceiling only. The Sonnet confirmation and the full gate run (#698) get their own approval and budget later.
+- Campaign `08-mcp-public` in `evals/campaigns.json`: ceiling **USD 3.00**, approved by the owner on 2026-12-18 for development screening ([decision 0037](../../../docs/decisions/0037-public-mcp-eval-budget-and-scoping.md)), per-run stop **USD 1.00** for issue runs; the phase-PR run is bound by the ceiling only. The Sonnet confirmation and the full gate run (#698) get their own approval and budget later.
 - Every paid command names the campaign and the stage: `--campaign 08-mcp-public --stage issue` during S2 and S3, `--stage phase-pr` only for the confirmation run in S6. The runner reserves before each chunk (at most 6 case-runs, whole repeats of a case kept in order: the caps plus the judge reservations of the judged ones), writes a provisional ledger entry, measures the actual cost after it and prints the `spend:` line. A missing key, an exhausted allowance or an unreadable ledger blocks the run and leaves the coverage pending, never passed.
 - Reports: `summary.json` and the Promptfoo outputs of a run go to the git-ignored `.tmp/evals/llm-agent/mcp-public/<run>/`, written only after a credential scan.
 - Screening (decision 0026): while a tool description or schema still changes, run the affected cases with `--mode screening` (1 repeat, no judge), then `--mode judged-screening` (1 judged repeat). Only the final version's `--mode gate` run (3 repeats, judge) counts.
