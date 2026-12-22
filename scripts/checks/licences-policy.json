@@ -132,6 +132,12 @@
     },
     {
       "ecosystem": "python",
+      "name": "meteorjson",
+      "licence": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+      "reason": "JSON library of langgraph-sdk (from 0.4.17) in the AI service image. Unmodified; the MPL-2.0 part is file-level copyleft and does not extend to the AI service's code."
+    },
+    {
+      "ecosystem": "python",
       "name": "orjson",
       "licence": "MPL-2.0 AND (Apache-2.0 OR MIT)",
       "reason": "JSON library of langgraph-sdk in the AI service image. Unmodified; the MPL-2.0 part is file-level copyleft and does not extend to the AI service's code."

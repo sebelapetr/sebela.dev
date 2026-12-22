@@ -168,6 +168,34 @@ describe("validation and error handling", () => {
     for (const line of lines) expect(line).not.toContain(backend.database.config.password);
   });
 
+  it("answers a thrown value that is not an Error with the common 500", async () => {
+    const thrown: unknown = { secret: `detail_${randomBytes(6).toString("hex")}` };
+    const lines: string[] = [];
+    const { app } = createApp({
+      services: {
+        ...backend.services,
+        profile: {
+          ...backend.services.profile,
+          getPerson: () => {
+            throw thrown;
+          },
+        },
+      },
+      config: testConfig(),
+      log: (line) => lines.push(line),
+    });
+
+    const response = await app.request("/v1/person", {}, connection());
+
+    expect(response.status).toBe(500);
+    const text = await response.text();
+    expect(JSON.parse(text)).toEqual({
+      error: { code: "internal_error", message: anyText },
+    });
+    expect(text).not.toContain("detail_");
+    expect(lines.some((line) => line.includes("error GET /v1/person"))).toBe(true);
+  });
+
   it("declares content types, sets nosniff and sends no CORS headers", async () => {
     const { app } = backend.api();
     const origin = { origin: "https://elsewhere.example" };

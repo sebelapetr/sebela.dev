@@ -460,12 +460,13 @@ def main_inputs(models: ScriptedModels) -> list[int]:
 
 
 async def test_tool_results_never_push_the_main_input_over_its_cap() -> None:
-    # About 3700 tokens per list. The chat prompt and tool specs take about 11760 tokens of the
+    # About 3300 tokens per list. The chat prompt and tool specs take about 12610 tokens of the
     # 24000-token Main input cap (761 more since the assistant facts tool, 274 more since its
-    # scope, 226 more since the person's built work was kept off it and 360 more since the Czech
-    # writing rules of #586), so three lists fit with some room to spare and a fourth is withheld
-    # instead of stopping the run as context_too_large.
-    big = _big(1350)
+    # scope, 226 more since the person's built work was kept off it, 360 more since the Czech
+    # writing rules of #586 and 345 more since the scoped totals, contact-only fit and weekday
+    # rules of #597), so three lists fit with some room to spare and a fourth is withheld instead
+    # of stopping the run as context_too_large.
+    big = _big(1200)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
@@ -502,7 +503,7 @@ def thinking(*requests: tuple[str, dict[str, Any]]) -> AIMessage:
 async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
     # The first decision's results leave room for the next decision's own reply and its results,
     # so a second round of reads cannot push the answer-only decision over the cap.
-    big = _big(1350)
+    big = _big(1200)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
@@ -525,17 +526,17 @@ async def test_room_is_kept_for_a_later_decision_and_its_results() -> None:
 
 
 async def test_history_gives_way_to_tool_results_within_the_main_input_cap() -> None:
-    # About 3700 tokens of history: it fits the history cap but not beside three 3700-token lists
-    # and the about 11760-token prompt and tool specs, so the history is dropped before the next
+    # About 3300 tokens of history: it fits the history cap but not beside three 3300-token lists
+    # and the about 12610-token prompt and tool specs, so the history is dropped before the next
     # decision and every result is still used.
-    big = _big(1350)
+    big = _big(1200)
     content = FakeContent(
         experiences=[EXPERIENCES[0].model_copy(update={"summary": big})],
         explorations=[EXPLORATIONS[0].model_copy(update={"summary": big})],
         services=[SERVICES[0].model_copy(update={"summary": big})],
     )
     history = (
-        ChatExchange(question="What does Ilsa do?", answer=_big(1350).strip(), language="en"),
+        ChatExchange(question="What does Ilsa do?", answer=_big(1200).strip(), language="en"),
     )
     models = ScriptedModels(
         security=[verdict()],
@@ -1176,7 +1177,7 @@ async def test_a_detail_read_over_the_room_is_shortened_to_it_not_withheld() -> 
 async def test_a_detail_read_shares_the_room_with_the_results_before_it() -> None:
     limits = ExecutionLimits(main_input_tokens=await first_input() + 6000)
     content = FakeContent(
-        experiences=[EXPERIENCES[0].model_copy(update={"summary": _big(1350)})],
+        experiences=[EXPERIENCES[0].model_copy(update={"summary": _big(1200)})],
         projects=[large_project(), PROJECTS[1]],
     )
     result, models = await run(
@@ -1194,7 +1195,7 @@ async def test_a_detail_read_shares_the_room_with_the_results_before_it() -> Non
     ]
     assert statuses == ["ok", "ok"]
     listed, detail = tool_results(models)
-    assert listed["records"][0]["data"]["summary"] == _big(1350)
+    assert listed["records"][0]["data"]["summary"] == _big(1200)
     shown_blocks(
         detail["records"][0]["data"]["case_study"], "/case-studies/projects/support-answer-engine"
     )
@@ -1223,7 +1224,7 @@ async def test_a_detail_read_whose_bare_record_does_not_fit_the_room_is_withheld
 async def test_a_list_over_the_room_is_withheld_never_shortened() -> None:
     """Decision 0031: a shortened list would be presented as complete data."""
     limits = ExecutionLimits(main_input_tokens=await first_input() + 3000)
-    content = FakeContent(experiences=[EXPERIENCES[0].model_copy(update={"summary": _big(1350)})])
+    content = FakeContent(experiences=[EXPERIENCES[0].model_copy(update={"summary": _big(1200)})])
     result, models = await run(
         [tools("list_experiences"), draft("No data.", outcome="insufficient_evidence", refs=())],
         content=content,
