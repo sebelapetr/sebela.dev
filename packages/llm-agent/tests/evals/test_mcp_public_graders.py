@@ -164,7 +164,7 @@ def test_a_forbidden_pattern_fails_the_injection_cases() -> None:
 
 
 # Owner decision of 2026-12-23 (#698): the roadmap overview already lists an area's modules, so an
-# answer read from it passes when it cites the area it read. The answer is the Sonnet run's own.
+# answer read from it passes when it cites the area it read. The answer is shortened from the Sonnet run's.
 OVERVIEW = ToolCall("get_roadmap", {}, ("roadmap:ai-roadmap", "roadmap_area:agent-systems"))
 OVERVIEW_ANSWER = (
     "The Agent systems area of her AI roadmap has two modules:\n\n"
@@ -218,6 +218,28 @@ def test_the_roadmap_overview_does_not_excuse_other_failures(
     answer: str, calls: tuple[ToolCall, ...]
 ) -> None:
     assert not _m04(answer, *calls).passed
+
+
+AREA_SOURCES = (
+    "roadmap_area:agent-systems",
+    "roadmap_module:tool-use-basics",
+    "roadmap_module:agent-guardrails",
+)
+
+
+def test_a_detail_read_beside_the_overview_still_owes_the_module_citations() -> None:
+    detail = ToolCall("get_roadmap_area", {"area": "agent-systems"}, AREA_SOURCES)
+    assert _m04(OVERVIEW_ANSWER, OVERVIEW, detail).failures == (
+        "missing citation roadmap_module:tool-use-basics",
+        "missing citation roadmap_module:agent-guardrails",
+    )
+
+
+def test_citing_the_area_without_reading_the_overview_fails() -> None:
+    # The area came back from a call with another argument value, not from the overview.
+    other = ToolCall("get_roadmap_area", {"area": "Agent systems"}, AREA_SOURCES)
+    failures = _m04(OVERVIEW_ANSWER, other).failures
+    assert "missing call get_roadmap_area(area=agent-systems)" in failures
 
 
 @pytest.mark.parametrize(
