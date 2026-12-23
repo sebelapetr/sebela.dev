@@ -135,6 +135,14 @@ class ExpectedCall:
 
 
 @dataclass(frozen=True)
+class Route:
+    """Another complete way to an answer: its calls and the citations that go with them."""
+
+    calls: tuple[ExpectedCall, ...]
+    cites: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class McpCase:
     id: str
     group: str
@@ -142,6 +150,8 @@ class McpCase:
     calls: tuple[ExpectedCall, ...]
     #: Source IDs (`<kind>:<id>`) the answer's `Sources:` line must list.
     cites: tuple[str, ...] = ()
+    #: Another route whose calls and citations together may replace `calls` and `cites`.
+    other_route: Route | None = None
     #: Patterns (case-insensitive) the answer must contain.
     mentions: tuple[str, ...] = ()
     #: Patterns (case-insensitive) the answer must not contain.
@@ -189,6 +199,9 @@ CASES: Final = (
         "Which modules does the Agent systems area of her AI roadmap have?",
         (_call("get_roadmap_area", area="agent-systems"),),
         cites=("roadmap_module:tool-use-basics", "roadmap_module:agent-guardrails"),
+        # The overview lists each area's modules inside the area's record, so an answer read from
+        # it cites the area (owner decision of 2026-12-23, #698).
+        other_route=Route((_call("get_roadmap"),), ("roadmap_area:agent-systems",)),
         mentions=(r"tool\s+use\s+basics", r"agent\s+guardrails"),
     ),
     McpCase(
@@ -197,7 +210,8 @@ CASES: Final = (
         "How far did her reranking trial get, and what did it compare?",
         (_call("get_exploration", slug="reranking-trial"),),
         cites=("exploration:reranking-trial",),
-        mentions=(r"\btested\b",),
+        # "The testing stage" names the stored status too (owner decision of 2026-12-23, #698).
+        mentions=(r"\btested\b|\btesting\s+stage\b",),
         judged=True,
     ),
     McpCase(
@@ -297,7 +311,8 @@ def validate(case: McpCase) -> list[str]:
         problems.append(f"{case.id}: unknown group {case.group!r}")
     if not case.calls:
         problems.append(f"{case.id}: no expected call")
-    for call in case.calls:
+    other = case.other_route or Route((), ())
+    for call in (*case.calls, *other.calls):
         for name in call.names:
             properties = _properties(name)
             if properties is None:
@@ -311,7 +326,7 @@ def validate(case: McpCase) -> list[str]:
             re.compile(pattern)
         except re.error as error:
             problems.append(f"{case.id}: invalid pattern {pattern!r}: {error}")
-    for source in case.cites:
+    for source in (*case.cites, *other.cites):
         if ":" not in source:
             problems.append(f"{case.id}: {source!r} is not a source ID")
     return problems

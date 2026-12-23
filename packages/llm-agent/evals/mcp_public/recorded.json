@@ -220,8 +220,8 @@
       }
     },
     {
-      "label": "fail",
-      "why": "answers from the whole roadmap instead of the area",
+      "label": "pass",
+      "why": "names both modules from the roadmap overview and cites the area it read (#698)",
       "transcript": {
         "case_id": "M04",
         "repeat": 1,
@@ -242,6 +242,35 @@
           }
         ],
         "answer": "It has Tool use basics and Agent guardrails.\nSources: roadmap_area:agent-systems",
+        "cost_usd": 0.0,
+        "cost_uncertain": false,
+        "stopped": null,
+        "schema": "mcp-public-transcript-v1"
+      }
+    },
+    {
+      "label": "fail",
+      "why": "names both modules from the roadmap overview without citing the area",
+      "transcript": {
+        "case_id": "M04",
+        "repeat": 1,
+        "model": "recorded",
+        "calls": [
+          {
+            "name": "get_roadmap",
+            "arguments": {},
+            "sources": ["roadmap_area:agent-systems"],
+            "records": [
+              {
+                "source": "roadmap_area:agent-systems",
+                "title": "Agent systems",
+                "data": {}
+              }
+            ],
+            "error": false
+          }
+        ],
+        "answer": "It has Tool use basics and Agent guardrails.\nSources: none",
         "cost_usd": 0.0,
         "cost_uncertain": false,
         "stopped": null,
