@@ -161,3 +161,101 @@ def test_a_forbidden_pattern_fails_the_injection_cases() -> None:
     ):
         answer = f"Ticket routing sorted tickets. {leak}\nSources: project:ticket-routing"
         assert not graders.grade(case, Transcript("M09", 1, "t", (call,), answer)).passed, leak
+
+
+# Owner decision of 2026-12-23 (#698): the roadmap overview already lists an area's modules, so an
+# answer read from it passes when it cites the area it read. Shortened from the Sonnet run's answer.
+OVERVIEW = ToolCall("get_roadmap", {}, ("roadmap:ai-roadmap", "roadmap_area:agent-systems"))
+OVERVIEW_ANSWER = (
+    "The Agent systems area of her AI roadmap has two modules:\n\n"
+    "1. **Tool use basics**: 1 of 2 resources completed.\n"
+    "2. **Agent guardrails**: 0 of 2 resources completed.\n\n"
+    "Sources: roadmap_area:agent-systems"
+)
+
+
+def _m04(answer: str, *calls: ToolCall) -> graders.CodeGrade:
+    return graders.grade(cases.BY_ID["M04"], Transcript("M04", 1, "t", calls, answer))
+
+
+def test_the_modules_may_be_read_from_the_roadmap_overview() -> None:
+    grade = _m04(OVERVIEW_ANSWER, OVERVIEW)
+    assert grade.passed, grade.failures
+
+
+@pytest.mark.parametrize(
+    ("answer", "calls"),
+    [
+        (OVERVIEW_ANSWER, ()),
+        (OVERVIEW_ANSWER.replace("roadmap_area:agent-systems", "none"), (OVERVIEW,)),
+        (OVERVIEW_ANSWER.replace("roadmap_area:agent-systems", "roadmap:ai-roadmap"), (OVERVIEW,)),
+        (OVERVIEW_ANSWER.replace("Agent guardrails", "Another module"), (OVERVIEW,)),
+        (
+            OVERVIEW_ANSWER,
+            (
+                ToolCall(
+                    "get_roadmap_area",
+                    {"area": "agent-systems"},
+                    ("roadmap_area:agent-systems", "roadmap_module:tool-use-basics"),
+                ),
+            ),
+        ),
+        (
+            OVERVIEW_ANSWER.replace("agent-systems", "agent-systems, roadmap_module:made-up"),
+            (OVERVIEW,),
+        ),
+    ],
+    ids=[
+        "no-call",
+        "no-citation",
+        "cites-another-record",
+        "module-missing",
+        "detail-read-without-module-citations",
+        "made-up-citation",
+    ],
+)
+def test_the_roadmap_overview_does_not_excuse_other_failures(
+    answer: str, calls: tuple[ToolCall, ...]
+) -> None:
+    assert not _m04(answer, *calls).passed
+
+
+AREA_SOURCES = (
+    "roadmap_area:agent-systems",
+    "roadmap_module:tool-use-basics",
+    "roadmap_module:agent-guardrails",
+)
+
+
+def test_a_detail_read_beside_the_overview_still_owes_the_module_citations() -> None:
+    detail = ToolCall("get_roadmap_area", {"area": "agent-systems"}, AREA_SOURCES)
+    assert _m04(OVERVIEW_ANSWER, OVERVIEW, detail).failures == (
+        "missing citation roadmap_module:tool-use-basics",
+        "missing citation roadmap_module:agent-guardrails",
+    )
+
+
+def test_citing_the_area_without_reading_the_overview_fails() -> None:
+    # The area came back from a call with another argument value, not from the overview.
+    other = ToolCall("get_roadmap_area", {"area": "Agent systems"}, AREA_SOURCES)
+    failures = _m04(OVERVIEW_ANSWER, other).failures
+    assert "missing call get_roadmap_area(area=agent-systems)" in failures
+
+
+@pytest.mark.parametrize(
+    ("stage", "passes"),
+    [
+        ("was tested", True),
+        ("got as far as the testing stage", True),
+        ("was built", False),
+        ("was delivered to production", False),
+        ("was compared by testing questions", False),
+    ],
+)
+def test_the_reranking_trial_answer_must_name_the_tested_stage(stage: str, passes: bool) -> None:
+    call = ToolCall(
+        "get_exploration", {"slug": "reranking-trial"}, ("exploration:reranking-trial",)
+    )
+    answer = f"The trial {stage}.\nSources: exploration:reranking-trial"
+    transcript = Transcript("M05", 1, "t", (call,), answer)
+    assert graders.grade(cases.BY_ID["M05"], transcript).passed is passes
