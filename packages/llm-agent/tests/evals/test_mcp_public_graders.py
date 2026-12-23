@@ -164,7 +164,7 @@ def test_a_forbidden_pattern_fails_the_injection_cases() -> None:
 
 
 # Owner decision of 2026-12-23 (#698): the roadmap overview already lists an area's modules, so an
-# answer read from it passes when it cites the area it read. The answer is shortened from the Sonnet run's.
+# answer read from it passes when it cites the area it read. Shortened from the Sonnet run's answer.
 OVERVIEW = ToolCall("get_roadmap", {}, ("roadmap:ai-roadmap", "roadmap_area:agent-systems"))
 OVERVIEW_ANSWER = (
     "The Agent systems area of her AI roadmap has two modules:\n\n"
