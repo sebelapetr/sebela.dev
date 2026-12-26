@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
-    "@scalar/hono-api-reference": "0.12.31",
+    "@scalar/hono-api-reference": "0.12.34",
     "@sebela/contracts": "workspace:*",
     "@sebela/services": "workspace:*",
     "hono": "catalog:",
@@ -38,7 +38,7 @@
     "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
     "openapi-typescript": "catalog:",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
