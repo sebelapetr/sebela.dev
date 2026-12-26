@@ -59,7 +59,7 @@ class Settings:
     #: Clients the rate limiter tracks at once; a new client beyond them is refused as busy.
     rate_max_tracked: int = 10_000
     #: Requests of one client being answered at once; one more is refused until one ends.
-    max_in_flight_per_client: int = 4
+    max_in_flight_per_client: int = 10
     #: Open legacy sessions overall (the SDK's bound), and the idle time after which one closes.
     max_sessions: int = 1_000
     session_idle_s: float = 600.0
@@ -103,7 +103,7 @@ class Settings:
                 env, "MCP_PUBLIC_RATE_LIMIT_MAX_TRACKED", 10_000, 1, 1_000_000
             ),
             max_in_flight_per_client=_integer(
-                env, "MCP_PUBLIC_MAX_IN_FLIGHT_PER_CLIENT", 4, 1, 1_000
+                env, "MCP_PUBLIC_MAX_IN_FLIGHT_PER_CLIENT", 10, 1, 1_000
             ),
             max_sessions=_integer(env, "MCP_PUBLIC_MAX_SESSIONS", 1_000, 1, 100_000),
             session_idle_s=_integer(env, "MCP_PUBLIC_SESSION_IDLE_S", 600, 1, 86_400),

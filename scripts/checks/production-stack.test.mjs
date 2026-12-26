@@ -301,7 +301,7 @@ describe("the production public MCP server (issue #696)", () => {
     }
     assert.equal(example.MCP_PUBLIC_REQUEST_RATE_LIMIT, "120/60");
     assert.equal(example.MCP_PUBLIC_RATE_LIMIT, "30/60");
-    assert.equal(example.MCP_PUBLIC_MAX_IN_FLIGHT_PER_CLIENT, "4");
+    assert.equal(example.MCP_PUBLIC_MAX_IN_FLIGHT_PER_CLIENT, "10");
   });
 });
 
