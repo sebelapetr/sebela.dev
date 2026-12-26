@@ -15,6 +15,7 @@ Where things live in this monorepo and why. This is the target layout; the numbe
 │   ├── mcp-admin/           secured MCP server for content management, TypeScript [5]
 │   │   └── evals/
 │   ├── mcp-public/          Python, public read-only MCP transport [8]
+│   │   └── Dockerfile
 │   └── ai-service/          Python / FastAPI, AI HTTP routes and runtime [7]
 ├── packages/
 │   ├── config/              shared ESLint, TypeScript and Prettier configuration, incl. tsconfig.base.json [1]
@@ -58,10 +59,10 @@ Where things live in this monorepo and why. This is the target layout; the numbe
 │   ├── dependabot.yml       dependency updates: GitHub Actions and the images' pnpm monthly, the npm workspace and base images weekly
 │   ├── ISSUE_TEMPLATE/      issue forms (bug report, idea, owner task) and links to private security reporting and Discussions
 │   └── pull_request_template.md  sections of a pull request description, with the roles
-├── compose.yaml             base stack: postgres [1]; profile `api`: migrate, api [2]; profile `web`: web [3]; profile `mcp-admin`: mcp-admin; profile `ai-service`: ai-service [7]; later mcp
+├── compose.yaml             base stack: postgres [1]; profile `api`: migrate, api [2]; profile `web`: web [3]; profile `mcp-admin`: mcp-admin; profile `ai-service`: ai-service [7]; profile `mcp-public`: mcp-public [8]
 ├── infra/                   production definition, see infra/README.md [10]
 │   ├── production/          Compose production overrides and the production example settings
-│   ├── nginx/               reference configuration of the server's nginx site
+│   ├── nginx/               reference configuration of the server's nginx sites: the website, the public MCP server's subdomain and the default site
 │   ├── pnpm/                pnpm for the container images: manifest and npm lockfile, installed with `npm ci` [10]
 │   └── scripts/             server scripts: deploy.sh, the deployment and rollback run as the deploy user's forced SSH command
 ├── turbo.json               task pipeline [1]
@@ -287,7 +288,7 @@ The API is the trust boundary: content writes and content authentication are enf
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`, `apps/mcp-admin`  | `api-client`, `contracts`, `ui` (web only), `config` — and they reach data only through the API over HTTP                                                                                                                              |
 | `apps/ai-service` (Python)    | `packages/llm-agent`, `packages/api-client-python`; reads content only through public API routes, and reaches the API's internal chat control routes (grant claim, result report) with its own control bearer, never a content API key |
-| `apps/mcp-public` (Python)    | `packages/llm-agent` public capability contracts; reaches FastAPI over HTTP, never imports another app                                                                                                                                 |
+| `apps/mcp-public` (Python)    | `packages/llm-agent` public capability contracts; reaches FastAPI over HTTP, never imports another app; `@sebela/api` and `@sebela/ai-service` are dev dependencies only, so its parity tests can start them                           |
 | `packages/llm-agent` (Python) | `packages/api-client-python` (public reads only, in `llm_agent.tools.content`); no TypeScript packages or DB drivers                                                                                                                   |
 | `apps/api`                    | `services`, `contracts`, `config`; `api-client` only in test files (`*.test.<ext>`), for its consumer contract tests                                                                                                                   |
 | `packages/services`           | `db`, `contracts`, `memory`, `config`                                                                                                                                                                                                  |
@@ -331,7 +332,7 @@ Several agents work in parallel, each in its own git worktree. They share one Po
 | mcp-public [8] | 3004                        | 3004 + N × 10                         |
 | postgres       | 5440 (one shared container) | same port, separate database and role |
 
-- The AI service (phase 7) listens on `LLM_AGENT_PORT`, the ai-service row above; worktree setup writes the API's address of it and its address of the API from the worktree's own ports. The public-MCP port is phase 8; that phase updates worktree environment generation, task wrappers and Compose before its app runs. Phase 6 introduces the Python library/toolchain only. MCP Admin and private content writes are internal/SSH-tunnel only; these development port assignments do not authorize public exposure.
+- The AI service (phase 7) listens on `LLM_AGENT_PORT`, the ai-service row above; worktree setup writes the API's address of it and its address of the API from the worktree's own ports. The public MCP server (phase 8) listens on `MCP_PUBLIC_PORT`, the mcp-public row; worktree setup writes its address of the worktree's own AI service, its own base URL and the worktree's website origin (`apps/mcp-public/AGENTS.md`, Configuration), and the website's `WEB_PUBLIC_MCP_URL` of the worktree's own public MCP endpoint (`apps/web/AGENTS.md`). Phase 6 introduces the Python library/toolchain only. MCP Admin and private content writes are internal/SSH-tunnel only; these development port assignments do not authorize public exposure.
 - Knowledge originals use a separately configured private Bunny zone or local root from phase 9, with development/worktree isolation and no public-URL mapping. Do not reuse the public media handler or treat a `private/` prefix as access control.
 - The worktree setup script (`node harness/worktree.mjs create`, also run by the `WorktreeCreate` hook) takes the lowest free slot, creates the worktree's own database and database role in the shared Postgres, or reuses them, and then writes the ports, the database name, the role's credentials and the worktree's storage folder to the worktree's `.env.local`. Then it runs the [backend setup](#worktree-backend-setup) in the worktree: dependencies, pending migrations, the storage folder and the demo seed of an empty profile. It takes the base ports (the main checkout column above) from the environment, as described in [Configuration and environment](#configuration-and-environment). The script creates exactly the branch it is asked for, with one exception that lets an interrupted issue keep its work: it continues another branch and its worktree instead when all of the following hold.
   - The requested branch does not exist, locally or on `origin`.
@@ -350,7 +351,7 @@ Several agents work in parallel, each in its own git worktree. They share one Po
 
 ### The shared Postgres
 
-`compose.yaml` in the repository root defines six services: `postgres`, started by default, `migrate` and `api` in the profile `api`, `web` in the profile `web`, `mcp-admin` in the profile `mcp-admin` and `ai-service` in the profile `ai-service` ([The container API stack](#the-container-api-stack)), on four networks: `database` (Postgres, the migration, the API), `content` (the API, the website), `admin` (the API, MCP Admin) and `chat` (the API, the AI service). `postgres` is PostgreSQL 18 with the pgvector extension available from the start (image `pgvector/pgvector`, pinned to an exact tag and the digest of its multi-architecture index, so a re-pushed tag cannot change what runs; tag and digest are upgraded together), data in the named volume `postgres-data`, and a health check that reports healthy once the server answers a query over TCP on its initial database and pgvector can be created. Its top-level `name: sebela` makes every checkout address the same stack and volume, so the owner starts it once, from the main checkout:
+`compose.yaml` in the repository root defines seven services: `postgres`, started by default, `migrate` and `api` in the profile `api`, `web` in the profile `web`, `mcp-admin` in the profile `mcp-admin` and `ai-service` in the profile `ai-service` and `mcp-public` in the profile `mcp-public` ([The container API stack](#the-container-api-stack)), on five networks: `database` (Postgres, the migration, the API), `content` (the API, the website), `admin` (the API, MCP Admin), `chat` (the API, the AI service) and `public-mcp` (the AI service, the public MCP server). `postgres` is PostgreSQL 18 with the pgvector extension available from the start (image `pgvector/pgvector`, pinned to an exact tag and the digest of its multi-architecture index, so a re-pushed tag cannot change what runs; tag and digest are upgraded together), data in the named volume `postgres-data`, and a health check that reports healthy once the server answers a query over TCP on its initial database and pgvector can be created. Its top-level `name: sebela` makes every checkout address the same stack and volume, so the owner starts it once, from the main checkout:
 
 ```bash
 cp .env.example .env               # once; set your own POSTGRES_PASSWORD before the first start

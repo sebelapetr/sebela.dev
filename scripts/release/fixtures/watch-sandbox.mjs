@@ -33,8 +33,15 @@ export const heartbeatUrl = (group) => `${HEARTBEAT_BASE}/${HEARTBEAT_IDS[group]
 export const containerId = (name) => createHash("sha256").update(name).digest("hex");
 
 /** The containers of a healthy stack, as the fake docker reports them. */
-export function healthyContainers({ aiService = false } = {}) {
-  const names = ["postgres", "api", "web", "mcp-admin", ...(aiService ? ["ai-service"] : [])];
+export function healthyContainers({ aiService = false, mcpPublic = false } = {}) {
+  const names = [
+    "postgres",
+    "api",
+    "web",
+    "mcp-admin",
+    ...(aiService ? ["ai-service"] : []),
+    ...(mcpPublic ? ["mcp-public"] : []),
+  ];
   return Object.fromEntries(
     names.map((name) => [name, { id: containerId(name), status: "running", health: "healthy" }]),
   );
@@ -91,7 +98,7 @@ export async function createSandbox() {
 
   /**
    * Sets what the fake tools answer, rendered into the files they read (fake-watch-tools/):
-   * `down`, `aiService`, `containers` (service -> { id, status, health, restarts, stdout, stderr },
+   * `down`, `aiService`, `mcpPublic`, `containers` (service -> { id, status, health, restarts, stdout, stderr },
    * default a healthy stack), `disks` (path or `default` -> { size, avail } in KiB),
    * `pingStatus` (default 200; 0 fails the connection), `report` (what `chat-maintenance report`
    * prints, default the chat-off report), `reportStatus` (its exit status, default 0) and
@@ -99,7 +106,7 @@ export async function createSandbox() {
    */
   const scenario = (value = {}) => {
     current = {
-      containers: healthyContainers({ aiService: value.aiService }),
+      containers: healthyContainers({ aiService: value.aiService, mcpPublic: value.mcpPublic }),
       ...value,
     };
     fs.rmSync(answers, { recursive: true, force: true });
@@ -111,6 +118,7 @@ export async function createSandbox() {
     write("root", `${dockerRoot}\n`);
     const services = ["postgres", "migrate", "api", "web", "mcp-admin"];
     if (current.aiService) services.push("ai-service");
+    if (current.mcpPublic) services.push("mcp-public");
     write("services", services.map((name) => `${name}\n`).join(""));
     let ps = "";
     for (const [name, container] of Object.entries(current.containers)) {

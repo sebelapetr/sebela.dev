@@ -1,0 +1,21 @@
+# Model evals of the public MCP server (.plan/done/08-mcp-public/evals.md).
+#
+# Do not run this file directly: `python -m evals.mcp_public.run`
+# (`pnpm --filter @sebela/llm-agent eval:mcp-public`) selects the cases, names the endpoint and the
+# subject in the allowlisted environment, reserves each chunk and grades the transcripts. Pinned
+# settings: Promptfoo 0.126.0 (through `pnpm dlx`, as the chat evals), the provider below, which
+# runs the subject model without extended thinking, at most 1,024 output tokens per call, 6 calls
+# per case-run and the subject's cost cap. No sampling parameter is set; repeats carry the variance.
+description: Public MCP server, external agent over the fictional fixture
+
+prompts:
+  - "{{question}}"
+
+providers:
+  - id: file://provider.py
+    label: mcp-public
+
+tests: file://tests.py:generate_tests
+
+evaluateOptions:
+  timeoutMs: 120000

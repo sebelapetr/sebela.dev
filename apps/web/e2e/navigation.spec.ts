@@ -20,6 +20,7 @@ const pages = [
   { path: "/cv", current: null, home: name },
   { path: "/ai-roadmap", current: "AI Roadmap", home: name },
   { path: "/ask", current: "Ask my AI", home: name },
+  { path: "/mcp", current: "MCP", home: name },
   { path: "/missing-page", current: null, home: "Home" },
 ] as const;
 
@@ -27,6 +28,7 @@ const items = [
   { label: "Experience", href: "/experience" },
   { label: "Services", href: "/services" },
   { label: "AI Roadmap", href: "/ai-roadmap" },
+  { label: "MCP", href: "/mcp" },
   { label: "Contact", href: "/#contact" },
 ] as const;
 
@@ -306,7 +308,7 @@ test.describe("navigation and theme", () => {
       await page.goto(`${website.url}/experience`);
       await hydrated(page);
       const order: string[] = [];
-      for (let step = 0; step < 9; step += 1) {
+      for (let step = 0; step < 10; step += 1) {
         await page.keyboard.press("Tab");
         order.push(
           await page.evaluate(() => {
@@ -329,6 +331,7 @@ test.describe("navigation and theme", () => {
         "Experience",
         "Services",
         "AI Roadmap",
+        "MCP",
         "Contact",
         "Ask my AI",
         "Source code on GitHub",
@@ -651,6 +654,102 @@ test.describe("navigation and theme", () => {
         await page.screenshot({ path: testInfo.outputPath(`menu-360-${scheme}.png`) });
       });
     }
+  });
+
+  // With five navigation items the desktop row needs about 800 px for the name: below `lg`
+  // (1024 px) the header keeps the menu, so the name is never cut at a tablet's width.
+  test.describe("between the phone and the desktop width", () => {
+    serveFixture();
+    test.use({ viewport: { width: 768, height: 800 } });
+
+    function menuButton(page: Page) {
+      return header(page).getByRole("button", { name: "Menu", exact: true });
+    }
+
+    function menu(page: Page) {
+      return page.getByRole("dialog", { name: "Menu" });
+    }
+
+    /** The name in the header is shown whole: visible and not shortened with an ellipsis. */
+    async function expectWholeName(page: Page) {
+      const home = header(page).getByRole("link", { name, exact: true });
+      await expect(home).toBeVisible();
+      const cut = await home
+        .locator("span")
+        .evaluate((element) => element.scrollWidth > element.clientWidth);
+      expect(cut).toBe(false);
+    }
+
+    test("shows the menu and the whole name up to the desktop width", async ({ page }) => {
+      await page.goto(`${website.url}/mcp`);
+      await hydrated(page);
+      for (const width of [768, 900, 1000, 1023]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(menuButton(page)).toBeVisible();
+        await expect(header(page).getByRole("navigation")).toBeHidden();
+        await expect(themeToggle(page)).toBeHidden();
+        await expect(header(page).getByRole("link", { name: "Ask my AI" })).toBeVisible();
+        await expectWholeName(page);
+        await expectNoHorizontalScroll(page);
+      }
+    });
+
+    test("shows the five items and the whole name from the desktop width", async ({ page }) => {
+      await page.goto(`${website.url}/mcp`);
+      await hydrated(page);
+      for (const width of [1024, 1100, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(menuButton(page)).toBeHidden();
+        const links = header(page)
+          .getByRole("navigation", { name: "Main" })
+          .getByRole("link")
+          .filter({ visible: true });
+        await expect(links).toHaveCount(items.length);
+        for (const [index, item] of items.entries()) {
+          await expect(links.nth(index)).toHaveText(item.label);
+        }
+        await expect(themeToggle(page)).toBeVisible();
+        await expectWholeName(page);
+        await expectNoHorizontalScroll(page);
+      }
+    });
+
+    test("reaches a page through the menu by keyboard at 768 px", async ({ page }) => {
+      await page.goto(`${website.url}/services`);
+      await hydrated(page);
+      const order: string[] = [];
+      for (let step = 0; step < 4; step += 1) {
+        await page.keyboard.press("Tab");
+        order.push(
+          await page.evaluate(() => {
+            const element = document.activeElement;
+            if (!(element instanceof HTMLElement)) return "";
+            return element.getAttribute("aria-label") ?? element.innerText.trim();
+          }),
+        );
+      }
+      expect(order).toEqual(["Skip to content", name, "Ask my AI", "Menu"]);
+      await expect(menuButton(page)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(menu(page)).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expectNoHorizontalScroll(page);
+      await expectAccessible(page);
+      await expectTouchTargets(page);
+
+      const mcp = menu(page).getByRole("link", { name: "MCP", exact: true });
+      for (
+        let step = 0;
+        step < 10 && !(await mcp.evaluate((el) => el === document.activeElement));
+        step += 1
+      ) {
+        await page.keyboard.press("Tab");
+      }
+      await expect(mcp).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/mcp$/u);
+      await expect(menu(page)).toBeHidden();
+    });
   });
 
   for (const scheme of schemes) {

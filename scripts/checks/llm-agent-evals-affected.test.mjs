@@ -98,6 +98,18 @@ from sebela_api_client.api.default import (
 )
 `;
 
+const CAMPAIGNS = "packages/llm-agent/evals/campaigns.json";
+const CAMPAIGN_ENTRIES = {
+  "06-llm-agent": { ceiling_usd: 13, issue_stop_usd: null, run_stop_usd: null },
+  "08-mcp-public": { ceiling_usd: 3, issue_stop_usd: null, run_stop_usd: 1 },
+  "post-07-chat": { ceiling_usd: 40, issue_stop_usd: null, run_stop_usd: 3.5 },
+};
+
+/** The campaigns file for `entries`, with `shared` keys beside them. */
+function campaignsText(entries, shared = {}) {
+  return `${JSON.stringify({ ...shared, ...entries }, null, 2)}\n`;
+}
+
 function baseFiles() {
   return {
     [OPENAPI]: `${JSON.stringify(baseDocument(), null, 2)}\n`,
@@ -111,6 +123,12 @@ function baseFiles() {
     "packages/llm-agent/evals/run.py":
       "def check():\n    from sebela_api_client.api.default import get_person\n",
     "packages/llm-agent/evals/README.md": "Cases.\n",
+    "packages/llm-agent/evals/datasets/fixtures/profile.json": "{}\n",
+    "packages/llm-agent/package.json": '{ "name": "@sebela/llm-agent" }\n',
+    [CAMPAIGNS]: campaignsText(CAMPAIGN_ENTRIES),
+    "packages/llm-agent/evals/mcp_public/cases.py": "CASES = ()\n",
+    "packages/llm-agent/evals/mcp_public/recorded.json": "[]\n",
+    ".plan/08-mcp-public/evals.md": "# Evals\n",
     // A test imports an operation the agent itself never calls.
     "packages/llm-agent/tests/test_chat.py":
       "from sebela_api_client.api.default import create_conversation\n",
@@ -126,7 +144,7 @@ function baseFiles() {
 }
 
 /** A repository with the base files committed, then `change` applied and committed as head. */
-function repository(t, change) {
+function repository(t, change, baseCampaigns) {
   fs.mkdirSync(SCRATCH, { recursive: true });
   const root = fs.mkdtempSync(path.join(SCRATCH, "llm-agent-evals-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -160,7 +178,9 @@ function repository(t, change) {
     return git("rev-parse", "HEAD").trim();
   };
   git("init", "-b", "master");
-  write(baseFiles());
+  const files = baseFiles();
+  if (baseCampaigns === null) delete files[CAMPAIGNS];
+  write(files);
   const base = commit();
   write(change);
   commit();
@@ -177,8 +197,8 @@ function decide(root, args) {
 }
 
 /** Commits `change` over the base and returns the decision for base...HEAD. */
-function affected(t, change) {
-  const { root, base } = repository(t, change);
+function affected(t, change, baseCampaigns) {
+  const { root, base } = repository(t, change, baseCampaigns);
   const result = decide(root, [base, "HEAD"]);
   assert.equal(result.status, 0, result.output);
   const verdict = /^llm-agent=(true|false)$/m.exec(result.stdout);
@@ -200,6 +220,18 @@ describe("whether a change runs the Python agent model evals", () => {
     ["its evals", { "packages/llm-agent/evals/run.py": "def check():\n    pass\n" }],
     ["Markdown its evals read", { "packages/llm-agent/evals/README.md": "Other cases.\n" }],
     ["its package metadata", { "packages/llm-agent/pyproject.toml": '[project]\nname = "x"\n' }],
+    ["its package scripts", { "packages/llm-agent/package.json": '{ "name": "x" }\n' }],
+    [
+      "a fixture the chat and public MCP evals share",
+      { "packages/llm-agent/evals/datasets/fixtures/profile.json": '{ "name": "x" }\n' },
+    ],
+    [
+      "the shared runner beside a public MCP eval change",
+      {
+        "packages/llm-agent/evals/run.py": "def check():\n    pass\n",
+        "packages/llm-agent/evals/mcp_public/cases.py": "CASES = (1,)\n",
+      },
+    ],
     [
       "the generated client's runtime",
       { "packages/api-client-python/src/sebela_api_client/client.py": "#\n" },
@@ -256,6 +288,27 @@ describe("whether a change runs the Python agent model evals", () => {
   }
 
   const skips = [
+    // The owner's approved scoping (2026-12-18): the public MCP evals are their own suite; the
+    // chat runner never loads them, so a change only to them runs no chat evals.
+    [
+      "a change only to the public MCP evals and their plan",
+      {
+        "packages/llm-agent/evals/mcp_public/cases.py": "CASES = (1,)\n",
+        "packages/llm-agent/evals/mcp_public/recorded.json": "[1]\n",
+        "packages/llm-agent/evals/mcp_public/subject.py": "MODEL = None\n",
+        ".plan/08-mcp-public/evals.md": "# Evals, more\n",
+      },
+    ],
+    [
+      "the public MCP evals with their own tests, documentation and decision",
+      {
+        "packages/llm-agent/evals/mcp_public/run.py": "CONFIG = None\n",
+        "packages/llm-agent/tests/evals/test_mcp_public_run.py": "x = 1\n",
+        "packages/llm-agent/AGENTS.md": "# llm-agent, public MCP evals\n",
+        "docs/decisions/0037-public-mcp-eval-budget-and-scoping.md": "# 0037\n",
+        ".plan/08-mcp-public/issues.md": "# Issues\n",
+      },
+    ],
     ["the agent's documentation", { "packages/llm-agent/AGENTS.md": "# llm-agent, more\n" }],
     ["the client's documentation", { "packages/api-client-python/AGENTS.md": "# more\n" }],
     ["the agent's tests", { "packages/llm-agent/tests/test_chat.py": "x = 1\n" }],
@@ -311,6 +364,70 @@ describe("whether a change runs the Python agent model evals", () => {
       assert.equal(result.affected, false, result.output);
     });
   }
+
+  describe("the campaigns file", () => {
+    const withEntries = (edit, shared) => {
+      const entries = structuredClone(CAMPAIGN_ENTRIES);
+      edit(entries);
+      return { [CAMPAIGNS]: campaignsText(entries, shared) };
+    };
+    it("does not run them for a change to the public MCP campaign only", (t) => {
+      const result = affected(
+        t,
+        withEntries((e) => {
+          e["08-mcp-public"].ceiling_usd = 5;
+        }),
+      );
+      assert.equal(result.affected, false, result.output);
+    });
+    const runsFor = [
+      [
+        "a chat campaign's entry",
+        withEntries((e) => {
+          e["post-07-chat"].ceiling_usd = 50;
+        }),
+      ],
+      [
+        "a removed chat campaign",
+        withEntries((e) => {
+          delete e["06-llm-agent"];
+        }),
+      ],
+      ["a shared key", withEntries(() => {}, { version: 2 })],
+      [
+        "a new campaign that is not a known public MCP one",
+        withEntries((e) => {
+          e["09-new-phase"] = { ceiling_usd: 1, issue_stop_usd: null, run_stop_usd: null };
+        }),
+      ],
+      ["a file that is not valid JSON", { [CAMPAIGNS]: "{ not json" }],
+      ["a file that is not an object", { [CAMPAIGNS]: "[]\n" }],
+      ["a removed file", { [CAMPAIGNS]: null }],
+      ["a file added after the base", { [CAMPAIGNS]: campaignsText(CAMPAIGN_ENTRIES) }, null],
+      [
+        "a public MCP entry with an unknown key",
+        withEntries((e) => {
+          e["08-mcp-public"].extra = 1;
+        }),
+      ],
+      [
+        "a public MCP entry with a non-numeric ceiling",
+        withEntries((e) => {
+          e["08-mcp-public"].ceiling_usd = "3";
+        }),
+      ],
+    ];
+    for (const [what, change, baseCampaigns] of runsFor) {
+      it(`runs them for ${what}`, (t) => {
+        const result = affected(t, change, baseCampaigns);
+        assert.equal(result.affected, true, result.output);
+      });
+    }
+    it("does not run them when the formatting alone changes", (t) => {
+      const result = affected(t, { [CAMPAIGNS]: JSON.stringify(CAMPAIGN_ENTRIES) });
+      assert.equal(result.affected, false, result.output);
+    });
+  });
 
   it("names an imported client module that matches no documented operation", (t) => {
     const result = affected(t, {

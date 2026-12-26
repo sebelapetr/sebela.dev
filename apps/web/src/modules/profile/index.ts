@@ -24,6 +24,7 @@ import {
   type ContentPageResult,
   type PageListResult,
 } from "./data/load-pages";
+import { loadMcpPage, type McpPageResult } from "./data/load-mcp-page";
 import { loadPrivacy, type PrivacyResult } from "./data/load-privacy";
 import { loadRoadmap, type RoadmapResult } from "./data/load-roadmap";
 import {
@@ -98,6 +99,8 @@ export type {
   PageListEntry,
   PageListResult,
 } from "./data/load-pages";
+
+export type { McpPageContent, McpPageResult } from "./data/load-mcp-page";
 
 export type { PrivacyContent, PrivacyResult } from "./data/load-privacy";
 
@@ -335,6 +338,13 @@ export const getCaseStudy = cache(
  * own, so only a failed person read makes the page unavailable.
  */
 export const getPrivacy = cache((): Promise<PrivacyResult> => loadPrivacy(apiClient()));
+
+/**
+ * What the MCP page reads for the current request: only the site owner's name, read once per
+ * request (React `cache`), from the content cache. The page's text and setup are the site's own,
+ * so it still renders while this read is unavailable, without the name.
+ */
+export const getMcpPage = cache((): Promise<McpPageResult> => loadMcpPage(apiClient()));
 
 /**
  * The content page at `/<slug>` for the current request: its title, Markdown body and last change,

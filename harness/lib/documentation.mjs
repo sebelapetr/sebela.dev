@@ -26,6 +26,7 @@ const READ_BY_CODE = /(^|\/)(src|evals|fixtures)\/|^\.claude\/skills\//;
  */
 const READ_BY_BUILD = new Set([
   "apps/ai-service/AGENTS.md",
+  "apps/mcp-public/AGENTS.md",
   "packages/api-client-python/AGENTS.md",
   "packages/llm-agent/AGENTS.md",
 ]);

@@ -20,8 +20,8 @@
 #               the 24 hours before: the API's `error ...` lines, errors on the website's standard
 #               error, the AI service's `ERROR` lines and tracebacks (one error with its traceback,
 #               or a chain of tracebacks, counts once). A new name keeps its condition 15 minutes.
-#   containers  postgres, api, web, mcp-admin, and ai-service when its profile is on: missing, not
-#               running or not healthy; or a higher RestartCount of the same container ID (a
+#   containers  postgres, api, web, mcp-admin, and ai-service and mcp-public when their profiles
+#               are on: missing, not running or not healthy; or a higher RestartCount of the same container ID (a
 #               container recreated by a deployment has a new ID), which keeps its condition 15
 #               minutes
 #   deployment  the last outcome deploy.sh left in `deploy-outcome` in the state folder is
@@ -83,7 +83,7 @@ REMINDER=21600
 CRITICAL_REMINDER=3600
 HELD=900
 GIB_KIB=1048576
-SERVICES=(postgres api web mcp-admin ai-service)
+SERVICES=(postgres api web mcp-admin ai-service mcp-public)
 REPORT_INTERVAL=870
 HOUR=3600
 GROUPS_IN_ORDER=(app stack disk chat)
@@ -361,10 +361,13 @@ function errorname(s, service,   name) {
 
 # --- Containers ----------------------------------------------------------------------------------
 
-# The services checked: the AI service only when the environment file switches its profile on.
+# The services checked: the AI service and the public MCP server only when the environment file
+# switches their profiles on.
 checked=(postgres api web mcp-admin)
-if listed="$(compose config --services 2>/dev/null)" && grep -qx ai-service <<<"$listed"; then
-  checked+=(ai-service)
+if listed="$(compose config --services 2>/dev/null)"; then
+  for service in ai-service mcp-public; do
+    ! grep -qx "$service" <<<"$listed" || checked+=("$service")
+  done
 fi
 
 # The ID of each checked service's container; none when it has none or Docker cannot say.

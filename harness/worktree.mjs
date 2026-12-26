@@ -221,6 +221,11 @@ export function createWorktree({
       "AI_SERVICE_HOST is not set; set it in the environment (documented in .env.example)",
     );
   }
+  if (!settings.MCP_PUBLIC_HOST) {
+    throw new Error(
+      "MCP_PUBLIC_HOST is not set; set it in the environment (documented in .env.example)",
+    );
+  }
   const agent = agentVersions();
   const p = paths(mainRoot);
   fs.mkdirSync(p.dir, { recursive: true });
@@ -304,6 +309,8 @@ export function createWorktree({
           ...invalidationSecrets(randomPassword()),
           // The visitor chat runs against the worktree's own AI service, with secrets of its own.
           ...chatSettings({ settings, ports: portsForSlot(slot, basePorts), agent }),
+          // The public MCP server reads the worktree's own AI service and links its own website.
+          ...mcpPublicSettings({ settings, ports: portsForSlot(slot, basePorts) }),
         }),
         { flag: "wx", mode: 0o600 },
       );
@@ -388,6 +395,19 @@ function chatSettings({ settings, ports, agent }) {
     AI_SERVICE_TOKEN: serviceToken,
     AI_SERVICE_CONTROL_TOKEN: controlToken,
     AI_SERVICE_MODEL: "fake",
+  };
+}
+
+// The public MCP server's development settings for one worktree: every address is derived from the
+// worktree's own ports. It holds no credential, so there is nothing secret to generate.
+function mcpPublicSettings({ settings, ports }) {
+  return {
+    MCP_PUBLIC_HOST: settings.MCP_PUBLIC_HOST,
+    MCP_PUBLIC_AI_SERVICE_URL: `http://${settings.AI_SERVICE_HOST}:${ports.LLM_AGENT_PORT}`,
+    MCP_PUBLIC_BASE_URL: `http://${settings.MCP_PUBLIC_HOST}:${ports.MCP_PUBLIC_PORT}`,
+    MCP_PUBLIC_SITE_ORIGIN: `http://${settings.WEB_HOST}:${ports.WEB_PORT}`,
+    // The website's MCP page shows this endpoint and builds each client's setup from it.
+    WEB_PUBLIC_MCP_URL: `http://${settings.MCP_PUBLIC_HOST}:${ports.MCP_PUBLIC_PORT}/mcp`,
   };
 }
 

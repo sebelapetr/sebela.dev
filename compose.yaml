@@ -19,7 +19,10 @@
 # "Container"); start it with `--profile api --profile mcp-admin`. The profile `ai-service` adds the
 # AI service from apps/ai-service/Dockerfile, with the fictional model unless the paid one is chosen
 # explicitly (apps/ai-service/AGENTS.md, "Container"); start it with
-# `--profile api --profile ai-service` and the chat settings (all empty: the chat is off).
+# `--profile api --profile ai-service` and the chat settings (all empty: the chat is off). The profile
+# `mcp-public` adds the public MCP server from apps/mcp-public/Dockerfile (apps/mcp-public/AGENTS.md,
+# "Container"); it reads through the AI service, so a tool call answers `unavailable` until that
+# profile runs too.
 # Worktrees run the API and the website on the host instead; a disposable complete stack of its own
 # (another project name, ports, password and storage folder) is what `pnpm test:web-stack` starts.
 #
@@ -227,6 +230,8 @@ services:
       # the website append to X-Forwarded-For; the relay names the visitor's address from it.
       WEB_CHAT_RELAY_TOKEN: ${WEB_CHAT_RELAY_TOKEN:-}
       WEB_TRUSTED_PROXY_HOPS: ${WEB_TRUSTED_PROXY_HOPS:-}
+      # The public MCP server's endpoint the MCP page shows; empty: no address or setup there.
+      WEB_PUBLIC_MCP_URL: ${WEB_PUBLIC_MCP_URL:-}
     ports:
       - "${WEB_HOST:-}:${WEB_PORT:-}:8080"
     networks: [content]
@@ -342,7 +347,8 @@ services:
       AI_SERVICE_LANGSMITH_PROJECT: ${AI_SERVICE_LANGSMITH_PROJECT:-}
       AI_SERVICE_LANGSMITH_ENVIRONMENT: ${AI_SERVICE_LANGSMITH_ENVIRONMENT:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    networks: [chat]
+    # `chat` with the API; `public-mcp` with the public MCP server, which reads its capability routes.
+    networks: [chat, public-mcp]
     depends_on:
       api:
         condition: service_healthy
@@ -366,15 +372,76 @@ services:
     stop_grace_period: 75s
     restart: unless-stopped
 
+  # The public MCP server (apps/mcp-public/AGENTS.md, "Container"): public, read-only and without
+  # any credential. It reads only the AI service's public capability routes, by the service name,
+  # on the network `public-mcp` that it shares with the AI service alone: it has no route to the
+  # API, Postgres, MCP Admin or the website, and no database, storage, API key or model setting.
+  # Published on the host's loopback interface, where the reverse proxy of the MCP subdomain
+  # forwards to it (infra/nginx/); its bounds and its trusted proxy are the MCP_PUBLIC_* settings.
+  # It starts without the AI service (the dependency is optional): its tools then answer
+  # `unavailable` until the AI service runs.
+  mcp-public:
+    profiles: [mcp-public]
+    build:
+      context: .
+      dockerfile: apps/mcp-public/Dockerfile
+    environment:
+      # The container listens on every interface on its own declared port; the host publishes it
+      # on MCP_PUBLIC_HOST and MCP_PUBLIC_PORT only.
+      MCP_PUBLIC_HOST: 0.0.0.0
+      MCP_PUBLIC_PORT: "8080"
+      MCP_PUBLIC_AI_SERVICE_URL: http://ai-service:8080
+      MCP_PUBLIC_BASE_URL: ${MCP_PUBLIC_BASE_URL:-}
+      MCP_PUBLIC_SITE_ORIGIN: ${MCP_PUBLIC_SITE_ORIGIN:-}
+      MCP_PUBLIC_ALLOWED_ORIGINS: ${MCP_PUBLIC_ALLOWED_ORIGINS:-}
+      MCP_PUBLIC_TRUSTED_PROXIES: ${MCP_PUBLIC_TRUSTED_PROXIES:-}
+      MCP_PUBLIC_BODY_LIMIT_BYTES: ${MCP_PUBLIC_BODY_LIMIT_BYTES:-}
+      MCP_PUBLIC_RESULT_LIMIT_BYTES: ${MCP_PUBLIC_RESULT_LIMIT_BYTES:-}
+      MCP_PUBLIC_TIMEOUT_MS: ${MCP_PUBLIC_TIMEOUT_MS:-}
+      MCP_PUBLIC_MAX_CONCURRENT: ${MCP_PUBLIC_MAX_CONCURRENT:-}
+      MCP_PUBLIC_RATE_LIMIT: ${MCP_PUBLIC_RATE_LIMIT:-}
+      MCP_PUBLIC_REQUEST_RATE_LIMIT: ${MCP_PUBLIC_REQUEST_RATE_LIMIT:-}
+      MCP_PUBLIC_INITIALIZE_RATE_LIMIT: ${MCP_PUBLIC_INITIALIZE_RATE_LIMIT:-}
+      MCP_PUBLIC_RATE_LIMIT_MAX_TRACKED: ${MCP_PUBLIC_RATE_LIMIT_MAX_TRACKED:-}
+      MCP_PUBLIC_MAX_IN_FLIGHT_PER_CLIENT: ${MCP_PUBLIC_MAX_IN_FLIGHT_PER_CLIENT:-}
+      MCP_PUBLIC_MAX_SESSIONS: ${MCP_PUBLIC_MAX_SESSIONS:-}
+      MCP_PUBLIC_SESSION_IDLE_S: ${MCP_PUBLIC_SESSION_IDLE_S:-}
+    ports:
+      - "${MCP_PUBLIC_HOST:-}:${MCP_PUBLIC_PORT:-}:8080"
+    networks: [public-mcp]
+    depends_on:
+      ai-service:
+        condition: service_healthy
+        required: false
+    # Healthy once it answers its health route, which calls nothing.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, sys, urllib.request;
+          sys.exit(0 if urllib.request.urlopen("http://127.0.0.1:" + os.environ["MCP_PUBLIC_PORT"]
+          + "/health", timeout=4).status == 200 else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+
 # Postgres and its clients (the migration and the API) share `database`; the API and the website
-# share `content`; the API and MCP Admin share `admin`; the API and the AI service share `chat`.
-# Only the API is on all four, so nothing but the API and the migration can reach Postgres, and
-# nothing but the API can reach MCP Admin or the AI service, inside Compose.
+# share `content`; the API and MCP Admin share `admin`; the API and the AI service share `chat`; the
+# AI service and the public MCP server share `public-mcp`. Only the API is on all of the
+# first four, so nothing but the API and the migration can reach Postgres, only the API can reach
+# MCP Admin, and only the API and the public MCP server (its read routes) can reach the AI service,
+# inside Compose.
 networks:
   database:
   content:
   admin:
   chat:
+  public-mcp:
 
 volumes:
   postgres-data:

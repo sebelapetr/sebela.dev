@@ -66,6 +66,8 @@ export default defineConfig({
         WEB_INDEXING: "on",
         // No person check: the chat is off on this API.
         WEB_TURNSTILE_SITE_KEY: "",
+        // No MCP endpoint, whatever the checkout says: e2e/mcp.spec.ts starts a website with one.
+        WEB_PUBLIC_MCP_URL: "",
       },
       reuseExistingServer: false,
       gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },

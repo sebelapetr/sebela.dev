@@ -94,7 +94,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The Python members (packages/api-client-python, packages/llm-agent, apps/ai-service): the repository's uv,
+      # The Python members (packages/api-client-python, packages/llm-agent, apps/ai-service,
+      # apps/mcp-public): the repository's uv,
       # which is the lower bound of `required-version` in the root pyproject.toml (`lowest` installs
       # exactly it; the bound admits the newer uv of Dependabot, scripts/checks/uv-version.test.mjs),
       # the Python minor of .python-version and exactly what uv.lock records. Their pnpm task wrappers run through
@@ -144,7 +145,7 @@ jobs:
             echo "No comparison base: the affected run already selected every package."
           elif printf '%s\n' "$changed" | grep -qE "$python_root"; then
             printf '%s\n' "$changed" | grep -E "$python_root"
-            pnpm exec turbo run lint typecheck test build --filter=@sebela/api-client-python --filter=@sebela/llm-agent --filter=@sebela/ai-service --continue
+            pnpm exec turbo run lint typecheck test build --filter=@sebela/api-client-python --filter=@sebela/llm-agent --filter=@sebela/ai-service --filter=@sebela/mcp-public --continue
           else
             echo "No root Python file changed."
           fi
@@ -240,7 +241,8 @@ jobs:
       - if: steps.website.outputs.affected == 'true'
         run: pnpm install --frozen-lockfile
       # `pnpm test:e2e` builds every package first (turbo.json, test:e2e), the Python members
-      # (packages/api-client-python, packages/llm-agent, apps/ai-service, `uv build`) included, so the job needs uv:
+      # (packages/api-client-python, packages/llm-agent, apps/ai-service, apps/mcp-public, `uv build`)
+      # included, so the job needs uv:
       # the lower bound of `required-version` in the root pyproject.toml, as in the quality job.
       - if: steps.website.outputs.affected == 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -310,11 +312,14 @@ jobs:
       - run: node scripts/checks/api-stack.e2e.mjs
 
   # The production composition (compose.yaml with infra/production/compose.yaml): builds the API,
-  # website and MCP Admin images under their GHCR names, checks them and the fixture image with the
-  # image-content check, starts them from the production example settings with the demo seed, and
-  # checks health, that only the website is published and only on loopback, noindex without
-  # analytics, the website's health route with Postgres and then the API stopped, and that no secret
-  # is logged. Removed at the end. Plain Node and Docker, no installed dependencies.
+  # website, MCP Admin, AI service and public MCP server images under their GHCR names, checks them
+  # and the fixture image with the image-content check, starts them from the production example
+  # settings with the demo seed, and checks health, that only the website, MCP Admin and the public
+  # MCP server are published and only on loopback, noindex without analytics, the website's health
+  # route with Postgres and then the API stopped, the public MCP server through the MCP subdomain's
+  # reference proxy site (a tools call over the AI service, a foreign Host, an unknown path, the
+  # default site's closed connection and the edge's limits) and that no secret is logged. Removed
+  # at the end. Plain Node and Docker, no installed dependencies.
   production-stack:
     name: Production stack smoke
     runs-on: ubuntu-latest
@@ -357,13 +362,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --yes age
       - run: node scripts/release/backup.e2e.mjs
 
-  # The complete containerised stack of compose.yaml (profiles `api` and `web`): two disposable
-  # Compose projects side by side, each with its own ports, volumes, storage folder and secrets,
-  # seeded with the fictional demo seed. Real pages, the CV PDF and stored images through the website
-  # container, an authenticated edit the website shows at once, isolation of keys, files and signed
-  # invalidations between the two, and the hero's question to the chat-off Ask page in Chromium with
-  # screenshots kept as an artifact. Removed at the end. The dependencies are installed only for
-  # Playwright; the stack itself is built from the images.
+  # The complete containerised stack of compose.yaml (profiles `api`, `web` and `mcp-public`): two
+  # disposable Compose projects side by side, each with its own ports, volumes, storage folder and
+  # secrets, seeded with the fictional demo seed. Real pages, the CV PDF and stored images through
+  # the website container, an authenticated edit the website shows at once, isolation of keys,
+  # files and signed invalidations between the two, the public MCP server of each (its own port, a
+  # legacy initialize and tool list, a foreign Host and an unknown path refused), and the hero's
+  # question to the chat-off Ask page in Chromium with screenshots kept as an artifact. Removed at
+  # the end. The dependencies are installed only for Playwright; the stack itself is built from the
+  # images.
   web-stack:
     name: Website stack smoke
     runs-on: ubuntu-latest
@@ -375,8 +382,10 @@ jobs:
       # Success at once, without a browser, when every changed file is documentation
       # (scripts/checks/without-documentation.mjs: Markdown anywhere, docs/ and .plan/, but not
       # Markdown that code reads) or one that cannot change the website: agent configuration, the
-      # harness, the MCP and AI apps and packages, and the eval and commit-message workflows.
-      # Anything else, a new branch or an unknown base runs the job in full.
+      # harness, MCP Admin, the AI service, the memory package, and the eval and commit-message
+      # workflows. The public MCP server and what it is built from (the llm-agent and the Python API
+      # client) are in the stack, so they run it. Anything else, a new branch or an unknown base
+      # runs the job in full.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -385,7 +394,7 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before || inputs.base }}
         run: |
-          unaffected='^(\.claude/|harness/|apps/(mcp-admin|mcp-public|ai-service)/|packages/(api-client-python|llm-agent|memory)/|\.github/workflows/(model-evals|commit-messages)\.yml$)'
+          unaffected='^(\.claude/|harness/|apps/(mcp-admin|ai-service)/|packages/memory/|\.github/workflows/(model-evals|commit-messages)\.yml$)'
           if ! changed=$(node scripts/checks/without-documentation.mjs files "$BASE"); then
             echo "No comparison base: the website job runs in full."
             echo "affected=true" >> "$GITHUB_OUTPUT"

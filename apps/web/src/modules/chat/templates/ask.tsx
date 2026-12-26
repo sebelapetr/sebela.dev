@@ -8,10 +8,10 @@ import { ChatView } from "../components/chat-view";
 /**
  * The Ask page: the site header, the chat about the person (the visitor's own conversation, which
  * the API resolves from its cookie), a note below it that an AI assistant answers from the public
- * profile and stores the messages, then a 44 px link to the privacy page, and the footer. The chat
- * lives in the browser and the server renders it empty; `siteKey` is the public key of the person
- * check a new question needs, null when the website has none, and `available` says whether the
- * website has the chat at all; `footerPages` are the footer's content page rows.
+ * profile and stores the messages, then 44 px links to the privacy page and the MCP page, and the
+ * footer. The chat lives in the browser and the server renders it empty; `siteKey` is the public
+ * key of the person check a new question needs, null when the website has none, and `available`
+ * says whether the website has the chat at all; `footerPages` are the footer's content page rows.
  */
 export function AskTemplate({
   content,
@@ -45,6 +45,13 @@ export function AskTemplate({
             className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             How the chat handles your data
+          </Link>
+          <Link
+            href={routes.mcp}
+            prefetch={false}
+            className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            Connect your own AI client over MCP
           </Link>
         </div>
       </main>

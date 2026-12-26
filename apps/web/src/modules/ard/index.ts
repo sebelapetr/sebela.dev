@@ -1,9 +1,10 @@
 // The ard module: the site's Agentic Resource Discovery manifest (ARD 1.0) — the document served at
 // /.well-known/ard.json and /.well-known/ai-catalog.json that lists what an agent can read on the
-// site (the website, llms.txt and the sitemap), and the two ways a page points at it: the `<head>`
-// links and the HTTP `Link` header. Built from the canonical origin alone, without the API, and
-// importing nothing server-only, so `next.config.ts` can use the header too. The seo module serves
-// the document (`ardResponse`).
+// site (the website, llms.txt, the sitemap and, while its endpoint is configured, the public MCP
+// server), and the two ways a page points at it: the `<head>` links and the HTTP `Link` header.
+// Built from the canonical origin and the MCP endpoint alone, without the API, and importing
+// nothing server-only, so `next.config.ts` can use the header too. The seo module serves the
+// document (`ardResponse`) and reads the endpoint from the configuration.
 
 import { ardManifest } from "./data/manifest";
 
@@ -33,9 +34,11 @@ export const ARD_LINK_HEADER = ARD_LINKS.map(
 ).join(", ");
 
 /**
- * The manifest of the site on `origin`, serialised the same way on every call, so both well-known
- * addresses answer with byte-identical documents.
+ * The manifest of the site on `origin`, with the public MCP server's entry at `mcpEndpoint` when it
+ * is not null, serialised the same way on every call, so both well-known addresses answer with
+ * byte-identical documents. Every address is on `origin` except the MCP entry's, which is exactly
+ * `mcpEndpoint`; throws for an endpoint that is not a normalised absolute http or https address.
  */
-export function ardDocument(origin: string): string {
-  return `${JSON.stringify(ardManifest(origin), null, 2)}\n`;
+export function ardDocument(origin: string, mcpEndpoint: string | null): string {
+  return `${JSON.stringify(ardManifest(origin, mcpEndpoint), null, 2)}\n`;
 }

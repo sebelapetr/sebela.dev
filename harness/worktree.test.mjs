@@ -9,7 +9,13 @@ import { databaseName, storageWorktreeName } from "./lib/slots.mjs";
 import { createWorktree, listWorktrees, removeWorktree } from "./worktree.mjs";
 
 // The services of the port scheme in docs/repository-structure.md, and their documented ports.
-const SERVICE_PORTS = ["WEB_PORT", "API_PORT", "MCP_ADMIN_PORT", "LLM_AGENT_PORT"];
+const SERVICE_PORTS = [
+  "WEB_PORT",
+  "API_PORT",
+  "MCP_ADMIN_PORT",
+  "LLM_AGENT_PORT",
+  "MCP_PUBLIC_PORT",
+];
 const EXAMPLE_FILE = path.join(import.meta.dirname, "..", ".env.example");
 const example = parseEnv(fs.readFileSync(EXAMPLE_FILE, "utf8"));
 
@@ -741,6 +747,34 @@ test("a generated environment file pairs the API with its worktree's own AI serv
   assert.equal(settings.AI_SERVICE_API_URL, `http://${example.API_HOST}:${settings.API_PORT}`);
   assert.notEqual(otherSettings.API_AI_SERVICE_URL, settings.API_AI_SERVICE_URL);
   assert.notEqual(otherSettings.AI_SERVICE_API_URL, settings.AI_SERVICE_API_URL);
+});
+
+test("a generated environment file points the public MCP server at its worktree's own AI service", (t) => {
+  const { create, envPath } = fixture(t);
+  const other = create("feat/other");
+  const settings = parseEnv(fs.readFileSync(envPath, "utf8"));
+  const otherSettings = parseEnv(fs.readFileSync(path.join(other.path, ".env.local"), "utf8"));
+
+  assert.equal(settings.MCP_PUBLIC_HOST, example.MCP_PUBLIC_HOST);
+  assert.equal(
+    settings.MCP_PUBLIC_AI_SERVICE_URL,
+    `http://${example.AI_SERVICE_HOST}:${settings.LLM_AGENT_PORT}`,
+  );
+  // The Host check accepts the worktree's own listening address, and links name its own website.
+  assert.equal(
+    settings.MCP_PUBLIC_BASE_URL,
+    `http://${example.MCP_PUBLIC_HOST}:${settings.MCP_PUBLIC_PORT}`,
+  );
+  assert.equal(settings.MCP_PUBLIC_SITE_ORIGIN, settings.WEB_SITE_ORIGIN);
+  assert.notEqual(otherSettings.MCP_PUBLIC_AI_SERVICE_URL, settings.MCP_PUBLIC_AI_SERVICE_URL);
+  assert.notEqual(otherSettings.MCP_PUBLIC_BASE_URL, settings.MCP_PUBLIC_BASE_URL);
+  // The website's MCP page shows the worktree's own endpoint.
+  assert.equal(settings.WEB_PUBLIC_MCP_URL, `${settings.MCP_PUBLIC_BASE_URL}/mcp`);
+  // It holds no credential of its own.
+  assert.deepEqual(
+    Object.keys(settings).filter((name) => /^MCP_PUBLIC_.*(KEY|TOKEN|SECRET|PASSWORD)/.test(name)),
+    [],
+  );
 });
 
 test("a generated environment file turns the chat on with test keys and the agent's versions", (t) => {

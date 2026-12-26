@@ -23,7 +23,7 @@ const COMPOSE_FILE = path.join(import.meta.dirname, "fixtures", "deploy-e2e", "c
 const BASE_IMAGE = "busybox:1.37.0";
 // A registry name that never resolves: every image must already be local, nothing is pulled.
 const REGISTRY = "deploy-e2e.invalid/sebela";
-const SERVICES = ["api", "web", "mcp-admin", "ai-service"];
+const SERVICES = ["api", "web", "mcp-admin", "ai-service", "mcp-public"];
 const PROJECT = `sebela-deploy-e2e-${process.pid}`;
 
 const sha = (character) => character.repeat(40);
@@ -37,6 +37,13 @@ const RELEASES = {
     migrations: ["0001_first.sql"],
     healthy: true,
     unhealthyServices: ["ai-service"],
+  },
+  // Only the public MCP server's image is unhealthy: it is rolled back with the others.
+  mcpUnhealthy: {
+    tag: sha("6"),
+    migrations: ["0001_first.sql"],
+    healthy: true,
+    unhealthyServices: ["mcp-public"],
   },
   migrating: { tag: sha("4"), migrations: ["0001_first.sql", "0002_next.sql"], healthy: true },
 };
@@ -71,8 +78,9 @@ const environment = {
   WEB_IMAGE_TAG: RELEASES.first.tag,
   MCP_ADMIN_IMAGE_TAG: RELEASES.first.tag,
   AI_SERVICE_IMAGE_TAG: RELEASES.first.tag,
+  MCP_PUBLIC_IMAGE_TAG: RELEASES.first.tag,
   // The environment file switches the chat on: the profile of the AI service is active.
-  COMPOSE_PROFILES: "ai-service",
+  COMPOSE_PROFILES: "ai-service,mcp-public",
 };
 delete environment.SSH_ORIGINAL_COMMAND;
 
@@ -95,7 +103,7 @@ function deploy(input, env = {}) {
 }
 
 /**
- * Commits a busybox container with the release's migrations and health as all four images; the
+ * Commits a busybox container with the release's migrations and health as an image of every service; the
  * images of `unhealthyServices` fail their health check.
  */
 function commitRelease({ tag, migrations, healthy, unhealthyServices = [] }) {
@@ -194,6 +202,14 @@ try {
   assert.deepEqual(running(), all(RELEASES.second.tag));
   assert.deepEqual(recorded(), [line(RELEASES.first.tag), line(RELEASES.second.tag)]);
 
+  // The same for the public MCP server alone.
+  commitRelease(RELEASES.mcpUnhealthy);
+  result = deploy(deployInput(RELEASES.mcpUnhealthy.tag));
+  assert.notEqual(result.status, 0, "a release with a failing public MCP server fails");
+  assert.match(result.stderr, /previous release is running again/);
+  assert.deepEqual(running(), all(RELEASES.second.tag));
+  assert.deepEqual(recorded(), [line(RELEASES.first.tag), line(RELEASES.second.tag)]);
+
   // A new migration without a backup script is refused before anything changes.
   commitRelease(RELEASES.migrating);
   result = deploy(deployInput(RELEASES.migrating.tag), {
@@ -208,7 +224,9 @@ try {
   assert.equal(result.status, 0, "the rollback succeeds");
   assert.deepEqual(running(), all(RELEASES.first.tag));
   assert.deepEqual(recorded(), [line(RELEASES.first.tag)]);
-  assert.equal(migrations(), 4, "neither the refused release nor the rollback migrated");
+  // The first, second, unhealthy, AI-service-unhealthy and public-MCP-unhealthy releases each
+  // migrated once (their fallbacks did not): five. The refused release and the rollback add none.
+  assert.equal(migrations(), 5, "neither the refused release nor the rollback migrated");
   for (const service of SERVICES) {
     const image = `${REGISTRY}/sebela-${service}:${RELEASES.first.tag}`;
     assert.ok(exists(image), `${image} is kept`);

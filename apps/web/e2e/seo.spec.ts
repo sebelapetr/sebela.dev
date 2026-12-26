@@ -193,6 +193,7 @@ test.describe("metadata and indexing files on the configured origin", () => {
       `${SITE}/experience`,
       `${SITE}/services`,
       `${SITE}/cv`,
+      `${SITE}/mcp`,
       `${SITE}/case-studies/projects/route-planner`,
       `${SITE}/case-studies/projects/clinic-scheduling`,
       `${SITE}/case-studies/explorations/chunk-comparison`,
