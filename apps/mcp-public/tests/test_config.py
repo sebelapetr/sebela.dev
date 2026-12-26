@@ -33,7 +33,7 @@ def test_the_required_settings_and_the_default_bounds() -> None:
     assert settings.request_rate_window_s == 60
     assert settings.initialize_rate_limit == 10
     assert settings.initialize_rate_window_s == 60
-    assert settings.max_in_flight_per_client == 4
+    assert settings.max_in_flight_per_client == 10
 
 
 def test_the_bounds_and_lists_are_read_from_the_environment() -> None:

@@ -90,7 +90,7 @@ Every setting comes from the environment; nothing about the environment is hard-
 | `MCP_PUBLIC_REQUEST_RATE_LIMIT`       | Requests of any kind, `<requests>/<seconds>` per client in a sliding window, counted before the body is read; default `120/60`.                    |
 | `MCP_PUBLIC_INITIALIZE_RATE_LIMIT`    | `initialize` requests, `<requests>/<seconds>` per client in a sliding window; default `10/60`, so one client holds at most about 100 sessions.     |
 | `MCP_PUBLIC_RATE_LIMIT_MAX_TRACKED`   | Clients each rate window tracks at once; a new one beyond them is `busy`; default 10000.                                                           |
-| `MCP_PUBLIC_MAX_IN_FLIGHT_PER_CLIENT` | Requests of any kind one client has in flight at once, 1 to 1000; default 4. Beyond it a request is 429 `too_many_in_flight`.                      |
+| `MCP_PUBLIC_MAX_IN_FLIGHT_PER_CLIENT` | Requests of any kind one client has in flight at once, 1 to 1000; default 10. Beyond it a request is 429 `too_many_in_flight`.                     |
 | `MCP_PUBLIC_MAX_SESSIONS`             | Legacy-revision sessions open at once overall, enforced by the SDK (503 beyond it), 1 to 100000; default 1000.                                     |
 | `MCP_PUBLIC_SESSION_IDLE_S`           | Seconds after which an unused legacy session closes, 1 to 86400; default 600.                                                                      |
 
