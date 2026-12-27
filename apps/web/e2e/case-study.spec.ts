@@ -381,7 +381,8 @@ test.describe("a case study's page", () => {
     await expect(drawn).toBeVisible();
     await expect(drawn.locator("svg")).toHaveCount(2);
     await expect(drawn.locator("svg:visible")).toHaveCount(1);
-    await expect(drawn).toContainText("Dispatcher review");
+    // Mermaid breaks a long label into lines, which the drawing's text joins without a space.
+    await expect(drawn).toContainText(/Dispatcher\s*review/u);
     // No external resource and nothing to run in the drawing.
     expect(
       await drawn.evaluate((element) =>
