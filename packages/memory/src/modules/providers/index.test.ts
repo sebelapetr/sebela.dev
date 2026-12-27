@@ -98,7 +98,7 @@ describe("the Voyage embedder", () => {
     ],
     ["a missing vector", () => answer({ data: [], usage: { total_tokens: 1 } })],
   ])("reports %s as an unavailable provider without the key", async (_label, fetch) => {
-    const failure = await voyage(fetch as typeof globalThis.fetch)
+    const failure = await voyage(fetch)
       .embed(["first"], "query")
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ProviderUnavailableError);

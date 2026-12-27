@@ -2,6 +2,42 @@
 
 All notable changes to sebela.dev, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are counted from the Conventional Commits since the previous version (docs/release-workflow.md, Versions). From v0.3.0 on, each section is byte for byte the notes of its GitHub release, added by the release workflow after a healthy deployment; the sections of v0.1.0 to v0.2.1 were rendered again in this format from the same commits, so they differ from the older notes of their releases. There is no Unreleased section, because every merge into master that builds an image is deployed.
 
+## [v0.30.3] - 2026-12-27
+
+### Other changes
+
+- **deps:** bump the npm group and fast-check to 5.0.1 ([#765](https://github.com/sebelapetr/sebela.dev/pull/765))
+
+**Full Changelog**: [v0.30.2...v0.30.3](https://github.com/sebelapetr/sebela.dev/compare/v0.30.2...v0.30.3)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:a03b57bcd8d957f8bbedcdb29d2465242e4eba5c`, built for this release: `sebela-api-v0.30.3.spdx.json` and `sebela-api-v0.30.3.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-web:a03b57bcd8d957f8bbedcdb29d2465242e4eba5c`, built for this release: `sebela-web-v0.30.3.spdx.json` and `sebela-web-v0.30.3.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:a03b57bcd8d957f8bbedcdb29d2465242e4eba5c`, built for this release: `sebela-mcp-admin-v0.30.3.spdx.json` and `sebela-mcp-admin-v0.30.3.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-ai-service:a03b57bcd8d957f8bbedcdb29d2465242e4eba5c`, built for this release: `sebela-ai-service-v0.30.3.spdx.json` and `sebela-ai-service-v0.30.3.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-public:a03b57bcd8d957f8bbedcdb29d2465242e4eba5c`, built for this release: `sebela-mcp-public-v0.30.3.spdx.json` and `sebela-mcp-public-v0.30.3.intoto.jsonl` are attached.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
+## [v0.30.2] - 2026-12-27
+
+### Other changes
+
+- **deps:** bump mcp to 2.4.0 and ruff to 0.17.8 ([#764](https://github.com/sebelapetr/sebela.dev/pull/764))
+
+**Full Changelog**: [v0.30.1...v0.30.2](https://github.com/sebelapetr/sebela.dev/compare/v0.30.1...v0.30.2)
+
+### Images
+
+- `ghcr.io/sebelapetr/sebela-api:2b88f1c234846a260f834ec7d074b0fd948873b0`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-web:2b88f1c234846a260f834ec7d074b0fd948873b0`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-mcp-admin:2b88f1c234846a260f834ec7d074b0fd948873b0`, reused unchanged: no files are attached for it; its SBOM and provenance attestations were made by the release run that built it and are stored beside it in GHCR.
+- `ghcr.io/sebelapetr/sebela-ai-service:79e6a51503ea676b1604236cb21023ceece38d1d`, built for this release: `sebela-ai-service-v0.30.2.spdx.json` and `sebela-ai-service-v0.30.2.intoto.jsonl` are attached.
+- `ghcr.io/sebelapetr/sebela-mcp-public:79e6a51503ea676b1604236cb21023ceece38d1d`, built for this release: `sebela-mcp-public-v0.30.2.spdx.json` and `sebela-mcp-public-v0.30.2.intoto.jsonl` are attached.
+
+How to verify the files and the images: [docs/release-workflow.md](https://github.com/sebelapetr/sebela.dev/blob/master/docs/release-workflow.md#release-files).
+
 ## [v0.30.1] - 2026-12-26
 
 ### Fixes
@@ -1449,6 +1485,8 @@ No changes since v0.2.0; re-release of the same commit.
 - `ghcr.io/sebelapetr/sebela-web:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 - `ghcr.io/sebelapetr/sebela-mcp-admin:92e99dfc8a25bcabedfbf866e17c706f7d65b981`
 
+[v0.30.3]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.30.3
+[v0.30.2]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.30.2
 [v0.30.1]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.30.1
 [v0.30.0]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.30.0
 [v0.29.7]: https://github.com/sebelapetr/sebela.dev/releases/tag/v0.29.7
