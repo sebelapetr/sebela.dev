@@ -24,6 +24,12 @@ function themeVariables(tokens: ColorTokens, fontFamily: string) {
     tertiaryColor: tokens.background,
     lineColor: tokens.mutedForeground,
     textColor: tokens.foreground,
+    // Named for every diagram kind that would otherwise derive its text colour from the background
+    // with relative colours, which older browsers cannot compute.
+    nodeTextColor: tokens.foreground,
+    flowchartEdgeLabelColor: tokens.foreground,
+    stateEdgeLabelColor: tokens.foreground,
+    erEdgeLabelColor: tokens.foreground,
     mainBkg: tokens.card,
     nodeBorder: tokens.mutedForeground,
     clusterBkg: tokens.background,
@@ -41,40 +47,23 @@ function themeVariables(tokens: ColorTokens, fontFamily: string) {
   };
 }
 
-/**
- * Mermaid lays a diagram out by measuring its labels right after it sizes them. Under reduced
- * motion the site gives every element a near-zero transition, so such a measurement would read
- * the size before the change and spread the diagram far apart. Mermaid therefore draws inside a
- * hidden host of its own, where nothing transitions.
- */
-const measuringHost =
-  "pointer-events-none invisible fixed top-0 left-0 -z-10 [&_*]:transition-none";
-
 /** Draws a source in both themes with Mermaid's strict security level and no external resources. */
 async function draw(source: string, id: string): Promise<Drawn> {
   const { default: mermaid } = await import("mermaid");
   const fontFamily = getComputedStyle(document.body).fontFamily;
-  const host = document.createElement("div");
-  host.className = measuringHost;
-  host.setAttribute("aria-hidden", "true");
-  document.body.append(host);
-  try {
-    const drawn: Partial<Record<Theme, string>> = {};
-    for (const theme of ["light", "dark"] as const) {
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: "strict",
-        theme: "base",
-        fontFamily,
-        themeVariables: themeVariables(colorTokens[theme], fontFamily),
-      });
-      const { svg } = await mermaid.render(`${id}-${theme}`, source, host);
-      drawn[theme] = svg;
-    }
-    return { light: drawn.light ?? "", dark: drawn.dark ?? "" };
-  } finally {
-    host.remove();
+  const drawn: Partial<Record<Theme, string>> = {};
+  for (const theme of ["light", "dark"] as const) {
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      theme: "base",
+      fontFamily,
+      themeVariables: themeVariables(colorTokens[theme], fontFamily),
+    });
+    const { svg } = await mermaid.render(`${id}-${theme}`, source);
+    drawn[theme] = svg;
   }
+  return { light: drawn.light ?? "", dark: drawn.dark ?? "" };
 }
 
 /**
@@ -117,9 +106,17 @@ export function MermaidDiagram({
       data-slot="case-study-diagram"
       className="max-w-full overflow-x-auto [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
     >
-      {/* Mermaid's output at its strict security level: labels are escaped, nothing is clickable. */}
-      <div className="dark:hidden print:block" dangerouslySetInnerHTML={{ __html: drawn.light }} />
+      {/*
+        Mermaid's output at its strict security level: labels are escaped, nothing is clickable. Each
+        drawing calls itself an image without a name; the wrapper is the one named image.
+      */}
       <div
+        aria-hidden
+        className="dark:hidden print:block"
+        dangerouslySetInnerHTML={{ __html: drawn.light }}
+      />
+      <div
+        aria-hidden
         className="hidden dark:block print:hidden"
         dangerouslySetInnerHTML={{ __html: drawn.dark }}
       />
