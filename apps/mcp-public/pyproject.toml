@@ -10,7 +10,7 @@ dependencies = [
   "llm-agent",
   # The official MCP SDK, pinned exactly: its minor releases break the server API.
   "mcp==2.4.0",
-  "starlette==1.10.0",
+  "starlette==1.11.2",
   "uvicorn==0.54.0",
 ]
 
