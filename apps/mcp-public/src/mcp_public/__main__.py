@@ -40,7 +40,7 @@ def main() -> None:
         proxy_headers=False,
         server_header=False,
         date_header=False,
-        timeout_graceful_shutdown=int(settings.timeout_s) + 2,
+        timeout_graceful_shutdown=int(settings.timeout_s + settings.grace_s) + 2,
     )
 
 

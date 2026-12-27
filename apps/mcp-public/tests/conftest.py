@@ -346,7 +346,7 @@ async def call(
     name: str = "get_profile",
     arguments: Any = None,
     *,
-    id: int = 2,
+    id: int | str = 2,
 ) -> httpx2.Response:
     params: dict[str, Any] = {"name": name}
     if arguments is not None:

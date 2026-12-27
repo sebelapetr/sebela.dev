@@ -7,6 +7,7 @@ import asyncio
 import ipaddress
 import logging
 from collections.abc import AsyncIterator
+from typing import Any
 
 import pytest
 
@@ -313,6 +314,92 @@ async def test_the_in_flight_place_is_released_when_the_client_goes_away() -> No
             server.upstream.mode = "ok"
             after = await client.post("/mcp", **modern("tools/list", id=2))
     assert result_of(after)["tools"]
+
+
+@pytest.mark.parametrize("repeated", [2, "2"])
+async def test_an_id_already_in_flight_in_its_session_is_refused(repeated: int | str) -> None:
+    # The SDK keys a session's requests by the id's text, so a repeated one would replace the first,
+    # which would then wait for ever and keep its place.
+    async with serve(max_in_flight_per_client=2) as server:
+        server.upstream.mode = "block"
+        async with server.client() as client:
+            session, other = await initialize(client), await initialize(client)
+            first = asyncio.create_task(call(client, session, id=2))
+            await server.upstream.started.wait()
+            refused = await asyncio.wait_for(call(client, session, id=repeated), 2)
+            elsewhere = await client.post("/mcp", json=rpc("ping", id=2), headers=headers(other))
+            server.upstream.release.set()
+            done = await asyncio.wait_for(first, 2)
+            reused = await call(client, session, id=repeated)
+    assert refused.status_code == 400
+    assert refused.json() == {
+        "jsonrpc": "2.0",
+        "id": None,
+        "error": {
+            "code": -32600,
+            "message": "Duplicate request id",
+            "data": {"code": "duplicate_request_id"},
+        },
+    }
+    assert result_of(elsewhere) == {}
+    assert result_of(done)["isError"] is False
+    assert result_of(reused)["isError"] is False
+    assert len(server.upstream.requests) == 2
+
+
+async def test_a_request_past_its_time_bound_is_refused_and_frees_its_place() -> None:
+    async def endless() -> AsyncIterator[bytes]:
+        yield b"{"
+        await asyncio.Event().wait()
+
+    async with (
+        serve(max_in_flight_per_client=1, timeout_s=0.05, grace_s=0.1) as server,
+        server.client() as client,
+    ):
+        stuck = await asyncio.wait_for(client.post("/mcp", content=endless(), headers=headers()), 2)
+        after = await client.post("/mcp", **modern("tools/list", id=2))
+    assert stuck.status_code == 504
+    assert stuck.json()["error"]["data"] == {"code": "timeout"}
+    assert result_of(after)["tools"]
+
+
+async def test_a_client_that_never_reads_its_refusal_frees_its_place() -> None:
+    async def never(*_: object) -> Any:
+        await asyncio.Event().wait()
+
+    async with (
+        serve(max_in_flight_per_client=1, timeout_s=0.05, grace_s=0.1) as server,
+        server.client() as client,
+    ):
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": "/mcp",
+            "raw_path": b"/mcp",
+            "query_string": b"",
+            "client": PEER,
+            "headers": [
+                (b"host", b"mcp.example.test"),
+                *((k.lower().encode(), v.encode()) for k, v in headers().items()),
+            ],
+        }
+        await asyncio.wait_for(server.app(scope, never, never), 2)
+        after = await client.post("/mcp", **modern("tools/list"))
+    assert result_of(after)["tools"]
+
+
+async def test_the_current_revision_has_no_session_whose_ids_could_collide() -> None:
+    async with serve() as server, server.client() as client:
+        server.upstream.mode = "block"
+        request = modern("tools/call", {"name": "get_profile"})
+        request["headers"]["Mcp-Session-Id"] = "ignored"
+        first = asyncio.create_task(client.post("/mcp", **request))
+        await server.upstream.started.wait()
+        second = asyncio.create_task(client.post("/mcp", **request))
+        await asyncio.sleep(0.05)
+        server.upstream.release.set()
+        both = await asyncio.wait_for(asyncio.gather(first, second), 2)
+    assert [result_of(response)["isError"] for response in both] == [False, False]
 
 
 def test_client_keys_are_keyed_hashes_that_never_hold_the_address() -> None:
