@@ -428,6 +428,9 @@ services:
       retries: 5
       start_period: 30s
       start_interval: 1s
+    # Stopped with SIGTERM: it waits up to 14 s (a request's time bound and 2 s) for running requests,
+    # so Compose waits longer before SIGKILL.
+    stop_grace_period: 20s
     restart: unless-stopped
 
 # Postgres and its clients (the migration and the API) share `database`; the API and the website

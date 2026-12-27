@@ -96,7 +96,7 @@ describe("the MCP subdomain's site", () => {
     assert.match(mcp, /proxy_set_header\s+Host\s+\$host;/, "the app checks the Host it is given");
   });
 
-  it("caps the body and bounds slow headers and bodies, which the app does not", () => {
+  it("caps the body and bounds slow headers and bodies before the app sees them", () => {
     const size = one(mcp, /client_max_body_size\s+(\d+)([km]);/, "a body cap")[0];
     const bytes = Number(/\d+/.exec(size)[0]) * (/k;$/.test(size) ? 1024 : 1024 * 1024);
     assert.ok(
