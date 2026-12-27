@@ -30,8 +30,8 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@next/eslint-plugin-next": "16.5.1",
-    "@playwright/test": "1.66.0",
+    "@next/eslint-plugin-next": "16.5.3",
+    "@playwright/test": "1.66.1",
     "@sebela/config": "workspace:*",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "catalog:",

@@ -1,6 +1,6 @@
 import { runInNewContext } from "node:vm";
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, it } from "vitest";
 
 import { scriptStringLiteral } from "./inline-script";
@@ -19,15 +19,15 @@ const character = fc.oneof(
 const anyValue = fc.string({ unit: character, maxLength: 40 });
 
 describe("scriptStringLiteral (properties)", () => {
-  it("for any value, the literal holds no raw <, >, /, line or paragraph separator", () => {
-    fc.assert(
+  it("for any value, the literal holds no raw <, >, /, line or paragraph separator", async () => {
+    await fc.assert(
       fc.property(anyValue, (value) => !/[<>/\u2028\u2029]/.test(scriptStringLiteral(value))),
       { numRuns },
     );
   });
 
-  it("for any value, the literal evaluates back to exactly that value", () => {
-    fc.assert(
+  it("for any value, the literal evaluates back to exactly that value", async () => {
+    await fc.assert(
       fc.property(
         anyValue,
         (value) => runInNewContext(`(${scriptStringLiteral(value)})`) === value,

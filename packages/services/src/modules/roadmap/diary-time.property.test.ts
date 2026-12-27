@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, it } from "vitest";
 
 import { elapsedSeconds, splitIntoDiaryDays, totalSeconds } from "./diary-time.js";
@@ -95,8 +95,8 @@ function nextDate(date: string): string {
 }
 
 describe("splitIntoDiaryDays (properties)", () => {
-  it("the pieces tile the session: same start and end, no gap or overlap, no time lost or added", () => {
-    fc.assert(
+  it("the pieces tile the session: same start and end, no gap or overlap, no time lost or added", async () => {
+    await fc.assert(
       fc.property(anySession, ({ startedAt, endedAt }) => {
         const pieces = splitIntoDiaryDays(startedAt, endedAt);
         if (startedAt.getTime() === endedAt.getTime()) return pieces.length === 0;
@@ -116,8 +116,8 @@ describe("splitIntoDiaryDays (properties)", () => {
     );
   });
 
-  it("each piece lies within its own Prague date, and the dates follow day after day", () => {
-    fc.assert(
+  it("each piece lies within its own Prague date, and the dates follow day after day", async () => {
+    await fc.assert(
       fc.property(anySession, ({ startedAt, endedAt }) => {
         const pieces = splitIntoDiaryDays(startedAt, endedAt);
         return pieces.every(
@@ -131,8 +131,8 @@ describe("splitIntoDiaryDays (properties)", () => {
     );
   });
 
-  it("a piece ends before the session's end only at a Prague midnight", () => {
-    fc.assert(
+  it("a piece ends before the session's end only at a Prague midnight", async () => {
+    await fc.assert(
       fc.property(anySession, ({ startedAt, endedAt }) => {
         const pieces = splitIntoDiaryDays(startedAt, endedAt);
         return pieces

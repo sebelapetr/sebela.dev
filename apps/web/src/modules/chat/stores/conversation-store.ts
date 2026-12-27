@@ -661,7 +661,7 @@ export function createConversationStore(options: ConversationStoreOptions): Conv
       return "sent";
     },
     async stop(requestId) {
-      if (compaction !== null && compaction.requestId === requestId && compactionOpen()) {
+      if (compaction?.requestId === requestId && compactionOpen()) {
         return stopCompaction(requestId);
       }
       const latest = turns.at(-1);

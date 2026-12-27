@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, it } from "vitest";
 
 import { fileNameOf, newKey, privateExtensions, storedExtensions } from "./keys.js";
@@ -50,8 +50,8 @@ function anyKeyFor(prefix: readonly string[]) {
 }
 
 describe("storage keys (properties)", () => {
-  it("every key the storage generates is accepted back, with its generated name", () => {
-    fc.assert(
+  it("every key the storage generates is accepted back, with its generated name", async () => {
+    await fc.assert(
       fc.property(anyPrefix, anyAccepted, (prefix, { extensions, extension }) => {
         const key = newKey(prefix, extension, extensions);
         const name = fileNameOf(prefix, key, extensions);
@@ -61,8 +61,8 @@ describe("storage keys (properties)", () => {
     );
   });
 
-  it("any accepted key is exactly the prefix folders and one generated name, never traversal", () => {
-    fc.assert(
+  it("any accepted key is exactly the prefix folders and one generated name, never traversal", async () => {
+    await fc.assert(
       fc.property(
         anyPrefix.chain((prefix) => fc.tuple(fc.constant(prefix), anyKeyFor(prefix))),
         fc.constantFrom(...extensionSets),
@@ -82,8 +82,8 @@ describe("storage keys (properties)", () => {
     );
   });
 
-  it("a key generated under one prefix is never accepted by a storage with another prefix", () => {
-    fc.assert(
+  it("a key generated under one prefix is never accepted by a storage with another prefix", async () => {
+    await fc.assert(
       fc.property(anyPrefix, anyPrefix, anyAccepted, (own, other, { extensions, extension }) => {
         fc.pre(own.join("/") !== other.join("/"));
         return fileNameOf(other, newKey(own, extension, extensions), extensions) === null;
