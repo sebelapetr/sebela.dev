@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { formatMetricValue, parseMetricValue } from "./metric-value";
@@ -37,11 +37,11 @@ describe("formatMetricValue", () => {
     expect(formatMetricValue(metric, 1034.456)).toBe("~1,034.46 users");
   });
 
-  it("gives back every countable value exactly at its target", () => {
+  it("gives back every countable value exactly at its target", async () => {
     const digits = fc.stringMatching(/^(0|[1-9][0-9]{0,6})(\.[0-9]{1,3})?$/);
     const affix = fc.constantFrom("", " %", " s", "×", " ms", "+");
     const lead = fc.constantFrom("", "−", "~", "+", "$");
-    fc.assert(
+    await fc.assert(
       fc.property(lead, digits, affix, (prefix, number, suffix) => {
         const value = `${prefix}${number}${suffix}`;
         const metric = parseMetricValue(value);
