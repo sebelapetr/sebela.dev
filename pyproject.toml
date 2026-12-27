@@ -13,6 +13,7 @@ members = [
 required-version = ">=0.7.22"
 # langsmith requires orjson, whose memory-safety advisories (GHSA-x24x-6cph-g679, GHSA-gxwc-9pfr-x84p)
 # affect its latest release, 3.13.0, and have no fix. The marker never holds, so orjson is not
-# installed and langsmith uses its own fallback on Python's json. Remove the override once a fixed
-# orjson is released and langsmith needs it.
+# installed and langsmith uses its own fallback on Python's json. That fallback cannot serialise what
+# the SDK's non-multipart trace upload sends; the AI service refuses SDK tracing, so it is never
+# reached. Remove the override once a fixed orjson is released.
 override-dependencies = ["orjson ; sys_platform == 'never'"]
