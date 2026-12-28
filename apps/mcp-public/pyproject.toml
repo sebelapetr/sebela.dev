@@ -22,7 +22,7 @@ llm-agent = { workspace = true }
 [dependency-groups]
 dev = [
   "coverage==7.17.3",
-  "fastapi==0.168.0",
+  "fastapi==0.168.3",
   "mypy==2.4.1",
   # Only for the pydantic mypy plugin; nothing in src imports it.
   "pydantic==2.14.4",
