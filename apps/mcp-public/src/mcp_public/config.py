@@ -63,6 +63,9 @@ class Settings:
     #: Open legacy sessions overall (the SDK's bound), and the idle time after which one closes.
     max_sessions: int = 1_000
     session_idle_s: float = 600.0
+    #: What one whole request may take beyond `timeout_s` before it is given up. Together they stay
+    #: below the 15 s the reverse proxy waits, so the client gets this server's own refusal.
+    grace_s: float = 4.0
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Self:

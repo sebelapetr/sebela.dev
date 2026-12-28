@@ -11,19 +11,23 @@ the SDK never answers with a validation error that quotes the request. A legacy 
 session that is not `initialize` is refused here, since the SDK would open a session before
 refusing it; an `initialize` (which opens a legacy session) counts against the client's own
 initialize window, and one asking for a revision that requires batches (`2025-03-26`, `2024-11-05`)
-is answered with `2025-11-25`, since batches are refused here. Only then does the SDK see the
-request; its client key travels to the tool handlers in the ASGI scope's state. Every refusal here
-is a JSON-RPC error whose `data.code` is stable; the SDK's own refusals carry its codes.
+is answered with `2025-11-25`, since batches are refused here. A request whose id is already in
+flight in its session is refused, since the SDK would leave the first one waiting for ever. Only
+then does the SDK see the request, and the whole of it is given up at a time bound, so its place in
+flight is always freed; its client key travels to the tool handlers in the ASGI scope's state.
+Every refusal here is a JSON-RPC error whose `data.code` is stable; the SDK's own refusals carry
+its codes.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
 import time
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Any, Final, TypeGuard
 from urllib.parse import urlsplit
 
@@ -158,6 +162,9 @@ class _Guard:
         self._initializes = initializes
         self._host = (urlsplit(settings.base_url).netloc or "").lower()
         self._clients = ClientKeys(settings.trusted_proxies)
+        #: The requests handed to the SDK in legacy sessions: session id and the id's text. One
+        #: given up at its time bound leaves at once, though the SDK may still finish its read.
+        self._answering: set[tuple[str, str]] = set()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         request = Headers(scope=scope)
@@ -172,12 +179,34 @@ class _Guard:
             limited = self._in_flight.admit(client)
             if limited is None:
                 try:
-                    await self._forward(scope, receive, send, client)
+                    await self._bounded(scope, receive, send, client)
                 finally:
                     self._in_flight.release(client)
                 return
         reply = _refused(limited) if isinstance(limited, Refusal) else limited
         await reply(scope, receive, send)
+
+    async def _bounded(self, scope: Scope, receive: Receive, send: Send, client: str) -> None:
+        """Forwards the request within its time bound, so whatever holds it up frees its place."""
+        started = False
+
+        async def tracked(message: Message) -> None:
+            nonlocal started
+            started = True
+            await send(message)
+
+        try:
+            async with asyncio.timeout(self._settings.timeout_s + self._settings.grace_s) as bound:
+                await self._forward(scope, receive, tracked, client)
+        except TimeoutError:
+            if not bound.expired():
+                raise
+            _log.warning("given up: timeout")
+            if not started:
+                # A client that reads nothing must not hold the place through its refusal either.
+                with suppress(TimeoutError):
+                    async with asyncio.timeout(self._settings.grace_s):
+                        await _timed_out()(scope, receive, send)
 
     async def _forward(self, scope: Scope, receive: Receive, send: Send, client: str) -> None:
         """Reads and checks a `POST` body, then hands the request, with its client key, to the SDK.
@@ -189,9 +218,9 @@ class _Guard:
         """
         request = Headers(scope=scope)
         version = request.get("mcp-protocol-version")
-        sessionless = "mcp-session-id" not in request and (
-            version is None or version in HANDSHAKE_PROTOCOL_VERSIONS
-        )
+        legacy = version is None or version in HANDSHAKE_PROTOCOL_VERSIONS
+        session = request.get("mcp-session-id") if legacy else None
+        sessionless = legacy and session is None
         if scope["method"] == "DELETE" and sessionless:
             await _missing_session()(scope, receive, send)
             return
@@ -219,6 +248,22 @@ class _Guard:
                     params["protocolVersion"] = _LATEST_LEGACY
                     body = json.dumps(message).encode()
             receive = _replay(body, receive)
+            if session is not None and "method" in message and "id" in message:
+                # The SDK keys a session's requests by the id's text, so 2 and "2" are the same.
+                answering = (session, str(message["id"]))
+                if answering in self._answering:
+                    await _duplicate_id()(scope, receive, send)
+                    return
+                self._answering.add(answering)
+                try:
+                    await self._handle(scope, receive, send, client)
+                finally:
+                    self._answering.discard(answering)
+                return
+        await self._handle(scope, receive, send, client)
+
+    async def _handle(self, scope: Scope, receive: Receive, send: Send, client: str) -> None:
+        """Hands the request to the SDK with its client key in the scope's state."""
         state = {**scope.get("state", {}), server.CLIENT_STATE: client}
         await self._sessions.handle_request({**scope, "state": state}, receive, send)
 
@@ -358,6 +403,14 @@ def _is_id(value: object) -> bool:
 
 def _missing_session() -> Response:
     return _failure(400, INVALID_REQUEST, "Missing session", {"code": "missing_session"})
+
+
+def _duplicate_id() -> Response:
+    return _failure(400, INVALID_REQUEST, "Duplicate request id", {"code": "duplicate_request_id"})
+
+
+def _timed_out() -> Response:
+    return _failure(504, SERVER_ERROR, "Request timed out", {"code": "timeout"})
 
 
 def _payload_too_large() -> Response:
