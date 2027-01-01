@@ -55,22 +55,22 @@ jobs:
           INCLUDE_UNFIXED: ${{ inputs.include-unfixed }}
         run: node scripts/release/image-scan.mjs report
       - name: Upload the api image to code scanning
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ runner.temp }}/image-scan-sarif/api.sarif
           category: image-scan-api
       - name: Upload the web image to code scanning
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ runner.temp }}/image-scan-sarif/web.sarif
           category: image-scan-web
       - name: Upload the mcp-admin image to code scanning
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ runner.temp }}/image-scan-sarif/mcp-admin.sarif
           category: image-scan-mcp-admin
       - name: Upload the mcp-public image to code scanning
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ runner.temp }}/image-scan-sarif/mcp-public.sarif
           category: image-scan-mcp-public
