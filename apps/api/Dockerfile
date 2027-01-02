@@ -10,7 +10,7 @@
 
 # Node.js 26 (`.nvmrc`) on Debian trixie, pinned by tag and by the digest of its multi-architecture
 # index, so a re-pushed tag cannot change what is built. Upgrade both together.
-FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS base
 # BEGIN debian-package-fixes (identical in every Dockerfile apart from `floors`; scripts/checks/image-debian-packages.test.mjs)
 # Debian packages upgraded past the base image to at least the version that fixes a finding, from
 # the suites the base already lists (trixie-security). `floors` is this image's own list: the

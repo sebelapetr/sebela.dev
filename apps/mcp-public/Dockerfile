@@ -5,7 +5,7 @@
 # run time (apps/mcp-public/AGENTS.md, Configuration).
 
 # Python exactly as .python-version, pinned by tag and by the digest of its multi-platform index.
-FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
+FROM python:3.13.18-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS base
 # BEGIN debian-package-fixes (identical in every Dockerfile apart from `floors`; scripts/checks/image-debian-packages.test.mjs)
 # Debian packages upgraded past the base image to at least the version that fixes a finding, from
 # the suites the base already lists (trixie-security). `floors` is this image's own list: the
