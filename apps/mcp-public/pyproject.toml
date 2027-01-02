@@ -9,7 +9,7 @@ dependencies = [
   "httpx2==2.16.2",
   "llm-agent",
   # The official MCP SDK, pinned exactly: its minor releases break the server API.
-  "mcp==2.4.0",
+  "mcp==2.4.1",
   "starlette==1.11.2",
   "uvicorn==0.54.0",
 ]
